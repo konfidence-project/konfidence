@@ -1,6 +1,6 @@
 <script lang="ts">
     import {
-        StatusBadge,
+        Badge,
         Table,
         TableCell,
         TableHeaderCell,
@@ -86,7 +86,7 @@
 <Section
     id={name}
     title={name}
-    subtitle="Table primitives composed with sortable headers, keyboard-selectable rows and a sticky header."
+    subtitle="Table primitives composed with sortable headers, keyboard-selectable rows, a sticky header and embedded <Badge> states."
 >
     <div class="stack flex flex-col gap-5">
         <Sample
@@ -123,7 +123,7 @@
                                 <TableCell>{row.version}</TableCell>
                                 <TableCell>{row.stage}</TableCell>
                                 <TableCell>
-                                    <StatusBadge status={row.status}>{row.status}</StatusBadge>
+                                    <Badge status={row.status}>{row.status}</Badge>
                                 </TableCell>
                                 <TableCell>{row.touchedBy}</TableCell>
                             </TableRow>

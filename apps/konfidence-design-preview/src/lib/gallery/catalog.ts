@@ -1,5 +1,6 @@
 import type { Component } from "svelte";
 import type * as Components from "@konfidence/design-system/components";
+import Badges from "./sections/Badges.svelte";
 import Buttons from "./sections/Buttons.svelte";
 import Changes from "./sections/Changes.svelte";
 import Colors from "./sections/Colors.svelte";
@@ -18,7 +19,7 @@ import Roadmap from "./sections/Roadmap.svelte";
 import Shell from "./sections/Shell.svelte";
 import ShellPatterns from "./sections/ShellPatterns.svelte";
 import Signature from "./sections/Signature.svelte";
-import StatusBadges from "./sections/StatusBadges.svelte";
+import Tags from "./sections/Tags.svelte";
 import Typography from "./sections/Typography.svelte";
 
 interface CatalogEntry {
@@ -36,6 +37,7 @@ const componentDemos = {
   AppShell: Shell,
   Avatar: ShellPatterns,
   AvatarGroup: ShellPatterns,
+  Badge: Badges,
   BrandLogo: Primitives,
   Brandbar: Primitives,
   Breadcrumbs: Navigation,
@@ -60,17 +62,19 @@ const componentDemos = {
   StageCard: Pipeline,
   StageCardPlaceholder: Primitives,
   StagePhase: Pipeline,
-  StatusBadge: StatusBadges,
+  StatusBadge: Badges,
   Table: DataBlocks,
   TableCell: DataBlocks,
   TableHeaderCell: DataBlocks,
   TableRow: DataBlocks,
+  Tag: Tags,
   TogglePill: Changes,
   TopBar: Shell,
 } satisfies Record<Exclude<keyof typeof Components, "isActive">, Component<{ name?: string }>>;
 
 const aliases: Partial<Record<keyof typeof componentDemos, string>> = {
   AppShell: "application layout",
+  Badge: "status state dot filled subtle color palette",
   Breadcrumbs: "navigation trail",
   ChangeList: "diff artifacts feature toggles versions added changed removed",
   ColorModeSelect: "theme light dark system",
@@ -86,6 +90,7 @@ const aliases: Partial<Record<keyof typeof componentDemos, string>> = {
   StageCard: "pipeline deployment",
   StagePhase: "pipeline progress",
   Table: "data sortable selectable",
+  Tag: "metadata category identifier version mono palette interactive",
   TogglePill: "boolean feature toggle on off status",
 };
 
@@ -157,7 +162,6 @@ const entries = [
     "SkeletonBox",
     "Switch",
     "Tabs",
-    "Tag",
     "TextInput",
     "Timeline",
     "Toast",
@@ -175,6 +179,7 @@ const CATALOG: readonly CatalogEntry[] = entries.toSorted((left, right) =>
 
 const legacySections: Readonly<Record<string, string>> = {
   "activity-feed": "Roadmap",
+  badges: "Badge",
   buttons: "Button",
   "change-list": "ChangeList",
   charts: "Roadmap",
@@ -183,7 +188,7 @@ const legacySections: Readonly<Record<string, string>> = {
   forms: "SearchInput",
   "foundation-atoms": "Roadmap",
   "foundation-colors": "Colors",
-  "foundation-tags": "Roadmap",
+  "foundation-tags": "Tag",
   "foundation-typography": "Typography",
   hero: "PageHeader",
   icons: "Icons",
@@ -198,6 +203,7 @@ const legacySections: Readonly<Record<string, string>> = {
   "shell-patterns": "ProjectSelection",
   signature: "Signature",
   "status-badges": "StatusBadge",
+  tags: "Tag",
 };
 
 const selectedEntry = (url: {
