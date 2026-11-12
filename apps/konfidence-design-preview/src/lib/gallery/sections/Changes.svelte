@@ -4,6 +4,8 @@
     import Section from "../Section.svelte";
     import Sample from "../Sample.svelte";
 
+    let { name = "ChangeList" }: { name?: string } = $props();
+
     const artifacts: ChangeListItem[] = [
         { id: "sdk", name: "analytics-sdk", newValue: "1.2.0", state: "added" },
         { id: "payment", name: "payment-svc", newValue: "2.14.0", oldValue: "2.13.1", state: "changed" },
@@ -27,8 +29,9 @@
     ];
 </script>
 
-<Section id="change-list" title="Change list" subtitle="Compact diffs for artifacts and feature toggles. Color, a visible label and previous/new values explain each change.">
+<Section id={name} title={name} subtitle="Compact diffs for artifacts and feature toggles. Color, a visible label and previous/new values explain each change.">
     <div class="grid min-w-0 gap-5">
+        {#if name === "ChangeList"}
         <Sample title="Artifact changes (4)" description="Added, Changed and Removed with optional version values.">
             <ChangeList items={artifacts} ariaLabel="Artifact changes" class="w-full max-w-[560px]" />
         </Sample>
@@ -44,6 +47,9 @@
         <Sample title="Empty sections (0)" description="A short inline hint replaces the list when there are no changes.">
             <div class="w-full"><ChangeList items={[]} emptyLabel="No artifact changes in this promotion." /><ChangeList items={[]} emptyLabel="No feature toggle changes in this promotion." /></div>
         </Sample>
+        {/if}
+        {#if name === "TogglePill"}
         <Sample title="Toggle pill" description="Read-only boolean status, also available outside a change list."><TogglePill on={true} /><TogglePill on={false} /></Sample>
+        {/if}
     </div>
 </Section>
