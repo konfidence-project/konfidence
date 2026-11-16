@@ -12,9 +12,7 @@ import (
 
 	"github.com/go-logr/logr"
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
-	"github.com/konfidence-project/konfidence/pkg/collection"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/semaphore"
 	corev1 "k8s.io/api/core/v1"
@@ -50,19 +48,31 @@ const (
 // the re-salted name.
 var errArtifactDeploymentCollision = errors.New("artifact deployment name collision; salt bumped, requeueing")
 
+// AdapterFactory builds a per-reconcile VectorOcmPort from a VectorDeployment.
+type AdapterFactory func(ctx context.Context, vd *konfidence.VectorDeployment) (VectorOcmPort, error)
+
 // VectorDeploymentReconciler reconciles a VectorDeployment object
 type VectorDeploymentReconciler struct {
 	client.Client
-	Scheme                                    *runtime.Scheme
-	Recorder                                  events.EventRecorder
-	OcmAdapter                                VectorOcmPort
-	Metrics                                   *observability.Metrics
+	Scheme   *runtime.Scheme
+	Recorder events.EventRecorder
+	// AdapterFactory builds the OCM adapter per reconcile from VectorDeployment.Spec.Credentials
+	// and signature specs. Wired by setup.go.
+	AdapterFactory                            AdapterFactory
 	jobs                                      *jobRegistry
 	MaxArtifactManifestDownloadsPerDeployment int
 	MaxGlobalArtifactManifestDownloads        int
 	manifestPollInterval                      time.Duration
 	manifestDownloadTimeout                   time.Duration
 	manifestDownloadLimiter                   *artifactManifestDownloadLimiter
+}
+
+// buildAdapter returns the per-reconcile OCM adapter for the given VectorDeployment.
+func (r *VectorDeploymentReconciler) buildAdapter(ctx context.Context, vd *konfidence.VectorDeployment) (VectorOcmPort, error) {
+	if r.AdapterFactory == nil {
+		return nil, fmt.Errorf("AdapterFactory is not set on VectorDeploymentReconciler")
+	}
+	return r.AdapterFactory(ctx, vd)
 }
 
 type resolvedVector struct {
@@ -95,7 +105,6 @@ func (l *artifactManifestDownloadLimiter) acquire(ctx context.Context) (func(), 
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordeployments/finalizers,verbs=update
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=artifactdeployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordata,verbs=get;list;watch;create;delete
-// +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordata/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch
 
@@ -106,9 +115,7 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	vectorDeployment := &konfidence.VectorDeployment{}
 	if err := r.Get(ctx, req.NamespacedName, vectorDeployment); err != nil {
 		if apierrors.IsNotFound(err) && r.jobs != nil {
-			if r.jobs.remove(req.NamespacedName) {
-				r.Metrics.ObserveManifestInvalidation(observability.ManifestInvalidationDeleted)
-			}
+			r.jobs.remove(req.NamespacedName)
 		}
 
 		return ctrl.Result{}, client.IgnoreNotFound(err)
@@ -122,7 +129,12 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, fmt.Errorf("failed to parse vector reference %s: %w", vectorDeployment.Spec.Vector, err)
 	}
 
-	resolvedVector, err := r.resolveVector(ctx, vectorDeployment, *vectorRef)
+	adapter, err := r.buildAdapter(ctx, vectorDeployment)
+	if err != nil {
+		return ctrl.Result{}, fmt.Errorf("build OCM adapter for %s: %w", vectorDeployment.Name, err)
+	}
+
+	resolvedVector, err := r.resolveVector(ctx, vectorDeployment, *vectorRef, adapter)
 	if err != nil {
 		// The status patch further down is never reached on this path, so persist a stall here.
 		if stallOnPermanentError(vectorDeployment, err) {
@@ -151,7 +163,7 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 
 	manifestResult, manifestRequeueAfter := r.resolveArtifactManifestsAsync(req.NamespacedName, vectorDeployment.Generation,
-		vectorDeployment.UID, resolvedVector.artifactRefs)
+		vectorDeployment.UID, resolvedVector.artifactRefs, adapter)
 	if manifestRequeueAfter > 0 {
 		if !isReadyForCurrentGeneration(vectorDeployment) {
 			setReadyConditionFalse(vectorDeployment, konfidence.VectorReadyReasonArtifactDeploymentsNotReady, "Waiting for download of artifactManifests")
@@ -220,17 +232,9 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 
 	// Create (or re-use) the VectorData CR carrying the resolved authored configuration and aggregated
 	// DeploymentResults. This step is a singleton action per vector.
-	//
-	// ORDERING INVARIANT: handleVectorData is only called after handleArtifactDeployments returns
-	// allDeploymentsReady=true. That function fully populates
-	// vectorDeployment.Status.ResultingArtifactDeployments before returning true, so
-	// collectArtifactTypes always snapshots the complete set of ArtifactTypes. VectorData.Spec
-	// is immutable once created, so a partial snapshot would be permanent and unrecoverable
-	// without deleting the VectorData.
-	//
 	// The runtime-specific implementor (e.g. the in-tree Kubernetes adapter in `internal/vectordata`)
 	// watches VectorData and materializes it on the target runtime (e.g. as a ConfigMap).
-	resolvedVector, err = r.ensureVectorDataConfigResolved(ctx, vectorDeployment, *vectorRef, resolvedVector)
+	resolvedVector, err = r.ensureVectorDataConfigResolved(ctx, vectorDeployment, *vectorRef, resolvedVector, adapter)
 	if err != nil {
 		if !reflect.DeepEqual(vectorDeployment.Status, originalVectorDeployment.Status) {
 			if patchError := r.Client.Status().Patch(ctx, vectorDeployment, patch); patchError != nil {
@@ -317,8 +321,6 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 	for _, artifact := range artifacts {
 		artifactRef := artifact.Reference
 		artifactManifest := artifact.Manifest
-		reusePolicy := artifactReusePolicy(artifactManifest.AllowReuse)
-		created := false
 
 		var uid *string
 		if !artifactManifest.AllowReuse {
@@ -335,7 +337,6 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 
 		deploymentName, deploymentHash, err := ConstructArtifactDeploymentName(artifactRef.Component, artifactRef.Version, uid, collisionCount)
 		if err != nil {
-			r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 			return false, fmt.Errorf("failed to construct artifact deployment name for %q: %w", artifactRef.String(), err)
 		}
 
@@ -345,7 +346,6 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		if err != nil {
 			// if error is not NotFound then return error
 			if !apierrors.IsNotFound(err) {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 				return false, fmt.Errorf("failed to get artifact deployment %q: %w", deploymentName, err)
 			}
 
@@ -353,12 +353,8 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			artifactDeployment = r.constructArtifactDeployment(artifactRef, artifactManifest, vectorDeployment, deploymentName,
 				deploymentHash, uid, landscapeName)
 			if err := r.Create(ctx, artifactDeployment); err != nil {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 				return false, fmt.Errorf("failed to create ArtifactDeployment resource %s: %w", deploymentName, err)
 			}
-
-			created = true
-			r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCreated)
 			msg := fmt.Sprintf("Created ArtifactDeployment %s for VectorDeployment %s", deploymentName, vectorDeployment.Name)
 			r.Recorder.Eventf(vectorDeployment, nil, corev1.EventTypeNormal, "ArtifactDeploymentCreated", "ArtifactDeploymentCreated", msg)
 			log.Info(msg)
@@ -369,7 +365,6 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			gotComponent := artifactDeployment.Annotations[pkgctrl.ArtifactComponentAnnotation]
 			gotVersion := artifactDeployment.Annotations[pkgctrl.ArtifactVersionAnnotation]
 			if gotComponent != artifactRef.Component || gotVersion != artifactRef.Version {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCollision)
 				msg := fmt.Sprintf(
 					"ArtifactDeployment name %q collides: expected component %q version %q but found component %q version %q",
 					deploymentName, artifactRef.Component, artifactRef.Version, gotComponent, gotVersion)
@@ -421,27 +416,19 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			}
 		}
 
-		ownerWasMissing := ownerRef == nil
 		if ownerRef == nil {
 			log.Info("Adding owner reference to existing artifact deployment", "vector", vectorDeployment.Spec.Vector, "name", artifactDeployment.Name)
 			if err := controllerutil.SetOwnerReference(vectorDeployment, artifactDeployment, r.Scheme); err != nil {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 				return false, fmt.Errorf("unable to add vectorDeployment owner reference to artifactDeployment: %w", err)
 			}
 
 		} else {
 			log.Info("ArtifactDeployment already has owner reference", "vector", vectorDeployment.Spec.Vector, "name", artifactDeployment.Name)
 		}
-		if ownerWasMissing || labelsChanged {
+		if ownerRef == nil || labelsChanged {
 			if err := r.Update(ctx, artifactDeployment); err != nil {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 				return false, fmt.Errorf("failed to update metadata for ArtifactDeployment %q: %w", artifactDeployment.Name, err)
 			}
-
-			if !created && ownerWasMissing {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultReused)
-			}
-
 			r.Recorder.Eventf(vectorDeployment, nil, corev1.EventTypeNormal,
 				"ArtifactDeploymentUpdated", "ArtifactDeploymentUpdated",
 				fmt.Sprintf("Updated metadata for ArtifactDeployment %s", artifactDeployment.Name))
@@ -452,7 +439,6 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		// recompute the unsalted (colliding) name and orphan this deployment.
 		resultingArtifactDeployments[artifactRef.Component] = konfidence.LocalArtifactDeploymentReference{
 			Name:           artifactDeployment.Name,
-			ArtifactType:   artifactManifest.Type,
 			CollisionCount: prev.CollisionCount,
 		}
 
@@ -553,7 +539,7 @@ func mapArtifactResourcesToLandscape(resources []OCMResource) []konfidence.OCMRe
 }
 
 // SetupWithManager sets up the controller with the Manager.
-func (r *VectorDeploymentReconciler) SetupWithManager(mgr ctrl.Manager, controllerName string, excludedNamespaces pkgctrl.NamespaceExclusions) error {
+func (r *VectorDeploymentReconciler) SetupWithManager(mgr ctrl.Manager, controllerName string) error {
 	if r.manifestPollInterval < 1 {
 		r.manifestPollInterval = defaultArtifactManifestPollInterval
 	}
@@ -581,7 +567,7 @@ func (r *VectorDeploymentReconciler) SetupWithManager(mgr ctrl.Manager, controll
 		r.manifestDownloadTimeout = defaultArtifactManifestDownloadTimeout
 	}
 	if r.jobs == nil {
-		r.jobs = newJobRegistry(r.Metrics)
+		r.jobs = newJobRegistry()
 	}
 
 	if err := mgr.Add(manager.RunnableFunc(func(ctx context.Context) error {
@@ -599,7 +585,7 @@ func (r *VectorDeploymentReconciler) SetupWithManager(mgr ctrl.Manager, controll
 		// VectorData.Status.Ready, so the lifecycle can progress to VectorReady without polling.
 		Owns(&konfidence.VectorData{}).
 		Named(controllerName).
-		Complete(excludedNamespaces.Wrap(r))
+		Complete(r)
 }
 
 func (r *VectorDeploymentReconciler) constructArtifactDeployment(
@@ -629,10 +615,12 @@ func (r *VectorDeploymentReconciler) constructArtifactDeployment(
 	}
 
 	return &konfidence.ArtifactDeployment{
-		Name:        deploymentName,
-		Namespace:   vectorDeployment.Namespace,
-		Annotations: ann,
-		Labels:      labels,
+		ObjectMeta: ctrl.ObjectMeta{
+			Name:        deploymentName,
+			Namespace:   vectorDeployment.Namespace,
+			Annotations: ann,
+			Labels:      labels,
+		},
 		Spec: konfidence.ArtifactDeploymentSpec{
 			ArtifactType:  artifactManifest.Type,
 			TaskManifests: taskManifests,
@@ -652,52 +640,26 @@ func (r *VectorDeploymentReconciler) resolveVector(
 	ctx context.Context,
 	vd *konfidence.VectorDeployment,
 	vectorRef compref.Ref,
+	adapter VectorOcmPort,
 ) (resolvedVector, error) {
-	var resolved resolvedVector
-
 	if vd.Status.ResolvedVectorOcm == "" {
-		descr, err := r.OcmAdapter.GetVectorDescriptor(ctx, vectorRef)
+		descr, err := adapter.GetVectorDescriptor(ctx, vectorRef)
 		if err != nil {
-			return resolvedVector{}, fmt.Errorf("failed to fetch vector OCM for vector deployment %s: %w", vd.Name, err)
+			return resolvedVector{}, fmt.Errorf("failed to fetch vector OCM for vector deployment %s : %w", vd.Name, err)
 		}
-
-		resolved = resolvedVector{
+		return resolvedVector{
 			descriptorJSON: descr.DescriptorJSON,
 			artifactRefs:   descr.References,
 			config:         descr.Configuration,
 			configResolved: true,
-		}
-	} else {
-		artifactRefs, err := artifactRefsFromStatus(vd.Status.ResolvedVectorOcm, vectorRef)
-		if err != nil {
-			return resolvedVector{}, fmt.Errorf("failed to parse artifact refs from status for vector deployment %s: %w", vd.Name, err)
-		}
-
-		resolved = resolvedVector{artifactRefs: artifactRefs}
+		}, nil
 	}
 
-	if err := validateArtifactReferences(resolved.artifactRefs); err != nil {
-		return resolvedVector{}, err
+	artifactRefs, err := artifactRefsFromStatus(vd.Status.ResolvedVectorOcm, vectorRef)
+	if err != nil {
+		return resolvedVector{}, fmt.Errorf("failed to parse artifact refs from status for vector deployment %s: %w", vd.Name, err)
 	}
-
-	return resolved, nil
-}
-
-func validateArtifactReferences(refs []compref.Ref) error {
-	duplicates := collection.FindDuplicatesBy(refs, func(ref compref.Ref) string { return ref.Component })
-	if len(duplicates) == 0 {
-		return nil
-	}
-
-	duplicate := duplicates[0]
-	return &PermanentError{
-		Reason: konfidence.VectorDeploymentStalledReasonDuplicateArtifact,
-		Err: fmt.Errorf("vector contains artifact %q more than once with versions %q and %q",
-			duplicate.Duplicate.Component,
-			duplicate.First.Version,
-			duplicate.Duplicate.Version,
-		),
-	}
+	return resolvedVector{artifactRefs: artifactRefs}, nil
 }
 
 func (r *VectorDeploymentReconciler) ensureVectorDataConfigResolved(
@@ -705,6 +667,7 @@ func (r *VectorDeploymentReconciler) ensureVectorDataConfigResolved(
 	vd *konfidence.VectorDeployment,
 	vectorRef compref.Ref,
 	resolved resolvedVector,
+	adapter VectorOcmPort,
 ) (resolvedVector, error) {
 	if resolved.configResolved {
 		return resolved, nil
@@ -717,7 +680,7 @@ func (r *VectorDeploymentReconciler) ensureVectorDataConfigResolved(
 	} else if !apierrors.IsNotFound(err) {
 		return resolvedVector{}, fmt.Errorf("get VectorData %s/%s: %w", vd.Namespace, vd.Name, err)
 	}
-	descr, err := r.OcmAdapter.GetVectorDescriptor(ctx, vectorRef)
+	descr, err := adapter.GetVectorDescriptor(ctx, vectorRef)
 	if err != nil {
 		return resolvedVector{}, fmt.Errorf("refetch OCM config blob: %w", err)
 	}
@@ -729,12 +692,11 @@ func (r *VectorDeploymentReconciler) ensureVectorDataConfigResolved(
 // resolveArtifactManifestsAsync returns a positive requeue duration while a
 // background job is running or while a failed job is in retry backoff.
 func (r *VectorDeploymentReconciler) resolveArtifactManifestsAsync(nn types.NamespacedName, generation int64,
-	uid types.UID, artifactReferences []compref.Ref) (artifactManifestResult, time.Duration) {
+	uid types.UID, artifactReferences []compref.Ref, adapter VectorOcmPort) (artifactManifestResult, time.Duration) {
 	if len(artifactReferences) == 0 {
-		// Remove any registered job and retry state so an obsolete result cannot be applied later.
-		if r.jobs.remove(nn) {
-			r.Metrics.ObserveManifestInvalidation(observability.ManifestInvalidationEmptyReferences)
-		}
+		// Remove any registered job and retry state so an obsolete result cannot
+		// be applied later.
+		r.jobs.remove(nn)
 		return artifactManifestResult{}, 0
 	}
 
@@ -757,16 +719,12 @@ func (r *VectorDeploymentReconciler) resolveArtifactManifestsAsync(nn types.Name
 			"jobKey", nn.String(), "existingGeneration", job.generation, "requestedGeneration", generation,
 			"existingUID", string(job.uid), "requestedUID", string(uid),
 		)
-
-		reason := job.invalidationReason(generation, uid, referenceKeys)
-		if r.jobs.remove(nn) {
-			r.Metrics.ObserveManifestInvalidation(reason)
-		}
+		r.jobs.remove(nn)
 	}
 
 	// Do not capture storage owned by the current reconciliation after it returns.
 	launched, retryAfter := r.jobs.launch(nn, generation, uid, referenceKeys, func(ctx context.Context) artifactManifestResult {
-		return r.downloadArtifactManifests(ctx, references)
+		return r.downloadArtifactManifests(ctx, references, adapter)
 	})
 
 	if retryAfter > 0 {
@@ -779,7 +737,7 @@ func (r *VectorDeploymentReconciler) resolveArtifactManifestsAsync(nn types.Name
 	return artifactManifestResult{}, r.manifestPollInterval
 }
 
-func (r *VectorDeploymentReconciler) downloadArtifactManifests(ctx context.Context, artifactReferences []compref.Ref) artifactManifestResult {
+func (r *VectorDeploymentReconciler) downloadArtifactManifests(ctx context.Context, artifactReferences []compref.Ref, adapter VectorOcmPort) artifactManifestResult {
 	if len(artifactReferences) == 0 {
 		return artifactManifestResult{}
 	}
@@ -811,13 +769,10 @@ func (r *VectorDeploymentReconciler) downloadArtifactManifests(ctx context.Conte
 			}
 			defer release()
 
-			r.Metrics.IncManifestDownloadsActive()
-			defer r.Metrics.DecManifestDownloadsActive()
-
 			downloadCtx, cancel := context.WithTimeout(poolCtx, r.manifestDownloadTimeout)
 			defer cancel()
 
-			manifest, err := r.OcmAdapter.GetArtifactManifestByReference(downloadCtx, artifactRef)
+			manifest, err := adapter.GetArtifactManifestByReference(downloadCtx, artifactRef)
 			if err != nil {
 				return fmt.Errorf("failed to fetch artifact component version for %q: %w", artifactRef.String(), err)
 			}
@@ -862,11 +817,4 @@ func artifactReferenceKeys(references []compref.Ref) []string {
 		keys[i] = references[i].String()
 	}
 	return keys
-}
-
-func artifactReusePolicy(allowReuse bool) string {
-	if allowReuse {
-		return observability.ReusePolicyEnabled
-	}
-	return observability.ReusePolicyDisabled
 }
