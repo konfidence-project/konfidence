@@ -267,10 +267,7 @@ func (r *StageVersionReconciler) constructVectorDeployment(stageVersion *konfide
 		Namespace: stageVersion.Namespace,
 		Labels:    getVectorDeploymentLabels(stageVersion),
 		Spec: konfidence.VectorDeploymentSpec{
-			Vector:          stageVersion.Spec.Vector,
-			Credentials:     stageVersion.Spec.Credentials,
-			VerifyVector:    stageVersion.Spec.VerifyVector,
-			VerifyArtifacts: stageVersion.Spec.VerifyArtifacts,
+			Vector: stageVersion.Spec.Vector,
 		},
 	}
 	// set stageVersion as owner
