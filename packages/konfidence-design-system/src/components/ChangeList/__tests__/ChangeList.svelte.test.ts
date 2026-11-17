@@ -3,10 +3,44 @@ import { afterEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import ChangeList from "../ChangeList.svelte";
 import ChangeListFixture from "./ChangeListFixture.svelte";
+import CustomValues from "./CustomValues.svelte";
 import type { ChangeState } from "../types.js";
 import "../../../styles/test.css";
 
 describe("ChangeList", () => {
+  it("leaves two pixels of vertical space between consecutive change rows", async () => {
+    await render(ChangeList, {
+      items: [
+        { id: "first", name: "first", newValue: true, state: "added" },
+        { id: "second", name: "second", oldValue: false, state: "removed" },
+      ],
+    });
+    const rows = page.getByRole("listitem");
+    const first = rows.nth(0).element().getBoundingClientRect();
+    const second = rows.nth(1).element().getBoundingClientRect();
+    expect(second.top - first.bottom).toBe(2);
+  });
+  it("shows added and removed toggle values without transition arrows", async () => {
+    await render(ChangeList, {
+      items: [
+        { id: "added", name: "new-toggle", newValue: false, state: "added" },
+        { id: "removed", name: "old-toggle", oldValue: true, state: "removed" },
+      ],
+    });
+    const rows = page.getByRole("listitem");
+    await expect.element(rows.nth(0)).toHaveTextContent("Added new-toggle New value: Off");
+    await expect.element(rows.nth(1)).toHaveTextContent("Removed old-toggle Previous value: On");
+  });
+  it("supports consumer value renderers while retaining applicable side labels", async () => {
+    await render(CustomValues);
+    await expect.element(page.getByRole("button", { name: "added new" })).toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "removed old" })).toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "added old" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "removed new" })).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("listitem").nth(0))
+      .toHaveTextContent("Added added New value: full new");
+  });
   it("renders only applicable values for Added and Removed", async () => {
     await render(ChangeList, {
       items: [
