@@ -40,7 +40,7 @@ func createPresetArtifactDeployment(ctx context.Context, environment *Environmen
 	spec, err := load(ctx, environment)
 	gomega.Expect(err).To(gomega.Succeed())
 	artifact := &konfidence.ArtifactDeployment{
-		ObjectMeta: metav1.ObjectMeta{Name: "blocked-artifact", Namespace: environment.Namespace.Name},
+		ObjectMeta: metav1.ObjectMeta{Name: "preset-artifact", Namespace: environment.Namespace.Name},
 		Spec:       spec,
 	}
 	if err := environment.Client.Create(ctx, artifact); err != nil {

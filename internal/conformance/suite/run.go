@@ -20,7 +20,7 @@ type Result struct {
 }
 
 // Options configures a suite invocation. All durations must be positive.
-// Timeout must also exceed the fixed observation window, regardless of labels.
+// Timeout must also exceed the fixed observation budget, regardless of labels.
 // Use DefaultOptions as a starting point for the standard configuration.
 type Options struct {
 	ReportDir      string
@@ -34,17 +34,17 @@ func (options Options) Validate() error {
 	if err := options.validateFrameworkOptions(); err != nil {
 		return err
 	}
-	if options.Timeout <= foreignTargetObservation {
+	if options.Timeout <= requiredObservationTime {
 		return fmt.Errorf(
-			"timeout %s must exceed the fixed %s observation window; allow additional time for setup and reconciliation",
-			options.Timeout, foreignTargetObservation)
+			"timeout %s must exceed the fixed %s observation budget (two %s windows); allow additional time for setup and reconciliation",
+			options.Timeout, requiredObservationTime, foreignTargetObservation)
 	}
 	return nil
 }
 
-// validateFrameworkOptions checks settings shared by arbitrary Ginkgo trees.
-// The internal implementation fixtures register their own specs and observation
-// durations, so the production minimum timeout does not apply to them.
+// validateFrameworkOptions applies to arbitrary Ginkgo trees. Implementation
+// fixtures shorten their observation windows, so the production minimum does not
+// apply to those private runner invocations. Public Run and the CLI use Validate.
 func (options Options) validateFrameworkOptions() error {
 	if err := options.ValidateTimeouts(); err != nil {
 		return err

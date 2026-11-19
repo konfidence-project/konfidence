@@ -37,8 +37,8 @@ func registerCommandImplementationSpecs() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(duration).To(Equal(expected))
 		},
-			Entry("overall test timeout", "timeout", 30*time.Second),
-			Entry("cleanup requests", "cleanup-timeout", 15*time.Second),
+			Entry("overall test timeout", "timeout", 2*time.Minute),
+			Entry("cleanup requests", "cleanup-timeout", time.Minute),
 		)
 		DescribeTable("validates timeout flags before contacting Kubernetes", func(name, value string) {
 			command := NewCommand()
@@ -62,7 +62,8 @@ func registerCommandImplementationSpecs() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("label-filter"))
 		})
-		DescribeTable("rejects insufficient timeouts before loading the preset regardless of labels", func(filter, timeout string) {
+
+		DescribeTable("rejects insufficient observation time before loading the preset", func(filter, timeout string) {
 			command := NewCommand()
 			command.SetArgs([]string{
 				"run", "--preset-namespace", "preset",
@@ -71,27 +72,27 @@ func registerCommandImplementationSpecs() {
 			})
 			err := command.Execute()
 			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(ContainSubstring("timeout"))
-			Expect(err.Error()).To(ContainSubstring("fixed 10s observation window"))
+			Expect(err.Error()).To(ContainSubstring("fixed 20s observation budget"))
 			Expect(err.Error()).NotTo(ContainSubstring("setup failed"))
 		},
-			Entry("all tests", "", "9s"),
-			Entry("one keyword", "0018", "10s"),
-			Entry("group selection", "DeploymentTarget", "1s"),
-			Entry("a set containing an observation", "0027 || 0023", "5s"),
-			Entry("a test without a fixed observation", "0027", "1s"),
+			Entry("all tests below one window", "", "9s"),
+			Entry("above one window but below two", "", "15s"),
+			Entry("exactly two windows", "", "20s"),
+			Entry("a recovery test", "0062", "15s"),
+			Entry("the artifact group", "ArtifactDeployment", "20s"),
+			Entry("a non-observation test", "0027", "1s"),
 			Entry("no matching tests", "unknown", "1s"),
 		)
-		It("accepts timeouts above the fixed observation window", func() {
+		It("accepts timeouts above the fixed observation budget", func() {
 			command := NewCommand()
 			command.SetArgs([]string{
-				"run", "--preset-namespace", "preset", "--timeout", "11s",
+				"run", "--preset-namespace", "preset", "--timeout", "21s",
 				"--kubeconfig", filepath.Join(GinkgoT().TempDir(), "nonexistent-kubeconfig"),
 			})
 			err := command.Execute()
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("setup failed"))
-			Expect(err.Error()).NotTo(ContainSubstring("observation window"))
+			Expect(err.Error()).NotTo(ContainSubstring("observation budget"))
 		})
 
 		DescribeTable("shows help without executing the suite", func(args []string, runHelp bool) {
@@ -198,7 +199,7 @@ current-context: test
 		"--kubeconfig", filepath.Join(directory, "kubeconfig"),
 		"--preset-namespace", "preset",
 		"--report-dir", filepath.Join(directory, "reports"),
-		"--timeout", "11s",
+		"--timeout", "21s",
 		"--cleanup-timeout", "3s",
 	})
 	var output bytes.Buffer
