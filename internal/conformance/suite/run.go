@@ -3,8 +3,11 @@ package suite
 
 import (
 	"context"
+	"fmt"
+	"time"
 
 	"github.com/konfidence-project/konfidence/internal/conformance/setup"
+	"github.com/onsi/ginkgo/v2/types"
 )
 
 // Result summarizes conformance scenario execution and its report artifacts.
@@ -16,9 +19,24 @@ type Result struct {
 	ReportDir string
 }
 
-// Options configures the output of a suite invocation.
+// Options configures a suite invocation. All durations must be positive.
+// Use DefaultOptions as a starting point for the standard configuration.
 type Options struct {
-	ReportDir string
+	ReportDir      string
+	Timeout        time.Duration
+	CleanupTimeout time.Duration
+	LabelFilter    string
+}
+
+// Validate checks options before preset discovery or Ginkgo tree construction.
+func (options Options) Validate() error {
+	if err := options.ValidateTimeouts(); err != nil {
+		return err
+	}
+	if _, err := types.ParseLabelFilter(options.LabelFilter); err != nil {
+		return fmt.Errorf("invalid label-filter: %w", err)
+	}
+	return nil
 }
 
 // Run executes scenarios using read-only preset inputs and per-case resource copies.

@@ -14,6 +14,7 @@ import (
 	"github.com/onsi/ginkgo/v2/types"
 	"github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	k8stypes "k8s.io/apimachinery/pkg/types"
@@ -28,6 +29,7 @@ const (
 	isolatedCases          = "isolated-cases"
 	anonymousCases         = "anonymous-cases"
 	caseFailure            = "case-failure"
+	customizedTargetCases  = "customized-target"
 	presetNamespace        = "preset"
 )
 
@@ -108,7 +110,7 @@ func registryFixtureClient(g gomega.Gomega, fixture string, inputs *setup.Inputs
 		objects = append(objects, inputs.ConfigMaps[i].DeepCopy())
 	}
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).
-		WithStatusSubresource(&konfidence.DeploymentTarget{}).
+		WithStatusSubresource(&konfidence.DeploymentTarget{}, &konfidence.ArtifactDeployment{}).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
 				if namespace, ok := obj.(*corev1.Namespace); ok {
@@ -149,9 +151,11 @@ func registryFixtureClient(g gomega.Gomega, fixture string, inputs *setup.Inputs
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
-				state.deleted = append(state.deleted, obj.GetName())
-				if fixture == registryCleanupFailure {
-					return errors.New("sensitive-cleanup-response")
+				if _, isNamespace := obj.(*corev1.Namespace); isNamespace {
+					state.deleted = append(state.deleted, obj.GetName())
+					if fixture == registryCleanupFailure {
+						return errors.New("sensitive-cleanup-response")
+					}
 				}
 				return c.Delete(ctx, obj, opts...)
 			},
@@ -203,9 +207,15 @@ func runRegistryFixture(t *testing.T) {
 		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(&inputs.ConfigMaps[i]), &baseline.ConfigMaps[i])).To(gomega.Succeed())
 	}
 	environment := &Environment{Context: ctx, Client: k8sClient, Inputs: inputs}
-	_, runErr := runFramework(environment, Options{ReportDir: os.Getenv("KDEN_CONFORMANCE_FIXTURE_REPORT_DIR")}, func(env *Environment) {
+	options := DefaultOptions()
+	options.ReportDir = os.Getenv("KDEN_CONFORMANCE_FIXTURE_REPORT_DIR")
+	_, runErr := runFramework(environment, options, func(env *Environment) {
 		registerLifecycle(env)
 		if fixture == registryEmptySuite {
+			return
+		}
+		if fixture == customizedTargetCases {
+			registerTargetCustomizationFixture(env, state)
 			return
 		}
 		count := 1
@@ -230,10 +240,43 @@ func runRegistryFixture(t *testing.T) {
 	if fixture == registryEmptySuite {
 		g.Expect(state.created).To(gomega.BeEmpty())
 	}
-	if fixture == isolatedCases || fixture == anonymousCases {
+	if fixture == isolatedCases || fixture == anonymousCases || fixture == customizedTargetCases {
 		g.Expect(state.cases).To(gomega.HaveLen(2))
 	}
 	g.Expect(runErr).NotTo(gomega.HaveOccurred())
+}
+
+func registerTargetCustomizationFixture(environment *Environment, state *fixtureState) {
+	// Ordered makes the default case explicitly verify isolation AFTER a case
+	// that overrode its fixture, independent of the suite's random seed.
+	ginkgo.Describe("Customizable framework target", ginkgo.Ordered, func() {
+		ginkgo.BeforeEach(func(ctx ginkgo.SpecContext) {
+			// The framework prepared the target and dependencies, but has not
+			// submitted the target before scenario customizations can run.
+			actual := &konfidence.DeploymentTarget{}
+			err := environment.Client.Get(ctx, client.ObjectKeyFromObject(environment.DeploymentTarget), actual)
+			gomega.Expect(apierrors.IsNotFound(err)).To(gomega.BeTrue())
+			gomega.Expect(environment.DeploymentTarget.Spec).To(gomega.Equal(environment.Inputs.DeploymentTarget.Spec))
+			gomega.Expect(environment.Namespace.Name).NotTo(gomega.BeElementOf(state.cases))
+			state.cases = append(state.cases, environment.Namespace.Name)
+		})
+		ginkgo.Context("with a scenario-specific override", func() {
+			ginkgo.BeforeEach(func() {
+				environment.DeploymentTarget.Spec.Parameters.Name = "overridden-reference"
+			})
+			ginkgo.It("creates the customized target through the framework", func(ctx ginkgo.SpecContext) {
+				actual := &konfidence.DeploymentTarget{}
+				gomega.Expect(environment.Client.Get(ctx, client.ObjectKeyFromObject(environment.DeploymentTarget), actual)).To(gomega.Succeed())
+				gomega.Expect(actual.Spec.Parameters.Name).To(gomega.Equal("overridden-reference"))
+				gomega.Expect(environment.Inputs.DeploymentTarget.Spec.Parameters.Name).To(gomega.Equal("target-credentials"))
+			}, ginkgo.SpecTimeout(environment.options.Timeout))
+		})
+		ginkgo.It("provides an unmodified default target to the next scenario", func(ctx ginkgo.SpecContext) {
+			actual := &konfidence.DeploymentTarget{}
+			gomega.Expect(environment.Client.Get(ctx, client.ObjectKeyFromObject(environment.DeploymentTarget), actual)).To(gomega.Succeed())
+			gomega.Expect(actual.Spec).To(gomega.Equal(environment.Inputs.DeploymentTarget.Spec))
+		}, ginkgo.SpecTimeout(environment.options.Timeout))
+	})
 }
 
 func verifyCaseCopies(ctx context.Context, env *Environment, state *fixtureState, fixture string) {
@@ -305,6 +348,8 @@ func registerRegistryImplementationSpecs() {
 			if shouldFail {
 				node := types.NodeTypeBeforeEach
 				switch fixture {
+				case "create-target":
+					node = types.NodeTypeJustBeforeEach
 				case registryCleanupFailure:
 					node = types.NodeTypeCleanupAfterEach
 				case caseFailure:
@@ -331,6 +376,7 @@ func registerRegistryImplementationSpecs() {
 		ginkgo.Entry("cleanup failure", registryCleanupFailure, true),
 		ginkgo.Entry("empty suite", registryEmptySuite, false),
 		ginkgo.Entry("fresh copies for each case", isolatedCases, false),
+		ginkgo.Entry("customizable default target without affecting later cases", customizedTargetCases, false),
 		ginkgo.Entry("anonymous registry access", anonymousCases, false),
 		ginkgo.Entry("failed case cleanup", caseFailure, true),
 		ginkgo.Entry("conflicting namespace-controller ConfigMap", "configmap-collision", true),
