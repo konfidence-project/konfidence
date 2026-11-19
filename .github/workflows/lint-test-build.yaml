@@ -45,6 +45,11 @@ jobs:
     uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       test-cmd: test-kden-cli
+  test-conformance-impl:
+    name: Test / Conformance implementation
+    uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
+    with:
+      test-cmd: test-conformance-impl
   test-api:
     name: Test / API
     uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
@@ -52,5 +57,5 @@ jobs:
       test-cmd: test-api
   build:
     name: Build / Konfidence
-    needs: [lint, reuse-lint, check-manifests, check-generate, check-openapi, check-validate, test-operators, test-pkg, test-kden-cli, test-api]
+    needs: [lint, reuse-lint, check-manifests, check-generate, check-openapi, check-validate, test-operators, test-pkg, test-kden-cli, test-conformance-impl, test-api]
     uses: konfidence-project/.github/.github/workflows/goreleaser-pr.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
