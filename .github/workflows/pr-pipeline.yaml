@@ -46,6 +46,6 @@ jobs:
     name: CI Gate
     needs: [workflow-security, lint-test-build, codeql-status]
     if: always()
-    uses: konfidence-project/.github/.github/workflows/ci-gate.yaml@ef25064d200c2da0789c100878a4ee29a147518d # v5.0.0
+    uses: konfidence-project/.github/.github/workflows/ci-gate.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
     with:
       needs-json: ${{ toJson(needs) }}

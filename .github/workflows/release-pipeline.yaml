@@ -8,7 +8,7 @@ permissions:
 jobs:
   version:
     name: Validate Release Tag
-    uses: konfidence-project/.github/.github/workflows/validate-release-tag.yaml@ef25064d200c2da0789c100878a4ee29a147518d # v5.0.0
+    uses: konfidence-project/.github/.github/workflows/validate-release-tag.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
   lint-test-build:
     name: Release
     needs: [version]
@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: write
       packages: write
-    uses: konfidence-project/.github/.github/workflows/goreleaser.yaml@ef25064d200c2da0789c100878a4ee29a147518d # v5.0.0
+    uses: konfidence-project/.github/.github/workflows/goreleaser.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
     with:
       mode: release
   publish-helm-charts:
@@ -27,7 +27,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: konfidence-project/.github/.github/workflows/publish-helm-charts.yaml@ef25064d200c2da0789c100878a4ee29a147518d # v5.0.0
+    uses: konfidence-project/.github/.github/workflows/publish-helm-charts.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
     with:
       version: ${{ needs.version.outputs.version }}
       charts: charts/konfidence
