@@ -27,3 +27,8 @@ minimumReleaseAgeExclude:
   - source-map-js@1.2.2
   - postcss-selector-parser@7.1.6
   - tinypool@2.1.1 || 2.1.2
+# Fail installs when a package's trust level drops (e.g. provenance -> none),
+# a signal of possible account takeover. Versions older than 30 days are
+# skipped to avoid false positives on long-established releases.
+trustPolicy: no-downgrade
+trustPolicyIgnoreAfter: 43200
