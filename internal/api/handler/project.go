@@ -75,17 +75,12 @@ func (h *projectHandler) buildOCMReaderForNamespace(ctx context.Context, namespa
 		return nil, fmt.Errorf("list VectorTemplates in namespace %q: %w", namespace, err)
 	}
 
-	var creds *konfidence.Credentials
-	var vectorSpecs []crypto.SignatureSpec
-	var artifactSpecs []crypto.SignatureSpec
+	var ocmCryptoConfig *konfidence.OCMCryptoConfig
 	if len(vtList.Items) > 0 {
-		vt := &vtList.Items[0]
-		creds = vt.Spec.Credentials
-		vectorSpecs = crypto.SpecsFromVerify(vt.Spec.VerifyVector)
-		artifactSpecs = crypto.SpecsFromVerify(vt.Spec.VerifyArtifacts)
+		ocmCryptoConfig = vtList.Items[0].Spec.OCMCryptoConfig
 	}
 
-	resolver, err := pkgcredentials.ResolverFromCredentials(ctx, h.k8sClient, namespace, creds)
+	resolver, err := pkgcredentials.ResolverFromOCMCryptoConfig(ctx, h.k8sClient, namespace, ocmCryptoConfig)
 	if err != nil {
 		return nil, fmt.Errorf("resolve OCM credentials for namespace %q: %w", namespace, err)
 	}
@@ -98,7 +93,8 @@ func (h *projectHandler) buildOCMReaderForNamespace(ctx context.Context, namespa
 		return nil, fmt.Errorf("build OCI client for namespace %q: %w", namespace, err)
 	}
 
-	return pkgcontent.NewReader(ocmClient, h.verifier, resolver, vectorSpecs, artifactSpecs), nil
+	sigSpecs := crypto.SpecsFromSignatures(ocmCryptoConfig.VerificationSpecs())
+	return pkgcontent.NewReader(ocmClient, h.verifier, resolver, sigSpecs, sigSpecs), nil
 }
 
 func (h *projectHandler) ListProjectsV1(ctx context.Context, _ openapi.ListProjectsV1RequestObject) (openapi.ListProjectsV1ResponseObject, error) {

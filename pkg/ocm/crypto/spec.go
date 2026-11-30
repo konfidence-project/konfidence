@@ -60,30 +60,30 @@ func DefaultSignatureSpec(name string, issuer *string) SignatureSpec {
 	)
 }
 
-// SpecsFromVerify converts a *konfidence.Verify into a []SignatureSpec, one per signature entry.
-// Returns an empty slice if v is nil — a Verifier called with empty specs is a no-op.
-func SpecsFromVerify(v *konfidence.Verify) []SignatureSpec {
-	if v == nil {
+// SpecsFromSignatures converts a []konfidence.Signature into []SignatureSpec.
+// Returns an empty slice if signatures is empty — a Signer or Verifier called
+// with empty specs is a no-op.
+func SpecsFromSignatures(signatures []konfidence.Signature) []SignatureSpec {
+	if len(signatures) == 0 {
 		return []SignatureSpec{}
 	}
-	specs := make([]SignatureSpec, len(v.Signatures))
-	for i, sig := range v.Signatures {
+	specs := make([]SignatureSpec, len(signatures))
+	for i, sig := range signatures {
 		specs[i] = NewSignatureSpecFromV1alpha1(sig)
 	}
 	return specs
 }
 
-// SpecsFromSign converts a *konfidence.Sign into a []SignatureSpec, one per signature entry.
-// Returns an empty slice if s is nil — a Signer built with empty specs is a no-op.
-func SpecsFromSign(s *konfidence.Sign) []SignatureSpec {
-	if s == nil {
+// SpecsFromOCMCryptoConfig extracts []SignatureSpec from an *konfidence.OCMCryptoConfig.
+// Returns an empty slice if cfg is nil or cfg.Signatures is empty.
+//
+// Deprecated: call SpecsFromSignatures(cfg.SigningSpecs()) or
+// SpecsFromSignatures(cfg.VerificationSpecs()) directly for clarity.
+func SpecsFromOCMCryptoConfig(cfg *konfidence.OCMCryptoConfig) []SignatureSpec {
+	if cfg == nil {
 		return []SignatureSpec{}
 	}
-	specs := make([]SignatureSpec, len(s.Signatures))
-	for i, sig := range s.Signatures {
-		specs[i] = NewSignatureSpecFromV1alpha1(sig)
-	}
-	return specs
+	return SpecsFromSignatures(cfg.VerificationSignatures)
 }
 
 // NewSignatureSpecFromV1alpha1 constructs a SignatureSpec from a konfidence.Signature.

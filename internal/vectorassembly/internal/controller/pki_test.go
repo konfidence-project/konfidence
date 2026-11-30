@@ -43,9 +43,7 @@ var _ = Describe("PKI sign/verify scenarios", Ordered, Serial, func() {
 			vectorTarget, "",
 			pkiVectorTemplateOptions{
 				credSecretNames: credSecretNames,
-				signVector:      signSpec(vectorSigName),
-				verifyVector:    verifySpec(vectorSigName),
-				verifyArtifacts: verifySpec(artifactSigName),
+				ocmConfig:       ocmConfigWithSigning(credSecretNames[0], vectorSigName),
 			},
 		)
 
@@ -101,14 +99,14 @@ var _ = Describe("PKI sign/verify scenarios", Ordered, Serial, func() {
 		testocm.PushSignedComponent(ctx, ocmClient, svc1, new("prod"),
 			testocm.Bind(vectorSigName, vectorSigningKey))
 
-		By("creating a VectorTemplate CR whose VerifyArtifacts expects artifact-sig-B")
+		By("creating a VectorTemplate CR whose OCMConfig expects artifact-sig-B")
 		vectorTemplate := createPKIVectorTemplateCR(
 			ctx, "pki-wrong-sig", testNamespace,
 			[]compref.Ref{svc1Alias},
 			vectorTarget, "",
 			pkiVectorTemplateOptions{
 				credSecretNames: credSecretNames,
-				verifyArtifacts: verifySpec(artifactSigName),
+				ocmConfig:       ocmConfigWithVerify(credSecretNames[0], artifactSigName),
 			},
 		)
 
