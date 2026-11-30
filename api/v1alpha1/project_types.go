@@ -93,22 +93,13 @@ type ProjectSpec struct {
 	// +optional
 	RoleBindings map[string]Subjects `json:"roleBindings,omitempty"`
 
-	// Credentials supplies credentials for OCM repositories accessed within this project.
-	// Secrets must be in the project namespace. If omitted, the OCM client runs
-	// unauthenticated (suitable for public registries).
+	// OCMCryptoConfig configures OCM registry access, signing, and verification for this
+	// project. All referenced Secrets must be in the project namespace. Landscapes
+	// within this project resolve OCM credentials directly from this namespace —
+	// no cross-namespace Secret copying is needed. When omitted, the OCM client
+	// runs unauthenticated with signing and verification disabled.
 	// +optional
-	Credentials *Credentials `json:"credentials,omitempty"`
-
-	// VerifyVector lists candidate signatures evaluated against deployment vectors
-	// fetched for this project. If omitted, vector signature verification is disabled.
-	// +optional
-	VerifyVector *Verify `json:"verifyVector,omitempty"`
-
-	// VerifyArtifacts lists candidate signatures evaluated against every artifact
-	// referenced by deployment vectors in this project. If omitted, artifact
-	// signature verification is disabled.
-	// +optional
-	VerifyArtifacts *Verify `json:"verifyArtifacts,omitempty"`
+	OCMCryptoConfig *OCMCryptoConfig `json:"ocmCryptoConfig,omitempty"`
 }
 
 // Subjects is the list of subjects that hold a role. A caller holds the role

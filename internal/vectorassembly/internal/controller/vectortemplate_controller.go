@@ -582,7 +582,7 @@ func NewVectorTemplateReconciler(
 // signer are rebuilt on every call so credential rotations propagate on the
 // next reconcile; the Verifier is shared process-wide via r.Verifier.
 func (r *VectorTemplateReconciler) buildAdapter(ctx context.Context, vt *konfidence.VectorTemplate) (vector.OcmPort, error) {
-	resolver, err := credentials.ResolverFromCredentials(ctx, r.Client, vt.Namespace, vt.Spec.Credentials)
+	resolver, err := credentials.ResolverFromOCMCryptoConfig(ctx, r.Client, vt.Namespace, vt.Spec.OCMCryptoConfig)
 	if err != nil {
 		return nil, fmt.Errorf("resolving credentials: %w", err)
 	}
@@ -591,7 +591,7 @@ func (r *VectorTemplateReconciler) buildAdapter(ctx context.Context, vt *konfide
 		return nil, fmt.Errorf("building OCI client: %w", err)
 	}
 	signer, err := crypto.NewSignerBuilder().
-		WithSpecs(crypto.SpecsFromSign(vt.Spec.SignVector)).
+		WithSpecs(crypto.SpecsFromSignatures(vt.Spec.OCMCryptoConfig.SigningSpecs())).
 		WithResolver(resolver).
 		WithLimiter(r.Limiter).
 		WithLogger(r.Log).
@@ -603,8 +603,8 @@ func (r *VectorTemplateReconciler) buildAdapter(ctx context.Context, vt *konfide
 		vectorocm.WithOCMClient(ociClient),
 		vectorocm.WithVerifier(r.Verifier),
 		vectorocm.WithResolver(resolver),
-		vectorocm.WithVectorVerifySpecs(crypto.SpecsFromVerify(vt.Spec.VerifyVector)),
-		vectorocm.WithArtifactVerifySpecs(crypto.SpecsFromVerify(vt.Spec.VerifyArtifacts)),
+		vectorocm.WithVectorVerifySpecs(crypto.SpecsFromSignatures(vt.Spec.OCMCryptoConfig.VerificationSpecs())),
+		vectorocm.WithArtifactVerifySpecs(crypto.SpecsFromSignatures(vt.Spec.OCMCryptoConfig.VerificationSpecs())),
 		vectorocm.WithVectorSigner(signer),
 	), nil
 }

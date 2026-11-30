@@ -63,23 +63,19 @@ func ResolverFromRefs(
 	return buildGraph(ctx, cfg)
 }
 
-// ResolverFromCredentials translates *konfidence.Credentials to []Ref and
-// delegates to ResolverFromRefs.
-// Returns (nil, nil) if creds is nil or creds.OCM is nil.
-func ResolverFromCredentials(
+// ResolverFromOCMCryptoConfig translates *konfidence.OCMCryptoConfig to []Ref and
+// delegates to ResolverFromRefs. Returns (nil, nil) if cfg is nil or
+// cfg.RegistrySecret is nil.
+func ResolverFromOCMCryptoConfig(
 	ctx context.Context,
 	k8sClient client.Reader,
 	namespace string,
-	creds *konfidence.Credentials,
+	cfg *konfidence.OCMCryptoConfig,
 ) (credentials.Resolver, error) {
-	if creds == nil || creds.OCM == nil {
+	if cfg == nil || cfg.RegistrySecret == nil {
 		return nil, nil
 	}
-	refs := make([]Ref, len(creds.OCM.Refs))
-	for i, r := range creds.OCM.Refs {
-		refs[i] = Ref{Name: r.Name}
-	}
-	return ResolverFromRefs(ctx, k8sClient, namespace, refs)
+	return ResolverFromRefs(ctx, k8sClient, namespace, []Ref{{Name: cfg.RegistrySecret.Name}})
 }
 
 // credentialTypeScheme is a CredentialTypeSchemeProvider that tells the credential

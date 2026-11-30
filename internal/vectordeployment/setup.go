@@ -102,7 +102,7 @@ func SetupControllers(ctx context.Context, mgr manager.Manager, logger logr.Logg
 			if projectNamespace == "" {
 				return nil, fmt.Errorf("project %q has no namespace configured", projectName)
 			}
-			resolver, err := pkgcredentials.ResolverFromCredentials(ctx, k8sReader, projectNamespace, project.Spec.Credentials)
+			resolver, err := pkgcredentials.ResolverFromOCMCryptoConfig(ctx, k8sReader, projectNamespace, project.Spec.OCMCryptoConfig)
 			if err != nil {
 				return nil, fmt.Errorf("resolve OCM credentials for project %q: %w", projectName, err)
 			}
@@ -114,8 +114,8 @@ func SetupControllers(ctx context.Context, mgr manager.Manager, logger logr.Logg
 				return nil, fmt.Errorf("build OCI client for project %q: %w", projectName, err)
 			}
 			return vdocm.NewOCMAdapter(ocmClient, resolver, verifier,
-				crypto.SpecsFromVerify(project.Spec.VerifyVector),
-				crypto.SpecsFromVerify(project.Spec.VerifyArtifacts),
+				crypto.SpecsFromSignatures(project.Spec.OCMCryptoConfig.VerificationSpecs()),
+				crypto.SpecsFromSignatures(project.Spec.OCMCryptoConfig.VerificationSpecs()),
 			), nil
 		},
 		MaxArtifactManifestDownloadsPerDeployment: manifestDownloadsPerDeployment,
