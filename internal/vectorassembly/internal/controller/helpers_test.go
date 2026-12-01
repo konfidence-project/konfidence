@@ -149,16 +149,6 @@ func createPKIVectorTemplateCR(
 	return vt
 }
 
-// ocmConfigWithSigning returns an *konfidence.OCMCryptoConfig with the given cred secret
-// and signature specs for signing and verification.
-func ocmConfigWithSigning(credSecret, sigName string) *konfidence.OCMCryptoConfig {
-	return &konfidence.OCMCryptoConfig{
-		RegistrySecret:               &konfidence.SecretRef{Name: credSecret},
-		SigningSignatures:            []konfidence.Signature{{Name: sigName}},
-		VectorVerificationSignatures: []konfidence.Signature{{Name: sigName}},
-	}
-}
-
 // ocmConfigWithVerify returns an *konfidence.OCMCryptoConfig with the given cred secret
 // and artifact verification signatures only.
 func ocmConfigWithVerify(credSecret, sigName string) *konfidence.OCMCryptoConfig {
