@@ -7,8 +7,11 @@ import (
 	"time"
 
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
+	"github.com/konfidence-project/konfidence/pkg/observability"
+	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/prometheus/client_golang/prometheus"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"ocm.software/open-component-model/bindings/go/oci/compref"
@@ -49,18 +52,23 @@ func testManifest(ref compref.Ref) ArtifactManifest {
 	}
 }
 
-func newManifestTestReconciler(port VectorOcmPort, perDeployment, global int) (*VectorDeploymentReconciler, VectorOcmPort) {
+func newManifestTestReconcilerWithMetrics(port VectorOcmPort, perDeployment, global int, metrics *observability.Metrics) *VectorDeploymentReconciler {
 	return &VectorDeploymentReconciler{
-		AdapterFactory: func(_ context.Context, _ *konfidence.VectorDeployment) (VectorOcmPort, error) {
-			return port, nil
-		},
-		jobs: newJobRegistry(),
+		OcmAdapter: port,
+		Metrics:    metrics,
+		jobs:       newJobRegistry(metrics),
 		MaxArtifactManifestDownloadsPerDeployment: perDeployment,
 		manifestPollInterval:                      defaultArtifactManifestPollInterval,
 		MaxGlobalArtifactManifestDownloads:        global,
 		manifestDownloadTimeout:                   time.Second,
-		manifestDownloadLimiter:                   newArtifactManifestDownloadLimiter(global),
-	}, port
+		manifestDownloadLimiter: newArtifactManifestDownloadLimiter(
+			global,
+		),
+	}
+}
+
+func newManifestTestReconciler(port VectorOcmPort, perDeployment, global int) *VectorDeploymentReconciler {
+	return newManifestTestReconcilerWithMetrics(port, perDeployment, global, nil)
 }
 
 func updatePeak(peak *atomic.Int32, current int32) {
@@ -107,14 +115,14 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 2, 2)
-		_, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid-1"), input, adapter)
+		r := newManifestTestReconciler(port, 2, 2)
+		_, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid-1"), input)
 		Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 
 		Eventually(started).Should(Receive())
 		Eventually(started).Should(Receive())
 
-		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid-1"), []compref.Ref{refA, refB}, adapter)
+		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid-1"), []compref.Ref{refA, refB})
 		Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 		Expect(calls.Load()).To(Equal(int32(2)))
 
@@ -126,7 +134,7 @@ var _ = Describe("Artifact manifest jobs", func() {
 
 		var result artifactManifestResult
 		Eventually(func() time.Duration {
-			result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid-1"), []compref.Ref{refA, refB}, adapter)
+			result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid-1"), []compref.Ref{refA, refB})
 			return retryAfter
 		}).Should(BeZero())
 
@@ -139,7 +147,7 @@ var _ = Describe("Artifact manifest jobs", func() {
 		Expect(result.artifacts[1].Manifest.Resources[0].Name).To(Equal(refB.String()))
 
 		By("reusing the successful result without another download")
-		cachedResult, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid-1"), []compref.Ref{refB, refA}, adapter)
+		cachedResult, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid-1"), []compref.Ref{refB, refA})
 		Expect(retryAfter).To(BeZero())
 		Expect(cachedResult.err).NotTo(HaveOccurred())
 		Expect(cachedResult.artifacts).To(HaveLen(2))
@@ -164,19 +172,19 @@ var _ = Describe("Artifact manifest jobs", func() {
 				},
 			}
 
-			r, adapter := newManifestTestReconciler(port, 1, 1)
+			r := newManifestTestReconciler(port, 1, 1)
 
-			_, retryAfter := r.resolveArtifactManifestsAsync(nn, oldGeneration, oldUID, oldRefs, adapter)
+			_, retryAfter := r.resolveArtifactManifestsAsync(nn, oldGeneration, oldUID, oldRefs)
 			Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 			Eventually(firstStarted).Should(BeClosed())
 
-			_, retryAfter = r.resolveArtifactManifestsAsync(nn, newGeneration, newUID, newRefs, adapter)
+			_, retryAfter = r.resolveArtifactManifestsAsync(nn, newGeneration, newUID, newRefs)
 			Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 			Eventually(firstCanceled).Should(BeClosed())
 
 			var result artifactManifestResult
 			Eventually(func() time.Duration {
-				result, retryAfter = r.resolveArtifactManifestsAsync(nn, newGeneration, newUID, newRefs, adapter)
+				result, retryAfter = r.resolveArtifactManifestsAsync(nn, newGeneration, newUID, newRefs)
 				return retryAfter
 			}).Should(BeZero())
 
@@ -223,12 +231,12 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 1, 1)
-		_, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), []compref.Ref{testArtifactRef("example.com/a", "1.0.0")}, adapter)
+		r := newManifestTestReconciler(port, 1, 1)
+		_, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), []compref.Ref{testArtifactRef("example.com/a", "1.0.0")})
 		Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 		Eventually(started).Should(BeClosed())
 
-		result, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), nil, adapter)
+		result, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), nil)
 		Expect(retryAfter).To(BeZero())
 		Expect(result.err).NotTo(HaveOccurred())
 		Eventually(canceled).Should(BeClosed())
@@ -249,46 +257,46 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 1, 1)
+		r := newManifestTestReconciler(port, 1, 1)
 		now := time.Date(2026, time.November, 4, 12, 0, 0, 0, time.UTC)
 		r.jobs.now = func() time.Time {
 			return now
 		}
 
-		_, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+		_, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 		Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 		Eventually(calls.Load).Should(Equal(int32(1)))
 		var result artifactManifestResult
 		Eventually(func() time.Duration {
-			result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+			result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 			return retryAfter
 		}).Should(BeZero())
 
 		Expect(result.err).To(MatchError(ContainSubstring("registry unavailable")))
 		Expect(retryAfter).To(BeZero())
 
-		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 		Expect(retryAfter).To(Equal(defaultArtifactManifestRetryBaseDelay))
 		Expect(calls.Load()).To(Equal(int32(1)))
 
 		now = now.Add(defaultArtifactManifestRetryBaseDelay - time.Millisecond)
-		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 		Expect(retryAfter).To(Equal(time.Millisecond))
 		Expect(calls.Load()).To(Equal(int32(1)))
 
 		now = now.Add(time.Millisecond)
-		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 		Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 		Eventually(calls.Load).Should(Equal(int32(2)))
 		Eventually(func() time.Duration {
-			result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+			result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 			return retryAfter
 		}).Should(BeZero())
 
 		Expect(result.err).To(HaveOccurred())
 		Expect(retryAfter).To(BeZero())
 
-		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 		Expect(retryAfter).To(Equal(2 * defaultArtifactManifestRetryBaseDelay))
 		Expect(calls.Load()).To(Equal(int32(2)))
 	})
@@ -310,16 +318,16 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 1, 1)
+		r := newManifestTestReconciler(port, 1, 1)
 
 		_, retryAfter := r.resolveArtifactManifestsAsync(
-			nn, 1, types.UID("uid"), references, adapter,
+			nn, 1, types.UID("uid"), references,
 		)
 		Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 
 		var result artifactManifestResult
 		Eventually(func() time.Duration {
-			result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+			result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 			return retryAfter
 		}).Should(BeZero())
 
@@ -329,13 +337,13 @@ var _ = Describe("Artifact manifest jobs", func() {
 		Expect(r.jobs.retryLimiter.NumRequeues(nn)).To(BeZero())
 
 		By("returning the cached permanent result without another download")
-		result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+		result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 		Expect(retryAfter).To(BeZero())
 		Expect(errors.As(result.err, &actual)).To(BeTrue())
 		Expect(calls.Load()).To(Equal(int32(1)))
 
 		By("invalidating the cached failure when identity changes")
-		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 2, types.UID("uid"), references, adapter)
+		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 2, types.UID("uid"), references)
 		Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 		Eventually(calls.Load).Should(Equal(int32(2)))
 	})
@@ -352,20 +360,20 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 1, 1)
+		r := newManifestTestReconciler(port, 1, 1)
 
-		_, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+		_, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 		Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 		var result artifactManifestResult
 		Eventually(func() time.Duration {
-			result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references, adapter)
+			result, retryAfter = r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid"), references)
 			return retryAfter
 		}).Should(BeZero())
 
 		Expect(result.err).To(HaveOccurred())
 		Expect(retryAfter).To(BeZero())
 
-		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 2, types.UID("uid"), references, adapter)
+		_, retryAfter = r.resolveArtifactManifestsAsync(nn, 2, types.UID("uid"), references)
 		Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 		Eventually(calls.Load).Should(Equal(int32(2)))
 	})
@@ -399,11 +407,11 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 2, 8)
+		r := newManifestTestReconciler(port, 2, 8)
 		resultChannel := make(chan artifactManifestResult, 1)
 
 		go func() {
-			resultChannel <- r.downloadArtifactManifests(context.Background(), refs, adapter)
+			resultChannel <- r.downloadArtifactManifests(context.Background(), refs)
 		}()
 
 		Eventually(calls.Load).Should(Equal(int32(2)))
@@ -439,20 +447,20 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 4, 2)
+		r := newManifestTestReconciler(port, 4, 2)
 		results := make(chan artifactManifestResult, 2)
 
 		go func() {
 			results <- r.downloadArtifactManifests(context.Background(), []compref.Ref{
 				testArtifactRef("example.com/a", "1.0.0"),
 				testArtifactRef("example.com/b", "1.0.0"),
-			}, adapter)
+			})
 		}()
 		go func() {
 			results <- r.downloadArtifactManifests(context.Background(), []compref.Ref{
 				testArtifactRef("example.com/c", "1.0.0"),
 				testArtifactRef("example.com/d", "1.0.0"),
-			}, adapter)
+			})
 		}()
 
 		Eventually(calls.Load).Should(Equal(int32(2)))
@@ -480,7 +488,7 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 1, 1)
+		r := newManifestTestReconciler(port, 1, 1)
 		r.manifestDownloadTimeout = 50 * time.Millisecond
 
 		release, err := r.manifestDownloadLimiter.acquire(context.Background())
@@ -488,7 +496,7 @@ var _ = Describe("Artifact manifest jobs", func() {
 
 		resultChannel := make(chan artifactManifestResult, 1)
 		go func() {
-			resultChannel <- r.downloadArtifactManifests(context.Background(), []compref.Ref{ref}, adapter)
+			resultChannel <- r.downloadArtifactManifests(context.Background(), []compref.Ref{ref})
 		}()
 
 		Consistently(calls.Load, 100*time.Millisecond).Should(Equal(int32(0)))
@@ -515,8 +523,8 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 1, 1)
-		result := r.downloadArtifactManifests(context.Background(), []compref.Ref{ref}, adapter)
+		r := newManifestTestReconciler(port, 1, 1)
+		result := r.downloadArtifactManifests(context.Background(), []compref.Ref{ref})
 
 		var actual *PermanentError
 		Expect(errors.As(result.err, &actual)).To(BeTrue())
@@ -546,11 +554,10 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 2, 2)
+		r := newManifestTestReconciler(port, 2, 2)
 		result := r.downloadArtifactManifests(
 			context.Background(),
 			[]compref.Ref{canceledRef, permanentRef},
-			adapter,
 		)
 
 		var actual *PermanentError
@@ -572,17 +579,87 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r, adapter := newManifestTestReconciler(port, 1, 1)
+		promRegistry := prometheus.NewPedanticRegistry()
+		metrics, err := observability.New(promRegistry)
+		Expect(err).NotTo(HaveOccurred())
 
-		result := r.downloadArtifactManifests(context.Background(), []compref.Ref{ref}, adapter)
+		r := newManifestTestReconcilerWithMetrics(port, 1, 1, metrics)
+		result := r.downloadArtifactManifests(context.Background(), []compref.Ref{ref})
 		Expect(result.err).To(HaveOccurred())
 		Expect(result.err.Error()).To(ContainSubstring("malformed registry content"))
 		Expect(result.err.Error()).To(ContainSubstring(ref.String()))
+		value, err := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_downloads_active", nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(value).To(BeZero())
 
 		By("releasing the download slot after the panic")
-		result = r.downloadArtifactManifests(context.Background(), []compref.Ref{ref}, adapter)
+		result = r.downloadArtifactManifests(context.Background(), []compref.Ref{ref})
 		Expect(result.err).NotTo(HaveOccurred())
 		Expect(result.artifacts).To(HaveLen(1))
+		value, err = metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_downloads_active", nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(value).To(BeZero())
+	})
+
+	It("tracks only downloads holding a global slot", func() {
+		promRegistry := prometheus.NewPedanticRegistry()
+		metrics, err := observability.New(promRegistry)
+		Expect(err).NotTo(HaveOccurred())
+
+		release := make(chan struct{})
+		var calls atomic.Int32
+
+		port := &testVectorOcmPort{
+			getManifest: func(ctx context.Context, ref compref.Ref) (ArtifactManifest, error) {
+				calls.Add(1)
+
+				select {
+				case <-release:
+					return testManifest(ref), nil
+				case <-ctx.Done():
+					return ArtifactManifest{}, ctx.Err()
+				}
+			},
+		}
+
+		r := newManifestTestReconcilerWithMetrics(port, 2, 1, metrics)
+		results := make(chan artifactManifestResult, 1)
+
+		go func() {
+			results <- r.downloadArtifactManifests(
+				context.Background(),
+				[]compref.Ref{
+					testArtifactRef("example.com/a", "1.0.0"),
+					testArtifactRef("example.com/b", "1.0.0"),
+				},
+			)
+		}()
+
+		Eventually(calls.Load).Should(Equal(int32(1)))
+
+		Eventually(func() float64 {
+			value, metricErr := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_downloads_active", nil)
+			Expect(metricErr).NotTo(HaveOccurred())
+			return value
+		}).Should(Equal(float64(1)))
+
+		Consistently(func() float64 {
+			value, metricErr := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_downloads_active", nil)
+			Expect(metricErr).NotTo(HaveOccurred())
+			return value
+		}, 100*time.Millisecond).Should(Equal(float64(1)))
+
+		close(release)
+
+		var result artifactManifestResult
+		Eventually(results).Should(Receive(&result))
+		Expect(result.err).NotTo(HaveOccurred())
+
+		Eventually(func() float64 {
+			value, metricErr := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_downloads_active", nil)
+			Expect(metricErr).NotTo(HaveOccurred())
+			return value
+		}).Should(BeZero())
 	})
 
 	DescribeTable("invalidates a successful cached result when its identity changes",
@@ -596,14 +673,14 @@ var _ = Describe("Artifact manifest jobs", func() {
 				},
 			}
 
-			r, adapter := newManifestTestReconciler(port, 1, 1)
+			r := newManifestTestReconciler(port, 1, 1)
 
-			_, retryAfter := r.resolveArtifactManifestsAsync(nn, oldGeneration, oldUID, oldRefs, adapter)
+			_, retryAfter := r.resolveArtifactManifestsAsync(nn, oldGeneration, oldUID, oldRefs)
 			Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 
 			var result artifactManifestResult
 			Eventually(func() time.Duration {
-				result, retryAfter = r.resolveArtifactManifestsAsync(nn, oldGeneration, oldUID, oldRefs, adapter)
+				result, retryAfter = r.resolveArtifactManifestsAsync(nn, oldGeneration, oldUID, oldRefs)
 				return retryAfter
 			}).Should(BeZero())
 
@@ -611,7 +688,7 @@ var _ = Describe("Artifact manifest jobs", func() {
 			Expect(retryAfter).To(BeZero())
 			Expect(calls.Load()).To(Equal(int32(1)))
 
-			_, retryAfter = r.resolveArtifactManifestsAsync(nn, newGeneration, newUID, newRefs, adapter)
+			_, retryAfter = r.resolveArtifactManifestsAsync(nn, newGeneration, newUID, newRefs)
 			Expect(retryAfter).To(Equal(defaultArtifactManifestPollInterval))
 			Eventually(calls.Load).Should(Equal(int32(2)))
 		},
