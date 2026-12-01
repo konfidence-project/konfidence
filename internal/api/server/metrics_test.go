@@ -171,6 +171,19 @@ var _ = Describe("HTTP metrics", func() {
 		Entry("inside the API prefix", "/api/v1/does-not-exist/42"),
 	)
 
+	It("does not record kubelet probes", func() {
+		srv := startInstrumentedServer("")
+
+		for _, path := range []string{"/healthz", "/readyz"} {
+			code, _ := srv.get(path)
+			Expect(code).To(Equal(http.StatusOK))
+		}
+
+		samples := srv.series()
+		Expect(httpSeriesWith(samples, `route="/healthz"`)).To(BeEmpty())
+		Expect(httpSeriesWith(samples, `route="/readyz"`)).To(BeEmpty())
+	})
+
 	Describe("public listener", func() {
 		It("does not serve /metrics", func() {
 			srv := startInstrumentedServer("")

@@ -36,7 +36,8 @@ type Server struct {
 type Option func(*Server)
 
 // WithMetrics records HTTP RED metrics for every request on the public
-// listener. The metrics themselves are never served from this listener.
+// listener except kubelet probes. The metrics themselves are never served
+// from this listener.
 func WithMetrics() Option {
 	return func(s *Server) { s.instrument = true }
 }
@@ -181,12 +182,12 @@ func (s *Server) router() (http.Handler, error) {
 
 	r := chi.NewRouter()
 	if s.instrument {
-		r.Use(metrics.Middleware)
+		r.Use(skipProbes(metrics.Middleware))
 	}
 	r.Use(middleware.Recovery(s.logger))
 	r.Use(middleware.Logging(s.logger))
-	r.Method(http.MethodGet, "/healthz", middleware.Handle(s.logger, handler.Healthz))
-	r.Method(http.MethodGet, "/readyz", middleware.Handle(s.logger, handler.Readyz))
+	r.Method(http.MethodGet, healthzPath, middleware.Handle(s.logger, handler.Healthz))
+	r.Method(http.MethodGet, readyzPath, middleware.Handle(s.logger, handler.Readyz))
 	// Mount strips /api from the routing path, so the generated routes match
 	// below it and chi reports the full pattern, e.g. /api/v1/projects/{projectId}.
 	// The wrapper is not a *chi.Mux, so the dashboard NotFound fallback never
@@ -212,4 +213,25 @@ func (s *Server) router() (http.Handler, error) {
 	}
 
 	return r, nil
+}
+
+const (
+	healthzPath = "/healthz"
+	readyzPath  = "/readyz"
+)
+
+// skipProbes keeps kubelet probes out of instrument, so probe traffic does not
+// dominate the request metrics. Probes still pass the rest of the chain.
+func skipProbes(instrument func(http.Handler) http.Handler) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		instrumented := instrument(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case healthzPath, readyzPath:
+				next.ServeHTTP(w, r)
+			default:
+				instrumented.ServeHTTP(w, r)
+			}
+		})
+	}
 }
