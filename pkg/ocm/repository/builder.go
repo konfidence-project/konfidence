@@ -14,11 +14,11 @@ import (
 // Call NewOciClientBuilder, configure with With* methods, then call Build.
 //
 // A nil or absent resolver means anonymous access — suitable for public registries.
-// Pass the resolver from pkg/ocm/credentials.ResolverFromCredentials for authenticated access.
+// Pass the resolver from pkg/ocm/credentials.ResolverFromOCMCryptoConfig for authenticated access.
 //
 // Example:
 //
-//	resolver, err := credentials.ResolverFromCredentials(ctx, k8sClient, cr.Namespace, cr.Spec.Credentials)
+//	resolver, err := credentials.ResolverFromOCMCryptoConfig(ctx, k8sClient, cr.Namespace, cr.Spec.OCMCryptoConfig)
 //	if err != nil {
 //	    return fmt.Errorf("building credentials: %w", err)
 //	}
