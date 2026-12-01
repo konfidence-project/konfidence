@@ -17,34 +17,34 @@
     };
 </script>
 
-<div class={["change-list-container @container min-w-0", className]}>
+<div class={["@container min-w-0", className]}>
     {#if items.length === 0}
-        <p class="empty-hint mt-2 mb-0 text-body text-content-tertiary italic">{emptyLabel}</p>
+        <p class="mt-2 mb-0 text-body text-content-tertiary italic">{emptyLabel}</p>
     {:else}
-        <ul class="change-list m-0 flex list-none flex-col gap-0.5 p-0" aria-label={ariaLabel}>
+        <ul class="m-0 flex list-none flex-col gap-0.5 p-0" aria-label={ariaLabel}>
             {#each items as item, index (item.id)}
                 {@const showOld = item.state !== "added" && item.oldValue !== undefined}
                 {@const showNew = item.state !== "removed" && item.newValue !== undefined}
                 <li>
                     {#if item.group && (index === 0 || items[index - 1].group !== item.group)}
-                        <div class="change-group-label px-3 pt-3 pb-1 text-[10px] font-semibold tracking-[0.06em] text-content-tertiary uppercase">{item.group}</div>
+                        <div class="change-group-label px-3 pt-3 pb-1 text-meta font-semibold tracking-[0.06em] text-content-tertiary uppercase">{item.group}</div>
                     {/if}
-                    <div class={["change-row grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-[var(--radius-sm)] border-l-[3px] px-3 py-2 text-body @[380px]:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)]", `change-row--${item.state}`, STATE_CLASSES[item.state].row]} data-state={item.state}>
-                        <span class={["change-badge shrink-0 whitespace-nowrap rounded-[var(--radius-sm)] px-[5px] py-0.5 text-[9px] leading-[1.2] font-bold tracking-[0.04em] uppercase", STATE_CLASSES[item.state].badge]}>{item.label ?? LABELS[item.state]}</span>
+                    <div class={["change-row grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-[var(--radius-sm)] border-l-[3px] px-3 py-2 text-body @[380px]:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)]", STATE_CLASSES[item.state].row]} data-state={item.state}>
+                        <span class={["change-badge shrink-0 whitespace-nowrap rounded-[var(--radius-sm)] px-[5px] py-0.5 text-meta leading-[1.2] font-bold tracking-[0.04em] uppercase", STATE_CLASSES[item.state].badge]}>{item.label ?? LABELS[item.state]}</span>
                         <span class="change-name min-w-0 truncate font-mono" title={item.name}>{item.name}</span>
                         {#if showOld || showNew}
                             <span class="change-val col-span-full flex min-w-0 flex-wrap items-center justify-end gap-1 text-meta @[380px]:col-start-3 @[380px]:col-end-auto @[380px]:max-w-[220px]">
                                 {#if showOld}
-                                    <span class="change-val-old min-w-0 text-content-tertiary [overflow-wrap:anywhere]">
+                                    <span class="min-w-0 text-content-tertiary [overflow-wrap:anywhere]">
                                         <span class="sr-only">Previous value: </span>
                                         {#if typeof item.oldValue === "boolean"}<TogglePill on={item.oldValue} />{:else}{item.oldValue}{/if}
                                     </span>
                                 {/if}
                                 {#if showNew}
-                                <span class="change-val-arrow text-content-tertiary" aria-hidden="true">→</span>
+                                <span class="text-content-tertiary" aria-hidden="true">→</span>
                                 {/if}
                                 {#if showNew}
-                                    <span class="change-val-new min-w-0 font-medium text-content-primary [overflow-wrap:anywhere]">
+                                    <span class="min-w-0 font-medium text-content-primary [overflow-wrap:anywhere]">
                                         <span class="sr-only">New value: </span>
                                         {#if typeof item.newValue === "boolean"}<TogglePill on={item.newValue} />{:else}{item.newValue}{/if}
                                     </span>
