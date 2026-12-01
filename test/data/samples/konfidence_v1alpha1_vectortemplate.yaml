@@ -50,8 +50,11 @@ spec:
       - name: konfidence
         algorithm: RSASSA-PSS
         hashAlgorithm: SHA-256
-    # Signatures verified on every artifact and fetched vector. Omit to disable verification.
-    verificationSignatures:
+    # Signatures verified on the assembled vector during drift detection. Omit to disable vector verification.
+    vectorVerificationSignatures:
+      - name: konfidence
+    # Signatures verified on every artifact component fetched for assembly. Omit to disable artifact verification.
+    artifactVerificationSignatures:
       - name: konfidence
   # Feature flags and authored configuration baked into the vector.
   vectorConfig:

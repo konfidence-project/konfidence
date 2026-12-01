@@ -9,7 +9,7 @@
 // [pkg/ocm/repository] (OCI transport) and [pkg/ocm/crypto] (signature
 // verification and signing) consume via their respective WithResolver methods.
 //
-// When cfg is nil or cfg.RegistrySecret is nil the function returns (nil, nil).
+// When cfg is nil or all secret refs are nil the function returns (nil, nil).
 // A nil resolver propagates to the builder layer where each builder decides
 // the correct behaviour: [VerifierBuilder] passes nil through to the internal
 // OCM verifier which substitutes the system trust store; [SignerBuilder] rejects nil when

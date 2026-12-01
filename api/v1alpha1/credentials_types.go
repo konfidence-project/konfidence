@@ -40,13 +40,19 @@ type OCMCryptoConfig struct {
 	// +kubebuilder:validation:MaxItems=16
 	SigningSignatures []Signature `json:"signingSignatures,omitempty"`
 
-	// VerificationSignatures lists the named signature configurations used when
-	// verifying artifacts and vectors. Each entry pins the expected algorithm,
-	// media type, hash, normalisation, and issuer for one named signature. When
-	// omitted, verification is disabled regardless of VerificationKeySecret.
+	// VectorVerificationSignatures lists the named signatures that must be present
+	// and valid on every vector fetched during drift detection. When omitted,
+	// vector verification is disabled regardless of VerificationKeySecret.
 	// +optional
 	// +kubebuilder:validation:MaxItems=16
-	VerificationSignatures []Signature `json:"verificationSignatures,omitempty"`
+	VectorVerificationSignatures []Signature `json:"vectorVerificationSignatures,omitempty"`
+
+	// ArtifactVerificationSignatures lists the named signatures that must be present
+	// and valid on every artifact component fetched for assembly. When omitted,
+	// artifact verification is disabled regardless of VerificationKeySecret.
+	// +optional
+	// +kubebuilder:validation:MaxItems=16
+	ArtifactVerificationSignatures []Signature `json:"artifactVerificationSignatures,omitempty"`
 }
 
 // SigningSpecs returns the signature specs used for signing, or nil if signing is not configured.
@@ -57,12 +63,22 @@ func (c *OCMCryptoConfig) SigningSpecs() []Signature {
 	return c.SigningSignatures
 }
 
-// VerificationSpecs returns the signature specs used for verification, or nil if verification is not configured.
-func (c *OCMCryptoConfig) VerificationSpecs() []Signature {
+// VectorVerificationSpecs returns the signature specs used for verifying vectors,
+// or nil if vector verification is not configured.
+func (c *OCMCryptoConfig) VectorVerificationSpecs() []Signature {
 	if c == nil {
 		return nil
 	}
-	return c.VerificationSignatures
+	return c.VectorVerificationSignatures
+}
+
+// ArtifactVerificationSpecs returns the signature specs used for verifying artifacts,
+// or nil if artifact verification is not configured.
+func (c *OCMCryptoConfig) ArtifactVerificationSpecs() []Signature {
+	if c == nil {
+		return nil
+	}
+	return c.ArtifactVerificationSignatures
 }
 
 // SecretRef references a Secret by name within the same namespace as the holding resource.

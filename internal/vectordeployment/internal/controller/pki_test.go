@@ -117,12 +117,10 @@ var _ = Describe("VectorDeployment pki enabled", Ordered, Serial, func() {
 			ObjectMeta: metav1.ObjectMeta{Name: "pki-project"},
 			Spec: konfidence.ProjectSpec{
 				OCMCryptoConfig: &konfidence.OCMCryptoConfig{
-					RegistrySecret:        &konfidence.SecretRef{Name: pkiOCISecretName},
-					VerificationKeySecret: &konfidence.SecretRef{Name: pkiSigningSecret},
-					VerificationSignatures: []konfidence.Signature{
-						{Name: pkiVectorSigName},
-						{Name: pkiArtifactSigName},
-					},
+					RegistrySecret:                 &konfidence.SecretRef{Name: pkiOCISecretName},
+					VerificationKeySecret:          &konfidence.SecretRef{Name: pkiSigningSecret},
+					VectorVerificationSignatures:   []konfidence.Signature{{Name: pkiVectorSigName}},
+					ArtifactVerificationSignatures: []konfidence.Signature{{Name: pkiArtifactSigName}},
 				},
 			},
 		}

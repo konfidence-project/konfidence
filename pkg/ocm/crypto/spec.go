@@ -75,15 +75,15 @@ func SpecsFromSignatures(signatures []konfidence.Signature) []SignatureSpec {
 }
 
 // SpecsFromOCMCryptoConfig extracts []SignatureSpec from an *konfidence.OCMCryptoConfig.
-// Returns an empty slice if cfg is nil or cfg.Signatures is empty.
+// Returns an empty slice if cfg is nil or cfg.ArtifactVerificationSignatures is empty.
 //
-// Deprecated: call SpecsFromSignatures(cfg.SigningSpecs()) or
-// SpecsFromSignatures(cfg.VerificationSpecs()) directly for clarity.
+// Deprecated: call SpecsFromSignatures(cfg.ArtifactVerificationSpecs()) or
+// SpecsFromSignatures(cfg.VectorVerificationSpecs()) directly for clarity.
 func SpecsFromOCMCryptoConfig(cfg *konfidence.OCMCryptoConfig) []SignatureSpec {
 	if cfg == nil {
 		return []SignatureSpec{}
 	}
-	return SpecsFromSignatures(cfg.VerificationSignatures)
+	return SpecsFromSignatures(cfg.ArtifactVerificationSignatures)
 }
 
 // NewSignatureSpecFromV1alpha1 constructs a SignatureSpec from a konfidence.Signature.

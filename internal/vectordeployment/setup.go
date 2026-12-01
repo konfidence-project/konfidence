@@ -9,16 +9,13 @@ import (
 
 	"github.com/go-logr/logr"
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
-	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/types"
+	"github.com/konfidence-project/konfidence/pkg/observability"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
 	"github.com/konfidence-project/konfidence/internal/vectordeployment/internal/controller"
-	vdocm "github.com/konfidence-project/konfidence/internal/vectordeployment/internal/ocm"
-	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
+	"github.com/konfidence-project/konfidence/internal/vectordeployment/internal/ocm"
 	pkgcredentials "github.com/konfidence-project/konfidence/pkg/ocm/credentials"
 	"github.com/konfidence-project/konfidence/pkg/ocm/crypto"
-	pkgocm "github.com/konfidence-project/konfidence/pkg/ocm/repository"
 	"github.com/konfidence-project/konfidence/pkg/operator"
 )
 
@@ -37,6 +34,7 @@ func Domain() operator.Domain {
 		Setup: func(ctx context.Context, deps operator.Deps) error {
 			return SetupControllers(ctx, deps.Mgr, deps.Logger, Options{
 				Verifier: deps.Verifier,
+				Metrics:  deps.Metrics,
 			})
 		},
 	}
@@ -46,6 +44,8 @@ func Domain() operator.Domain {
 type Options struct {
 	// Verifier is the shared process-wide OCM verifier. Required; usually from operator.Deps.Verifier.
 	Verifier crypto.Verifier
+
+	Metrics *observability.Metrics
 
 	// MaxArtifactManifestDownloadsPerVectorDeployment is the maximum number of parallel artifact manifest downloads per vector deployment.
 	MaxArtifactManifestDownloadsPerVectorDeployment int
@@ -79,44 +79,21 @@ func SetupControllers(ctx context.Context, mgr manager.Manager, logger logr.Logg
 	}
 
 	verifier := opts.Verifier
-	k8sReader := mgr.GetClient()
+	metrics := opts.Metrics
 
 	if err := (&controller.VectorDeploymentReconciler{
 		Client:   mgr.GetClient(),
 		Scheme:   mgr.GetScheme(),
 		Recorder: mgr.GetEventRecorder(controller.VectorDeploymentControllerName),
-		AdapterFactory: func(ctx context.Context, vd *konfidence.VectorDeployment) (controller.VectorOcmPort, error) {
-			ns := &corev1.Namespace{}
-			if err := k8sReader.Get(ctx, types.NamespacedName{Name: vd.Namespace}, ns); err != nil {
-				return nil, fmt.Errorf("get namespace %q: %w", vd.Namespace, err)
-			}
-			projectName := ns.Labels[pkgctrl.ProjectNameLabel]
-			if projectName == "" {
-				return nil, fmt.Errorf("namespace %q is missing label %s", vd.Namespace, pkgctrl.ProjectNameLabel)
-			}
-			project := &konfidence.Project{}
-			if err := k8sReader.Get(ctx, types.NamespacedName{Name: projectName}, project); err != nil {
-				return nil, fmt.Errorf("get project %q: %w", projectName, err)
-			}
-			projectNamespace := project.Status.Namespace
-			if projectNamespace == "" {
-				return nil, fmt.Errorf("project %q has no namespace configured", projectName)
-			}
-			resolver, err := pkgcredentials.ResolverFromOCMCryptoConfig(ctx, k8sReader, projectNamespace, project.Spec.OCMCryptoConfig)
+		Metrics:  metrics,
+		PerProjectAdapter: func(ctx context.Context, projectName, projectNamespace string, cfg *konfidence.OCMCryptoConfig) (controller.VectorOcmPort, error) {
+			resolver, err := pkgcredentials.ResolverFromOCMCryptoConfig(ctx, mgr.GetClient(), projectNamespace, cfg)
 			if err != nil {
-				return nil, fmt.Errorf("resolve OCM credentials for project %q: %w", projectName, err)
+				return nil, fmt.Errorf("resolve credentials for project %q: %w", projectName, err)
 			}
-			ocmClient, err := pkgocm.NewOciClientBuilder().
-				WithLogger(logger).
-				WithResolver(resolver).
-				Build(ctx)
-			if err != nil {
-				return nil, fmt.Errorf("build OCI client for project %q: %w", projectName, err)
-			}
-			return vdocm.NewOCMAdapter(ocmClient, resolver, verifier,
-				crypto.SpecsFromSignatures(project.Spec.OCMCryptoConfig.VerificationSpecs()),
-				crypto.SpecsFromSignatures(project.Spec.OCMCryptoConfig.VerificationSpecs()),
-			), nil
+			verifyVectorSpecs := crypto.SpecsFromSignatures(cfg.VectorVerificationSpecs())
+			verifyArtifactSpecs := crypto.SpecsFromSignatures(cfg.ArtifactVerificationSpecs())
+			return ocm.NewAdapter(ctx, resolver, verifier, verifyVectorSpecs, verifyArtifactSpecs, metrics)
 		},
 		MaxArtifactManifestDownloadsPerDeployment: manifestDownloadsPerDeployment,
 		MaxGlobalArtifactManifestDownloads:        globalManifestDownloads,
