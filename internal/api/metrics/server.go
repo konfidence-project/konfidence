@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
@@ -17,22 +16,16 @@ import (
 // metricsBindAddress convention.
 const disabledAddr = "0"
 
-var (
-	nowFunc   = time.Now
-	sinceFunc = time.Since
-)
-
-// Server serves /metrics on its own listener.
+// Server serves the package registry on /metrics of its own listener.
 type Server struct {
 	addr            string
-	gatherer        prometheus.Gatherer
 	logger          *slog.Logger
 	shutdownTimeout time.Duration
 }
 
 // NewServer creates a metrics server. An addr of "0" disables it.
-func NewServer(addr string, g prometheus.Gatherer, logger *slog.Logger, shutdownTimeout time.Duration) *Server {
-	return &Server{addr: addr, gatherer: g, logger: logger, shutdownTimeout: shutdownTimeout}
+func NewServer(addr string, logger *slog.Logger, shutdownTimeout time.Duration) *Server {
+	return &Server{addr: addr, logger: logger, shutdownTimeout: shutdownTimeout}
 }
 
 // ListenAndServe blocks until ctx is cancelled or serving fails. onAddr
@@ -51,7 +44,7 @@ func (s *Server) ListenAndServe(ctx context.Context, onAddr ...func(string)) err
 	defer func() { _ = ln.Close() }()
 
 	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhttp.HandlerFor(s.gatherer, promhttp.HandlerOpts{}))
+	mux.Handle("/metrics", promhttp.HandlerFor(metricsRegistry, promhttp.HandlerOpts{}))
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 
 	if len(onAddr) > 0 && onAddr[0] != nil {

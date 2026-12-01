@@ -310,13 +310,8 @@ func startServer(cmd *cobra.Command, _ []string) error {
 	}
 
 	docsAuthentication := middleware.RequireSession(logger, sessionStore, parsed)
-	registry := metrics.NewRegistry()
-	httpMetrics, err := metrics.New(registry)
-	if err != nil {
-		return fmt.Errorf("failed to register api metrics: %w", err)
-	}
-	apiServer := server.New(parsed, logger, api, docsAuthentication, server.WithMetrics(httpMetrics))
-	metricsServer := metrics.NewServer(metricsAddr, registry, logger, parsed.Server.ShutdownTimeout)
+	apiServer := server.New(parsed, logger, api, docsAuthentication, server.WithMetrics())
+	metricsServer := metrics.NewServer(metricsAddr, logger, parsed.Server.ShutdownTimeout)
 	return runServerWithInformer(ctx, apiServer, metricsServer, k8sClient)
 }
 

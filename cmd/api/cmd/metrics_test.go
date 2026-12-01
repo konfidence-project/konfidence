@@ -47,7 +47,7 @@ func testAPIServer() *server.Server {
 
 func testMetricsServer(addr string) *metrics.Server {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return metrics.NewServer(addr, metrics.NewRegistry(), logger, time.Second)
+	return metrics.NewServer(addr, logger, time.Second)
 }
 
 func closedListener(addr string) func() error {

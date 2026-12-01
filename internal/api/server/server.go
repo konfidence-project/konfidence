@@ -29,7 +29,7 @@ type Server struct {
 	logger       *slog.Logger
 	handler      http.Handler
 	authenticate func(http.Handler) http.Handler
-	metrics      *metrics.Metrics
+	instrument   bool
 }
 
 // Option customises a Server.
@@ -37,8 +37,8 @@ type Option func(*Server)
 
 // WithMetrics records HTTP RED metrics for every request on the public
 // listener. The metrics themselves are never served from this listener.
-func WithMetrics(m *metrics.Metrics) Option {
-	return func(s *Server) { s.metrics = m }
+func WithMetrics() Option {
+	return func(s *Server) { s.instrument = true }
 }
 
 // New creates a Server from validated config and an http.Handler. apiHandler
@@ -180,8 +180,8 @@ func (s *Server) router() (http.Handler, error) {
 	})
 
 	r := chi.NewRouter()
-	if s.metrics != nil {
-		r.Use(s.metrics.Middleware)
+	if s.instrument {
+		r.Use(metrics.Middleware)
 	}
 	r.Use(middleware.Recovery(s.logger))
 	r.Use(middleware.Logging(s.logger))
@@ -189,9 +189,9 @@ func (s *Server) router() (http.Handler, error) {
 	r.Method(http.MethodGet, "/readyz", middleware.Handle(s.logger, handler.Readyz))
 	// Mount strips /api from the routing path, so the generated routes match
 	// below it and chi reports the full pattern, e.g. /api/v1/projects/{projectId}.
-	// The handler is wrapped so it is never a *chi.Mux: chi would otherwise
-	// propagate the dashboard NotFound fallback into the API router.
-	r.Mount("/api", http.HandlerFunc(s.handler.ServeHTTP))
+	// The wrapper is not a *chi.Mux, so the dashboard NotFound fallback never
+	// propagates into the API router.
+	r.Mount("/api", metrics.Mounted(s.handler))
 
 	docs := r.With(s.authenticate)
 	docs.Get("/docs", func(w http.ResponseWriter, r *http.Request) {
