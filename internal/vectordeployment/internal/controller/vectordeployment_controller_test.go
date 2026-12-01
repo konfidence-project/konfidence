@@ -66,9 +66,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 	BeforeEach(func() {
 		mockCtrl = gomock.NewController(GinkgoT())
 		ocmAdapterMock = mocks.NewMockVectorOcmPort(mockCtrl)
-		reconciler.AdapterFactory = func(_ context.Context, _ *konfidence.VectorDeployment) (VectorOcmPort, error) {
-			return ocmAdapterMock, nil
-		}
+		reconciler.OcmAdapter = ocmAdapterMock
 	})
 
 	AfterEach(func() {

@@ -111,21 +111,19 @@ var _ = Describe("VectorDeployment pki enabled", Ordered, Serial, func() {
 			},
 		})).To(gomega.Succeed())
 
-		// Create a Project CR so the AdapterFactory can resolve credentials and
-		// verify specs from project.Spec rather than VectorDeployment.Spec.
+		// Create a Project CR so the PerProjectAdapter can resolve credentials and
+		// verify specs from project.Spec.OCMCryptoConfig.
 		pkiProject := &konfidence.Project{
 			ObjectMeta: metav1.ObjectMeta{Name: "pki-project"},
 			Spec: konfidence.ProjectSpec{
-				Credentials: &konfidence.Credentials{
-					OCM: &konfidence.OCMCredentials{
-						Refs: []konfidence.CredentialRef{
-							{Name: pkiOCISecretName},
-							{Name: pkiSigningSecret},
-						},
+				OCMCryptoConfig: &konfidence.OCMCryptoConfig{
+					RegistrySecret:        &konfidence.SecretRef{Name: pkiOCISecretName},
+					VerificationKeySecret: &konfidence.SecretRef{Name: pkiSigningSecret},
+					VerificationSignatures: []konfidence.Signature{
+						{Name: pkiVectorSigName},
+						{Name: pkiArtifactSigName},
 					},
 				},
-				VerifyVector:    &konfidence.Verify{Signatures: []konfidence.Signature{{Name: pkiVectorSigName}}},
-				VerifyArtifacts: &konfidence.Verify{Signatures: []konfidence.Signature{{Name: pkiArtifactSigName}}},
 			},
 		}
 		gomega.Expect(pkiK8sClient.Create(pkiCtx, pkiProject)).To(gomega.Succeed())
@@ -142,7 +140,7 @@ var _ = Describe("VectorDeployment pki enabled", Ordered, Serial, func() {
 		))).To(gomega.Succeed())
 
 		// Build a test-side OCM client for pushing components to the registry.
-		// The controller reads credentials per-reconcile from Project.Spec.Credentials.
+		// The controller reads credentials per-reconcile from Project.Spec.OCMCryptoConfig.
 		pushResolver, pushResolverErr := credentials.ResolverFromRefs(pkiCtx, pkiK8sClient, pkiTestNamespace, []credentials.Ref{{Name: pkiOCISecretName}})
 		gomega.Expect(pushResolverErr).NotTo(gomega.HaveOccurred())
 		pkiOCMClient, err = pkgocm.NewOciClientBuilder().WithLogger(ctrl.Log.WithName("pki-ocm-client")).WithResolver(pushResolver).Build(pkiCtx)
@@ -275,15 +273,13 @@ var _ = Describe("VectorDeployment pki disabled", Ordered, Serial, func() {
 			},
 		})).To(gomega.Succeed())
 
-		// Create a Project CR so the AdapterFactory can resolve credentials from
-		// project.Spec. No VerifyVector/VerifyArtifacts — verification is disabled.
+		// Create a Project CR so the PerProjectAdapter can resolve credentials from
+		// project.Spec.OCMCryptoConfig. No verification signatures — verification is disabled.
 		noVerifyProject := &konfidence.Project{
 			ObjectMeta: metav1.ObjectMeta{Name: "no-verify-project"},
 			Spec: konfidence.ProjectSpec{
-				Credentials: &konfidence.Credentials{
-					OCM: &konfidence.OCMCredentials{
-						Refs: []konfidence.CredentialRef{{Name: noVerifyOCISecretName}},
-					},
+				OCMCryptoConfig: &konfidence.OCMCryptoConfig{
+					RegistrySecret: &konfidence.SecretRef{Name: noVerifyOCISecretName},
 				},
 			},
 		}
@@ -296,7 +292,7 @@ var _ = Describe("VectorDeployment pki disabled", Ordered, Serial, func() {
 		))).To(gomega.Succeed())
 
 		// Build a test-side OCM client for pushing components to the registry.
-		// The controller reads credentials per-reconcile from Project.Spec.Credentials.
+		// The controller reads credentials per-reconcile from Project.Spec.OCMCryptoConfig.
 		pushResolver, pushResolverErr := credentials.ResolverFromRefs(
 			noVerifyCtx, noVerifyK8sClient, noVerifyNamespace, []credentials.Ref{{Name: noVerifyOCISecretName}})
 		gomega.Expect(pushResolverErr).NotTo(gomega.HaveOccurred())

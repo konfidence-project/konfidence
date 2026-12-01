@@ -32,33 +32,27 @@ spec:
     - name: registry.kdenv.lab/shop//shop.example.com/order/order-service:stable
     - name: registry.kdenv.lab/shop//shop.example.com/inventory/inventory-service:stable
     - name: registry.kdenv.lab/shop//shop.example.com/fulfilment/shipping-service:stable
-  # Credentials for OCM repository access and signing/verification key material.
-  # There is no separate signing/verify credential field: the controller feeds
-  # these same refs to the OCI client, the signer, and the verifier. Each ref is
-  # a same-namespace Secret holding .ocmconfig (which may carry RSA consumer
-  # entries for signing/verify keys) or .dockerconfigjson data.
-  credentials:
-    ocm:
-      refs:
-        - name: registry-credentials
-        - name: signing-keys
-  # Verify every artifact pulled into the assembly against these candidate
-  # signatures. Omit to disable artifact verification.
-  verifyArtifacts:
-    signatures:
-      - name: konfidence
-  # Verify any fetched vector (base or a pre-existing upload target) against
-  # these candidate signatures. Omit to disable vector verification.
-  verifyVector:
-    signatures:
-      - name: konfidence
-  # Signatures the controller produces on the emitted vector. Omit to disable
-  # signing. Algorithm/hash/media type default when unset.
-  signVector:
-    signatures:
+  # OCM registry access, signing, and verification configuration.
+  # All referenced Secrets must be in the same namespace as the VectorTemplate.
+  # Omit the entire field for anonymous/public registry access with no signing.
+  ocmCryptoConfig:
+    # Secret holding .dockerconfigjson or .ocmconfig for OCI registry auth.
+    registrySecret:
+      name: registry-credentials
+    # Secret holding .ocmconfig with RSA key bindings used to sign the emitted vector.
+    signingKeySecret:
+      name: signing-keys
+    # Secret holding .ocmconfig with RSA public keys used to verify fetched components.
+    verificationKeySecret:
+      name: signing-keys
+    # Signatures the controller produces on the emitted vector. Omit to disable signing.
+    signingSignatures:
       - name: konfidence
         algorithm: RSASSA-PSS
         hashAlgorithm: SHA-256
+    # Signatures verified on every artifact and fetched vector. Omit to disable verification.
+    verificationSignatures:
+      - name: konfidence
   # Feature flags and authored configuration baked into the vector.
   vectorConfig:
     features:

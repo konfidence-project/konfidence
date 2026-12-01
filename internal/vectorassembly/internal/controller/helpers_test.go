@@ -123,12 +123,12 @@ func createPKIVectorTemplateCR(
 		}
 	}
 
-	var ocmConfig *konfidence.OCMConfig
+	var ocmConfig *konfidence.OCMCryptoConfig
 	if len(opts.credSecretNames) > 0 || opts.ocmConfig != nil {
 		if opts.ocmConfig != nil {
 			ocmConfig = opts.ocmConfig
 		} else {
-			ocmConfig = &konfidence.OCMConfig{
+			ocmConfig = &konfidence.OCMCryptoConfig{
 				RegistrySecret: &konfidence.SecretRef{Name: opts.credSecretNames[0]},
 			}
 		}
@@ -141,7 +141,7 @@ func createPKIVectorTemplateCR(
 			UploadTarget:      vector.String(),
 			Base:              baseRef,
 			Components:        components,
-		OCMCryptoConfig:   ocmConfig,
+			OCMCryptoConfig:   ocmConfig,
 			VectorConfig:      opts.vectorConfig,
 		},
 	}
