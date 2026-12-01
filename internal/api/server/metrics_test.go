@@ -28,12 +28,11 @@ const (
 )
 
 // generatedAPIHandler mirrors handler.apiHandler.handler(): the generated
-// OpenAPI chi router mounted under /api. The route label depends on how chi
-// nests these routers, so a flat stub router would not catch a wrong label.
+// OpenAPI chi router, whose routes are relative to the server's /api mount.
+// The route label depends on how chi nests these routers, so a flat stub
+// router would not catch a wrong label.
 func generatedAPIHandler() http.Handler {
-	apiRouter := chi.NewRouter()
-	apiRouter.Mount("/api", openapi.Handler(openapi.Unimplemented{}))
-	return apiRouter
+	return openapi.Handler(openapi.Unimplemented{})
 }
 
 type instrumentedServer struct {
@@ -254,7 +253,7 @@ var _ = Describe("HTTP metrics", func() {
 		entered := make(chan struct{})
 		release := make(chan struct{})
 		blocking := chi.NewRouter()
-		blocking.Get("/api/v1/slow", func(w http.ResponseWriter, _ *http.Request) {
+		blocking.Get("/v1/slow", func(w http.ResponseWriter, _ *http.Request) {
 			close(entered)
 			<-release
 			w.WriteHeader(http.StatusOK)

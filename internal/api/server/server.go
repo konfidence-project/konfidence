@@ -41,7 +41,8 @@ func WithMetrics(m *metrics.Metrics) Option {
 	return func(s *Server) { s.metrics = m }
 }
 
-// New creates a Server from validated config and an http.Handler. Signal
+// New creates a Server from validated config and an http.Handler. apiHandler
+// is mounted at /api and routes the path below that prefix. Signal
 // handling belongs in the caller (cmd layer).
 func New(cfg config.Parsed, logger *slog.Logger, apiHandler http.Handler, authenticate func(http.Handler) http.Handler, opts ...Option) *Server {
 	s := &Server{cfg: cfg, logger: logger, handler: apiHandler, authenticate: authenticate}
@@ -186,8 +187,11 @@ func (s *Server) router() (http.Handler, error) {
 	r.Use(middleware.Logging(s.logger))
 	r.Method(http.MethodGet, "/healthz", middleware.Handle(s.logger, handler.Healthz))
 	r.Method(http.MethodGet, "/readyz", middleware.Handle(s.logger, handler.Readyz))
-	r.Handle("/api", s.handler)
-	r.Handle("/api/*", s.handler)
+	// Mount strips /api from the routing path, so the generated routes match
+	// below it and chi reports the full pattern, e.g. /api/v1/projects/{projectId}.
+	// The handler is wrapped so it is never a *chi.Mux: chi would otherwise
+	// propagate the dashboard NotFound fallback into the API router.
+	r.Mount("/api", http.HandlerFunc(s.handler.ServeHTTP))
 
 	docs := r.With(s.authenticate)
 	docs.Get("/docs", func(w http.ResponseWriter, r *http.Request) {
