@@ -7,8 +7,10 @@
 
     let { projectId, promotion }: { projectId: string; promotion: Promotion } = $props();
     const target = $derived(promotion.target);
+    const landscapeId = $derived(target.landscape ?? "");
+    const stageId = $derived(target.name);
     const targetRecorded = $derived(target.kind === "Stage" && !!target.landscape && !!target.name);
-    const stageQuery = useStage(() => ({ landscapeId: target.landscape ?? "", projectId, stageId: target.name }), { enabled: () => targetRecorded });
+    const stageQuery = useStage(() => ({ landscapeId, projectId, stageId }), { enabled: () => targetRecorded });
     const left = $derived(stageQuery.data?.targetStageVersion?.vector);
     usePromotionRefresh(stageQuery.reload);
 </script>

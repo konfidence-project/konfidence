@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { VectorDiff } from "#lib/konfidence-api/types.ts";
-import { PATH, openPromotions } from "./helpers.ts";
+import { configs } from "./fixtures.ts";
+import { API, PATH, openPromotions } from "./helpers.ts";
 
 const STAGE_API = "**/v1/projects/payments-platform/landscapes/production/stages/prod";
 const DIFF_API = "**/v1/projects/payments-platform/vectors/diff?*";
@@ -368,10 +369,73 @@ test("keeps information visible on content failure and retries without showing a
   await expect(panel).toContainText("No feature changes.");
 });
 
+test("retrying promotion configs does not refetch an unchanged target stage", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  let left = "baseline-1";
+  let stages = 0;
+  await page.route(STAGE_API, (route) => {
+    stages += 1;
+    return route.fulfill({
+      json: {
+        id: "prod",
+        landscapeId: "production",
+        name: "prod",
+        targetStageVersion: { id: "target", stageGeneration: 1, vector: left },
+      },
+    });
+  });
+  await page.route(DIFF_API, (route) => {
+    const basis = new URL(route.request().url()).searchParams.get("left")!;
+    return route.fulfill({
+      json: {
+        components: [{ changeType: "added", componentName: basis, rightVersion: "1" }],
+        left: basis,
+        right: "vector-a-waiting",
+      },
+    });
+  });
+  await openPromotions(page, `${PATH}?promotionId=a-waiting`);
+  const panel = page.getByTestId("side-panel");
+  const changes = panel.getByRole("list", { name: "Artifact changes" });
+  await expect(changes).toContainText("baseline-1");
+  expect(stages).toBe(1);
+
+  const refreshed = structuredClone(configs);
+  refreshed[1].promotions[1].gates = [
+    {
+      setBy: "refreshed@example.com",
+      state: "Pending",
+      type: "explicit-approval.konfidence.cloud",
+    },
+  ];
+  let failed = true;
+  await page.route(API, (route) =>
+    failed
+      ? route.fulfill({ json: { error: { message: "Unavailable" } }, status: 503 })
+      : route.fulfill({ json: { data: refreshed } }),
+  );
+  left = "baseline-2";
+  await page.clock.runFor(10_000);
+  await expect(page.getByRole("alert")).toContainText("Could not refresh promotions.");
+  await expect(changes).toContainText("baseline-2");
+  expect(stages).toBe(2);
+
+  // Retry after the target poll has settled, so in-flight deduplication cannot
+  // hide a redundant stage fetch caused by the new promotion object.
+  failed = false;
+  await page.getByRole("button", { exact: true, name: "Retry" }).click();
+  await expect(panel.getByRole("region", { name: "Promotion information" })).toContainText(
+    "refreshed@example.com",
+  );
+  expect(stages).toBe(2);
+});
+
 test("refreshes the live basis without refetching unchanged vectors and stops target polling when closed", async ({
   page,
 }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   let left = "baseline-1";
   let stages = 0;
   const compared: string[] = [];
