@@ -64,18 +64,30 @@ func ResolverFromRefs(
 }
 
 // ResolverFromOCMCryptoConfig translates *konfidence.OCMCryptoConfig to []Ref and
-// delegates to ResolverFromRefs. Returns (nil, nil) if cfg is nil or
-// cfg.RegistrySecret is nil.
+// delegates to ResolverFromRefs. Returns (nil, nil) if cfg is nil or all secret
+// refs are nil. All three secret fields (RegistrySecret, SigningKeySecret,
+// VerificationKeySecret) are merged into a single credential graph so that both
+// OCI auth and RSA key material are resolved from the same resolver.
 func ResolverFromOCMCryptoConfig(
 	ctx context.Context,
 	k8sClient client.Reader,
 	namespace string,
 	cfg *konfidence.OCMCryptoConfig,
 ) (credentials.Resolver, error) {
-	if cfg == nil || cfg.RegistrySecret == nil {
+	if cfg == nil {
 		return nil, nil
 	}
-	return ResolverFromRefs(ctx, k8sClient, namespace, []Ref{{Name: cfg.RegistrySecret.Name}})
+	var refs []Ref
+	if cfg.RegistrySecret != nil {
+		refs = append(refs, Ref{Name: cfg.RegistrySecret.Name})
+	}
+	if cfg.SigningKeySecret != nil {
+		refs = append(refs, Ref{Name: cfg.SigningKeySecret.Name})
+	}
+	if cfg.VerificationKeySecret != nil {
+		refs = append(refs, Ref{Name: cfg.VerificationKeySecret.Name})
+	}
+	return ResolverFromRefs(ctx, k8sClient, namespace, refs)
 }
 
 // credentialTypeScheme is a CredentialTypeSchemeProvider that tells the credential

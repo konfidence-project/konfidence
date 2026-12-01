@@ -72,7 +72,7 @@ func createVectorTemplateCR(
 	baseName string,
 	vectorConfig *konfidence.VectorConfig) *konfidence.VectorTemplate {
 	return createPKIVectorTemplateCR(ctx, name, namespace, artifacts, vector, baseName,
-		pkiVectorTemplateOptions{credSecretNames: credSecretNames, vectorConfig: vectorConfig},
+		pkiVectorTemplateOptions{credSecretNames: []string{ociCredSecretName}, vectorConfig: vectorConfig},
 	)
 }
 
@@ -153,17 +153,17 @@ func createPKIVectorTemplateCR(
 // and signature specs for signing and verification.
 func ocmConfigWithSigning(credSecret, sigName string) *konfidence.OCMCryptoConfig {
 	return &konfidence.OCMCryptoConfig{
-		RegistrySecret:         &konfidence.SecretRef{Name: credSecret},
-		SigningSignatures:      []konfidence.Signature{{Name: sigName}},
-		VerificationSignatures: []konfidence.Signature{{Name: sigName}},
+		RegistrySecret:               &konfidence.SecretRef{Name: credSecret},
+		SigningSignatures:            []konfidence.Signature{{Name: sigName}},
+		VectorVerificationSignatures: []konfidence.Signature{{Name: sigName}},
 	}
 }
 
 // ocmConfigWithVerify returns an *konfidence.OCMCryptoConfig with the given cred secret
-// and signature specs for verification only.
+// and artifact verification signatures only.
 func ocmConfigWithVerify(credSecret, sigName string) *konfidence.OCMCryptoConfig {
 	return &konfidence.OCMCryptoConfig{
-		RegistrySecret:         &konfidence.SecretRef{Name: credSecret},
-		VerificationSignatures: []konfidence.Signature{{Name: sigName}},
+		RegistrySecret:                 &konfidence.SecretRef{Name: credSecret},
+		ArtifactVerificationSignatures: []konfidence.Signature{{Name: sigName}},
 	}
 }

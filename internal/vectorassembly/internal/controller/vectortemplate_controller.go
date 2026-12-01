@@ -609,8 +609,8 @@ func (r *VectorTemplateReconciler) buildAdapter(ctx context.Context, vt *konfide
 		vectorocm.WithOCMClient(ociClient),
 		vectorocm.WithVerifier(r.Verifier),
 		vectorocm.WithResolver(resolver),
-		vectorocm.WithVectorVerifySpecs(crypto.SpecsFromSignatures(vt.Spec.OCMCryptoConfig.VerificationSpecs())),
-		vectorocm.WithArtifactVerifySpecs(crypto.SpecsFromSignatures(vt.Spec.OCMCryptoConfig.VerificationSpecs())),
+		vectorocm.WithVectorVerifySpecs(crypto.SpecsFromSignatures(vt.Spec.OCMCryptoConfig.VectorVerificationSpecs())),
+		vectorocm.WithArtifactVerifySpecs(crypto.SpecsFromSignatures(vt.Spec.OCMCryptoConfig.ArtifactVerificationSpecs())),
 		vectorocm.WithVectorSigner(signer),
 		vectorocm.WithMetrics(r.Metrics),
 	), nil

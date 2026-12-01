@@ -93,8 +93,9 @@ func (h *projectHandler) buildOCMReaderForNamespace(ctx context.Context, namespa
 		return nil, fmt.Errorf("build OCI client for namespace %q: %w", namespace, err)
 	}
 
-	sigSpecs := crypto.SpecsFromSignatures(ocmCryptoConfig.VerificationSpecs())
-	return pkgcontent.NewReader(ocmClient, h.verifier, resolver, sigSpecs, sigSpecs), nil
+	vectorSpecs := crypto.SpecsFromSignatures(ocmCryptoConfig.VectorVerificationSpecs())
+	artifactSpecs := crypto.SpecsFromSignatures(ocmCryptoConfig.ArtifactVerificationSpecs())
+	return pkgcontent.NewReader(ocmClient, h.verifier, resolver, vectorSpecs, artifactSpecs), nil
 }
 
 func (h *projectHandler) ListProjectsV1(ctx context.Context, _ openapi.ListProjectsV1RequestObject) (openapi.ListProjectsV1ResponseObject, error) {

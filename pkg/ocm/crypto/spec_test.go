@@ -68,9 +68,14 @@ var _ = Describe("OCMCryptoConfig accessors", func() {
 		Expect(cfg.SigningSpecs()).To(BeNil())
 	})
 
-	It("VerificationSpecs returns nil when cfg is nil", func() {
+	It("VectorVerificationSpecs returns nil when cfg is nil", func() {
 		var cfg *konfidence.OCMCryptoConfig
-		Expect(cfg.VerificationSpecs()).To(BeNil())
+		Expect(cfg.VectorVerificationSpecs()).To(BeNil())
+	})
+
+	It("ArtifactVerificationSpecs returns nil when cfg is nil", func() {
+		var cfg *konfidence.OCMCryptoConfig
+		Expect(cfg.ArtifactVerificationSpecs()).To(BeNil())
 	})
 
 	It("SigningSpecs returns SigningSignatures", func() {
@@ -82,23 +87,35 @@ var _ = Describe("OCMCryptoConfig accessors", func() {
 		))
 	})
 
-	It("VerificationSpecs returns VerificationSignatures", func() {
+	It("VectorVerificationSpecs returns VectorVerificationSignatures", func() {
 		cfg := &konfidence.OCMCryptoConfig{
-			VerificationSignatures: []konfidence.Signature{{Name: "verify-a"}},
+			VectorVerificationSignatures: []konfidence.Signature{{Name: "vec-verify-a"}},
 		}
-		Expect(SpecsFromSignatures(cfg.VerificationSpecs())).To(Equal(
-			[]SignatureSpec{DefaultSignatureSpec("verify-a", nil)},
+		Expect(SpecsFromSignatures(cfg.VectorVerificationSpecs())).To(Equal(
+			[]SignatureSpec{DefaultSignatureSpec("vec-verify-a", nil)},
 		))
 	})
 
-	It("SigningSpecs and VerificationSpecs are independent", func() {
+	It("ArtifactVerificationSpecs returns ArtifactVerificationSignatures", func() {
 		cfg := &konfidence.OCMCryptoConfig{
-			SigningSignatures:      []konfidence.Signature{{Name: "sign-only"}},
-			VerificationSignatures: []konfidence.Signature{{Name: "verify-only"}},
+			ArtifactVerificationSignatures: []konfidence.Signature{{Name: "art-verify-a"}},
+		}
+		Expect(SpecsFromSignatures(cfg.ArtifactVerificationSpecs())).To(Equal(
+			[]SignatureSpec{DefaultSignatureSpec("art-verify-a", nil)},
+		))
+	})
+
+	It("signing and verification specs are independent", func() {
+		cfg := &konfidence.OCMCryptoConfig{
+			SigningSignatures:              []konfidence.Signature{{Name: "sign-only"}},
+			VectorVerificationSignatures:   []konfidence.Signature{{Name: "vec-verify-only"}},
+			ArtifactVerificationSignatures: []konfidence.Signature{{Name: "art-verify-only"}},
 		}
 		Expect(cfg.SigningSpecs()).To(HaveLen(1))
 		Expect(cfg.SigningSpecs()[0].Name).To(Equal("sign-only"))
-		Expect(cfg.VerificationSpecs()).To(HaveLen(1))
-		Expect(cfg.VerificationSpecs()[0].Name).To(Equal("verify-only"))
+		Expect(cfg.VectorVerificationSpecs()).To(HaveLen(1))
+		Expect(cfg.VectorVerificationSpecs()[0].Name).To(Equal("vec-verify-only"))
+		Expect(cfg.ArtifactVerificationSpecs()).To(HaveLen(1))
+		Expect(cfg.ArtifactVerificationSpecs()[0].Name).To(Equal("art-verify-only"))
 	})
 })

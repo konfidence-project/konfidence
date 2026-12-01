@@ -700,8 +700,15 @@ func (in *OCMCryptoConfig) DeepCopyInto(out *OCMCryptoConfig) {
 			(*in)[i].DeepCopyInto(&(*out)[i])
 		}
 	}
-	if in.VerificationSignatures != nil {
-		in, out := &in.VerificationSignatures, &out.VerificationSignatures
+	if in.VectorVerificationSignatures != nil {
+		in, out := &in.VectorVerificationSignatures, &out.VectorVerificationSignatures
+		*out = make([]Signature, len(*in))
+		for i := range *in {
+			(*in)[i].DeepCopyInto(&(*out)[i])
+		}
+	}
+	if in.ArtifactVerificationSignatures != nil {
+		in, out := &in.ArtifactVerificationSignatures, &out.ArtifactVerificationSignatures
 		*out = make([]Signature, len(*in))
 		for i := range *in {
 			(*in)[i].DeepCopyInto(&(*out)[i])

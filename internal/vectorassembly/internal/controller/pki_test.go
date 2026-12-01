@@ -42,8 +42,14 @@ var _ = Describe("PKI sign/verify scenarios", Ordered, Serial, func() {
 			[]compref.Ref{svc1Alias, svc2Alias},
 			vectorTarget, "",
 			pkiVectorTemplateOptions{
-				credSecretNames: credSecretNames,
-				ocmConfig:       ocmConfigWithSigning(credSecretNames[0], vectorSigName),
+				ocmConfig: &konfidence.OCMCryptoConfig{
+					RegistrySecret:                 &konfidence.SecretRef{Name: ociCredSecretName},
+					SigningKeySecret:               &konfidence.SecretRef{Name: signingCredSecretName},
+					VerificationKeySecret:          &konfidence.SecretRef{Name: signingCredSecretName},
+					SigningSignatures:              []konfidence.Signature{{Name: vectorSigName}},
+					VectorVerificationSignatures:   []konfidence.Signature{{Name: vectorSigName}},
+					ArtifactVerificationSignatures: []konfidence.Signature{{Name: artifactSigName}},
+				},
 			},
 		)
 
@@ -105,8 +111,7 @@ var _ = Describe("PKI sign/verify scenarios", Ordered, Serial, func() {
 			[]compref.Ref{svc1Alias},
 			vectorTarget, "",
 			pkiVectorTemplateOptions{
-				credSecretNames: credSecretNames,
-				ocmConfig:       ocmConfigWithVerify(credSecretNames[0], artifactSigName),
+				ocmConfig: ocmConfigWithVerify(ociCredSecretName, artifactSigName),
 			},
 		)
 
