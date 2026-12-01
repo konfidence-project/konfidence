@@ -35,8 +35,6 @@ var scheme = runtime.NewScheme()
 
 var cfg = config.Config{}
 
-var metricsAddr string
-
 var dbPool *pgxpool.Pool
 
 var (
@@ -107,7 +105,7 @@ func init() {
 
 	rootCmd.Flags().StringVar(&cfg.Server.Addr, "addr", envOr("API_ADDR", ":8090"),
 		"TCP address the API server listens on. Env: API_ADDR")
-	rootCmd.Flags().StringVar(&metricsAddr, "metrics-addr", envOr("API_METRICS_ADDR", ":9090"),
+	rootCmd.Flags().StringVar(&cfg.Server.MetricsAddr, "metrics-addr", envOr("API_METRICS_ADDR", ":9090"),
 		"TCP address of the separate Prometheus /metrics listener. \"0\" disables it. Env: API_METRICS_ADDR")
 	rootCmd.PersistentFlags().StringVar(&cfg.Server.LogLevel, "log-level", envOr("API_LOG_LEVEL", "info"),
 		"Log level (debug, info, warn, error). Env: API_LOG_LEVEL")
@@ -311,7 +309,7 @@ func startServer(cmd *cobra.Command, _ []string) error {
 
 	docsAuthentication := middleware.RequireSession(logger, sessionStore, parsed)
 	apiServer := server.New(parsed, logger, api, docsAuthentication, server.WithMetrics())
-	metricsServer := metrics.NewServer(metricsAddr, logger, parsed.Server.ShutdownTimeout)
+	metricsServer := metrics.NewServer(parsed.Server.MetricsAddr, logger, parsed.Server.ShutdownTimeout)
 	return runServerWithInformer(ctx, apiServer, metricsServer, k8sClient)
 }
 

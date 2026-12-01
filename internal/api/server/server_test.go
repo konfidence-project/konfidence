@@ -60,7 +60,7 @@ func authenticatedGet(client *http.Client, url string) *http.Response {
 func validParsed() config.Parsed {
 	cfg := config.Config{
 		Server: config.ServerConfig{
-			Addr: "127.0.0.1:0", LogLevel: "error", ReadTimeout: "5s", WriteTimeout: "5s", ShutdownTimeout: "2s",
+			Addr: "127.0.0.1:0", MetricsAddr: "127.0.0.1:0", LogLevel: "error", ReadTimeout: "5s", WriteTimeout: "5s", ShutdownTimeout: "2s",
 		},
 		OIDC: config.OIDCConfig{
 			Enabled:   true,
