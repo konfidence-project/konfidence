@@ -14,6 +14,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus/collectors"
 )
 
+// metricsNamespace prefixes every Konfidence metric, so all components share one konfidence_ namespace.
+const metricsNamespace = "konfidence"
+
 // UnmatchedRoute is the route label of requests that matched no route. A
 // fixed value keeps label cardinality bounded on a publicly reachable API.
 const UnmatchedRoute = "unmatched"
@@ -43,17 +46,23 @@ type Metrics struct {
 func New(registerer prometheus.Registerer) (*Metrics, error) {
 	m := &Metrics{
 		requests: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "konfidence_api_http_requests_total",
-			Help: "Total HTTP requests handled by the API, by method, matched route and status code.",
+			Namespace: metricsNamespace,
+			Subsystem: "api",
+			Name:      "http_requests_total",
+			Help:      "Total HTTP requests handled by the API, by method, matched route and status code.",
 		}, []string{"method", "route", "code"}),
 		duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "konfidence_api_http_request_duration_seconds",
-			Help:    "HTTP request duration of the API in seconds, by method and matched route.",
-			Buckets: prometheus.DefBuckets,
+			Namespace: metricsNamespace,
+			Subsystem: "api",
+			Name:      "http_request_duration_seconds",
+			Help:      "HTTP request duration of the API in seconds, by method and matched route.",
+			Buckets:   prometheus.DefBuckets,
 		}, []string{"method", "route"}),
 		inFlight: prometheus.NewGauge(prometheus.GaugeOpts{
-			Name: "konfidence_api_http_requests_in_flight",
-			Help: "HTTP requests currently being served by the API.",
+			Namespace: metricsNamespace,
+			Subsystem: "api",
+			Name:      "http_requests_in_flight",
+			Help:      "HTTP requests currently being served by the API.",
 		}),
 	}
 	for _, c := range []prometheus.Collector{m.requests, m.duration, m.inFlight} {
