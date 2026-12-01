@@ -30,10 +30,9 @@ import (
 // is known to have been compromised and stale verdicts must not be served for
 // the remainder of the TTL window.
 type cachingVerifier struct {
-	inner   Verifier
-	log     logr.Logger
-	cache   *lru.LRU[string, struct{}]
-	metrics *observability.Metrics
+	inner Verifier
+	log   logr.Logger
+	cache *lru.LRU[string, struct{}]
 }
 
 type cachingVerifierOption func(*cachingVerifier)
@@ -41,12 +40,6 @@ type cachingVerifierOption func(*cachingVerifier)
 func withCachingVerifierLogger(log logr.Logger) cachingVerifierOption {
 	return func(c *cachingVerifier) {
 		c.log = log
-	}
-}
-
-func withCachingVerifierMetrics(metrics *observability.Metrics) cachingVerifierOption {
-	return func(c *cachingVerifier) {
-		c.metrics = metrics
 	}
 }
 
@@ -107,11 +100,11 @@ func (c *cachingVerifier) verify(ctx context.Context, resolver credentials.Resol
 
 	key := cacheKey(sig, spec)
 	if _, hit := c.cache.Get(key); hit {
-		c.metrics.ObserveSignatureCacheLookup(observability.CacheResultHit)
+		observability.ObserveSignatureCacheLookup(observability.CacheResultHit)
 		return nil
 	}
 
-	c.metrics.ObserveSignatureCacheLookup(observability.CacheResultMiss)
+	observability.ObserveSignatureCacheLookup(observability.CacheResultMiss)
 	if err := c.inner.Verify(ctx, resolver, []SignatureSpec{spec}, []*ocm.Descriptor{desc}); err != nil {
 		return err
 	}

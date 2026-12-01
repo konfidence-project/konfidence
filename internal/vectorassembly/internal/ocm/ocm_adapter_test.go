@@ -18,6 +18,7 @@ import (
 	ocmdescriptor "ocm.software/open-component-model/bindings/go/descriptor/runtime"
 	"ocm.software/open-component-model/bindings/go/oci/compref"
 	"ocm.software/open-component-model/bindings/go/runtime"
+	crmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
 var _ = Describe("Adapter", func() {
@@ -139,8 +140,6 @@ var _ = Describe("Adapter", func() {
 			ctrl         *gomock.Controller
 			mockClient   *mocks2.MockClient
 			mockVerifier *mocks2.MockVerifier
-			registry     *prometheus.Registry
-			metrics      *observability.Metrics
 			adapter      Adapter
 			ref          compref.Ref
 		)
@@ -149,12 +148,6 @@ var _ = Describe("Adapter", func() {
 			ctrl = gomock.NewController(GinkgoT())
 			mockClient = mocks2.NewMockClient(ctrl)
 			mockVerifier = mocks2.NewMockVerifier(ctrl)
-
-			registry = prometheus.NewPedanticRegistry()
-
-			var err error
-			metrics, err = observability.New(registry)
-			Expect(err).NotTo(HaveOccurred())
 
 			ref = compref.Ref{
 				Component: "example.com/vector",
@@ -167,9 +160,20 @@ var _ = Describe("Adapter", func() {
 				vectorSpecs: []cryptopkg.SignatureSpec{
 					cryptopkg.DefaultSignatureSpec("signature", nil),
 				},
-				metrics: metrics,
 			}
 		})
+
+		// The counters are process-wide, so assertions compare against a
+		// baseline taken before the call under test.
+		metricValue := func(name, result string) float64 {
+			value, err := metrictest.Value(crmetrics.Registry, name, prometheus.Labels{
+				"consumer":        observability.ConsumerVectorAssembly,
+				"descriptor_kind": "vector",
+				"result":          result,
+			})
+			Expect(err).NotTo(HaveOccurred())
+			return value
+		}
 
 		AfterEach(func() {
 			ctrl.Finish()
@@ -190,32 +194,16 @@ var _ = Describe("Adapter", func() {
 				).
 				Return(nil)
 
+			descriptorsBefore := metricValue("konfidence_ocm_descriptor_requests_total", observability.ResultSuccess)
+			signaturesBefore := metricValue("konfidence_ocm_signature_requests_total", observability.ResultSuccess)
+
 			_, err := adapter.GetVector(context.Background(), ref)
 			Expect(err).NotTo(HaveOccurred())
 
-			descriptorCount, err := metrictest.Value(
-				registry,
-				"konfidence_ocm_descriptor_requests_total",
-				prometheus.Labels{
-					"consumer":        observability.ConsumerVectorAssembly,
-					"descriptor_kind": "vector",
-					"result":          observability.ResultSuccess,
-				},
-			)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(descriptorCount).To(Equal(float64(1)))
-
-			signatureCount, err := metrictest.Value(
-				registry,
-				"konfidence_ocm_signature_requests_total",
-				prometheus.Labels{
-					"consumer":        observability.ConsumerVectorAssembly,
-					"descriptor_kind": "vector",
-					"result":          observability.ResultSuccess,
-				},
-			)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(signatureCount).To(Equal(float64(1)))
+			Expect(metricValue("konfidence_ocm_descriptor_requests_total", observability.ResultSuccess) - descriptorsBefore).
+				To(Equal(float64(1)))
+			Expect(metricValue("konfidence_ocm_signature_requests_total", observability.ResultSuccess) - signaturesBefore).
+				To(Equal(float64(1)))
 		})
 
 		It("records vector signature failure and preserves the error", func() {
@@ -235,21 +223,14 @@ var _ = Describe("Adapter", func() {
 				).
 				Return(verifyErr)
 
+			failuresBefore := metricValue("konfidence_ocm_signature_requests_total", observability.ResultFailure)
+
 			_, err := adapter.GetVector(context.Background(), ref)
 			Expect(err).To(HaveOccurred())
 			Expect(errors.Is(err, verifyErr)).To(BeTrue())
 
-			value, err := metrictest.Value(
-				registry,
-				"konfidence_ocm_signature_requests_total",
-				prometheus.Labels{
-					"consumer":        observability.ConsumerVectorAssembly,
-					"descriptor_kind": "vector",
-					"result":          observability.ResultFailure,
-				},
-			)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(value).To(Equal(float64(1)))
+			Expect(metricValue("konfidence_ocm_signature_requests_total", observability.ResultFailure) - failuresBefore).
+				To(Equal(float64(1)))
 		})
 	})
 })

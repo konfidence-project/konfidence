@@ -17,29 +17,25 @@ import (
 	"k8s.io/client-go/tools/events"
 	"ocm.software/open-component-model/bindings/go/oci/compref"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	crmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
 var _ = Describe("ArtifactDeployment metrics", func() {
 	const namespace = "default"
 
 	var (
-		scheme       *runtime.Scheme
-		promRegistry *prometheus.Registry
-		metrics      *observability.Metrics
-		vd           *konfidence.VectorDeployment
-		artifact     resolvedArtifactManifest
+		scheme   *runtime.Scheme
+		vd       *konfidence.VectorDeployment
+		artifact resolvedArtifactManifest
+		// baseline holds counter values from before the spec, because the
+		// counters are process-wide.
+		baseline map[string]float64
 	)
 
 	BeforeEach(func() {
 		scheme = runtime.NewScheme()
 		Expect(corev1.AddToScheme(scheme)).To(Succeed())
 		Expect(konfidence.AddToScheme(scheme)).To(Succeed())
-
-		promRegistry = prometheus.NewPedanticRegistry()
-
-		var err error
-		metrics, err = observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
 
 		vd = &konfidence.VectorDeployment{
 			Name:      "vector",
@@ -78,12 +74,11 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 				Build(),
 			Scheme:   scheme,
 			Recorder: events.NewFakeRecorder(20),
-			Metrics:  metrics,
 		}
 	}
 
-	metricValue := func(policy, result string) float64 {
-		value, err := metrictest.Value(promRegistry, "konfidence_vectordeployment_artifact_deployments_total",
+	absoluteValue := func(policy, result string) float64 {
+		value, err := metrictest.Value(crmetrics.Registry, "konfidence_vectordeployment_artifact_deployments_total",
 			prometheus.Labels{
 				"reuse_policy": policy,
 				"result":       result,
@@ -91,6 +86,23 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 		)
 		Expect(err).NotTo(HaveOccurred())
 		return value
+	}
+
+	results := []string{
+		observability.ArtifactDeploymentResultCreated,
+		observability.ArtifactDeploymentResultReused,
+		observability.ArtifactDeploymentResultCollision,
+	}
+
+	BeforeEach(func() {
+		baseline = make(map[string]float64, len(results))
+		for _, result := range results {
+			baseline[result] = absoluteValue(observability.ReusePolicyEnabled, result)
+		}
+	})
+
+	metricValue := func(policy, result string) float64 {
+		return absoluteValue(policy, result) - baseline[result]
 	}
 
 	It("records creation without also recording reuse", func() {

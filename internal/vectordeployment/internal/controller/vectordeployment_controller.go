@@ -56,7 +56,6 @@ type VectorDeploymentReconciler struct {
 	Scheme                                    *runtime.Scheme
 	Recorder                                  events.EventRecorder
 	OcmAdapter                                VectorOcmPort
-	Metrics                                   *observability.Metrics
 	jobs                                      *jobRegistry
 	MaxArtifactManifestDownloadsPerDeployment int
 	MaxGlobalArtifactManifestDownloads        int
@@ -106,7 +105,7 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	if err := r.Get(ctx, req.NamespacedName, vectorDeployment); err != nil {
 		if apierrors.IsNotFound(err) && r.jobs != nil {
 			if r.jobs.remove(req.NamespacedName) {
-				r.Metrics.ObserveManifestInvalidation(observability.ManifestInvalidationDeleted)
+				observability.ObserveManifestInvalidation(observability.ManifestInvalidationDeleted)
 			}
 		}
 
@@ -326,7 +325,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 
 		deploymentName, deploymentHash, err := ConstructArtifactDeploymentName(artifactRef.Component, artifactRef.Version, uid, collisionCount)
 		if err != nil {
-			r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+			observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 			return false, fmt.Errorf("failed to construct artifact deployment name for %q: %w", artifactRef.String(), err)
 		}
 
@@ -336,7 +335,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		if err != nil {
 			// if error is not NotFound then return error
 			if !apierrors.IsNotFound(err) {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 				return false, fmt.Errorf("failed to get artifact deployment %q: %w", deploymentName, err)
 			}
 
@@ -344,12 +343,12 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			artifactDeployment = r.constructArtifactDeployment(artifactRef, artifactManifest, vectorDeployment, deploymentName,
 				deploymentHash, uid, landscapeName)
 			if err := r.Create(ctx, artifactDeployment); err != nil {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 				return false, fmt.Errorf("failed to create ArtifactDeployment resource %s: %w", deploymentName, err)
 			}
 
 			created = true
-			r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCreated)
+			observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCreated)
 			msg := fmt.Sprintf("Created ArtifactDeployment %s for VectorDeployment %s", deploymentName, vectorDeployment.Name)
 			r.Recorder.Eventf(vectorDeployment, nil, corev1.EventTypeNormal, "ArtifactDeploymentCreated", "ArtifactDeploymentCreated", msg)
 			log.Info(msg)
@@ -360,7 +359,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			gotComponent := artifactDeployment.Annotations[pkgctrl.ArtifactComponentAnnotation]
 			gotVersion := artifactDeployment.Annotations[pkgctrl.ArtifactVersionAnnotation]
 			if gotComponent != artifactRef.Component || gotVersion != artifactRef.Version {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCollision)
+				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCollision)
 				msg := fmt.Sprintf(
 					"ArtifactDeployment name %q collides: expected component %q version %q but found component %q version %q",
 					deploymentName, artifactRef.Component, artifactRef.Version, gotComponent, gotVersion)
@@ -416,7 +415,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		if ownerRef == nil {
 			log.Info("Adding owner reference to existing artifact deployment", "vector", vectorDeployment.Spec.Vector, "name", artifactDeployment.Name)
 			if err := controllerutil.SetOwnerReference(vectorDeployment, artifactDeployment, r.Scheme); err != nil {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 				return false, fmt.Errorf("unable to add vectorDeployment owner reference to artifactDeployment: %w", err)
 			}
 
@@ -425,12 +424,12 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		}
 		if ownerWasMissing || labelsChanged {
 			if err := r.Update(ctx, artifactDeployment); err != nil {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 				return false, fmt.Errorf("failed to update metadata for ArtifactDeployment %q: %w", artifactDeployment.Name, err)
 			}
 
 			if !created && ownerWasMissing {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultReused)
+				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultReused)
 			}
 
 			r.Recorder.Eventf(vectorDeployment, nil, corev1.EventTypeNormal,
@@ -571,7 +570,7 @@ func (r *VectorDeploymentReconciler) SetupWithManager(mgr ctrl.Manager, controll
 		r.manifestDownloadTimeout = defaultArtifactManifestDownloadTimeout
 	}
 	if r.jobs == nil {
-		r.jobs = newJobRegistry(r.Metrics)
+		r.jobs = newJobRegistry()
 	}
 
 	if err := mgr.Add(manager.RunnableFunc(func(ctx context.Context) error {
@@ -723,7 +722,7 @@ func (r *VectorDeploymentReconciler) resolveArtifactManifestsAsync(nn types.Name
 	if len(artifactReferences) == 0 {
 		// Remove any registered job and retry state so an obsolete result cannot be applied later.
 		if r.jobs.remove(nn) {
-			r.Metrics.ObserveManifestInvalidation(observability.ManifestInvalidationEmptyReferences)
+			observability.ObserveManifestInvalidation(observability.ManifestInvalidationEmptyReferences)
 		}
 		return artifactManifestResult{}, 0
 	}
@@ -750,7 +749,7 @@ func (r *VectorDeploymentReconciler) resolveArtifactManifestsAsync(nn types.Name
 
 		reason := job.invalidationReason(generation, uid, referenceKeys)
 		if r.jobs.remove(nn) {
-			r.Metrics.ObserveManifestInvalidation(reason)
+			observability.ObserveManifestInvalidation(reason)
 		}
 	}
 
@@ -801,8 +800,8 @@ func (r *VectorDeploymentReconciler) downloadArtifactManifests(ctx context.Conte
 			}
 			defer release()
 
-			r.Metrics.IncManifestDownloadsActive()
-			defer r.Metrics.DecManifestDownloadsActive()
+			observability.IncManifestDownloadsActive()
+			defer observability.DecManifestDownloadsActive()
 
 			downloadCtx, cancel := context.WithTimeout(poolCtx, r.manifestDownloadTimeout)
 			defer cancel()

@@ -68,10 +68,9 @@ type jobRegistry struct {
 	now          func() time.Time
 	cancelParent context.CancelFunc
 	closed       bool
-	metrics      *observability.Metrics
 }
 
-func newJobRegistry(metrics *observability.Metrics) *jobRegistry {
+func newJobRegistry() *jobRegistry {
 	parentCtx, cancelParent := context.WithCancel(context.Background())
 	return &jobRegistry{
 		inflight: make(map[types.NamespacedName]*inflightJob),
@@ -83,7 +82,6 @@ func newJobRegistry(metrics *observability.Metrics) *jobRegistry {
 		now:          time.Now,
 		parentCtx:    parentCtx,
 		cancelParent: cancelParent,
-		metrics:      metrics,
 	}
 }
 
@@ -110,13 +108,13 @@ func (r *jobRegistry) launch(nn types.NamespacedName, generation int64, uid type
 	if retry, exists := r.retries[nn]; exists {
 		if !retry.matches(generation, uid, artifactReferences) {
 			reason := retry.invalidationReason(generation, uid, artifactReferences)
-			r.metrics.ObserveManifestInvalidation(reason)
+			observability.ObserveManifestInvalidation(reason)
 			r.clearRetryLocked(nn)
 		} else {
 			if retryAfter := retry.notBefore.Sub(r.now()); retryAfter > 0 {
 				// No completed result is cached while the job is waiting for retry
 				// backoff, so this reconcile lookup is a cache miss.
-				r.metrics.ObserveManifestCacheLookup(observability.CacheResultMiss)
+				observability.ObserveManifestCacheLookup(observability.CacheResultMiss)
 				r.mu.Unlock()
 				return false, retryAfter
 			}
@@ -140,9 +138,9 @@ func (r *jobRegistry) launch(nn types.NamespacedName, generation int64, uid type
 	r.inflight[nn] = job
 	r.wg.Add(1)
 
-	r.metrics.ObserveManifestCacheLookup(observability.CacheResultMiss)
+	observability.ObserveManifestCacheLookup(observability.CacheResultMiss)
 	if retrying {
-		r.metrics.ObserveManifestRetry()
+		observability.ObserveManifestRetry()
 	}
 
 	r.mu.Unlock()
@@ -172,13 +170,13 @@ func (r *jobRegistry) completedResult(nn types.NamespacedName, job *inflightJob)
 	}
 
 	if job.cachedResult != nil {
-		r.metrics.ObserveManifestCacheLookup(observability.CacheResultHit)
+		observability.ObserveManifestCacheLookup(observability.CacheResultHit)
 		return *job.cachedResult, true
 	}
 
 	// No completed result was cached before this lookup. This includes polls
 	// while the job is running and the poll that consumes its first result.
-	r.metrics.ObserveManifestCacheLookup(observability.CacheResultMiss)
+	observability.ObserveManifestCacheLookup(observability.CacheResultMiss)
 
 	select {
 	case result := <-job.result:
