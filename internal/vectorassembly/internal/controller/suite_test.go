@@ -72,9 +72,6 @@ var (
 
 	vectorSigningKey   pki.RSAKeyPair
 	artifactSigningKey pki.RSAKeyPair
-
-	// credSecretNames are the credential Secret names to wire into VectorTemplate CRs.
-	credSecretNames = []string{signingCredSecretName, ociCredSecretName}
 )
 
 func TestController(t *testing.T) {
