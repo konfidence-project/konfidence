@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/konfidence-project/konfidence/internal/api/config"
 	"github.com/konfidence-project/konfidence/internal/api/handler"
+	"github.com/konfidence-project/konfidence/internal/api/metrics"
 	"github.com/konfidence-project/konfidence/internal/api/middleware"
 	"github.com/konfidence-project/konfidence/internal/api/openapi"
 	"github.com/konfidence-project/konfidence/internal/api/ui"
@@ -28,12 +29,26 @@ type Server struct {
 	logger       *slog.Logger
 	handler      http.Handler
 	authenticate func(http.Handler) http.Handler
+	metrics      *metrics.Metrics
+}
+
+// Option customises a Server.
+type Option func(*Server)
+
+// WithMetrics records HTTP RED metrics for every request on the public
+// listener. The metrics themselves are never served from this listener.
+func WithMetrics(m *metrics.Metrics) Option {
+	return func(s *Server) { s.metrics = m }
 }
 
 // New creates a Server from validated config and an http.Handler. Signal
 // handling belongs in the caller (cmd layer).
-func New(cfg config.Parsed, logger *slog.Logger, apiHandler http.Handler, authenticate func(http.Handler) http.Handler) *Server {
-	return &Server{cfg: cfg, logger: logger, handler: apiHandler, authenticate: authenticate}
+func New(cfg config.Parsed, logger *slog.Logger, apiHandler http.Handler, authenticate func(http.Handler) http.Handler, opts ...Option) *Server {
+	s := &Server{cfg: cfg, logger: logger, handler: apiHandler, authenticate: authenticate}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // ListenAndServe starts the HTTP server and blocks until the context is
@@ -164,6 +179,9 @@ func (s *Server) router() (http.Handler, error) {
 	})
 
 	r := chi.NewRouter()
+	if s.metrics != nil {
+		r.Use(s.metrics.Middleware)
+	}
 	r.Use(middleware.Recovery(s.logger))
 	r.Use(middleware.Logging(s.logger))
 	r.Method(http.MethodGet, "/healthz", middleware.Handle(s.logger, handler.Healthz))

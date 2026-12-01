@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	db "github.com/konfidence-project/konfidence/cmd/api/db/sqlc"
 	"github.com/konfidence-project/konfidence/internal/api/handler"
+	"github.com/konfidence-project/konfidence/internal/api/metrics"
 	"github.com/konfidence-project/konfidence/internal/api/middleware"
 	"github.com/konfidence-project/konfidence/internal/api/oidc"
 	"github.com/konfidence-project/konfidence/internal/api/session"
@@ -33,6 +34,8 @@ import (
 var scheme = runtime.NewScheme()
 
 var cfg = config.Config{}
+
+var metricsAddr string
 
 var dbPool *pgxpool.Pool
 
@@ -67,7 +70,7 @@ type apiServerRunner interface {
 
 func runServerWithInformer(
 	ctx context.Context,
-	apiServer apiServerRunner,
+	apiServer, metricsServer apiServerRunner,
 	informer *informerBackedClient,
 	onAddr ...func(string),
 ) error {
@@ -75,6 +78,10 @@ func runServerWithInformer(
 
 	group.Go(func() error {
 		return apiServer.ListenAndServe(groupCtx, onAddr...)
+	})
+
+	group.Go(func() error {
+		return metricsServer.ListenAndServe(groupCtx)
 	})
 
 	group.Go(func() error {
@@ -100,6 +107,8 @@ func init() {
 
 	rootCmd.Flags().StringVar(&cfg.Server.Addr, "addr", envOr("API_ADDR", ":8090"),
 		"TCP address the API server listens on. Env: API_ADDR")
+	rootCmd.Flags().StringVar(&metricsAddr, "metrics-addr", envOr("API_METRICS_ADDR", ":9090"),
+		"TCP address of the separate Prometheus /metrics listener. \"0\" disables it. Env: API_METRICS_ADDR")
 	rootCmd.PersistentFlags().StringVar(&cfg.Server.LogLevel, "log-level", envOr("API_LOG_LEVEL", "info"),
 		"Log level (debug, info, warn, error). Env: API_LOG_LEVEL")
 	rootCmd.Flags().StringVar(&cfg.Server.UIAssetPath, "ui-asset-path", envOr("API_UI_ASSET_PATH", ""),
@@ -301,7 +310,14 @@ func startServer(cmd *cobra.Command, _ []string) error {
 	}
 
 	docsAuthentication := middleware.RequireSession(logger, sessionStore, parsed)
-	return runServerWithInformer(ctx, server.New(parsed, logger, api, docsAuthentication), k8sClient)
+	registry := metrics.NewRegistry()
+	httpMetrics, err := metrics.New(registry)
+	if err != nil {
+		return fmt.Errorf("failed to register api metrics: %w", err)
+	}
+	apiServer := server.New(parsed, logger, api, docsAuthentication, server.WithMetrics(httpMetrics))
+	metricsServer := metrics.NewServer(metricsAddr, registry, logger, parsed.Server.ShutdownTimeout)
+	return runServerWithInformer(ctx, apiServer, metricsServer, k8sClient)
 }
 
 // envOr returns the value of the environment variable key, or fallback if unset.
