@@ -38,7 +38,9 @@
                                         {#if typeof item.oldValue === "boolean"}<TogglePill on={item.oldValue} />{:else}{item.oldValue}{/if}
                                     </span>
                                 {/if}
+                                {#if item.state === "changed" && item.newValue !== undefined}
                                 <span class="change-val-arrow text-content-tertiary" aria-hidden="true">→</span>
+                                {/if}
                                 {#if item.state !== "removed" && item.newValue !== undefined}
                                     <span class="change-val-new min-w-0 font-medium text-content-primary [overflow-wrap:anywhere]">
                                         <span class="sr-only">New value: </span>
