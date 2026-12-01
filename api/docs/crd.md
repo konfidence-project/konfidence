@@ -322,40 +322,6 @@ _Appears in:_
 | `spec` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Spec contains deployer-specific structured data. Its format is determined by the Type field. |  |  |
 
 
-### CredentialRef
-
-
-
-CredentialRef references a Secret in the same namespace as the holding resource.
-
-
-
-_Appears in:_
-- [OCMCredentials](#ocmcredentials)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `name` _string_ |  |  | MinLength: 1 <br /> |
-
-
-### Credentials
-
-
-
-Credentials holds credentials for various purposes — for example OCM
-repository access and signing/verification key material.
-
-
-
-_Appears in:_
-- [ProjectSpec](#projectspec)
-- [VectorTemplateSpec](#vectortemplatespec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `ocm` _[OCMCredentials](#ocmcredentials)_ |  |  | Optional: \{\} <br /> |
-
-
 ### DeletionPolicy
 
 _Underlying type:_ _string_
@@ -657,21 +623,34 @@ _Appears in:_
 | `resources` _[OCMResource](#ocmresource) array_ | Resources contains OCM resources belonging to this component. The structure is intentionally generic to support<br />the requirements of deployers targeting different runtimes. |  | Optional: \{\} <br /> |
 
 
-### OCMCredentials
+### OCMCryptoConfig
 
 
 
-OCMCredentials lists Secrets holding `.ocmconfig` or `.dockerconfigjson` data.
-All references are same-namespace.
+OCMCryptoConfig consolidates all OCM-layer security concerns for a resource:
+registry access credentials, signing keys, and verification keys.
+All referenced Secrets must be in the same namespace as the holding resource.
+Omitting OCMCryptoConfig entirely runs the OCM client unauthenticated with signing
+and verification disabled, which is suitable for public registries.
+
+Project-level OCMCryptoConfig is the authoritative source for all landscapes within
+that project. Landscapes access the project namespace Secrets directly — no
+cross-namespace Secret copying is required.
 
 
 
 _Appears in:_
-- [Credentials](#credentials)
+- [ProjectSpec](#projectspec)
+- [VectorTemplateSpec](#vectortemplatespec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `refs` _[CredentialRef](#credentialref) array_ |  |  | MinItems: 1 <br /> |
+| `registrySecret` _[SecretRef](#secretref)_ | RegistrySecret names the Secret in the same namespace that holds OCM<br />registry credentials. The Secret must contain either a `.ocmconfig` key<br />(OCM native format) or a `.dockerconfigjson` key (OCI/Docker format).<br />When omitted, the OCM client runs unauthenticated. |  | Optional: \{\} <br /> |
+| `signingKeySecret` _[SecretRef](#secretref)_ | SigningKeySecret names the Secret in the same namespace that holds the<br />private key(s) used to sign vectors on assembly. The Secret must contain<br />PEM-encoded RSA private keys. When omitted, signing is disabled.<br />Only meaningful on VectorTemplate; ignored on Project. |  | Optional: \{\} <br /> |
+| `verificationKeySecret` _[SecretRef](#secretref)_ | VerificationKeySecret names the Secret in the same namespace that holds<br />the public key(s) used to verify artifact and vector signatures. The<br />Secret must contain PEM-encoded RSA public keys or certificates. When<br />omitted, signature verification is disabled. |  | Optional: \{\} <br /> |
+| `signingSignatures` _[Signature](#signature) array_ | SigningSignatures lists the named signature configurations used when<br />signing vectors on assembly. Each entry pins algorithm, media type, hash,<br />normalisation, and issuer for one named signature. When omitted, signing<br />is disabled regardless of SigningKeySecret.<br />Only meaningful on VectorTemplate; ignored on Project. |  | MaxItems: 16 <br />Optional: \{\} <br /> |
+| `vectorVerificationSignatures` _[Signature](#signature) array_ | VectorVerificationSignatures lists the named signatures that must be present<br />and valid on every vector fetched during drift detection. When omitted,<br />vector verification is disabled regardless of VerificationKeySecret. |  | MaxItems: 16 <br />Optional: \{\} <br /> |
+| `artifactVerificationSignatures` _[Signature](#signature) array_ | ArtifactVerificationSignatures lists the named signatures that must be present<br />and valid on every artifact component fetched for assembly. When omitted,<br />artifact verification is disabled regardless of VerificationKeySecret. |  | MaxItems: 16 <br />Optional: \{\} <br /> |
 
 
 ### OCMResource
@@ -830,9 +809,7 @@ _Appears in:_
 | `namespacePolicy` _[NamespacePolicy](#namespacepolicy)_ | NamespacePolicy controls how the project namespace is taken over. Create<br />(the default) creates it and errors on conflict; Adopt takes over an<br />existing namespace and requires both that namespace to already exist and<br />spec.namespace to be set, so the adopted namespace is named explicitly. It<br />is immutable once the Project exists, because it only governs how the<br />namespace is first acquired and has no effect once ownership is settled. | Create | Enum: [Create Adopt] <br />Optional: \{\} <br /> |
 | `deletionPolicy` _[DeletionPolicy](#deletionpolicy)_ | DeletionPolicy controls what happens to the project namespace when the<br />Project is deleted. Orphan (the default) keeps the namespace and strips<br />its management labels; Delete removes the namespace with the Project. | Orphan | Enum: [Delete Orphan] <br />Optional: \{\} <br /> |
 | `roleBindings` _object (keys:string, values:[Subjects](#subjects))_ | RoleBindings grants project roles to callers. It maps a role name to the<br />list of subjects that hold that role; a caller holds the role if any<br />subject in the list matches (OR). The role names are a fixed, well-known<br />set for now (for example "admin", "pm", "dev"), but the field is a map so<br />the set can be extended without a schema change. See the Project<br />multi-tenancy ADR for the meaning of each role and the authorization flow.<br />RoleBindings is currently schema-only: no authorization is enforced yet. |  | MaxProperties: 32 <br />Optional: \{\} <br /> |
-| `credentials` _[Credentials](#credentials)_ | Credentials supplies credentials for OCM repositories accessed within this project.<br />Secrets must be in the project namespace. If omitted, the OCM client runs<br />unauthenticated (suitable for public registries). |  | Optional: \{\} <br /> |
-| `verifyVector` _[Verify](#verify)_ | VerifyVector lists candidate signatures evaluated against deployment vectors<br />fetched for this project. If omitted, vector signature verification is disabled. |  | Optional: \{\} <br /> |
-| `verifyArtifacts` _[Verify](#verify)_ | VerifyArtifacts lists candidate signatures evaluated against every artifact<br />referenced by deployment vectors in this project. If omitted, artifact<br />signature verification is disabled. |  | Optional: \{\} <br /> |
+| `ocmCryptoConfig` _[OCMCryptoConfig](#ocmcryptoconfig)_ | OCMCryptoConfig configures OCM registry access, signing, and verification for this<br />project. All referenced Secrets must be in the project namespace. Landscapes<br />within this project resolve OCM credentials directly from this namespace —<br />no cross-namespace Secret copying is needed. When omitted, the OCM client<br />runs unauthenticated with signing and verification disabled. |  | Optional: \{\} <br /> |
 
 
 ### ProjectStatus
@@ -990,6 +967,22 @@ _Appears in:_
 | `landscape` _string_ | Landscape is the `metadata.name` of the `Landscape` in the config's<br />namespace (not its managed namespace) whose namespace hosts the target<br />`Stage`. |  | MaxLength: 63 <br />MinLength: 1 <br /> |
 
 
+### SecretRef
+
+
+
+SecretRef references a Secret by name within the same namespace as the holding resource.
+
+
+
+_Appears in:_
+- [OCMCryptoConfig](#ocmcryptoconfig)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `name` _string_ | Name is the name of the Secret. |  | MinLength: 1 <br /> |
+
+
 ### SessionSubject
 
 
@@ -1006,21 +999,6 @@ _Appears in:_
 | `memberOf` _string array_ | MemberOf lists the groups that grant the role. Membership in any one of<br />the listed groups is sufficient to match (OR). |  | MaxItems: 64 <br />MinItems: 1 <br />items:MaxLength: 253 <br /> |
 
 
-### Sign
-
-
-
-Sign lists signatures the controller produces on every descriptor it
-writes. Absence on a spec disables signing.
-
-
-
-_Appears in:_
-- [VectorTemplateSpec](#vectortemplatespec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `signatures` _[Signature](#signature) array_ |  |  | MinItems: 1 <br /> |
 
 
 ### Signature
@@ -1035,6 +1013,7 @@ signature).
 
 
 _Appears in:_
+- [OCMCryptoConfig](#ocmcryptoconfig)
 - [Sign](#sign)
 - [Verify](#verify)
 
@@ -2014,33 +1993,30 @@ spec:
     - name: registry.kdenv.lab/shop//shop.example.com/order/order-service:stable
     - name: registry.kdenv.lab/shop//shop.example.com/inventory/inventory-service:stable
     - name: registry.kdenv.lab/shop//shop.example.com/fulfilment/shipping-service:stable
-  # Credentials for OCM repository access and signing/verification key material.
-  # There is no separate signing/verify credential field: the controller feeds
-  # these same refs to the OCI client, the signer, and the verifier. Each ref is
-  # a same-namespace Secret holding .ocmconfig (which may carry RSA consumer
-  # entries for signing/verify keys) or .dockerconfigjson data.
-  credentials:
-    ocm:
-      refs:
-        - name: registry-credentials
-        - name: signing-keys
-  # Verify every artifact pulled into the assembly against these candidate
-  # signatures. Omit to disable artifact verification.
-  verifyArtifacts:
-    signatures:
-      - name: konfidence
-  # Verify any fetched vector (base or a pre-existing upload target) against
-  # these candidate signatures. Omit to disable vector verification.
-  verifyVector:
-    signatures:
-      - name: konfidence
-  # Signatures the controller produces on the emitted vector. Omit to disable
-  # signing. Algorithm/hash/media type default when unset.
-  signVector:
-    signatures:
+  # OCM registry access, signing, and verification configuration.
+  # All referenced Secrets must be in the same namespace as the VectorTemplate.
+  # Omit the entire field for anonymous/public registry access with no signing.
+  ocmCryptoConfig:
+    # Secret holding .dockerconfigjson or .ocmconfig for OCI registry auth.
+    registrySecret:
+      name: registry-credentials
+    # Secret holding .ocmconfig with RSA key bindings used to sign the emitted vector.
+    signingKeySecret:
+      name: signing-keys
+    # Secret holding .ocmconfig with RSA public keys used to verify fetched components.
+    verificationKeySecret:
+      name: signing-keys
+    # Signatures the controller produces on the emitted vector. Omit to disable signing.
+    signingSignatures:
       - name: konfidence
         algorithm: RSASSA-PSS
         hashAlgorithm: SHA-256
+    # Signatures verified on the assembled vector during drift detection. Omit to disable vector verification.
+    vectorVerificationSignatures:
+      - name: konfidence
+    # Signatures verified on every artifact component fetched for assembly. Omit to disable artifact verification.
+    artifactVerificationSignatures:
+      - name: konfidence
   # Feature flags and authored configuration baked into the vector.
   vectorConfig:
     features:
@@ -2090,10 +2066,7 @@ _Appears in:_
 | `uploadTarget` _string_ | UploadTarget defines the target OCM component where the assembled vector will be uploaded. |  |  |
 | `base` _[VectorTemplateReference](#vectortemplatereference)_ | Base references another VectorTemplate whose most recently assembled vector<br />(status.latestVector) is used as the base for this vector's assembly. |  | Optional: \{\} <br />Optional: \{\} <br /> |
 | `components` _[Component](#component) array_ | Components lists the components to be included in the vector. After references and aliases are resolved, each<br />OCM component name may occur at most once in the resulting vector. A component listed here overrides an artifact<br />with the same OCM component name inherited from Base. |  | MinItems: 1 <br /> |
-| `credentials` _[Credentials](#credentials)_ | Credentials supplies credentials for OCM repositories<br />and signing/verification key material. |  | Optional: \{\} <br /> |
-| `verifyArtifacts` _[Verify](#verify)_ | VerifyArtifacts lists candidate signatures evaluated against every<br />artifact pulled into the assembly. Absence disables artifact<br />verification. |  | Optional: \{\} <br /> |
-| `verifyVector` _[Verify](#verify)_ | VerifyVector lists candidate signatures evaluated against any<br />vector the assembly fetches (base or pre-existing upload target).<br />Absence disables vector verification. |  | Optional: \{\} <br /> |
-| `signVector` _[Sign](#sign)_ | SignVector lists signatures the controller produces on the emitted<br />vector. Absence disables signing. |  | Optional: \{\} <br /> |
+| `ocmCryptoConfig` _[OCMCryptoConfig](#ocmcryptoconfig)_ | OCMCryptoConfig configures OCM registry access, signing, and verification for<br />this template. All referenced Secrets must be in the same namespace as<br />the VectorTemplate. When omitted, the OCM client runs unauthenticated<br />with signing and verification disabled. Takes precedence over the owning<br />Project's OCMConfig for assembly operations. |  | Optional: \{\} <br /> |
 | `vectorConfig` _[VectorConfig](#vectorconfig)_ |  |  | Optional: \{\} <br /> |
 
 
@@ -2112,21 +2085,3 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#condition-v1-meta) array_ |  |  |  |
 | `latestVector` _string_ | LatestVector is the concrete OCM component version of the most recently<br />assembled vector, in the form `<repository>//<component>:<version>`. It is<br />empty until the first successful assembly. |  | Optional: \{\} <br /> |
-
-
-### Verify
-
-
-
-Verify lists candidate signatures evaluated against every fetched
-descriptor. Absence on a spec disables verification.
-
-
-
-_Appears in:_
-- [ProjectSpec](#projectspec)
-- [VectorTemplateSpec](#vectortemplatespec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `signatures` _[Signature](#signature) array_ |  |  | MinItems: 1 <br /> |
