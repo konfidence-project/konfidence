@@ -126,8 +126,9 @@ func labelsOf(metric *dto.Metric) map[string]string {
 }
 
 func labelNames(metric *dto.Metric) []string {
-	names := []string{}
-	for name := range labelsOf(metric) {
+	labels := labelsOf(metric)
+	names := make([]string, 0, len(labels))
+	for name := range labels {
 		names = append(names, name)
 	}
 	return names
