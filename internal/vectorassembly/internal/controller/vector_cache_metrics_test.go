@@ -7,7 +7,6 @@ import (
 
 	lru "github.com/hashicorp/golang-lru/v2"
 	"github.com/konfidence-project/konfidence/internal/vectorassembly/internal/vector"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -59,8 +58,8 @@ var _ = Describe("Vector cache metrics", func() {
 	var missesBefore, hitsBefore float64
 
 	BeforeEach(func() {
-		missesBefore = metricValue(observability.CacheResultMiss)
-		hitsBefore = metricValue(observability.CacheResultHit)
+		missesBefore = metricValue(cacheResultMiss)
+		hitsBefore = metricValue(cacheResultHit)
 	})
 
 	It("records a miss followed by a hit", func() {
@@ -83,8 +82,8 @@ var _ = Describe("Vector cache metrics", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(adapter.calls.Load()).To(Equal(int32(1)))
-		Expect(metricValue(observability.CacheResultMiss) - missesBefore).To(Equal(float64(1)))
-		Expect(metricValue(observability.CacheResultHit) - hitsBefore).To(Equal(float64(1)))
+		Expect(metricValue(cacheResultMiss) - missesBefore).To(Equal(float64(1)))
+		Expect(metricValue(cacheResultHit) - hitsBefore).To(Equal(float64(1)))
 	})
 
 	It("records failed fetches as misses without caching them", func() {
@@ -104,7 +103,7 @@ var _ = Describe("Vector cache metrics", func() {
 		Expect(err).To(HaveOccurred())
 
 		Expect(adapter.calls.Load()).To(Equal(int32(2)))
-		Expect(metricValue(observability.CacheResultMiss) - missesBefore).To(Equal(float64(2)))
-		Expect(metricValue(observability.CacheResultHit) - hitsBefore).To(BeZero())
+		Expect(metricValue(cacheResultMiss) - missesBefore).To(Equal(float64(2)))
+		Expect(metricValue(cacheResultHit) - hitsBefore).To(BeZero())
 	})
 })

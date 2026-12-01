@@ -7,8 +7,8 @@ import (
 
 	mocks2 "github.com/konfidence-project/konfidence/internal/vectorassembly/internal/ocm/mocks"
 	"github.com/konfidence-project/konfidence/internal/vectorassembly/internal/vector"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	cryptopkg "github.com/konfidence-project/konfidence/pkg/ocm/crypto"
+	ocmmetrics "github.com/konfidence-project/konfidence/pkg/ocm/metrics"
 	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -167,7 +167,7 @@ var _ = Describe("Adapter", func() {
 		// baseline taken before the call under test.
 		metricValue := func(name, result string) float64 {
 			value, err := metrictest.Value(crmetrics.Registry, name, prometheus.Labels{
-				"consumer":        observability.ConsumerVectorAssembly,
+				"consumer":        ocmmetrics.ConsumerVectorAssembly,
 				"descriptor_kind": "vector",
 				"result":          result,
 			})
@@ -194,15 +194,15 @@ var _ = Describe("Adapter", func() {
 				).
 				Return(nil)
 
-			descriptorsBefore := metricValue("konfidence_ocm_descriptor_requests_total", observability.ResultSuccess)
-			signaturesBefore := metricValue("konfidence_ocm_signature_requests_total", observability.ResultSuccess)
+			descriptorsBefore := metricValue("konfidence_ocm_descriptor_requests_total", ocmmetrics.ResultSuccess)
+			signaturesBefore := metricValue("konfidence_ocm_signature_requests_total", ocmmetrics.ResultSuccess)
 
 			_, err := adapter.GetVector(context.Background(), ref)
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(metricValue("konfidence_ocm_descriptor_requests_total", observability.ResultSuccess) - descriptorsBefore).
+			Expect(metricValue("konfidence_ocm_descriptor_requests_total", ocmmetrics.ResultSuccess) - descriptorsBefore).
 				To(Equal(float64(1)))
-			Expect(metricValue("konfidence_ocm_signature_requests_total", observability.ResultSuccess) - signaturesBefore).
+			Expect(metricValue("konfidence_ocm_signature_requests_total", ocmmetrics.ResultSuccess) - signaturesBefore).
 				To(Equal(float64(1)))
 		})
 
@@ -223,13 +223,13 @@ var _ = Describe("Adapter", func() {
 				).
 				Return(verifyErr)
 
-			failuresBefore := metricValue("konfidence_ocm_signature_requests_total", observability.ResultFailure)
+			failuresBefore := metricValue("konfidence_ocm_signature_requests_total", ocmmetrics.ResultFailure)
 
 			_, err := adapter.GetVector(context.Background(), ref)
 			Expect(err).To(HaveOccurred())
 			Expect(errors.Is(err, verifyErr)).To(BeTrue())
 
-			Expect(metricValue("konfidence_ocm_signature_requests_total", observability.ResultFailure) - failuresBefore).
+			Expect(metricValue("konfidence_ocm_signature_requests_total", ocmmetrics.ResultFailure) - failuresBefore).
 				To(Equal(float64(1)))
 		})
 	})

@@ -6,7 +6,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -23,8 +22,8 @@ var _ = Describe("Artifact manifest job registry", func() {
 		Expect(err).NotTo(HaveOccurred())
 		return value
 	}
-	missLabels := prometheus.Labels{"result": observability.CacheResultMiss}
-	hitLabels := prometheus.Labels{"result": observability.CacheResultHit}
+	missLabels := prometheus.Labels{"result": cacheResultMiss}
+	hitLabels := prometheus.Labels{"result": cacheResultHit}
 
 	It("removes and cancels a job", func() {
 		registry := newJobRegistry()
@@ -419,13 +418,13 @@ var _ = Describe("Artifact manifest job registry", func() {
 				To(Equal(float64(1)))
 		},
 		Entry("for a UID change", int64(1), int64(1), types.UID("old"), types.UID("new"), []string{"ref"}, []string{"ref"},
-			observability.ManifestInvalidationUIDChanged,
+			manifestInvalidationUIDChanged,
 		),
 		Entry("for a generation change", int64(1), int64(2), types.UID("uid"), types.UID("uid"), []string{"ref"}, []string{"ref"},
-			observability.ManifestInvalidationGenerationChanged,
+			manifestInvalidationGenerationChanged,
 		),
 		Entry("for a reference change", int64(1), int64(1), types.UID("uid"), types.UID("uid"), []string{"old"}, []string{"new"},
-			observability.ManifestInvalidationReferencesChanged,
+			manifestInvalidationReferencesChanged,
 		),
 	)
 

@@ -1,4 +1,4 @@
-package observability
+package metrics
 
 import (
 	"time"
@@ -10,7 +10,7 @@ import (
 	crmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
-var _ = Describe("OCM metrics", func() {
+var _ = Describe("OCM adapter metrics", func() {
 	// The collectors are process-wide, so every spec starts from empty series.
 	BeforeEach(func() {
 		descriptorRequests.Reset()
@@ -18,28 +18,12 @@ var _ = Describe("OCM metrics", func() {
 		localResourceReads.Reset()
 		localResourceBytes.Reset()
 		signatureRequests.Reset()
-		signatureCacheLookups.Reset()
-		signatureCrypto.Reset()
-		manifestCacheLookups.Reset()
-		manifestInvalidations.Reset()
-		artifactDeployments.Reset()
-		vectorCacheLookups.Reset()
-		manifestDownloadsActive.Set(0)
 	})
 
 	It("registers all collectors on the controller-runtime registry", func() {
 		ObserveDescriptorRequest(ConsumerVectorDeployment, "vector", ResultSuccess, time.Second)
 		ObserveLocalResourceRead(ConsumerVectorDeployment, "vector_config", ResultSuccess, 1)
 		ObserveSignatureRequest(ConsumerVectorDeployment, "vector", ResultSuccess)
-		ObserveSignatureCacheLookup(CacheResultHit)
-		ObserveSignatureCrypto(ResultSuccess)
-		ObserveManifestCacheLookup(CacheResultMiss)
-		ObserveManifestInvalidation(ManifestInvalidationDeleted)
-		ObserveManifestRetry()
-		IncManifestDownloadsActive()
-		DecManifestDownloadsActive()
-		ObserveArtifactDeployment(ReusePolicyEnabled, ArtifactDeploymentResultCreated)
-		ObserveVectorCacheLookup(CacheResultHit)
 
 		families, err := crmetrics.Registry.Gather()
 		Expect(err).NotTo(HaveOccurred())
@@ -55,14 +39,6 @@ var _ = Describe("OCM metrics", func() {
 			HaveKeyWithValue("konfidence_ocm_local_resource_reads_total", dto.MetricType_COUNTER),
 			HaveKeyWithValue("konfidence_ocm_local_resource_read_bytes_total", dto.MetricType_COUNTER),
 			HaveKeyWithValue("konfidence_ocm_signature_requests_total", dto.MetricType_COUNTER),
-			HaveKeyWithValue("konfidence_ocm_signature_cache_lookups_total", dto.MetricType_COUNTER),
-			HaveKeyWithValue("konfidence_ocm_signature_crypto_operations_total", dto.MetricType_COUNTER),
-			HaveKeyWithValue("konfidence_vectordeployment_manifest_cache_lookups_total", dto.MetricType_COUNTER),
-			HaveKeyWithValue("konfidence_vectordeployment_manifest_cache_invalidations_total", dto.MetricType_COUNTER),
-			HaveKeyWithValue("konfidence_vectordeployment_manifest_job_retries_total", dto.MetricType_COUNTER),
-			HaveKeyWithValue("konfidence_vectordeployment_manifest_downloads_active", dto.MetricType_GAUGE),
-			HaveKeyWithValue("konfidence_vectordeployment_artifact_deployments_total", dto.MetricType_COUNTER),
-			HaveKeyWithValue("konfidence_vectorassembly_vector_cache_lookups_total", dto.MetricType_COUNTER),
 		))
 	})
 
@@ -70,12 +46,6 @@ var _ = Describe("OCM metrics", func() {
 		ObserveDescriptorRequest(ConsumerVectorDeployment, "vector", ResultSuccess, time.Second)
 		ObserveLocalResourceRead(ConsumerVectorDeployment, "vector_config", ResultSuccess, 1)
 		ObserveSignatureRequest(ConsumerVectorDeployment, "vector", ResultSuccess)
-		ObserveSignatureCacheLookup(CacheResultHit)
-		ObserveSignatureCrypto(ResultSuccess)
-		ObserveManifestCacheLookup(CacheResultMiss)
-		ObserveManifestInvalidation(ManifestInvalidationDeleted)
-		ObserveArtifactDeployment(ReusePolicyEnabled, ArtifactDeploymentResultCreated)
-		ObserveVectorCacheLookup(CacheResultHit)
 
 		families, err := crmetrics.Registry.Gather()
 		Expect(err).NotTo(HaveOccurred())
@@ -97,14 +67,6 @@ var _ = Describe("OCM metrics", func() {
 			HaveKeyWithValue("konfidence_ocm_local_resource_reads_total", ConsistOf("consumer", "resource_class", "result")),
 			HaveKeyWithValue("konfidence_ocm_local_resource_read_bytes_total", ConsistOf("consumer", "resource_class")),
 			HaveKeyWithValue("konfidence_ocm_signature_requests_total", ConsistOf("consumer", "descriptor_kind", "result")),
-			HaveKeyWithValue("konfidence_ocm_signature_cache_lookups_total", ConsistOf("result")),
-			HaveKeyWithValue("konfidence_ocm_signature_crypto_operations_total", ConsistOf("result")),
-			HaveKeyWithValue("konfidence_vectordeployment_manifest_cache_lookups_total", ConsistOf("result")),
-			HaveKeyWithValue("konfidence_vectordeployment_manifest_cache_invalidations_total", ConsistOf("reason")),
-			HaveKeyWithValue("konfidence_vectordeployment_manifest_job_retries_total", BeEmpty()),
-			HaveKeyWithValue("konfidence_vectordeployment_manifest_downloads_active", BeEmpty()),
-			HaveKeyWithValue("konfidence_vectordeployment_artifact_deployments_total", ConsistOf("reuse_policy", "result")),
-			HaveKeyWithValue("konfidence_vectorassembly_vector_cache_lookups_total", ConsistOf("result")),
 		))
 	})
 
@@ -135,20 +97,5 @@ var _ = Describe("OCM metrics", func() {
 
 		Expect(testutil.ToFloat64(localResourceReads.WithLabelValues(ConsumerVectorDeployment, "vector_config", ResultFailure))).To(Equal(float64(1)))
 		Expect(testutil.ToFloat64(localResourceBytes.WithLabelValues(ConsumerVectorDeployment, "vector_config"))).To(Equal(float64(42)))
-	})
-
-	It("counts manifest job retries", func() {
-		before := testutil.ToFloat64(manifestRetries)
-		ObserveManifestRetry()
-		Expect(testutil.ToFloat64(manifestRetries) - before).To(Equal(float64(1)))
-	})
-
-	It("balances the active download gauge", func() {
-		IncManifestDownloadsActive()
-		IncManifestDownloadsActive()
-		Expect(testutil.ToFloat64(manifestDownloadsActive)).To(Equal(float64(2)))
-		DecManifestDownloadsActive()
-		DecManifestDownloadsActive()
-		Expect(testutil.ToFloat64(manifestDownloadsActive)).To(BeZero())
 	})
 })

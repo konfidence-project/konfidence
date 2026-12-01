@@ -1,4 +1,4 @@
-package observability
+package metrics
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-func TestObservability(t *testing.T) {
+func TestMetrics(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Observability Suite")
+	RunSpecs(t, "OCM Metrics Suite")
 }

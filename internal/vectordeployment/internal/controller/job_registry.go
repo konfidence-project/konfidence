@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/workqueue"
 	"ocm.software/open-component-model/bindings/go/oci/compref"
@@ -108,13 +107,13 @@ func (r *jobRegistry) launch(nn types.NamespacedName, generation int64, uid type
 	if retry, exists := r.retries[nn]; exists {
 		if !retry.matches(generation, uid, artifactReferences) {
 			reason := retry.invalidationReason(generation, uid, artifactReferences)
-			observability.ObserveManifestInvalidation(reason)
+			observeManifestInvalidation(reason)
 			r.clearRetryLocked(nn)
 		} else {
 			if retryAfter := retry.notBefore.Sub(r.now()); retryAfter > 0 {
 				// No completed result is cached while the job is waiting for retry
 				// backoff, so this reconcile lookup is a cache miss.
-				observability.ObserveManifestCacheLookup(observability.CacheResultMiss)
+				observeManifestCacheLookup(cacheResultMiss)
 				r.mu.Unlock()
 				return false, retryAfter
 			}
@@ -138,9 +137,9 @@ func (r *jobRegistry) launch(nn types.NamespacedName, generation int64, uid type
 	r.inflight[nn] = job
 	r.wg.Add(1)
 
-	observability.ObserveManifestCacheLookup(observability.CacheResultMiss)
+	observeManifestCacheLookup(cacheResultMiss)
 	if retrying {
-		observability.ObserveManifestRetry()
+		observeManifestRetry()
 	}
 
 	r.mu.Unlock()
@@ -170,13 +169,13 @@ func (r *jobRegistry) completedResult(nn types.NamespacedName, job *inflightJob)
 	}
 
 	if job.cachedResult != nil {
-		observability.ObserveManifestCacheLookup(observability.CacheResultHit)
+		observeManifestCacheLookup(cacheResultHit)
 		return *job.cachedResult, true
 	}
 
 	// No completed result was cached before this lookup. This includes polls
 	// while the job is running and the poll that consumes its first result.
-	observability.ObserveManifestCacheLookup(observability.CacheResultMiss)
+	observeManifestCacheLookup(cacheResultMiss)
 
 	select {
 	case result := <-job.result:
@@ -257,11 +256,11 @@ func (r *jobRegistry) shutdown() {
 func (i manifestJobIdentity) invalidationReason(generation int64, uid types.UID, artifactReferences []string) string {
 	switch {
 	case i.uid != uid:
-		return observability.ManifestInvalidationUIDChanged
+		return manifestInvalidationUIDChanged
 	case i.generation != generation:
-		return observability.ManifestInvalidationGenerationChanged
+		return manifestInvalidationGenerationChanged
 	case !slices.Equal(i.artifactReferences, artifactReferences):
-		return observability.ManifestInvalidationReferencesChanged
+		return manifestInvalidationReferencesChanged
 	default:
 		return ""
 	}

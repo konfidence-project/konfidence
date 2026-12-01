@@ -14,7 +14,6 @@ import (
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	"github.com/konfidence-project/konfidence/pkg/collection"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/semaphore"
 	corev1 "k8s.io/api/core/v1"
@@ -105,7 +104,7 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	if err := r.Get(ctx, req.NamespacedName, vectorDeployment); err != nil {
 		if apierrors.IsNotFound(err) && r.jobs != nil {
 			if r.jobs.remove(req.NamespacedName) {
-				observability.ObserveManifestInvalidation(observability.ManifestInvalidationDeleted)
+				observeManifestInvalidation(manifestInvalidationDeleted)
 			}
 		}
 
@@ -325,7 +324,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 
 		deploymentName, deploymentHash, err := ConstructArtifactDeploymentName(artifactRef.Component, artifactRef.Version, uid, collisionCount)
 		if err != nil {
-			observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+			observeArtifactDeployment(reusePolicy, artifactDeploymentResultError)
 			return false, fmt.Errorf("failed to construct artifact deployment name for %q: %w", artifactRef.String(), err)
 		}
 
@@ -335,7 +334,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		if err != nil {
 			// if error is not NotFound then return error
 			if !apierrors.IsNotFound(err) {
-				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+				observeArtifactDeployment(reusePolicy, artifactDeploymentResultError)
 				return false, fmt.Errorf("failed to get artifact deployment %q: %w", deploymentName, err)
 			}
 
@@ -343,12 +342,12 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			artifactDeployment = r.constructArtifactDeployment(artifactRef, artifactManifest, vectorDeployment, deploymentName,
 				deploymentHash, uid, landscapeName)
 			if err := r.Create(ctx, artifactDeployment); err != nil {
-				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+				observeArtifactDeployment(reusePolicy, artifactDeploymentResultError)
 				return false, fmt.Errorf("failed to create ArtifactDeployment resource %s: %w", deploymentName, err)
 			}
 
 			created = true
-			observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCreated)
+			observeArtifactDeployment(reusePolicy, artifactDeploymentResultCreated)
 			msg := fmt.Sprintf("Created ArtifactDeployment %s for VectorDeployment %s", deploymentName, vectorDeployment.Name)
 			r.Recorder.Eventf(vectorDeployment, nil, corev1.EventTypeNormal, "ArtifactDeploymentCreated", "ArtifactDeploymentCreated", msg)
 			log.Info(msg)
@@ -359,7 +358,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			gotComponent := artifactDeployment.Annotations[pkgctrl.ArtifactComponentAnnotation]
 			gotVersion := artifactDeployment.Annotations[pkgctrl.ArtifactVersionAnnotation]
 			if gotComponent != artifactRef.Component || gotVersion != artifactRef.Version {
-				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCollision)
+				observeArtifactDeployment(reusePolicy, artifactDeploymentResultCollision)
 				msg := fmt.Sprintf(
 					"ArtifactDeployment name %q collides: expected component %q version %q but found component %q version %q",
 					deploymentName, artifactRef.Component, artifactRef.Version, gotComponent, gotVersion)
@@ -415,7 +414,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		if ownerRef == nil {
 			log.Info("Adding owner reference to existing artifact deployment", "vector", vectorDeployment.Spec.Vector, "name", artifactDeployment.Name)
 			if err := controllerutil.SetOwnerReference(vectorDeployment, artifactDeployment, r.Scheme); err != nil {
-				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+				observeArtifactDeployment(reusePolicy, artifactDeploymentResultError)
 				return false, fmt.Errorf("unable to add vectorDeployment owner reference to artifactDeployment: %w", err)
 			}
 
@@ -424,12 +423,12 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		}
 		if ownerWasMissing || labelsChanged {
 			if err := r.Update(ctx, artifactDeployment); err != nil {
-				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+				observeArtifactDeployment(reusePolicy, artifactDeploymentResultError)
 				return false, fmt.Errorf("failed to update metadata for ArtifactDeployment %q: %w", artifactDeployment.Name, err)
 			}
 
 			if !created && ownerWasMissing {
-				observability.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultReused)
+				observeArtifactDeployment(reusePolicy, artifactDeploymentResultReused)
 			}
 
 			r.Recorder.Eventf(vectorDeployment, nil, corev1.EventTypeNormal,
@@ -722,7 +721,7 @@ func (r *VectorDeploymentReconciler) resolveArtifactManifestsAsync(nn types.Name
 	if len(artifactReferences) == 0 {
 		// Remove any registered job and retry state so an obsolete result cannot be applied later.
 		if r.jobs.remove(nn) {
-			observability.ObserveManifestInvalidation(observability.ManifestInvalidationEmptyReferences)
+			observeManifestInvalidation(manifestInvalidationEmptyReferences)
 		}
 		return artifactManifestResult{}, 0
 	}
@@ -749,7 +748,7 @@ func (r *VectorDeploymentReconciler) resolveArtifactManifestsAsync(nn types.Name
 
 		reason := job.invalidationReason(generation, uid, referenceKeys)
 		if r.jobs.remove(nn) {
-			observability.ObserveManifestInvalidation(reason)
+			observeManifestInvalidation(reason)
 		}
 	}
 
@@ -800,8 +799,8 @@ func (r *VectorDeploymentReconciler) downloadArtifactManifests(ctx context.Conte
 			}
 			defer release()
 
-			observability.IncManifestDownloadsActive()
-			defer observability.DecManifestDownloadsActive()
+			incManifestDownloadsActive()
+			defer decManifestDownloadsActive()
 
 			downloadCtx, cancel := context.WithTimeout(poolCtx, r.manifestDownloadTimeout)
 			defer cancel()
@@ -855,7 +854,7 @@ func artifactReferenceKeys(references []compref.Ref) []string {
 
 func artifactReusePolicy(allowReuse bool) string {
 	if allowReuse {
-		return observability.ReusePolicyEnabled
+		return reusePolicyEnabled
 	}
-	return observability.ReusePolicyDisabled
+	return reusePolicyDisabled
 }

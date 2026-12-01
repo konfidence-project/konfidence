@@ -17,7 +17,6 @@ import (
 	"github.com/konfidence-project/konfidence/pkg/collection"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
 	"github.com/konfidence-project/konfidence/pkg/jsonschema"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	konfcompref "github.com/konfidence-project/konfidence/pkg/ocm/compref"
 	"github.com/konfidence-project/konfidence/pkg/ocm/credentials"
 	"github.com/konfidence-project/konfidence/pkg/ocm/crypto"
@@ -437,10 +436,10 @@ func (r *VectorTemplateReconciler) resolveBaseRef(ctx context.Context, vt *konfi
 func (r *VectorTemplateReconciler) getVectorCached(ctx context.Context, adapter vector.OcmPort, ref compref.Ref) (vector.Vector, error) {
 	key := ref.String()
 	if v, ok := r.VectorCache.Get(key); ok {
-		observability.ObserveVectorCacheLookup(observability.CacheResultHit)
+		observeVectorCacheLookup(cacheResultHit)
 		return v.Clone(), nil
 	}
-	observability.ObserveVectorCacheLookup(observability.CacheResultMiss)
+	observeVectorCacheLookup(cacheResultMiss)
 	v, err := adapter.GetVector(ctx, ref)
 	if err != nil {
 		return vector.Vector{}, err

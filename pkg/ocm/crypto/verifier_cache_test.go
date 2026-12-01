@@ -8,7 +8,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -336,10 +335,10 @@ var _ = Describe("CachingVerifier", func() {
 		Expect(cache.Verify(context.Background(), nil, specs, []*ocm.Descriptor{desc})).To(Succeed())
 		Expect(stub.calls.Load()).To(Equal(int64(1)))
 
-		misses := resultCounter("konfidence_ocm_signature_cache_lookups_total", observability.CacheResultMiss) - before[observability.CacheResultMiss]
+		misses := resultCounter("konfidence_ocm_signature_cache_lookups_total", cacheResultMiss) - before[cacheResultMiss]
 		Expect(misses).To(Equal(float64(1)))
 
-		hits := resultCounter("konfidence_ocm_signature_cache_lookups_total", observability.CacheResultHit) - before[observability.CacheResultHit]
+		hits := resultCounter("konfidence_ocm_signature_cache_lookups_total", cacheResultHit) - before[cacheResultHit]
 		Expect(hits).To(Equal(float64(1)))
 	})
 
@@ -351,10 +350,10 @@ var _ = Describe("CachingVerifier", func() {
 
 		Expect(cache.Verify(context.Background(), nil, specs, []*ocm.Descriptor{{}})).To(Succeed())
 
-		misses := resultCounter("konfidence_ocm_signature_cache_lookups_total", observability.CacheResultMiss) - before[observability.CacheResultMiss]
+		misses := resultCounter("konfidence_ocm_signature_cache_lookups_total", cacheResultMiss) - before[cacheResultMiss]
 		Expect(misses).To(BeZero())
 
-		hits := resultCounter("konfidence_ocm_signature_cache_lookups_total", observability.CacheResultHit) - before[observability.CacheResultHit]
+		hits := resultCounter("konfidence_ocm_signature_cache_lookups_total", cacheResultHit) - before[cacheResultHit]
 		Expect(hits).To(BeZero())
 	})
 
@@ -375,7 +374,7 @@ var _ = Describe("CachingVerifier", func() {
 		)
 		Expect(err).To(HaveOccurred())
 
-		misses := resultCounter("konfidence_ocm_signature_cache_lookups_total", observability.CacheResultMiss) - before[observability.CacheResultMiss]
+		misses := resultCounter("konfidence_ocm_signature_cache_lookups_total", cacheResultMiss) - before[cacheResultMiss]
 		Expect(misses).To(BeZero())
 	})
 })
@@ -392,10 +391,10 @@ func (v *ctxCheckVerifier) Verify(ctx context.Context, _ credentials.Resolver, _
 // can assert on the change their own calls caused.
 func resultCounters(name string) map[string]float64 {
 	results := []string{
-		observability.CacheResultHit,
-		observability.CacheResultMiss,
-		observability.ResultSuccess,
-		observability.ResultFailure,
+		cacheResultHit,
+		cacheResultMiss,
+		cryptoResultSuccess,
+		cryptoResultFailure,
 	}
 	counters := make(map[string]float64, len(results))
 	for _, result := range results {

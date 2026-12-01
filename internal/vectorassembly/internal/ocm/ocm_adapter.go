@@ -18,8 +18,8 @@ import (
 	"time"
 
 	"github.com/konfidence-project/konfidence/internal/vectorassembly/internal/vector"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	"github.com/konfidence-project/konfidence/pkg/ocm/crypto"
+	ocmmetrics "github.com/konfidence-project/konfidence/pkg/ocm/metrics"
 	pkgocm "github.com/konfidence-project/konfidence/pkg/ocm/repository"
 	"github.com/opencontainers/go-digest"
 	"golang.org/x/sync/errgroup"
@@ -62,7 +62,7 @@ func (a Adapter) GetArtifacts(ctx context.Context, references []compref.Ref) ([]
 		return nil, fmt.Errorf("failed to fetch descriptors for artifact references: %w", err)
 	}
 	verifyErr := a.verifier.Verify(ctx, a.resolver, a.artifactSpecs, slices.Collect(maps.Values(unverifiedResults)))
-	observability.ObserveSignatureRequest(observability.ConsumerVectorAssembly, "artifact", verificationResult(a.artifactSpecs, verifyErr))
+	ocmmetrics.ObserveSignatureRequest(ocmmetrics.ConsumerVectorAssembly, "artifact", verificationResult(a.artifactSpecs, verifyErr))
 	if verifyErr != nil {
 		return nil, fmt.Errorf("ocm artifact verification failed for one or more artifacts: %w", verifyErr)
 	}
@@ -100,7 +100,7 @@ func (a Adapter) fetchAndCollectDescriptor(
 	ctx context.Context, mux *sync.Mutex, ref compref.Ref, results map[compref.Ref]*ocmdescriptor.Descriptor) error {
 	started := time.Now()
 	desc, err := a.ocmClient.Get(ctx, ref)
-	observability.ObserveDescriptorRequest(observability.ConsumerVectorAssembly, "artifact", classifyError(err), time.Since(started))
+	ocmmetrics.ObserveDescriptorRequest(ocmmetrics.ConsumerVectorAssembly, "artifact", classifyError(err), time.Since(started))
 	if err != nil {
 		return fmt.Errorf("unable to get descriptor for ocm component (%s): %w", ref, err)
 	}
@@ -130,12 +130,12 @@ func (a Adapter) digestAndCollectArtifacts(ctx context.Context, references map[c
 func (a Adapter) GetVector(ctx context.Context, vectorRef compref.Ref) (vector.Vector, error) {
 	started := time.Now()
 	descriptor, err := a.ocmClient.Get(ctx, vectorRef)
-	observability.ObserveDescriptorRequest(observability.ConsumerVectorAssembly, "vector", classifyError(err), time.Since(started))
+	ocmmetrics.ObserveDescriptorRequest(ocmmetrics.ConsumerVectorAssembly, "vector", classifyError(err), time.Since(started))
 	if err != nil {
 		return vector.Vector{}, fmt.Errorf("unable to get latest ocm descriptor for vector (%s): %w", vectorRef, err)
 	}
 	verifyErr := a.verifier.Verify(ctx, a.resolver, a.vectorSpecs, []*ocmdescriptor.Descriptor{&descriptor})
-	observability.ObserveSignatureRequest(observability.ConsumerVectorAssembly, "vector", verificationResult(a.vectorSpecs, verifyErr))
+	ocmmetrics.ObserveSignatureRequest(ocmmetrics.ConsumerVectorAssembly, "vector", verificationResult(a.vectorSpecs, verifyErr))
 	if verifyErr != nil {
 		return vector.Vector{}, fmt.Errorf("unable to verify ocm descriptor for vector (%s) version (%s): %w",
 			vectorRef, descriptor.Component.Version, verifyErr)
@@ -163,7 +163,7 @@ func (a Adapter) getVectorConfiguration(ctx context.Context, vectorRef compref.R
 	if vectorConfigResource != nil {
 		readBlob, _, err := a.ocmClient.GetLocalResource(ctx, vectorRef, vectorConfigResource.ToIdentity())
 		if err != nil {
-			observability.ObserveLocalResourceRead(observability.ConsumerVectorAssembly, "vector_config", classifyError(err), 0)
+			ocmmetrics.ObserveLocalResourceRead(ocmmetrics.ConsumerVectorAssembly, "vector_config", classifyError(err), 0)
 			return nil, fmt.Errorf("unable to get vector configuration for vector (%s) version (%s): %w",
 				vectorRef, descriptor.Component.Version, err)
 		}
@@ -171,12 +171,12 @@ func (a Adapter) getVectorConfiguration(ctx context.Context, vectorRef compref.R
 		var content bytes.Buffer
 		err = blob.Copy(&content, readBlob)
 		if err != nil {
-			observability.ObserveLocalResourceRead(observability.ConsumerVectorAssembly, "vector_config", classifyError(err), 0)
+			ocmmetrics.ObserveLocalResourceRead(ocmmetrics.ConsumerVectorAssembly, "vector_config", classifyError(err), 0)
 			return nil, fmt.Errorf("unable to read vector configuration for vector (%s) version (%s): %w",
 				vectorRef, descriptor.Component.Version, err)
 		}
 
-		observability.ObserveLocalResourceRead(observability.ConsumerVectorAssembly, "vector_config", "success", content.Len())
+		ocmmetrics.ObserveLocalResourceRead(ocmmetrics.ConsumerVectorAssembly, "vector_config", "success", content.Len())
 		vectorConfiguration = &vector.VectorConfiguration{
 			Content: content.Bytes(),
 		}

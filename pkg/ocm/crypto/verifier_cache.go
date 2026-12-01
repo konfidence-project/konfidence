@@ -11,7 +11,6 @@ import (
 
 	"github.com/go-logr/logr"
 	lru "github.com/hashicorp/golang-lru/v2/expirable"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	"ocm.software/open-component-model/bindings/go/credentials"
 	ocm "ocm.software/open-component-model/bindings/go/descriptor/runtime"
 )
@@ -100,11 +99,11 @@ func (c *cachingVerifier) verify(ctx context.Context, resolver credentials.Resol
 
 	key := cacheKey(sig, spec)
 	if _, hit := c.cache.Get(key); hit {
-		observability.ObserveSignatureCacheLookup(observability.CacheResultHit)
+		observeSignatureCacheLookup(cacheResultHit)
 		return nil
 	}
 
-	observability.ObserveSignatureCacheLookup(observability.CacheResultMiss)
+	observeSignatureCacheLookup(cacheResultMiss)
 	if err := c.inner.Verify(ctx, resolver, []SignatureSpec{spec}, []*ocm.Descriptor{desc}); err != nil {
 		return err
 	}

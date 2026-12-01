@@ -11,7 +11,6 @@ import (
 	"slices"
 
 	"github.com/go-logr/logr"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	"ocm.software/open-component-model/bindings/go/credentials"
 	ocm "ocm.software/open-component-model/bindings/go/descriptor/runtime"
 	rsahandler "ocm.software/open-component-model/bindings/go/rsa/signing/handler"
@@ -132,11 +131,11 @@ func (o *ocmVerifier) verifySignature(ctx context.Context, resolver credentials.
 
 	// Step 8: verify signature
 	if err := o.rsaVerifier.Verify(ctx, sig, nil, creds); err != nil {
-		observability.ObserveSignatureCrypto(observability.ResultFailure)
+		observeSignatureCrypto(cryptoResultFailure)
 		return fmt.Errorf("signature verification failed for %q: %w", spec.Name, err)
 	}
 
-	observability.ObserveSignatureCrypto(observability.ResultSuccess)
+	observeSignatureCrypto(cryptoResultSuccess)
 	return nil
 }
 

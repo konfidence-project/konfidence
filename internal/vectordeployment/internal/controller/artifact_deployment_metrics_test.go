@@ -6,7 +6,6 @@ import (
 	"github.com/go-logr/logr"
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -89,15 +88,15 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 	}
 
 	results := []string{
-		observability.ArtifactDeploymentResultCreated,
-		observability.ArtifactDeploymentResultReused,
-		observability.ArtifactDeploymentResultCollision,
+		artifactDeploymentResultCreated,
+		artifactDeploymentResultReused,
+		artifactDeploymentResultCollision,
 	}
 
 	BeforeEach(func() {
 		baseline = make(map[string]float64, len(results))
 		for _, result := range results {
-			baseline[result] = absoluteValue(observability.ReusePolicyEnabled, result)
+			baseline[result] = absoluteValue(reusePolicyEnabled, result)
 		}
 	})
 
@@ -112,8 +111,8 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ready).To(BeFalse())
 
-		Expect(metricValue(observability.ReusePolicyEnabled, observability.ArtifactDeploymentResultCreated)).To(Equal(float64(1)))
-		Expect(metricValue(observability.ReusePolicyEnabled, observability.ArtifactDeploymentResultReused)).To(BeZero())
+		Expect(metricValue(reusePolicyEnabled, artifactDeploymentResultCreated)).To(Equal(float64(1)))
+		Expect(metricValue(reusePolicyEnabled, artifactDeploymentResultReused)).To(BeZero())
 	})
 
 	It("records an existing unowned deployment as reused", func() {
@@ -141,8 +140,8 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 		_, err = r.handleArtifactDeployments(context.Background(), []resolvedArtifactManifest{artifact}, vd, logr.Discard())
 		Expect(err).NotTo(HaveOccurred())
 
-		Expect(metricValue(observability.ReusePolicyEnabled, observability.ArtifactDeploymentResultReused)).To(Equal(float64(1)))
-		Expect(metricValue(observability.ReusePolicyEnabled, observability.ArtifactDeploymentResultCreated)).To(BeZero())
+		Expect(metricValue(reusePolicyEnabled, artifactDeploymentResultReused)).To(Equal(float64(1)))
+		Expect(metricValue(reusePolicyEnabled, artifactDeploymentResultCreated)).To(BeZero())
 	})
 
 	It("records a deterministic-name collision", func() {
@@ -168,6 +167,6 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 		_, err = r.handleArtifactDeployments(context.Background(), []resolvedArtifactManifest{artifact}, vd, logr.Discard())
 		Expect(err).To(MatchError(errArtifactDeploymentCollision))
 
-		Expect(metricValue(observability.ReusePolicyEnabled, observability.ArtifactDeploymentResultCollision)).To(Equal(float64(1)))
+		Expect(metricValue(reusePolicyEnabled, artifactDeploymentResultCollision)).To(Equal(float64(1)))
 	})
 })

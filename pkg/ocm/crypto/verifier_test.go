@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"sync/atomic"
 
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -443,7 +442,7 @@ var _ = Describe("OCMVerifier", func() {
 			[]*runtime.Descriptor{desc},
 		)).To(Succeed())
 
-		value := resultCounter("konfidence_ocm_signature_crypto_operations_total", observability.ResultSuccess) - before[observability.ResultSuccess]
+		value := resultCounter("konfidence_ocm_signature_crypto_operations_total", cryptoResultSuccess) - before[cryptoResultSuccess]
 		Expect(value).To(Equal(float64(1)))
 	})
 
@@ -487,7 +486,7 @@ var _ = Describe("OCMVerifier", func() {
 			[]*runtime.Descriptor{desc},
 		)).To(HaveOccurred())
 
-		value := resultCounter("konfidence_ocm_signature_crypto_operations_total", observability.ResultFailure) - before[observability.ResultFailure]
+		value := resultCounter("konfidence_ocm_signature_crypto_operations_total", cryptoResultFailure) - before[cryptoResultFailure]
 		Expect(value).To(Equal(float64(1)))
 	})
 
@@ -506,10 +505,10 @@ var _ = Describe("OCMVerifier", func() {
 			[]*runtime.Descriptor{desc},
 		)).To(HaveOccurred())
 
-		successes := resultCounter("konfidence_ocm_signature_crypto_operations_total", observability.ResultSuccess) - before[observability.ResultSuccess]
+		successes := resultCounter("konfidence_ocm_signature_crypto_operations_total", cryptoResultSuccess) - before[cryptoResultSuccess]
 		Expect(successes).To(BeZero())
 
-		failures := resultCounter("konfidence_ocm_signature_crypto_operations_total", observability.ResultFailure) - before[observability.ResultFailure]
+		failures := resultCounter("konfidence_ocm_signature_crypto_operations_total", cryptoResultFailure) - before[cryptoResultFailure]
 		Expect(failures).To(BeZero())
 	})
 })

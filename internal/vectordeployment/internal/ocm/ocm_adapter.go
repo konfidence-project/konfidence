@@ -10,8 +10,8 @@ import (
 	"time"
 
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	"github.com/konfidence-project/konfidence/pkg/ocm/crypto"
+	ocmmetrics "github.com/konfidence-project/konfidence/pkg/ocm/metrics"
 	pkgocm "github.com/konfidence-project/konfidence/pkg/ocm/repository"
 	"github.com/konfidence-project/konfidence/pkg/ocm/util"
 	"ocm.software/open-component-model/bindings/go/credentials"
@@ -80,14 +80,14 @@ const (
 func (a Adapter) GetVectorDescriptor(ctx context.Context, ref compref.Ref) (result controller.VectorDescriptor, err error) {
 	started := time.Now()
 	descriptor, err := a.client.Get(ctx, ref)
-	observability.ObserveDescriptorRequest(observability.ConsumerVectorDeployment, "vector", classifyError(err), time.Since(started))
+	ocmmetrics.ObserveDescriptorRequest(ocmmetrics.ConsumerVectorDeployment, "vector", classifyError(err), time.Since(started))
 	if err != nil {
 		return controller.VectorDescriptor{},
 			fmt.Errorf("unable to get descriptor for component %q version %q: %w", ref.Component, ref.Version, err)
 	}
 
 	verifyErr := a.verifier.Verify(ctx, a.resolver, a.vectorSpecs, []*descruntime.Descriptor{&descriptor})
-	observability.ObserveSignatureRequest(observability.ConsumerVectorDeployment, "vector", verificationResult(a.vectorSpecs, verifyErr))
+	ocmmetrics.ObserveSignatureRequest(ocmmetrics.ConsumerVectorDeployment, "vector", verificationResult(a.vectorSpecs, verifyErr))
 	if verifyErr != nil {
 		return controller.VectorDescriptor{}, permanent(
 			konfidence.VectorDeploymentStalledReasonSignatureVerificationFailed,
@@ -108,7 +108,7 @@ func (a Adapter) GetVectorDescriptor(ctx context.Context, ref compref.Ref) (resu
 	// problems for access types that may not be wired into the runtime registry of every consumer (e.g. tests).
 	vectorConfig, prunedResources, err := util.ExtractVectorConfigResource(ctx, a.client, ref, descriptor.Component.Resources)
 	if vectorConfigResourceCount == 1 {
-		observability.ObserveLocalResourceRead(observability.ConsumerVectorDeployment, resourceClassVectorConfig, classifyError(err), len(vectorConfig))
+		ocmmetrics.ObserveLocalResourceRead(ocmmetrics.ConsumerVectorDeployment, resourceClassVectorConfig, classifyError(err), len(vectorConfig))
 	}
 	if err != nil {
 		return controller.VectorDescriptor{}, err
@@ -149,7 +149,7 @@ func (a Adapter) GetVectorDescriptor(ctx context.Context, ref compref.Ref) (resu
 
 func (a Adapter) readLocalResource(ctx context.Context, ref compref.Ref, resource *descruntime.Resource, class string) ([]byte, error) {
 	data, err := util.GetLocalResourceBlob(ctx, a.client, ref, resource)
-	observability.ObserveLocalResourceRead(observability.ConsumerVectorDeployment, class, classifyError(err), len(data))
+	ocmmetrics.ObserveLocalResourceRead(ocmmetrics.ConsumerVectorDeployment, class, classifyError(err), len(data))
 	return data, err
 }
 
@@ -157,13 +157,13 @@ func (a Adapter) readLocalResource(ctx context.Context, ref compref.Ref, resourc
 func (a Adapter) GetArtifactManifestByReference(ctx context.Context, ref compref.Ref) (result controller.ArtifactManifest, err error) {
 	started := time.Now()
 	descriptor, err := a.client.Get(ctx, ref)
-	observability.ObserveDescriptorRequest(observability.ConsumerVectorDeployment, "artifact", classifyError(err), time.Since(started))
+	ocmmetrics.ObserveDescriptorRequest(ocmmetrics.ConsumerVectorDeployment, "artifact", classifyError(err), time.Since(started))
 	if err != nil {
 		return controller.ArtifactManifest{}, fmt.Errorf("failed to fetch artifact descriptor for %s: %w", ref.String(), err)
 	}
 
 	verifyErr := a.verifier.Verify(ctx, a.resolver, a.artifactSpecs, []*descruntime.Descriptor{&descriptor})
-	observability.ObserveSignatureRequest(observability.ConsumerVectorDeployment, "artifact", verificationResult(a.artifactSpecs, verifyErr))
+	ocmmetrics.ObserveSignatureRequest(ocmmetrics.ConsumerVectorDeployment, "artifact", verificationResult(a.artifactSpecs, verifyErr))
 	if verifyErr != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return controller.ArtifactManifest{}, ctxErr
