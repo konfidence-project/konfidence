@@ -1,4 +1,6 @@
 <script lang="ts">
+    import "@ui5/webcomponents/dist/Icon.js";
+    import "@ui5/webcomponents-icons/dist/arrow-right.js";
     import TogglePill from "../TogglePill/TogglePill.svelte";
     import type { ChangeListItem, ChangeState } from "./types.js";
 
@@ -40,8 +42,8 @@
                                         {#if typeof item.oldValue === "boolean"}<TogglePill on={item.oldValue} />{:else}{item.oldValue}{/if}
                                     </span>
                                 {/if}
-                                {#if showNew}
-                                <span class="text-content-tertiary" aria-hidden="true">→</span>
+                                {#if item.state === "changed" && item.newValue !== undefined && item.oldValue !== undefined}
+                                    <ui5-icon name="arrow-right" class="size-icon-md shrink-0 text-content-tertiary" aria-hidden="true"></ui5-icon>
                                 {/if}
                                 {#if showNew}
                                     <span class="min-w-0 font-medium text-content-primary [overflow-wrap:anywhere]">

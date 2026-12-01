@@ -14,10 +14,15 @@ test("change list preview exposes all states, boolean transitions and empty sect
     ),
   );
   const toggles = section.getByRole("list", { exact: true, name: "Feature toggle changes" });
-  await expect(toggles.getByText("Enabled", { exact: true })).toBeVisible();
-  await expect(toggles.getByText("Disabled", { exact: true })).toBeVisible();
-  await expect(toggles.getByText("On", { exact: true })).toHaveCount(2);
-  await expect(toggles.getByText("Off", { exact: true })).toHaveCount(2);
+  await expect(toggles.getByRole("listitem")).toHaveCount(4);
+  await expect(toggles.locator('[data-state="added"] .change-badge')).toHaveText("Added");
+  await expect(toggles.locator('[data-state="changed"] .change-badge')).toHaveText([
+    "Changed",
+    "Changed",
+  ]);
+  await expect(toggles.locator('[data-state="removed"] .change-badge')).toHaveText("Removed");
+  await expect(toggles.getByText("On", { exact: true })).toHaveCount(3);
+  await expect(toggles.getByText("Off", { exact: true })).toHaveCount(3);
   await expect(
     section.getByText("No artifact changes in this promotion.", { exact: true }),
   ).toBeVisible();

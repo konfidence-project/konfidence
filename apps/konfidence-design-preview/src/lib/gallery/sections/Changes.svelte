@@ -11,8 +11,10 @@
         { id: "legacy", name: "legacy-adapter", oldValue: "0.9.4", state: "removed" },
     ];
     const toggles: ChangeListItem[] = [
-        { id: "search", label: "Enabled", name: "new-search", newValue: true, oldValue: false, state: "changed" },
-        { id: "checkout", label: "Disabled", name: "legacy-checkout", newValue: false, oldValue: true, state: "changed" },
+        { id: "search", name: "new-search", newValue: true, oldValue: false, state: "changed" },
+        { id: "checkout", name: "legacy-checkout", newValue: false, oldValue: true, state: "changed" },
+        { id: "recommendations", name: "recommendations", newValue: true, state: "added" },
+        { id: "legacy-search", name: "legacy-search", oldValue: false, state: "removed" },
     ];
     const namesOnly: ChangeListItem[] = [
         { group: "Added", id: "added", name: "analytics-sdk", state: "added" },
@@ -30,7 +32,7 @@
         <Sample title="Artifact changes (4)" description="Added, Changed and Removed with optional version values.">
             <ChangeList items={artifacts} ariaLabel="Artifact changes" class="w-full max-w-[560px]" />
         </Sample>
-        <Sample title="Feature toggle changes (2)" description="Enabled and Disabled share the Changed tone. On/Off pills display read-only values.">
+        <Sample title="Feature toggle changes (4)" description="Added, Changed and Removed describe the change. On/Off pills display read-only values.">
             <ChangeList items={toggles} ariaLabel="Feature toggle changes" class="w-full max-w-[560px]" />
         </Sample>
         <Sample title="Without values · grouped" description="All three states also work with a name only. Optional labels separate consecutive groups.">

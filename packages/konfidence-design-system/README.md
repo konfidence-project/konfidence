@@ -95,6 +95,10 @@ manage mode or storage itself.
 artifact diffs, boolean On/Off transitions and inline empty sections. Explore
 the live examples in the preview at `/#change-list`.
 
+`ChangeList` shows a transition arrow only for `changed` items when both
+`oldValue` and `newValue` are defined. Empty strings and `false` count as
+available values; added, removed, and partial changes have no arrow.
+
 | Component                                            | CSS classes it wraps                             | Purpose                                                                                                                          |
 | ---------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | `Button`                                             | `.btn`, `.btn--{primary,secondary,ghost,danger}` | Renders `<button>` or `<a>`; forwards `disabled`, `aria-*`, click handler.                                                       |

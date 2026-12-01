@@ -6,7 +6,7 @@ interface ChangeListItem {
   id: string;
   name: string;
   state: ChangeState;
-  /** Optional visible status label, e.g. Enabled or Disabled. */
+  /** Optional visible status label; defaults to the change state. */
   label?: string;
   oldValue?: ChangeValue;
   newValue?: ChangeValue;
