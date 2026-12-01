@@ -106,7 +106,7 @@ var _ = Describe("Informer lifecycle", func() {
 		errCh := make(chan error, 1)
 
 		go func() {
-			errCh <- runServerWithInformer(ctx, apiServer, informer,
+			errCh <- runServerWithInformer(ctx, apiServer, testMetricsServer("0"), informer,
 				func(addr string) {
 					addrCh <- addr
 				},
