@@ -23,11 +23,17 @@ test("flat links scroll to components without hiding the gallery, including hist
     .getByRole("link", { exact: true, name: "SearchInput" })
     .click({ modifiers: ["ControlOrMeta"] });
   const newTab = await popup;
-  await expect(
-    newTab
-      .locator("#component-SearchInput")
-      .getByRole("heading", { exact: true, name: "SearchInput" }),
-  ).toBeInViewport();
+  // A modified click opens a background tab; activate it before checking
+  // rendering and scroll position, as a user inspecting the tab would.
+  await newTab.bringToFront();
+  // The page event can precede navigation from about:blank, and this SPA
+  // renders after loading. Separate startup from the viewport assertion.
+  await newTab.waitForURL("**/#component-SearchInput");
+  const newTabHeading = newTab
+    .locator("#component-SearchInput")
+    .getByRole("heading", { exact: true, name: "SearchInput" });
+  await newTabHeading.waitFor({ state: "visible" });
+  await expect(newTabHeading).toBeInViewport();
   await newTab.close();
   await nav.getByRole("link", { exact: true, name: "Select" }).click();
   await expect(page).toHaveURL(/#component-Select$/);
@@ -96,6 +102,9 @@ for (const platform of [
 test("READMEs are truncated, expandable and independent for shared documentation", async ({
   page,
 }) => {
+  // This tests disclosure, not animation. Keep initial hash scrolling from
+  // moving the documentation control while Playwright clicks it.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#component-ExpandableGroup");
   const docs = page
     .locator("#component-ExpandableGroup")
@@ -106,6 +115,10 @@ test("READMEs are truncated, expandable and independent for shared documentation
   await expect(page.getByRole("button", { exact: true, name: "Open README" })).toHaveCount(0);
   await expect(docs.getByRole("heading", { name: "Bindings and ownership" })).toHaveCount(0);
   await expand.click();
+  await expect(docs.getByRole("button", { name: "Collapse documentation" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
   await expect(
     page.getByRole("dialog", { exact: true, name: "ExpandableGroup README" }),
   ).toHaveCount(0);
@@ -153,7 +166,7 @@ test("missing READMEs render nothing while existing documentation stays inside t
 
 test("READMEs expand and collapse inline on mobile without a dialog", async ({ page }) => {
   await page.setViewportSize({ height: 844, width: 390 });
-  await page.emulateMedia({ colorScheme: "dark" });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.goto("/#component-SelectableRow");
   const docs = page
     .locator("#component-SelectableRow .gallery-section")
