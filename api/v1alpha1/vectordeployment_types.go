@@ -101,6 +101,10 @@ type VectorDeploymentStatus struct {
 	// reconciliations and re-creations.
 	ResultingArtifactDeployments map[string]LocalArtifactDeploymentReference `json:"resultingArtifactDeployments,omitempty"`
 
+	// ArtifactTypes lists the fully qualified artifact types of the resulting ArtifactDeployments.
+	// +optional
+	ArtifactTypes []ArtifactType `json:"artifactTypes,omitempty"`
+
 	// DeploymentResults exposes an aggregated view of the deployment results produced
 	// by all underlying ArtifactDeployments. The map key is the artifact component name;
 	// the value lists every result emitted by that ArtifactDeployment. Within a component's

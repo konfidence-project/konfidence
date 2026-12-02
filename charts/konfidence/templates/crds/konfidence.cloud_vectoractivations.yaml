@@ -63,6 +63,15 @@ spec:
           spec:
             description: spec defines the desired state of VectorActivation
             properties:
+              artifactTypes:
+                description: ArtifactTypes lists the fully qualified artifact types
+                  of the vector deployment being activated.
+                items:
+                  description: |-
+                    ArtifactType is a type-and-domain identifier for a deployer's artifactType contract. Its syntax is defined in
+                    section 1.1 of conformance/specs/deployer.md. It is encouraged to use MustArtifactType for construction.
+                  type: string
+                type: array
               stage:
                 type: string
               stageVersion:
