@@ -91,6 +91,15 @@ spec:
                   runtime-specific implementor then materialises it (e.g. as a ConfigMap on Kubernetes) -> VectorDataCreatedCondition
                5. Marking the vector as ready for use once VectorData reports its own Ready=True -> VectorReadyCondition
             properties:
+              artifactTypes:
+                description: ArtifactTypes lists the fully qualified artifact types
+                  of the resulting ArtifactDeployments.
+                items:
+                  description: |-
+                    ArtifactType is a type-and-domain identifier for a deployer's artifactType contract. Its syntax is defined in
+                    section 1.1 of conformance/specs/deployer.md. It is encouraged to use MustArtifactType for construction.
+                  type: string
+                type: array
               conditions:
                 description: |-
                   Conditions represents the current set of status conditions for this vector
