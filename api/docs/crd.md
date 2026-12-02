@@ -278,6 +278,8 @@ section 1.1 of conformance/specs/deployer.md. It is encouraged to use MustArtifa
 _Appears in:_
 - [ArtifactDeploymentSpec](#artifactdeploymentspec)
 - [DeploymentTargetSpec](#deploymenttargetspec)
+- [VectorActivationSpec](#vectoractivationspec)
+- [VectorDeploymentStatus](#vectordeploymentstatus)
 
 
 
@@ -1507,6 +1509,7 @@ _Appears in:_
 | `stageVersion` _string_ |  |  |  |
 | `vector` _string_ | Vector points to the OCM component version that contains the deployment vector for this stage. |  |  |
 | `vectorDeployment` _string_ |  |  |  |
+| `artifactTypes` _[ArtifactType](#artifacttype) array_ | ArtifactTypes lists the fully qualified artifact types of the vector deployment being activated. |  | Optional: \{\} <br /> |
 
 
 ### VectorActivationStatus
@@ -1712,6 +1715,7 @@ _Appears in:_
 | `resolvedVectorOcm` _string_ | ResolvedVectorOcm contains the fully materialized content of the OCM ComponentVersion after it has been<br />downloaded and resolved from the OCI registry. Unlike the Spec.Vector value, which is only a reference (URL),<br />this field stores the actual resolved vector content as provided by OCM, including all artifacts and metadata.<br />It is not a reference but the inlined representation of the component version at reconciliation time. |  |  |
 | `resultingVectorData` _[LocalObjectReference](#localobjectreference)_ | ResultingVectorData records the name of the VectorData object created for this VectorDeployment. The VectorData<br />CR is the contract between the vector deployment controller (which resolves the OCM payload) and the runtime-specific implementor<br />(which materialises it on the target runtime). The field is empty until step 4 of the lifecycle has produced the<br />CR. Names are stable across reconciliations. |  |  |
 | `resultingArtifactDeployments` _object (keys:string, values:[LocalArtifactDeploymentReference](#localartifactdeploymentreference))_ | ResultingArtifactDeployments lists the ArtifactDeployment resources created (or re-used) for this vector. The<br />map key is the component name of the artifact as defined inside the vector. Keys remain stable across<br />reconciliations and re-creations. |  |  |
+| `artifactTypes` _[ArtifactType](#artifacttype) array_ | ArtifactTypes lists the fully qualified artifact types of the resulting ArtifactDeployments. |  | Optional: \{\} <br /> |
 | `deploymentResults` _object (keys:string, values:[ComponentDeploymentResults](#componentdeploymentresults))_ | DeploymentResults exposes an aggregated view of the deployment results produced<br />by all underlying ArtifactDeployments. The map key is the artifact component name;<br />the value lists every result emitted by that ArtifactDeployment. Within a component's<br />list, results are unique by (name, type). |  | MaxProperties: 64 <br /> |
 
 
