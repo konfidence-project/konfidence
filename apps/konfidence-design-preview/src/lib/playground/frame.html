@@ -24,7 +24,9 @@
   </head>
   <body>
     <div id="example"></div>
-    <script type="module">
+    <!-- Keep bootstrap and runtime classic: Firefox requires the import map
+         before the document starts loading any module. -->
+    <script>
       const report = (data) => parent.postMessage(data, "*");
       const fail = (error) => report({ type: "error", message: error?.message ?? String(error) });
       addEventListener(
@@ -70,12 +72,12 @@
           const style = document.createElement("style");
           style.textContent = message.styles;
           document.head.prepend(style);
-          const runtimeURL = URL.createObjectURL(
-            new Blob([message.runtime], { type: "text/javascript" }),
-          );
-          moduleURLs.push(runtimeURL);
-          const runtime = await import(runtimeURL);
-          globalThis.KonfidencePlayground = runtime;
+          // The IIFE runtime exposes its namespaces without starting a module load.
+          const runtimeScript = document.createElement("script");
+          runtimeScript.textContent = message.runtime;
+          document.head.append(runtimeScript);
+          const runtime = globalThis.KonfidencePlayground;
+          if (!runtime) throw new Error("Playground runtime did not load");
           const imports = {};
           for (const [name, namespace] of Object.entries({
             svelte: "svelte",

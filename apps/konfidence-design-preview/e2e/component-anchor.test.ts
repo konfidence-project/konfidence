@@ -50,7 +50,12 @@ test("component anchors preserve native new-tab behavior and provide a clipboard
   page,
   context,
 }) => {
+  // Test the link behavior after initial hash scrolling, not during its animation.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#component-Button");
+  await expect
+    .poll(async () => Math.round((await page.locator("#component-Button").boundingBox())!.y))
+    .toBe(96);
   const anchor = page
     .locator("#component-Button")
     .getByRole("link", { exact: true, name: "Copy link to Button" });
@@ -58,6 +63,12 @@ test("component anchors preserve native new-tab behavior and provide a clipboard
   const opened = context.waitForEvent("page");
   await anchor.click({ modifiers: ["ControlOrMeta"] });
   const newTab = await opened;
+  await newTab.bringToFront();
+  await newTab.waitForURL("**/#component-Button");
+  await newTab
+    .locator("#component-Button")
+    .getByRole("heading", { exact: true, name: "Button" })
+    .waitFor({ state: "visible" });
   await expect(
     newTab.locator("#component-Button").getByRole("heading", { exact: true, name: "Button" }),
   ).toBeInViewport();

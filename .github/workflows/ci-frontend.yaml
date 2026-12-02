@@ -179,8 +179,8 @@ jobs:
       - *install-dependencies
       - *cache-playwright-browsers
 
-      - name: Install Chromium
-        run: pnpm --filter konfidence-ui exec playwright install --with-deps chromium
+      - name: Install Chromium and Firefox
+        run: pnpm --filter konfidence-ui exec playwright install --with-deps chromium firefox
 
       - name: Run end-to-end tests
         run: pnpm ui:test:e2e

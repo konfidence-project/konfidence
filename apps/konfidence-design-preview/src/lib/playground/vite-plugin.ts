@@ -13,14 +13,34 @@ const playgroundPlugin = (root: string): Plugin => {
       build: {
         lib: {
           entry: `${root}/src/lib/playground/runtime.ts`,
-          formats: ["es"],
+          // Expose namespaces before the sandbox registers its import map.
+          formats: ["iife"],
+          name: "KonfidencePlayground",
         },
         rolldownOptions: { output: { codeSplitting: false } },
         write: false,
       },
       configFile: false,
       logLevel: "warn",
-      plugins: [svelte({ compilerOptions: { css: "injected" }, configFile: false })],
+      plugins: [
+        svelte({ compilerOptions: { css: "injected" }, configFile: false }),
+        {
+          enforce: "pre",
+          name: "playground-ui5-runtime-metadata",
+          transform: {
+            filter: { id: /\/@ui5\/webcomponents-base\/dist\/(?:prod\/)?Runtimes\.js$/ },
+            handler(code, id) {
+              // IIFEs have no import.meta; omit only UI5's diagnostic URL,
+              // leaving asset URLs and the application's compiler worker intact.
+              const transformed = new SourceString(code).replaceAll("import.meta.url", "undefined");
+              return {
+                code: transformed.toString(),
+                map: transformed.generateMap({ hires: true, source: id }),
+              };
+            },
+          },
+        },
+      ],
       publicDir: false,
       root,
     });

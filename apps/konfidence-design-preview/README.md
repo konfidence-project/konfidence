@@ -79,6 +79,8 @@ allowed. Parent appearance changes are forwarded to each frame. Demo links do no
 navigate away. Requests are cancelled on source changes; old frames/listeners are
 released on replacement or page unmount. Scrolling to another component preserves
 the source, selected tab and example state. Recompilation starts fresh runtime state.
+The frame bootstrap and bundled runtime are classic scripts, so the import map is
+registered before the first example module loads, including in Firefox.
 
 Supported imports are `svelte`, `@konfidence/design-system/components`, the DS
 package root, and the existing UI5 icon side-effect imports. Other static imports
@@ -115,7 +117,14 @@ Also available at the workspace root as `pnpm ds-preview:<script>`:
   boundaries (also included in `verify`).
 - `pnpm test:e2e` — exercise catalog navigation/search/documentation, grouped
   row interactions, playground editing/copy/reset/error recovery and sandbox
-  isolation in the built preview app.
+  isolation in the built preview app with Chromium. The independent-rendering
+  coverage test also runs in Firefox to guard the sandbox's import-map startup.
+
+Install both browsers before running E2E tests:
+
+```sh
+pnpm --filter konfidence-design-preview exec playwright install chromium firefox
+```
 
 ## Structure
 
