@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-test("flat links scroll to components without hiding the gallery, including history and new tabs", async ({
+// These tests cover navigation and disclosure, not scroll animations.
+test.use({ reducedMotion: "reduce" });
+
+test("flat links scroll to components without hiding the gallery, including history and reloads", async ({
   page,
-  context,
 }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { exact: true, name: "Components" });
@@ -18,27 +20,9 @@ test("flat links scroll to components without hiding the gallery, including hist
     "aria-current",
     "location",
   );
-  const popup = context.waitForEvent("page");
-  await nav
-    .getByRole("link", { exact: true, name: "SearchInput" })
-    .click({ modifiers: ["ControlOrMeta"] });
-  const newTab = await popup;
-  // A modified click opens a background tab; activate it before checking
-  // rendering and scroll position, as a user inspecting the tab would.
-  await newTab.bringToFront();
-  // The page event can precede navigation from about:blank, and this SPA
-  // renders after loading. Separate startup from the viewport assertion.
-  await newTab.waitForURL("**/#component-SearchInput");
-  const newTabHeading = newTab
-    .locator("#component-SearchInput")
-    .getByRole("heading", { exact: true, name: "SearchInput" });
-  await newTabHeading.waitFor({ state: "visible" });
-  await expect(newTabHeading).toBeInViewport();
-  await newTab.close();
   await nav.getByRole("link", { exact: true, name: "Select" }).click();
   await expect(page).toHaveURL(/#component-Select$/);
-  // Let the native animated anchor navigation finish before recording the
-  // back/forward journey; otherwise history correctly restores a midpoint.
+  // Record history only after the SPA has reached its hash destination.
   await expect(
     page.locator("#component-Select").getByRole("heading", { exact: true, name: "Select" }),
   ).toBeInViewport();
@@ -54,6 +38,40 @@ test("flat links scroll to components without hiding the gallery, including hist
   await expect(
     page.locator("#component-Select").getByRole("heading", { exact: true, name: "Select" }),
   ).toBeInViewport();
+});
+
+test("modified component links open a new tab at their destination without navigating the original", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/#component-Table");
+  await expect(
+    page.locator("#component-Table").getByRole("heading", { exact: true, name: "Table" }),
+  ).toBeInViewport();
+  const nav = page.getByRole("navigation", { exact: true, name: "Components" });
+  const [newTab] = await Promise.all([
+    // Native modified clicks need not retain an opener or emit a popup event.
+    context.waitForEvent("page"),
+    nav.getByRole("link", { exact: true, name: "SearchInput" }).click({
+      modifiers: ["ControlOrMeta"],
+    }),
+  ]);
+  try {
+    // Activate the background tab before checking the client-rendered gallery.
+    await newTab.bringToFront();
+    // The URL can match before startup finishes. Wait for the document, not
+    // the load event of every lazily inserted sandbox, then assert SPA readiness.
+    await newTab.waitForURL("**/#component-SearchInput", { waitUntil: "domcontentloaded" });
+    const heading = newTab
+      .locator("#component-SearchInput")
+      .getByRole("heading", { exact: true, name: "SearchInput" });
+    await expect(heading).toBeVisible();
+    await expect(heading).toBeInViewport();
+    await expect(newTab.locator("#component-Button")).toBeAttached();
+    await expect(page).toHaveURL(/#component-Table$/);
+  } finally {
+    await newTab.close();
+  }
 });
 
 test("one search supports keywords, keyboard navigation and empty result recovery without filtering the gallery", async ({

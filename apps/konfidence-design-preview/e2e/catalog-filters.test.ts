@@ -112,6 +112,46 @@ test("modified search-result clicks preserve the current page and open a default
   await newTab.close();
 });
 
+for (const activation of ["click", "Enter"]) {
+  test(`selecting the current search result with ${activation} uses the filtered layout and preserves history`, async ({
+    page,
+  }) => {
+    await page.goto("/#component-Dialog");
+    const dialog = page.locator("#component-Dialog");
+    await expect.poll(async () => Math.round((await dialog.boundingBox())!.y)).toBe(96);
+    const historyLength = await page.evaluate(() => history.length);
+    const search = page.getByRole("searchbox", { name: "Search components" });
+    const nav = page.getByRole("navigation", { exact: true, name: "Components" });
+    await search.fill("Dialog");
+    await expect(page.locator("#component-KpiTile")).toBeVisible();
+    // Move slightly off the anchor so same-hash selection starts a real smooth
+    // scroll, rather than passing because the destination is already reached.
+    await page.mouse.move(1100, 300);
+    await page.mouse.wheel(0, 80);
+    await expect.poll(async () => Math.round((await dialog.boundingBox())!.y)).toBeLessThan(32);
+    await expect(page).toHaveURL(/#component-Dialog$/);
+    await (activation === "click"
+      ? nav.getByRole("link", { exact: true, name: "Dialog" }).click()
+      : search.press("Enter"));
+    await expect(search).toHaveValue("");
+    await expect(page.locator("#component-KpiTile")).not.toBeVisible();
+    await expect.poll(async () => Math.round((await dialog.boundingBox())!.y)).toBe(96);
+    await expect(page).toHaveURL(/#component-Dialog$/);
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+
+    await nav.getByRole("link", { exact: true, name: "Button" }).click();
+    const button = page.locator("#component-Button");
+    await expect.poll(async () => Math.round((await button.boundingBox())!.y)).toBe(96);
+    await expect(dialog).not.toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/#component-Dialog$/);
+    await expect.poll(async () => Math.round((await dialog.boundingBox())!.y)).toBe(96);
+    await page.goForward();
+    await expect(page).toHaveURL(/#component-Button$/);
+    await expect.poll(async () => Math.round((await button.boundingBox())!.y)).toBe(96);
+  });
+}
+
 test("search includes both statuses and selection restores filters with only the selected exception", async ({
   page,
 }) => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { flushSync } from "svelte";
     import { resolve } from "$app/paths";
     import { page } from "$app/state";
     import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
@@ -47,10 +48,11 @@
         return () => observer.destroy();
     });
 
-    // Clear search before native link navigation measures its hash destination.
+    // Flush the filtered layout before native/SvelteKit same-hash scrolling
+    // measures its destination, including synchronous clicks from Enter.
     // Modified clicks open another tab/window without changing this page's search.
     const selectComponent = (event: MouseEvent): void => {
-        if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.defaultPrevented) { viewport?.pause(); query = ""; }
+        if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.defaultPrevented) { viewport?.pause(); flushSync(() => { query = ""; }); }
     };
 
     const navigateResults = (event: KeyboardEvent): void => {

@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+// Tab clicks and resize gestures must not race the initial hash scroll animation.
+test.use({ reducedMotion: "reduce" });
+
 const exampleFor = (page: Page, component: string, title: string): Locator =>
   page
     .locator(`#component-${component}`)
@@ -9,7 +12,11 @@ const exampleFor = (page: Page, component: string, title: string): Locator =>
       has: page.getByRole("tablist", { exact: true, name: `Example tabs: ${title}` }),
     });
 const openCode = async (example: Locator): Promise<Locator> => {
-  await example.getByRole("tab", { exact: true, name: "Code" }).click();
+  await example.scrollIntoViewIfNeeded();
+  const tab = example.getByRole("tab", { exact: true, name: "Code" });
+  await tab.click();
+  // Distinguish a failed tab selection from a delayed or failed editor import.
+  await expect(tab).toHaveAttribute("aria-selected", "true");
   const editor = example.getByRole("textbox");
   await expect(editor).toBeVisible();
   return editor;
