@@ -56,13 +56,13 @@ importers:
         version: 26.6.6
       '@typescript-eslint/parser':
         specifier: ^8.74.0
-        version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
+        version: 8.74.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3)
       eslint:
         specifier: ^10.15.0
-        version: 10.15.0(jiti@2.7.0)(supports-color@10.2.2)
+        version: 10.15.0(jiti@2.7.0)
       eslint-plugin-svelte:
         specifier: ^3.24.1
-        version: 3.24.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(svelte@5.59.1(@typescript-eslint/types@8.74.0))
+        version: 3.24.1(eslint@10.15.0(jiti@2.7.0))(svelte@5.59.1(@typescript-eslint/types@8.74.0))
       oxfmt:
         specifier: ^0.80.0
         version: 0.80.0(svelte@5.59.1(@typescript-eslint/types@8.74.0))
@@ -104,7 +104,7 @@ importers:
         version: 2.28.1
       '@ui5/webcomponents-icons':
         specifier: ^2.28.1
-        version: 2.29.0
+        version: 2.28.1
       mode-watcher:
         specifier: ^1.1.0
         version: 1.1.0(svelte@5.59.1(@typescript-eslint/types@8.74.0))
@@ -223,7 +223,7 @@ importers:
         version: 2.28.1
       '@ui5/webcomponents-icons':
         specifier: ^2.28.1
-        version: 2.29.0
+        version: 2.28.1
       '@xyflow/svelte':
         specifier: ^1.7.1
         version: 1.7.1(svelte@5.59.1(@typescript-eslint/types@8.74.0))
@@ -333,7 +333,7 @@ importers:
         version: 2.28.1
       '@ui5/webcomponents-icons':
         specifier: ^2.28.1
-        version: 2.29.0
+        version: 2.28.1
     devDependencies:
       '@skeletonlabs/skeleton':
         specifier: ^5.0.6
@@ -349,16 +349,16 @@ importers:
         version: 4.3.5(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.0)(tsx@4.23.15)(yaml@2.9.1))
       '@typescript-eslint/parser':
         specifier: ^8.74.0
-        version: 8.74.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3)
+        version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 5.1.1(playwright@1.63.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.1)
       eslint:
         specifier: ^10.15.0
-        version: 10.15.0(jiti@2.7.0)
+        version: 10.15.0(jiti@2.7.0)(supports-color@10.2.2)
       eslint-plugin-svelte:
         specifier: ^3.24.1
-        version: 3.24.1(eslint@10.15.0(jiti@2.7.0))(svelte@5.59.1(@typescript-eslint/types@8.74.0))
+        version: 3.24.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(svelte@5.59.1(@typescript-eslint/types@8.74.0))
       oxfmt:
         specifier: ^0.80.0
         version: 0.80.0(svelte@5.59.1(@typescript-eslint/types@8.74.0))
@@ -1537,14 +1537,6 @@ packages:
       react:
         optional: true
 
-  '@ui5/webcomponents-base@2.29.0':
-    resolution: {integrity: sha512-AwzBZMVcLSyQSssJQ8YnXLyP+ethU8Qz2I5FPmJGrqrj5+/FsIsk41zjVncBTMPw1PNion79BkwOQNLrqGnwVA==}
-    peerDependencies:
-      react: '>=18'
-    peerDependenciesMeta:
-      react:
-        optional: true
-
   '@ui5/webcomponents-icons-business-suite@2.28.1':
     resolution: {integrity: sha512-hmYQ7FEWNLkn5DQBWcbdyfxDvHfFTG8bxuuDe2SBXyCY4u6lkfF1db1wUuqhPcOa0jHssP0KmJw/1ifWjwbowg==}
 
@@ -1553,9 +1545,6 @@ packages:
 
   '@ui5/webcomponents-icons@2.28.1':
     resolution: {integrity: sha512-6cHjmzEuUAtryHoqDBtQELmFA0KnFTIi9Hc6+hCzC5lEEE38I1NSm5Gyd75M4H91374e154SOldVKi2qKM0Y8w==}
-
-  '@ui5/webcomponents-icons@2.29.0':
-    resolution: {integrity: sha512-vaPze6GXjqEqNKmI6oMFMhyKHGvaFXO1Ae6W+48EhsjpKwSodntAqgUrntIjLat2prre6dKhiu+xUI/3OLWIeQ==}
 
   '@ui5/webcomponents-localization@2.28.1':
     resolution: {integrity: sha512-Z7C+yA8tbRq+ONg17kVbVMRsVeqMWezM1CN2MOcpaXydDhJSS/hYr+BxLyj9tEMwI4QW5/PrkXGcdJCldYwg1A==}
@@ -3923,11 +3912,6 @@ snapshots:
       '@lit-labs/ssr-dom-shim': 1.6.0
       lit-html: 2.8.0
 
-  '@ui5/webcomponents-base@2.29.0':
-    dependencies:
-      '@lit-labs/ssr-dom-shim': 1.6.0
-      lit-html: 2.8.0
-
   '@ui5/webcomponents-icons-business-suite@2.28.1':
     dependencies:
       '@ui5/webcomponents-base': 2.28.1
@@ -3943,12 +3927,6 @@ snapshots:
   '@ui5/webcomponents-icons@2.28.1':
     dependencies:
       '@ui5/webcomponents-base': 2.28.1
-    transitivePeerDependencies:
-      - react
-
-  '@ui5/webcomponents-icons@2.29.0':
-    dependencies:
-      '@ui5/webcomponents-base': 2.29.0
     transitivePeerDependencies:
       - react
 
