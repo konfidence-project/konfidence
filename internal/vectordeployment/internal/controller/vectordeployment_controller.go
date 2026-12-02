@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"sync"
@@ -295,6 +296,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 	var (
 		resultingArtifactDeployments = make(map[string]konfidence.LocalArtifactDeploymentReference, len(artifacts))
 		deploymentResults            = make(map[string]konfidence.ComponentDeploymentResults)
+		artifactTypes                = make(konfidence.ArtifactTypeSet)
 		artifactDeployments          []*konfidence.ArtifactDeployment
 	)
 	allReady := true
@@ -445,6 +447,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			Name:           artifactDeployment.Name,
 			CollisionCount: prev.CollisionCount,
 		}
+		artifactTypes[artifactDeployment.Spec.ArtifactType] = struct{}{}
 
 		// state management for VectorDeployedCondition
 		if meta.IsStatusConditionTrue(artifactDeployment.Status.Conditions, konfidence.DeploymentResultCreatedCondition) {
@@ -471,6 +474,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 	} else {
 		vectorDeployment.Status.DeploymentResults = nil
 	}
+	vectorDeployment.Status.ArtifactTypes = slices.Sorted(maps.Keys(artifactTypes))
 
 	// set status condition ArtifactDeploymentsCreatedCondition to created
 	meta.SetStatusCondition(&vectorDeployment.Status.Conditions, metav1.Condition{

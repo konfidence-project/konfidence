@@ -952,6 +952,58 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 		}, 200*time.Millisecond, 20*time.Millisecond).Should(gomega.Succeed())
 	})
 
+	It("should record each artifact type once even before deployments report results", func() {
+		ctx := context.Background()
+		const deploymentName = "mixed-artifact-types"
+		const helmType konfidence.ArtifactType = "helm.konfidence.cloud"
+		const kustomizeType konfidence.ArtifactType = "kustomize.konfidence.cloud"
+
+		descriptor := VectorDescriptor{
+			References: []compref.Ref{
+				{Component: "github.com/example/app-a", Version: "1.0.0"},
+				{Component: "github.com/example/app-b", Version: "1.0.0"},
+				{Component: "github.com/example/app-c", Version: "1.0.0"},
+				{Component: "github.com/example/app-d", Version: "1.0.0"},
+			},
+			DescriptorJSON: []byte(`{
+				"meta":{"schemaVersion":"v2"},
+				"component":{
+					"name":"github.com/example/mixed-vector","version":"1.0.0","provider":"example",
+					"resources":[],"sources":[],
+					"componentReferences":[
+						{"name":"app-a","version":"1.0.0","componentName":"github.com/example/app-a"},
+						{"name":"app-b","version":"1.0.0","componentName":"github.com/example/app-b"},
+						{"name":"app-c","version":"1.0.0","componentName":"github.com/example/app-c"},
+						{"name":"app-d","version":"1.0.0","componentName":"github.com/example/app-d"}
+					]
+				}
+			}`),
+		}
+		ocmAdapterMock.EXPECT().GetVectorDescriptor(gomock.Any(), gomock.Any()).Return(descriptor, nil).MinTimes(1)
+		ocmAdapterMock.EXPECT().GetArtifactManifestByReference(gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, ref compref.Ref) (ArtifactManifest, error) {
+				if ref.Component == "github.com/example/app-a" || ref.Component == "github.com/example/app-c" {
+					return ArtifactManifest{Type: kustomizeType}, nil
+				}
+				return ArtifactManifest{Type: helmType}, nil
+			}).MinTimes(4)
+
+		deployment := &konfidence.VectorDeployment{
+			Kind: "VectorDeployment", APIVersion: "konfidence.cloud/v1alpha1",
+			Name: deploymentName, Namespace: testNamespace,
+			Spec: konfidence.VectorDeploymentSpec{Vector: vectorReference},
+		}
+		gomega.Expect(k8sClient.Create(ctx, deployment)).To(gomega.Succeed())
+
+		gomega.Eventually(func(g gomega.Gomega) {
+			actual := &konfidence.VectorDeployment{}
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(deployment), actual)).To(gomega.Succeed())
+			g.Expect(actual.Status.ResultingArtifactDeployments).To(gomega.HaveLen(4))
+			g.Expect(actual.Status.DeploymentResults).To(gomega.BeEmpty())
+			g.Expect(actual.Status.ArtifactTypes).To(gomega.Equal([]konfidence.ArtifactType{helmType, kustomizeType}))
+		}, timeout, interval).Should(gomega.Succeed())
+	})
+
 	It("should progress without a manifest job when the vector has no artifacts", func() {
 		ctx := context.Background()
 
@@ -975,6 +1027,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			actual := &konfidence.VectorDeployment{}
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: deploymentName, Namespace: testNamespace}, actual)).To(gomega.Succeed())
 			g.Expect(actual.Status.ResultingArtifactDeployments).To(gomega.BeEmpty())
+			g.Expect(actual.Status.ArtifactTypes).To(gomega.BeEmpty())
 			g.Expect(meta.IsStatusConditionTrue(actual.Status.Conditions, konfidence.ArtifactDeploymentsCreatedCondition)).To(gomega.BeTrue())
 
 			vectorData := &konfidence.VectorData{}

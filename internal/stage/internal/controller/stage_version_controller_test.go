@@ -98,6 +98,8 @@ var _ = Describe("StageVersion Controller", Ordered, func() {
 				g.Expect(vectorDeployment.Labels).To(HaveKeyWithValue("custom-label", "preserved"))
 			}, timeout, interval).Should(Succeed())
 
+			artifactTypes := []konfidence.ArtifactType{"helm.konfidence.cloud", "kustomize.konfidence.cloud"}
+			vectorDeployment.Status.ArtifactTypes = artifactTypes
 			meta.SetStatusCondition(&vectorDeployment.Status.Conditions, metav1.Condition{
 				Type:               konfidence.VectorReadyCondition,
 				Status:             metav1.ConditionTrue,
@@ -151,6 +153,7 @@ var _ = Describe("StageVersion Controller", Ordered, func() {
 				g.Expect(vectorActivation.Spec.StageVersion).To(Equal(StageVersionDev))
 				g.Expect(vectorActivation.Spec.Vector).To(Equal(Vector001))
 				g.Expect(vectorActivation.Spec.VectorDeployment).To(Equal(StageVersionDev))
+				g.Expect(vectorActivation.Spec.ArtifactTypes).To(Equal(artifactTypes))
 				g.Expect(vectorActivation.GetOwnerReferences()).To(HaveLen(1))
 				g.Expect(controller.HasOwnerReference(vectorActivation.GetOwnerReferences(), metav1.OwnerReference{
 					Kind: konfidence.StageVersionKind,
@@ -171,6 +174,10 @@ var _ = Describe("StageVersion Controller", Ordered, func() {
 				g.Expect(meta.IsStatusConditionTrue(stageVersion.Status.Conditions, konfidence.StageVersionReady)).To(BeFalse())
 			}, time.Second, interval).Should(Succeed())
 
+			Expect(k8sClient.Get(ctx, vectorDeploymentLookupKey, vectorDeployment)).To(Succeed())
+			vectorDeployment.Status.ArtifactTypes = []konfidence.ArtifactType{"helm.konfidence.cloud"}
+			Expect(k8sClient.Status().Update(ctx, vectorDeployment)).To(Succeed())
+
 			meta.SetStatusCondition(&vectorActivation.Status.Conditions, metav1.Condition{
 				Type:               konfidence.ActivationSucceeded,
 				Status:             metav1.ConditionTrue,
@@ -190,6 +197,9 @@ var _ = Describe("StageVersion Controller", Ordered, func() {
 				g.Expect(meta.IsStatusConditionTrue(stageVersion.Status.Conditions, konfidence.VectorActivationCreatedCondition)).To(BeTrue())
 				g.Expect(meta.IsStatusConditionTrue(stageVersion.Status.Conditions, konfidence.StageVersionReady)).To(BeTrue())
 			}, timeout, interval).Should(Succeed())
+
+			Expect(k8sClient.Get(ctx, vectorActivationLookupKey, vectorActivation)).To(Succeed())
+			Expect(vectorActivation.Spec.ArtifactTypes).To(Equal(artifactTypes))
 		})
 
 		It("should not create the vectorMigration while the vectorDeployment is only deployed but not ready", func() {
