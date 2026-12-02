@@ -14,6 +14,7 @@
     import { outsidePanelDismiss } from "#lib/shell/panel-outside-dismiss.ts";
 
     interface Props {
+        projectId: string;
         urlFilters: PromotionUrlFilters;
         configs?: readonly VectorPromotionConfig[];
         landscapes?: readonly Landscape[];
@@ -22,7 +23,7 @@
         error?: string;
         onRetry: () => void;
     }
-    let { urlFilters, configs = [], landscapes = [], loading = false, hasLoaded = false, error, onRetry }: Props = $props();
+    let { projectId, urlFilters, configs = [], landscapes = [], loading = false, hasLoaded = false, error, onRetry }: Props = $props();
     let expanded = $state<Record<string, boolean>>({});
     const filters = usePromotionFilters(() => urlFilters);
     const groups = $derived(filterPromotionGroups(configs, landscapes, filters.values));
@@ -190,5 +191,5 @@
 <SidePanel open={panelOpen} title={selected?.id ?? "Promotion"} onClose={closePanel}
     width={panelDimensions.width} onWidthChange={panelDimensions.setWidth} modal={!desktop.current} focusKey={panelFocusKey}
     footer={selected && isActionable(selected) ? footer : undefined}>
-    {#if selected}<PromotionDetail promotion={selected} {landscapes} />{/if}
+    {#if selected}<PromotionDetail {projectId} promotion={selected} {landscapes} />{/if}
 </SidePanel>

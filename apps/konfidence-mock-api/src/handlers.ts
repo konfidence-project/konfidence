@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { isDeepStrictEqual } from "node:util";
 import { scenarios, type ProjectFixture, type ScenarioFixture } from "./fixtures.js";
 import type { components, operations } from "@konfidence/api-client/schema";
 
@@ -159,9 +160,9 @@ const diffConfigMap = (
   const result: ConfigEntryDiff[] = [];
 
   for (const [key, leftVal] of Object.entries(leftMap)) {
-    if (!(key in rightMap)) {
+    if (!Object.hasOwn(rightMap, key)) {
       result.push({ changeType: "removed", key, leftValue: leftVal });
-    } else if (JSON.stringify(leftVal) !== JSON.stringify(rightMap[key])) {
+    } else if (!isDeepStrictEqual(leftVal, rightMap[key])) {
       result.push({ changeType: "changed", key, leftValue: leftVal, rightValue: rightMap[key] });
     } else if (includeUnchanged) {
       result.push({ changeType: "unchanged", key, leftValue: leftVal, rightValue: rightMap[key] });
@@ -169,7 +170,7 @@ const diffConfigMap = (
   }
 
   for (const [key, rightVal] of Object.entries(rightMap)) {
-    if (!(key in leftMap)) {
+    if (!Object.hasOwn(leftMap, key)) {
       result.push({ changeType: "added", key, rightValue: rightVal });
     }
   }
@@ -203,6 +204,10 @@ const operationHandlers = {
       .setCookie(SESSION_COOKIE, MOCK_SESSION, COOKIE_OPTIONS)
       .redirect(validatedReturnUrl(state, "Invalid authentication state"));
   },
+  bypassVectorPromotionGatesV1: (request, reply) => {
+    promotionFor(request);
+    return reply.code(HTTP_NO_CONTENT).send();
+  },
   getArtifactContentV1: (request, reply) => {
     const { ref } = request.query as Query<"getArtifactContentV1">;
     const found = projectFor(request).artifactContents.find((ac) => ac.ref === ref);
@@ -210,10 +215,6 @@ const operationHandlers = {
       throw httpError(404, "ArtifactContent not found");
     }
     return reply.send(found);
-  },
-  bypassVectorPromotionGatesV1: (request, reply) => {
-    promotionFor(request);
-    return reply.code(HTTP_NO_CONTENT).send();
   },
   getArtifactDeploymentV1: (request, reply) => {
     const { artifactDeploymentId } = request.params as { artifactDeploymentId: string };
@@ -241,8 +242,12 @@ const operationHandlers = {
     return reply.send(landscape);
   },
   getStageV1: (request, reply) => {
-    const { stageId } = request.params as { stageId: string };
-    const stage = projectFor(request).stages.find(({ id }) => id === stageId);
+    const { stageId, landscapeId } = request.params as { stageId: string; landscapeId: string };
+    const project = projectFor(request);
+    requireLandscape(project, landscapeId);
+    const stage = project.stages.find(
+      ({ id, landscapeId: stageLandscape }) => id === stageId && stageLandscape === landscapeId,
+    );
     if (!stage) {
       throw httpError(404, "Stage not found");
     }
@@ -343,11 +348,11 @@ const operationHandlers = {
   logoutV1: (_request, reply) => reply.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS).send(),
   postExchangeCodeV1: (_request, reply) =>
     reply.setCookie(SESSION_COOKIE, MOCK_SESSION, COOKIE_OPTIONS).send(),
-  revokeApprovalVectorPromotionV1: (request, reply) => {
+  rejectVectorPromotionV1: (request, reply) => {
     promotionFor(request);
     return reply.code(HTTP_NO_CONTENT).send();
   },
-  rejectVectorPromotionV1: (request, reply) => {
+  revokeApprovalVectorPromotionV1: (request, reply) => {
     promotionFor(request);
     return reply.code(HTTP_NO_CONTENT).send();
   },

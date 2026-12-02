@@ -145,18 +145,19 @@ test("retains data on failed refreshes, retries and closes removed selection onl
   const path = `${PATH}?promotionId=a-history`;
   await signIn(page, path, path);
   const panel = page.getByTestId("side-panel");
+  const overview = page.getByRole("region", { exact: true, name: "Promotions" });
   await expect(panel).toBeVisible();
   fail = true;
   await page.clock.runFor(10_000);
-  await expect(page.getByRole("alert")).toContainText("Showing previously loaded data");
+  await expect(overview.getByRole("alert")).toContainText("Showing previously loaded data");
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(path);
   await expect(
     page.getByRole("button", { name: "Promotion configuration a-flow" }),
   ).toHaveAttribute("aria-expanded", "true");
   fail = false;
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await overview.getByRole("button", { exact: true, name: "Retry" }).click();
+  await expect(overview.getByRole("alert")).toHaveCount(0);
   await expect(panel).toBeVisible();
   await page.getByTestId("side-panel-close").focus();
   current = structuredClone(configs);

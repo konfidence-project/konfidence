@@ -337,6 +337,7 @@ var _ = Describe("Server", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(bundleResponse.Body.Close()).To(Succeed())
 
+			client.CloseIdleConnections()
 			cancel()
 			Eventually(errCh, 3*time.Second).Should(Receive(BeNil()))
 		})

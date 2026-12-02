@@ -5,9 +5,10 @@
     import { approvalGate, referenceLabel, statusLabel, statusTone } from "./promotions.ts";
     import PromotionGates from "./PromotionGates.svelte";
     import { formatTimestamp } from "./format-timestamp.ts";
+    import PromotionChanges from "./PromotionChanges.svelte";
 
-    interface Props { promotion: Promotion; landscapes: readonly Landscape[]; }
-    let { promotion, landscapes }: Props = $props();
+    interface Props { projectId: string; promotion: Promotion; landscapes: readonly Landscape[]; }
+    let { projectId, promotion, landscapes }: Props = $props();
     const approval = $derived(approvalGate(promotion));
     const approvalLabels: Record<string, string> = { Error: "Approval gate error", Pending: "Awaiting approval", Satisfied: "Approved" };
     const approvalLabel = $derived(approval ? approvalLabels[approval.state] ?? approval.state ?? "Unknown" : "No explicit-approval gate recorded");
@@ -41,6 +42,9 @@
     </dl>
     </section>
     <PromotionGates gates={promotion.gates} />
+    {#key JSON.stringify([projectId, promotion.id, promotion.target, promotion.vector])}
+        <PromotionChanges {projectId} {promotion} />
+    {/key}
     <p class="m-0 text-compact text-content-secondary">Source and target reflect this promotion, not the configuration’s current flow.</p>
     {#if promotion.status === "Succeeded"}
         <p class="m-0 text-compact text-content-secondary">Succeeded means the target stage was updated. It does not confirm deployment rollout or activation.</p>
