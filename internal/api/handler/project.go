@@ -34,6 +34,7 @@ type projectHandler struct {
 	k8sClient                 client.Reader
 	log                       logr.Logger
 	verifier                  crypto.Verifier
+	ocmCache                  *pkgcontent.ContentCache
 	// ocmReaderOverride bypasses per-request credential resolution when set.
 	// Used in tests to inject a mock reader.
 	ocmReaderOverride pkgcontent.Reader
@@ -47,6 +48,7 @@ func newProjectHandler(projectRepo projectdomain.Repository,
 	k8sClient client.Reader,
 	log logr.Logger,
 	verifier crypto.Verifier,
+	ocmCache *pkgcontent.ContentCache,
 ) *projectHandler {
 	return &projectHandler{
 		projectRepo:               projectRepo,
@@ -59,6 +61,7 @@ func newProjectHandler(projectRepo projectdomain.Repository,
 		k8sClient:                 k8sClient,
 		log:                       log,
 		verifier:                  verifier,
+		ocmCache:                  ocmCache,
 	}
 }
 
@@ -95,7 +98,8 @@ func (h *projectHandler) buildOCMReaderForNamespace(ctx context.Context, namespa
 
 	vectorSpecs := crypto.SpecsFromSignatures(ocmCryptoConfig.VectorVerificationSpecs())
 	artifactSpecs := crypto.SpecsFromSignatures(ocmCryptoConfig.ArtifactVerificationSpecs())
-	return pkgcontent.NewReader(ocmClient, h.verifier, resolver, vectorSpecs, artifactSpecs), nil
+	inner := pkgcontent.NewReader(ocmClient, h.verifier, resolver, vectorSpecs, artifactSpecs)
+	return h.ocmCache.WrapReader(inner), nil
 }
 
 func (h *projectHandler) ListProjectsV1(ctx context.Context, _ openapi.ListProjectsV1RequestObject) (openapi.ListProjectsV1ResponseObject, error) {

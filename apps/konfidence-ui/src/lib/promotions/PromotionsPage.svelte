@@ -11,6 +11,6 @@
     usePromotionRefresh(configsQuery.reload);
 </script>
 
-<PromotionsView {urlFilters} configs={configsQuery.data ?? []} landscapes={landscapesQuery.data ?? []}
+<PromotionsView {projectId} {urlFilters} configs={configsQuery.data ?? []} landscapes={landscapesQuery.data ?? []}
     loading={configsQuery.loading} hasLoaded={configsQuery.data !== undefined}
     error={configsQuery.error?.message} onRetry={configsQuery.reload} />

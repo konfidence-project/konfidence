@@ -86,6 +86,7 @@ func newProjectHandlerWithReader(reader content.Reader, objs ...client.Object) *
 		k8s,
 		logr.Discard(),
 		verifier,
+		nil, // ocmCache: nil disables caching in tests
 	)
 	h.ocmReaderOverride = reader
 	return h

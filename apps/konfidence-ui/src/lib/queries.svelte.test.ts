@@ -201,3 +201,69 @@ describe("useStage", () => {
     expect(result.error?.status).toBe(HTTP_NOT_FOUND);
   });
 });
+
+describe("useVectorDiff", () => {
+  it.each([403, 404, 500])(
+    "retains response status %s for the comparison's error state",
+    async (status) => {
+      getMock.mockResolvedValue({
+        error: { message: "unavailable" },
+        response: { ok: false, status },
+      });
+      const { useVectorDiff } = await import("#lib/queries.svelte.ts");
+      const result = await runQuery(() =>
+        useVectorDiff(() => ({ left: "old", projectId: `diff-error-${status}`, right: "new" })),
+      );
+      expect(result.data).toBeUndefined();
+      expect(result.error?.status).toBe(status);
+    },
+  );
+
+  it("isolates equal references across projects and preserves comparison direction in the cache", async () => {
+    const first = {
+      components: [{ changeType: "added", componentName: "first-project", rightVersion: "1" }],
+      left: "old",
+      right: "new",
+    };
+    const second = {
+      ...first,
+      components: [{ changeType: "added", componentName: "second-project", rightVersion: "1" }],
+    };
+    const reversed = { ...first, left: "new", right: "old" };
+    for (const data of [first, second, reversed]) {
+      getMock.mockResolvedValueOnce({ data, response: { ok: true, status: HTTP_OK } });
+    }
+    const { useVectorDiff } = await import("#lib/queries.svelte.ts");
+    const invoke = (projectId: string, left = "old", right = "new") =>
+      runQuery(() => useVectorDiff(() => ({ left, projectId, right })));
+    const firstResult = await invoke("cache-first");
+    const secondResult = await invoke("cache-second");
+    const reverseResult = await invoke("cache-first", "new", "old");
+    expect(firstResult.data).toEqual(first);
+    expect(secondResult.data).toEqual(second);
+    expect(reverseResult.data).toEqual(reversed);
+  });
+  it("returns the bare diff and encodes the exact ordered references in the scoped query", async () => {
+    const diff = {
+      components: [],
+      left: "registry//vector:1+old",
+      right: "registry//vector:2/new",
+    };
+    getMock.mockResolvedValue({ data: diff, response: { ok: true, status: HTTP_OK } });
+    const { useVectorDiff } = await import("#lib/queries.svelte.ts");
+    const param = { left: diff.left, projectId: "diff-project", right: diff.right };
+    const result = await runQuery(() => useVectorDiff(() => param));
+    expect(result.data).toEqual(diff);
+    expect(result.error).toBeUndefined();
+    expect(getMock).toHaveBeenCalledWith(
+      "/v1/projects/{projectId}/vectors/diff",
+      expect.objectContaining({
+        params: {
+          path: { projectId: "diff-project" },
+          query: { includeUnchanged: "false", left: diff.left, right: diff.right },
+        },
+        signal: expect.any(AbortSignal),
+      }),
+    );
+  });
+});

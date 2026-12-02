@@ -20,6 +20,9 @@
     import { panelDimensions } from "#lib/shell/panelDimensions.svelte.ts";
     import { createDesktopPanelViewport } from "#lib/shell/panelPresentation.svelte.ts";
     import { projectLandscapeUrl } from "#lib/projects/url.ts";
+    import { currentFlowPromotion } from "#lib/promotions/current-flow-promotion.ts";
+    import { isActionable } from "#lib/promotions/promotions.ts";
+    import PromotionActions from "#lib/promotions/PromotionActions.svelte";
 
     interface Props {
         error?: string;
@@ -27,6 +30,9 @@
         landscapes: readonly Landscape[];
         stages: readonly Stage[];
         promotionConfigs: readonly VectorPromotionConfig[];
+        promotionConfigsHasLoaded?: boolean;
+        promotionConfigsError?: string;
+        onRefreshPromotionConfigs?: () => void;
         projectId: string;
         embedded: boolean;
         onRetry: () => void;
@@ -37,6 +43,9 @@
         landscapes,
         stages,
         promotionConfigs,
+        promotionConfigsHasLoaded = true,
+        promotionConfigsError,
+        onRefreshPromotionConfigs = () => undefined,
         projectId,
         embedded,
         onRetry,
@@ -76,9 +85,10 @@
             ? undefined
             : promotionConfigs.find((config) => config.id === selectedPromotion.id),
     );
+    const selectedCandidate = $derived(selectedPromotionConfig ? currentFlowPromotion(selectedPromotionConfig) : undefined);
 
     type CloseFocus = "trigger" | "canvas";
-    const panelOpen = $derived(selectedStage !== undefined || selectedPromotion !== undefined);
+    const panelOpen = $derived(selectedStage !== undefined || selectedCandidate !== undefined);
     const panelFocusKey = $derived.by(() => {
         if (selectedStage) {
             return JSON.stringify(["stage", projectId, selectedStage.landscapeId, selectedStage.id]);
@@ -94,6 +104,24 @@
 
     const overviewUrl = (): URL =>
         new URL(projectLandscapeUrl(projectId, embedded), page.url.origin);
+
+    let clearedSelection: string | undefined = undefined;
+    $effect(() => {
+        const id = selectedPromotionId;
+        if (!id || selectedCandidate) {
+            clearedSelection = undefined;
+            return;
+        }
+        if (status !== "ready" || !promotionConfigsHasLoaded || promotionConfigsError || clearedSelection === id) {
+            return;
+        }
+        // Data-driven dismissal removes only this selection; it must not navigate back to another page.
+        const next = new URL(page.url.href);
+        next.searchParams.delete(PROMOTION_PARAM);
+        clearedSelection = id;
+        // eslint-disable-next-line svelte/no-navigation-without-resolve -- current page.url is already resolved.
+        void goto(next, { replace: true, reset: false, state: page.state });
+    });
 
     const isVisibleInCanvas = (trigger: Element, canvas: HTMLElement): boolean => {
         const triggerRect = trigger.getBoundingClientRect();
@@ -176,6 +204,10 @@
     // Stage and promotion selections share one panel and replace the current
     // overlay history entry, so switching details does not add a close/reopen step.
     const selectPromotion = (promotionId: string, trigger: Element): void => {
+        const config = promotionConfigs.find(({ id }) => id === promotionId);
+        if (!config || !currentFlowPromotion(config)) {
+            return;
+        }
         lastTrigger = trigger;
         const next = overviewUrl();
         next.searchParams.set(PROMOTION_PARAM, promotionId);
@@ -245,21 +277,22 @@
     {/if}
 </section>
 
+{#snippet promotionFooter()}<PromotionActions />{/snippet}
 <SidePanel
     open={panelOpen}
-    title={selectedStage?.name ?? (selectedPromotion
-        ? `${selectedPromotion.sourceName} → ${selectedPromotion.targetName}`
-        : "Details")}
+    title={selectedStage?.name ?? selectedCandidate?.id ?? "Details"}
     onClose={() => dismissOverlay(true)}
     fullPageHref={overlay.selectedHref}
     width={panelDimensions.width}
     onWidthChange={panelDimensions.setWidth}
     modal={!desktopPanelViewport.current}
     focusKey={panelFocusKey}
+    footer={selectedCandidate && isActionable(selectedCandidate) ? promotionFooter : undefined}
 >
     {#if selectedStage}
         <StageDetails {projectId} stage={selectedStage} status="ready" onRetry={() => undefined} />
-    {:else if selectedPromotion}
-        <PromotionDetails promotion={selectedPromotion} config={selectedPromotionConfig} />
+    {:else if selectedCandidate && selectedPromotionConfig}
+        <PromotionDetails {projectId} promotion={selectedCandidate} {landscapes}
+            configError={promotionConfigsError} onRefreshConfig={onRefreshPromotionConfigs} />
     {/if}
 </SidePanel>

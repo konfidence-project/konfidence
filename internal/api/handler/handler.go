@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-logr/logr"
@@ -22,6 +25,7 @@ import (
 	stagedomain "github.com/konfidence-project/konfidence/internal/stage"
 	vectordeploymentdomain "github.com/konfidence-project/konfidence/internal/vectordeployment"
 	vectorpromotiondomain "github.com/konfidence-project/konfidence/internal/vectorpromotion"
+	pkgcontent "github.com/konfidence-project/konfidence/pkg/ocm/content"
 	"github.com/konfidence-project/konfidence/pkg/ocm/crypto"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -73,8 +77,15 @@ func NewAPIHandler(ctx context.Context, logger *slog.Logger, k8sClient client.Cl
 		return nil, fmt.Errorf("build OCM verifier: %w", err)
 	}
 
+	cacheSize := envIntOr("KONFIDENCE_API_OCM_CACHE_SIZE", 500)
+	tagTTL := envDurationOr("KONFIDENCE_API_OCM_CACHE_TAG_TTL", 5*time.Minute)
+	ocmCache, err := pkgcontent.NewContentCache(cacheSize, tagTTL)
+	if err != nil {
+		return nil, fmt.Errorf("build OCM content cache: %w", err)
+	}
+
 	project := newProjectHandler(projectRepo, landscapeRepo, stageRepo, artifactDeploymentRepo,
-		vectorDeploymentRepo, vectorPromotionRepo, vectorPromotionConfigRepo, k8sClient, log, verifier)
+		vectorDeploymentRepo, vectorPromotionRepo, vectorPromotionConfigRepo, k8sClient, log, verifier, ocmCache)
 	api := &apiHandler{
 		authFlowHandler: authFlow,
 		projectHandler:  *project,
@@ -82,6 +93,24 @@ func NewAPIHandler(ctx context.Context, logger *slog.Logger, k8sClient client.Cl
 	}
 
 	return middleware.Authenticator(logger, sessionStore, authRepo, cfg, api.handler())
+}
+
+func envIntOr(key string, fallback int) int {
+	if v := os.Getenv(key); v != "" {
+		if parsed, err := strconv.Atoi(v); err == nil {
+			return parsed
+		}
+	}
+	return fallback
+}
+
+func envDurationOr(key string, fallback time.Duration) time.Duration {
+	if v := os.Getenv(key); v != "" {
+		if parsed, err := time.ParseDuration(v); err == nil {
+			return parsed
+		}
+	}
+	return fallback
 }
 
 func (s *apiHandler) handler() http.Handler {
