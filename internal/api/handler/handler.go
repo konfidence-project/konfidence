@@ -79,7 +79,8 @@ func NewAPIHandler(ctx context.Context, logger *slog.Logger, k8sClient client.Cl
 
 	cacheSize := envIntOr("KONFIDENCE_API_OCM_CACHE_SIZE", 500)
 	tagTTL := envDurationOr("KONFIDENCE_API_OCM_CACHE_TAG_TTL", 5*time.Minute)
-	ocmCache, err := pkgcontent.NewContentCache(cacheSize, tagTTL)
+	maxTTL := envDurationOr("KONFIDENCE_API_OCM_CACHE_MAX_TTL", time.Hour)
+	ocmCache, err := pkgcontent.NewContentCache(cacheSize, tagTTL, maxTTL)
 	if err != nil {
 		return nil, fmt.Errorf("build OCM content cache: %w", err)
 	}

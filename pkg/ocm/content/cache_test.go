@@ -404,6 +404,47 @@ var _ = Describe("Caching OCM content reader", func() {
 		Expect(r).To(BeIdenticalTo(Reader(mockReader)))
 	})
 
+	DescribeTable("maxTTL caps the lifetime of digest-pinned and semver entries",
+		func(ct contentType, ref string) {
+			const testMaxTTL = 10 * time.Minute
+			now := time.Now()
+			cache, err := NewContentCache(testCacheSize, testTagTTL, testMaxTTL)
+			Expect(err).ToNot(HaveOccurred())
+			cache.clock = func() time.Time { return now }
+			r := cache.WrapReader(mockReader).(*cachingReader)
+
+			Expect(callGet(context.Background(), ct, r, ref)).To(Succeed())
+			Expect(callCount(ct, mockReader)).To(Equal(int64(1)))
+
+			// within maxTTL — cache hit
+			now = now.Add(testMaxTTL - time.Second)
+			Expect(callGet(context.Background(), ct, r, ref)).To(Succeed())
+			Expect(callCount(ct, mockReader)).To(Equal(int64(1)))
+
+			// past maxTTL — entry expires and is refetched
+			now = now.Add(2 * time.Second)
+			Expect(callGet(context.Background(), ct, r, ref)).To(Succeed())
+			Expect(callCount(ct, mockReader)).To(Equal(int64(2)))
+		},
+		Entry("caps digest-pinned ref for vectors", vectorContent, digestRef),
+		Entry("caps digest-pinned ref for artifacts", artifactContent, digestRef),
+		Entry("caps semver ref for vectors", vectorContent, semverRef),
+		Entry("caps semver ref for artifacts", artifactContent, semverRef),
+	)
+
+	It("maxTTL of zero does not expire digest-pinned or semver entries", func() {
+		now := time.Now()
+		cache, err := NewContentCache(testCacheSize, testTagTTL, 0)
+		Expect(err).ToNot(HaveOccurred())
+		cache.clock = func() time.Time { return now }
+		r := cache.WrapReader(mockReader).(*cachingReader)
+
+		Expect(callGet(context.Background(), vectorContent, r, digestRef)).To(Succeed())
+		now = now.Add(100 * testTagTTL)
+		Expect(callGet(context.Background(), vectorContent, r, digestRef)).To(Succeed())
+		Expect(mockReader.vectorCalls.Load()).To(Equal(int64(1)))
+	})
+
 	It("result is cached after fetch even when the triggering caller was cancelled", func() {
 		mockReader.gate = make(chan struct{})
 		cache := newCache()
@@ -436,7 +477,7 @@ var _ = Describe("Caching OCM content reader", func() {
 	})
 
 	It("shares the LRU and singleflight state across readers wrapping the same ContentCache", func() {
-		contentCache, err := NewContentCache(testCacheSize, testTagTTL)
+		contentCache, err := NewContentCache(testCacheSize, testTagTTL, 0)
 		Expect(err).ToNot(HaveOccurred())
 
 		readerA := contentCache.WrapReader(mockReader)

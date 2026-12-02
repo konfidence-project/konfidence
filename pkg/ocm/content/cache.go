@@ -22,7 +22,11 @@ type ContentCache struct {
 	vectorCache   *refCache[VectorContent]
 	artifactCache *refCache[ArtifactContent]
 	tagTTL        time.Duration
-	clock         func() time.Time
+	// maxTTL caps the lifetime of every entry regardless of ref type, bounding
+	// the window during which revoked registry credentials still serve cached
+	// content. Zero means no cap (digest-pinned and semver refs never expire).
+	maxTTL time.Duration
+	clock  func() time.Time
 }
 
 type refCache[T any] struct {
@@ -32,8 +36,9 @@ type refCache[T any] struct {
 
 // NewContentCache creates a process-scoped cache. size ≤ 0 disables caching
 // (WrapReader returns the inner reader unwrapped). tagTTL ≤ 0 disables caching
-// of floating tags; digest-pinned and semver refs are always cached without TTL.
-func NewContentCache(size int, tagTTL time.Duration) (*ContentCache, error) {
+// of floating tags; digest-pinned and semver refs are always cached without TTL
+// unless maxTTL is set. maxTTL ≤ 0 means no upper bound on entry lifetime.
+func NewContentCache(size int, tagTTL, maxTTL time.Duration) (*ContentCache, error) {
 	if size <= 0 {
 		return nil, nil
 	}
@@ -49,6 +54,7 @@ func NewContentCache(size int, tagTTL time.Duration) (*ContentCache, error) {
 		vectorCache:   &refCache[VectorContent]{lru: vectorLRU},
 		artifactCache: &refCache[ArtifactContent]{lru: artifactLRU},
 		tagTTL:        tagTTL,
+		maxTTL:        maxTTL,
 		clock:         time.Now,
 	}, nil
 }
@@ -113,18 +119,25 @@ func (c *ContentCache) isExpired(expiresAt time.Time) bool {
 func (c *ContentCache) cacheDecision(rawOcmRef string) (expiresAt time.Time, shouldCache bool) {
 	parsed, err := kompref.Parse(rawOcmRef)
 	if err == nil && parsed != nil && (parsed.Digest != "" || kompref.IsSemver(parsed.Version)) {
+		if c.maxTTL > 0 {
+			return c.clock().Add(c.maxTTL), true
+		}
 		return time.Time{}, true
 	}
 	if c.tagTTL <= 0 {
 		return time.Time{}, false
 	}
-	return c.clock().Add(c.tagTTL), true
+	ttl := c.tagTTL
+	if c.maxTTL > 0 && c.maxTTL < ttl {
+		ttl = c.maxTTL
+	}
+	return c.clock().Add(ttl), true
 }
 
 // NewCachingReader is kept for backward compatibility with tests and direct use.
 // For the per-request credential model, prefer NewContentCache + WrapReader.
 func NewCachingReader(inner Reader, size int, tagTTL time.Duration) (Reader, error) {
-	cache, err := NewContentCache(size, tagTTL)
+	cache, err := NewContentCache(size, tagTTL, 0)
 	if err != nil {
 		return nil, err
 	}
