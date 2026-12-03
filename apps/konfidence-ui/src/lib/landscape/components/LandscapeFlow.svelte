@@ -168,7 +168,7 @@
                 zoom: readableZoom(canvasWidth),
             }}
             {edges}
-            {colorMode}
+            forceColorMode={colorMode}
             minZoom={0.1}
             maxZoom={1.5}
             nodesDraggable={false}

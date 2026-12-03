@@ -36,6 +36,71 @@ const mockOverview = async (page: Page): Promise<void> => {
   await page.route(PROMOTIONS_API, (route) => route.fulfill({ json: { data: [] } }));
 };
 
+const selectAndExpectCanvasColorMode = async (
+  page: Page,
+  selectedMode: "Dark" | "Light",
+): Promise<void> => {
+  await page.getByRole("button", { name: "Change color mode" }).click();
+  await page.getByRole("menuitemradio", { exact: true, name: selectedMode }).click();
+
+  const flow = page.getByTestId("landscape-flow").locator(".svelte-flow");
+  await expect
+    .poll(() => flow.evaluate((element) => getComputedStyle(element).colorScheme))
+    .toBe(selectedMode.toLowerCase());
+  await expect
+    .poll(() =>
+      flow.evaluate(
+        (element) =>
+          getComputedStyle(element).backgroundColor ===
+          getComputedStyle(element.parentElement!).backgroundColor,
+      ),
+    )
+    .toBe(true);
+};
+
+for (const systemMode of ["light", "dark"] as const) {
+  test(`uses the selected canvas color mode with a ${systemMode} system preference`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: systemMode });
+    await mockOverview(page);
+    const target = "/projects/payments-platform/landscape";
+    await signIn(page, target, target);
+
+    await selectAndExpectCanvasColorMode(page, systemMode === "light" ? "Dark" : "Light");
+    await selectAndExpectCanvasColorMode(page, systemMode === "light" ? "Light" : "Dark");
+  });
+}
+
+test("preserves proportional padding when keyboard focus reveals a stage on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 800, width: 320 });
+  await mockOverview(page);
+  const target = "/projects/payments-platform/landscape?embedded=1";
+  await signIn(page, target, target);
+
+  const canvas = page.getByTestId("landscape-flow");
+  const card = page.getByRole("link", { name: "View details for stage dev-api in Primary" });
+  await expect(card).toBeVisible();
+  await page.keyboard.press("Tab");
+  await card.focus();
+  await expect(card).toBeFocused();
+
+  // The former 0.2 padding leaves roughly one twelfth of the canvas on each side.
+  const bounds = (await canvas.boundingBox())!;
+  const minimumPadding = Math.floor(bounds.width / 12) - 1;
+  await expect
+    .poll(async () => (await card.boundingBox())!.x - bounds.x)
+    .toBeGreaterThanOrEqual(minimumPadding);
+  await expect
+    .poll(async () => {
+      const cardBounds = (await card.boundingBox())!;
+      return bounds.x + bounds.width - (cardBounds.x + cardBounds.width);
+    })
+    .toBeGreaterThanOrEqual(minimumPadding);
+});
+
 // Pointer offsets for the drag-stability check on a stage card.
 const DRAG_START_X = 20;
 const DRAG_START_Y = 20;

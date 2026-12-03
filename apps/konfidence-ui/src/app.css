@@ -8,6 +8,9 @@
  * .btn) layered on top.
  */
 
+/* Keep xyflow above preflight but below component styles and utility overrides. */
+@layer theme, base, xyflow, components, utilities;
+
 @import "tailwindcss";
 @source "../node_modules/@konfidence/design-system/src";
 @import "@skeletonlabs/skeleton";
