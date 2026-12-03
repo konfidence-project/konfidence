@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
+import type { Page } from "playwright";
 
 export default defineConfig({
   plugins: [tailwindcss(), svelte()],
@@ -12,6 +13,9 @@ export default defineConfig({
         test: {
           browser: {
             commands: {
+              emulateMedia: async ({ page }, options: Parameters<Page["emulateMedia"]>[0]) => {
+                await page.emulateMedia(options);
+              },
               resetPointer: async ({ page }) => {
                 await page.mouse.move(0, 0);
               },

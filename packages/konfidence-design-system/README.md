@@ -252,6 +252,11 @@ want to constrain their API.
 `Tag` identifies categories and metadata; `Badge` communicates state. Each has
 its own gallery section and shape, matching the Designer DS.
 
+Both components use Tailwind utilities and the shared design tokens, without
+component-local CSS. Their palette mappings select one foreground, surface and
+dot treatment per variant; explicit `color` overrides the status palette.
+The badge pulse is a shared Tailwind animation defined in `konfidence.theme.css`.
+
 ```svelte
 <Tag color="teal" icon="navigation-right-arrow">Promotion</Tag>
 <Tag mono size="sm">US-30</Tag>
@@ -267,6 +272,8 @@ metadata, `size="sm"` (20px) or `"md"` (24px, default), `wrap` for long labels.
 Static tags are spans; `interactive` renders a native button; `href` renders a
 link. Disabled buttons use native `disabled`; disabled links remove `href` and
 expose `aria-disabled`. Keyboard, hover, pressed and focus states are included.
+Keyboard focus remains visible in forced-colors mode. Consumer layout utilities
+such as `class="max-w-48"` override the low-specificity default maximum width.
 
 Badges: `status` accepts healthy, warning, degraded, error, promoting, deploying,
 queued, waiting, ready, blocked, active, succeeded, failed, rejected, superseded.

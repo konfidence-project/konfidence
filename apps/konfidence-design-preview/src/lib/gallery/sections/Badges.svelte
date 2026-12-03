@@ -1,17 +1,12 @@
 <script lang="ts">
-    import { Badge } from '@konfidence/design-system/components';
-import type { TagColor } from '@konfidence/design-system/components';
+    import { Badge } from "@konfidence/design-system/components";
+    import type { TagColor } from "@konfidence/design-system/components";
     import Sample from "../Sample.svelte";
     import Section from "../Section.svelte";
 
     let { name = "Badge" }: { name?: string } = $props();
 
     const colors: TagColor[] = ["red", "orange", "amber", "lime", "green", "teal", "cyan", "blue", "violet", "indigo", "pink", "slate"];
-    const code = `<Badge status="green" color="green" showDot={false}>Green</Badge>
-<Badge status="green" color="green" variant="subtle" showDot={false}>Green</Badge>
-<Badge status="green" color="green" size="md" showDot={false}>Green</Badge>
-<Badge status="waiting" animated>Waiting</Badge>
-<Badge status="active" showDot={false}>In Progress</Badge>`;
 </script>
 
 <Section id={name} title={name} subtitle="Badges display status information using color, a label and an optional dot.">
@@ -59,5 +54,4 @@ import type { TagColor } from '@konfidence/design-system/components';
             </div>
         </div>
     </Sample>
-    <pre class="mt-4 overflow-x-auto rounded-base bg-surface-sunken p-4 text-meta"><code>{code}</code></pre>
 </Section>

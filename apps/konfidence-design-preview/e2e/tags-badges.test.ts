@@ -18,6 +18,36 @@ for (const name of ["Badge", "StatusBadge", "Tag"]) {
   });
 }
 
+for (const name of ["Tag", "Badge"]) {
+  test(`${name} code is derived from the live sample and copying follows edits`, async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(`/#component-${name}`);
+    const card = page.locator(`#component-${name}`);
+    const example = card.getByRole("figure");
+    await example.getByRole("button", { exact: true, name: "Copy code" }).click();
+    const original = await page.evaluate(() => navigator.clipboard.readText());
+    expect(original).toContain(`import { ${name} } from "@konfidence/design-system/components"`);
+    if (name === "Tag") {
+      expect(original).toContain("let feedback = $state");
+    }
+    await example.getByRole("tab", { exact: true, name: "Code" }).click();
+    const source = `<script>import { ${name} } from "@konfidence/design-system/components";</script><${name}${name === "Badge" ? ' status="healthy"' : ""}>Edited metadata</${name}>`;
+    await example.getByRole("textbox").fill(source);
+    await example.getByRole("button", { exact: true, name: "Copy code" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(source);
+    await example.getByRole("tab", { exact: true, name: "Preview" }).click();
+    await expect(
+      example.frameLocator("iframe").getByText("Edited metadata", { exact: true }),
+    ).toBeVisible();
+    await example.getByRole("button", { exact: true, name: "Reset" }).click();
+    await example.getByRole("button", { exact: true, name: "Copy code" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(original);
+  });
+}
+
 for (const [hash, name] of [
   ["badges", "Badge"],
   ["status-badges", "StatusBadge"],

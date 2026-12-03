@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Tag } from '@konfidence/design-system/components';
-import type { TagColor } from '@konfidence/design-system/components';
+    import { Tag } from "@konfidence/design-system/components";
+    import type { TagColor } from "@konfidence/design-system/components";
     import Sample from "../Sample.svelte";
     import Section from "../Section.svelte";
 
@@ -21,10 +21,6 @@ import type { TagColor } from '@konfidence/design-system/components';
         { color: "indigo", icon: "action-settings", label: "Config" },
     ];
     let feedback = $state("Select a tag to try the interaction.");
-    const code = `<Tag color="teal" icon="navigation-right-arrow">Promotion</Tag>
-<Tag mono size="sm">US-30</Tag>
-<Tag color="teal" size="md" interactive onclick={openLatest}>Latest waiting: v2.14.0</Tag>
-<Tag color="teal" href="/promotions">Promotions</Tag>`;
 </script>
 
 <Section id={name} title={name} subtitle="Tags primarily display metadata, such as categories, IDs and version details. Twelve colors, optional icons and monospace text, with size and interaction as independent options.">
@@ -72,5 +68,4 @@ import type { TagColor } from '@konfidence/design-system/components';
             </div>
         </div>
     </Sample>
-    <pre class="mt-4 overflow-x-auto rounded-base bg-surface-sunken p-4 text-meta"><code>{code}</code></pre>
 </Section>
