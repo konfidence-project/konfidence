@@ -29,7 +29,8 @@
             if (data.suppressFocusReveal) {
                 return;
             }
-            void fitView({ maxZoom: 1, nodes: [{ id }], padding: 0.2 });
+            // Svelte Flow 2 treats numbers as pixels; 8⅓% preserves the former 0.2 padding.
+            void fitView({ maxZoom: 1, nodes: [{ id }], padding: "8.333333333333334%" });
         }
     };
     const openStage = (event: MouseEvent): void => {
