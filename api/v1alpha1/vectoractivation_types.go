@@ -37,6 +37,7 @@ type VectorActivationSpec struct {
 
 	// ArtifactTypes lists the fully qualified artifact types of the vector deployment being activated.
 	// +optional
+	// +listType=set
 	ArtifactTypes []ArtifactType `json:"artifactTypes,omitempty"`
 }
 

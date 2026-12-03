@@ -103,6 +103,7 @@ type VectorDeploymentStatus struct {
 
 	// ArtifactTypes lists the fully qualified artifact types of the resulting ArtifactDeployments.
 	// +optional
+	// +listType=set
 	ArtifactTypes []ArtifactType `json:"artifactTypes,omitempty"`
 
 	// DeploymentResults exposes an aggregated view of the deployment results produced
