@@ -100,6 +100,7 @@ spec:
                     section 1.1 of conformance/specs/deployer.md. It is encouraged to use MustArtifactType for construction.
                   type: string
                 type: array
+                x-kubernetes-list-type: set
               conditions:
                 description: |-
                   Conditions represents the current set of status conditions for this vector
