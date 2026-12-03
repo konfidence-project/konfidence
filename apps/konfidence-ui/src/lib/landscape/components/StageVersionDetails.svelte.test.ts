@@ -35,7 +35,7 @@ describe("<StageVersionDetails>", () => {
       .toBeVisible();
   });
 
-  for (const [status, label, badge] of statuses) {
+  for (const [status, label, tone] of statuses) {
     it(`renders ${status} as ${label}`, async () => {
       await render(StageVersionDetails, {
         label: "Target",
@@ -43,8 +43,8 @@ describe("<StageVersionDetails>", () => {
       });
 
       await expect
-        .element(page.getByText(label, { exact: true }))
-        .toHaveAttribute("data-status", badge);
+        .element(page.getByText(label, { exact: true }).element().closest<HTMLElement>(".tag"))
+        .toHaveAttribute("data-status", tone);
     });
   }
 

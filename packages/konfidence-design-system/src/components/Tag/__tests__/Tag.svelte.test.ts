@@ -3,10 +3,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import TagFixture from "./TagFixture.svelte";
 import TagVariantsFixture from "./TagVariantsFixture.svelte";
+import * as Components from "../../index.js";
 import type { TagColor } from "../types.js";
 import "../../../styles/test.css";
 
 describe("Tag", () => {
+  it("exports one tag implementation without badge aliases", () => {
+    expect(Components).toHaveProperty("Tag");
+    expect(Components).not.toHaveProperty("Badge");
+    expect(Components).not.toHaveProperty("StatusBadge");
+  });
   afterEach(() => {
     document.documentElement.classList.remove("dark");
     delete document.documentElement.dataset.theme;
@@ -118,12 +124,104 @@ describe("Tag", () => {
     expect(el.closest(".tag")?.querySelector("ui5-icon")).toBeNull();
     expect(getComputedStyle(el.closest(".tag")!).fontFamily).toContain("Mono");
   });
-  for (const size of ["sm", "md"] as const) {
-    it(`keeps ${size} height with an optional icon`, async () => {
-      await render(TagFixture, { icon: "accept", size });
-      const el = page.getByText("Promotion").element().closest(".tag")!;
-      expect(el.getBoundingClientRect().height).toBe(size === "sm" ? 20 : 24);
-      expect(el.querySelector("ui5-icon")?.getAttribute("aria-hidden")).toBe("true");
+  for (const [size, height, fontSize] of [
+    ["xs", 20, 12],
+    ["sm", 24, 12],
+    ["md", 26.8, 12],
+    ["lg", 31.5, 13],
+  ] as const) {
+    for (const shape of ["rounded", "pill"] as const) {
+      for (const variant of ["filled", "subtle"] as const) {
+        it(`keeps ${size} dimensions with ${shape} shape and ${variant} appearance`, async () => {
+          await render(TagFixture, {
+            color: "blue",
+            icon: "accept",
+            shape,
+            showDot: true,
+            size,
+            variant,
+          });
+          const el = page.getByText("Promotion").element().closest(".tag")!;
+          expect(el.getBoundingClientRect().height).toBeCloseTo(height, 1);
+          expect(getComputedStyle(el).fontSize).toBe(`${fontSize}px`);
+          expect(getComputedStyle(el).paddingLeft).toBe(getComputedStyle(el).paddingRight);
+          expect(getComputedStyle(el).borderTopLeftRadius).toBe(shape === "pill" ? "999px" : "6px");
+          expect(el.querySelector("ui5-icon")?.getAttribute("aria-hidden")).toBe("true");
+          expect(el.querySelector(".dot")?.getAttribute("aria-hidden")).toBe("true");
+        });
+      }
+    }
+  }
+
+  for (const shape of ["rounded", "pill"] as const) {
+    for (const adornment of ["none", "icon", "dot", "both"]) {
+      it(`centers medium ${shape} content with ${adornment} adornment`, async () => {
+        await render(TagFixture, {
+          color: "teal",
+          icon: adornment === "icon" || adornment === "both" ? "accept" : undefined,
+          shape,
+          showDot: adornment === "dot" || adornment === "both",
+          size: "md",
+        });
+        const tag = page.getByText("Promotion").element().closest(".tag")!;
+        const label = tag.querySelector(".tag__label")!;
+        const leading = tag.querySelector(".tag__dot, ui5-icon") ?? label;
+        const tagBounds = tag.getBoundingClientRect();
+        const contentCenter =
+          (leading.getBoundingClientRect().left + label.getBoundingClientRect().right) / 2;
+        expect(getComputedStyle(tag).paddingLeft).toBe(getComputedStyle(tag).paddingRight);
+        expect(Math.abs(contentCenter - (tagBounds.left + tagBounds.right) / 2)).toBeLessThan(0.1);
+      });
+    }
+
+    it(`centers ${shape} content when a consumer sets a fixed width`, async () => {
+      await render(TagFixture, { class: "w-48", color: "teal", shape, size: "md" });
+      const tag = page.getByText("Promotion").element().closest(".tag")!;
+      const labelBounds = tag.querySelector(".tag__label")!.getBoundingClientRect();
+      const tagBounds = tag.getBoundingClientRect();
+      expect(
+        Math.abs((labelBounds.left + labelBounds.right - tagBounds.left - tagBounds.right) / 2),
+      ).toBeLessThan(0.1);
+    });
+  }
+
+  it("allows consumer alignment utilities to override the centered default", async () => {
+    await render(TagFixture, { class: "w-48 justify-start", size: "md" });
+    const tag = page.getByText("Promotion").element().closest(".tag")!;
+    expect(getComputedStyle(tag).justifyContent).toBe("flex-start");
+  });
+
+  it("does not change shape, size, dot visibility or interaction when a status is supplied", async () => {
+    await render(TagFixture, { animated: true, status: "healthy" });
+    const tag = page.getByText("Promotion").element().closest(".tag")!;
+    expect(tag.tagName).toBe("SPAN");
+    expect(tag.getBoundingClientRect().height).toBe(24);
+    expect(tag.getAttribute("data-shape")).toBe("rounded");
+    expect(tag.getAttribute("data-variant")).toBe("subtle");
+    expect(tag.querySelector(".dot")).toBeNull();
+  });
+
+  for (const kind of ["button", "link"] as const) {
+    it(`combines filled status styling, an icon and an animated dot on a native ${kind}`, async () => {
+      const onclick = vi.fn();
+      await render(TagFixture, {
+        animated: true,
+        color: "blue",
+        href: kind === "link" ? "#promotions" : undefined,
+        icon: "accept",
+        interactive: true,
+        onclick,
+        shape: "pill",
+        showDot: true,
+        status: "error",
+        variant: "filled",
+      });
+      const tag = page.getByRole(kind, { name: "Promotion" }).element();
+      expect(tag.getAttribute("data-color")).toBe("blue");
+      expect(tag.querySelector("ui5-icon")).not.toBeNull();
+      expect(getComputedStyle(tag.querySelector(".dot")!).animationName).not.toBe("none");
+      tag.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      expect(onclick).toHaveBeenCalledOnce();
     });
   }
   it("uses a native button with Enter and Space activation", async () => {

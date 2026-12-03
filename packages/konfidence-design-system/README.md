@@ -11,7 +11,7 @@ Skeleton v5, provides:
   typography and color; small scoped `<style>` blocks remain for complex
   treatments and nested component overrides.
 - **Svelte components** — Tier-1 wrappers over the CSS layer:
-  `Button`, `Brandbar`, `OrbitLoader`, `Badge`, `Tag`.
+  `Button`, `Brandbar`, `OrbitLoader`, `Tag`.
 - **Icons** — [SAP-icons](https://sap.github.io/ui5-webcomponents/nightly/v2/components/Icon/)
   via `<ui5-icon name="…">`. Components that render icons import
   `@ui5/webcomponents/dist/Icon.js` and
@@ -107,18 +107,18 @@ available values; added, removed, and partial changes have no arrow.
 | `OrbitLoader`                                        | Tailwind utilities                               | Live-region loading indicator with an accessible label.                                                                          |
 | `SearchInput`                                        | Tailwind utilities                               | Icon-prefixed search field with inline clear button.                                                                             |
 | `SidePanel`                                          | Tailwind utilities                               | Right-anchored details drawer using Skeleton Dialog; modal by default, with an interactive-background mode.                      |
-| `StatusBadge`                                        | `.badge`, `.badge--<status>`                     | Passes `status` through to the class list; the API owns the vocabulary.                                                          |
+| `Tag`                                                | Tailwind utilities                               | One metadata and status label with independent color, shape, appearance, size, icons, dots and native interaction.               |
 | `Table` + `TableRow`, `TableCell`, `TableHeaderCell` | Tailwind utilities                               | Scrollable, sticky-header data-table primitives; `TableRow` accepts an `onselect` callback for click / Enter / Space activation. |
 | `StageCard` + `StageCardPlaceholder`                 | (Tailwind arbitrary-value utilities)             | Fixed-height promotion-graph card; `StageCardPlaceholder` is its dashed empty counterpart (title + optional eyebrow + message).  |
 
 ```svelte
 <script lang="ts">
-  import { Button, StatusBadge } from "@konfidence/design-system/components";
+  import { Button, Tag } from "@konfidence/design-system/components";
 </script>
 
 <Button variant="primary" onclick={deploy}>Deploy</Button>
 
-<StatusBadge status="deploying">Deploying</StatusBadge>
+<Tag status="deploying" shape="pill" variant="filled" size="md" showDot>Deploying</Tag>
 ```
 
 ### Expandable lists and selectable rows
@@ -155,11 +155,11 @@ automatically; visual changes are reviewed as PNG diffs rather than test
 failures. Only Linux PNGs are tracked by Git.
 
 Screenshot coverage includes all four Button variants, the Brandbar,
-OrbitLoader's default and custom labels, and StatusBadge's seven styled
-statuses plus an unknown-status fallback, with and without the dot.
+OrbitLoader's default and custom labels, and Tag's metadata, palette, shape,
+size and status presentations plus an unknown-status fallback, with and without the dot.
 Every case runs in light and dark mode.
 
-ButtonTestContainer and StatusBadgeTestContainer are test-only fixtures
+ButtonFixture and TagFixture are test-only fixtures
 (colocated in each component's `__tests__/` directory) that supply Svelte
 `children` snippets. Brandbar and OrbitLoader render directly in their tests
 because they take ordinary props without snippets.
@@ -221,7 +221,7 @@ The design system will grow in the following order:
    `src/styles/tokens.css` (and `konfidence.skeleton.css`) on `verify`
    with a diff-check that mirrors the `api:check` pattern.
 2. **More components** — grown per feature, never speculatively.
-   Cards (`Card`, `KPI`), tables (`Tag`), phases (`Phases`), timeline,
+   Cards (`Card`, `KPI`), tables, phases (`Phases`), timeline,
    diff.
 3. **Preview app** — port `design-system.html` and `app-preview.html`
    from the external repo into `apps/konfidence-design-preview/` so
@@ -247,44 +247,45 @@ Slider, Steps, Avatar, App Bar, Navigation) are consumed directly
 from `@skeletonlabs/skeleton-svelte`; wrap them here only when we
 want to constrain their API.
 
-## Tags and Badges
+## Metadata and status tags
 
-`Tag` identifies categories and metadata; `Badge` communicates state. Each has
-its own gallery section and shape, matching the Designer DS.
+[Tag](src/components/Tag/README.md) is the single label for categories, metadata
+and status displays. Its gallery entry demonstrates both use cases.
 
-Both components use Tailwind utilities and the shared design tokens, without
-component-local CSS. Their palette mappings select one foreground, surface and
-dot treatment per variant; explicit `color` overrides the status palette.
-The badge pulse is a shared Tailwind animation defined in `konfidence.theme.css`.
+Tag uses Tailwind utilities and the shared design tokens, without component-local
+CSS. Color, shape, appearance, size, icons, dot visibility, motion and interaction
+are independent options. Explicit `color` overrides the optional status palette.
+The dot pulse is a shared Tailwind animation defined in `konfidence.theme.css`.
 
 ```svelte
 <Tag color="teal" icon="navigation-right-arrow">Promotion</Tag>
-<Tag mono size="sm">US-30</Tag>
+<Tag mono size="xs">US-30</Tag>
 <Tag color="teal" interactive onclick={openLatest}>Latest waiting: v2.14.0</Tag>
 <Tag color="teal" href="/promotions">Promotions</Tag>
-<Badge status="healthy">Healthy</Badge>
-<Badge status="waiting" animated>Waiting</Badge>
-<Badge status="warning" variant="subtle" showDot={false}>Warning</Badge>
+<Tag status="healthy" shape="pill" variant="filled" size="md" showDot>Healthy</Tag>
+<Tag status="waiting" shape="pill" variant="filled" size="md" showDot animated>Waiting</Tag>
+<Tag status="warning" shape="pill" size="md">Warning</Tag>
 ```
 
-Tags: twelve color palettes plus neutral, optional SAP `icon`, `mono` for
-metadata, `size="sm"` (20px) or `"md"` (24px, default), `wrap` for long labels.
+Twelve color palettes plus neutral, optional SAP `icon`, `mono` for metadata and
+`wrap` for long labels are supported. `size="xs"` is 20px, `"sm"` is 24px (default),
+`"md"` retains the former small badge dimensions and `"lg"` retains its medium dimensions.
 Static tags are spans; `interactive` renders a native button; `href` renders a
 link. Disabled buttons use native `disabled`; disabled links remove `href` and
 expose `aria-disabled`. Keyboard, hover, pressed and focus states are included.
 Keyboard focus remains visible in forced-colors mode. Consumer layout utilities
 such as `class="max-w-48"` override the low-specificity default maximum width.
 
-Badges: `status` accepts healthy, warning, degraded, error, promoting, deploying,
+Optional `status` maps healthy, warning, degraded, error, promoting, deploying,
 queued, waiting, ready, blocked, active, succeeded, failed, rejected, superseded.
-Unknown values preserve the existing unstyled fallback. `showDot` defaults to
-true; `animated` defaults to false and works with every state. Reduced motion
+Unknown filled states without an explicit color preserve the unstyled fallback.
+`showDot` and `animated` both default to false and work with every state. Reduced motion
 stops the pulse. `variant="subtle"` adds a lightly tinted surface and border;
 every status and all twelve color palettes support this variant. Optional
-`color` selects any tag palette for generic labels. The filled default
-retains the Designer DS status colors. The default size is small (size="sm");
-size="md" uses 13px text and more generous spacing. Both sizes support all colors, appearances and dot options.
-Badges are informational, not controls.
+`color` selects any tag palette for generic labels. The filled appearance retains
+the Designer DS status colors. Shape changes only the radius: rounded by default,
+or pill. Neither shape nor status changes typography, size, dot visibility or interaction.
 
-`StatusBadge` remains a compatibility wrapper around `Badge` with the same
-existing props and appearance. New code and gallery examples use `Badge`.
+The Badge and StatusBadge implementations and exports have been removed, not
+aliased. Former gallery bookmarks resolve to Tag. See the [component guide](src/components/Tag/README.md)
+for the complete interface and migration instructions.

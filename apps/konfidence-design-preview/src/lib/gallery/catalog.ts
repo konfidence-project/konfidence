@@ -1,6 +1,5 @@
 import type { Component } from "svelte";
 import type * as Components from "@konfidence/design-system/components";
-import Badges from "./sections/Badges.svelte";
 import Buttons from "./sections/Buttons.svelte";
 import Changes from "./sections/Changes.svelte";
 import Colors from "./sections/Colors.svelte";
@@ -37,7 +36,6 @@ const componentDemos = {
   AppShell: Shell,
   Avatar: ShellPatterns,
   AvatarGroup: ShellPatterns,
-  Badge: Badges,
   BrandLogo: Primitives,
   Brandbar: Primitives,
   Breadcrumbs: Navigation,
@@ -62,7 +60,6 @@ const componentDemos = {
   StageCard: Pipeline,
   StageCardPlaceholder: Primitives,
   StagePhase: Pipeline,
-  StatusBadge: Badges,
   Table: DataBlocks,
   TableCell: DataBlocks,
   TableHeaderCell: DataBlocks,
@@ -74,7 +71,6 @@ const componentDemos = {
 
 const aliases: Partial<Record<keyof typeof componentDemos, string>> = {
   AppShell: "application layout",
-  Badge: "status state dot filled subtle color palette",
   Breadcrumbs: "navigation trail",
   ChangeList: "diff artifacts feature toggles versions added changed removed",
   ColorModeSelect: "theme light dark system",
@@ -90,7 +86,7 @@ const aliases: Partial<Record<keyof typeof componentDemos, string>> = {
   StageCard: "pipeline deployment",
   StagePhase: "pipeline progress",
   Table: "data sortable selectable",
-  Tag: "metadata category identifier version mono palette interactive",
+  Tag: "badge statusbadge status state dot metadata category identifier version mono palette interactive rounded pill filled subtle",
   TogglePill: "boolean feature toggle on off status",
 };
 
@@ -179,7 +175,7 @@ const CATALOG: readonly CatalogEntry[] = entries.toSorted((left, right) =>
 
 const legacySections: Readonly<Record<string, string>> = {
   "activity-feed": "Roadmap",
-  badges: "Badge",
+  badges: "Tag",
   buttons: "Button",
   "change-list": "ChangeList",
   charts: "Roadmap",
@@ -202,7 +198,7 @@ const legacySections: Readonly<Record<string, string>> = {
   shell: "AppShell",
   "shell-patterns": "ProjectSelection",
   signature: "Signature",
-  "status-badges": "StatusBadge",
+  "status-badges": "Tag",
   tags: "Tag",
 };
 
@@ -214,7 +210,8 @@ const selectedEntry = (url: {
   const name = hash.startsWith("component-")
     ? hash.slice("component-".length)
     : (legacySections[hash] ?? url.searchParams.get("component"));
-  return CATALOG.find((entry) => entry.name === name);
+  const canonicalName = name === "Badge" || name === "StatusBadge" ? "Tag" : name;
+  return CATALOG.find((entry) => entry.name === canonicalName);
 };
 
 const searchCatalog = (query: string): readonly CatalogEntry[] => {

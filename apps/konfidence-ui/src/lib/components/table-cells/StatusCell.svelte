@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { StatusBadge } from "@konfidence/design-system/components";
+    import { Tag } from "@konfidence/design-system/components";
     import type { StatusTone } from "./status-cell.types.js";
 
     interface Props {
@@ -9,4 +9,4 @@
     let { label, tone }: Props = $props();
 </script>
 
-<StatusBadge status={tone}>{label}</StatusBadge>
+<Tag status={tone} shape="pill" variant="filled" size="md" showDot>{label}</Tag>

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { StatusBadge } from "@konfidence/design-system/components";
+    import { Tag } from "@konfidence/design-system/components";
     import type { ArtifactDeploymentRow } from "./deployments.js";
     import { statusLabel, statusTone } from "./deployments.js";
 
@@ -30,7 +30,7 @@
             </dd>
             <dt class="text-content-tertiary">Status</dt>
             <dd class="m-0 min-w-0 text-content-primary">
-                <StatusBadge status={statusTone(row.status)}>{statusLabel(row.status)}</StatusBadge>
+                <Tag status={statusTone(row.status)} shape="pill" variant="filled" size="md" showDot>{statusLabel(row.status)}</Tag>
             </dd>
             <dt class="text-content-tertiary">Deployment id</dt>
             <dd
@@ -109,7 +109,7 @@
                                 <span class="[overflow-wrap:anywhere]"
                                     >{related.vector.componentName}@{related.vector.componentVersion}</span
                                 >
-                                <StatusBadge status="deploying">{related.status}</StatusBadge>
+                                <Tag status="deploying" shape="pill" variant="filled" size="md" showDot>{related.status}</Tag>
                             {:else if row.vectorDeploymentLabels[index] && row.vectorDeploymentLabels[index] !== id}
                                 <span>{row.vectorDeploymentLabels[index]}</span>
                             {/if}

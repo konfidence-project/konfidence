@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { SelectableRow, StatusBadge } from "@konfidence/design-system/components";
+    import { SelectableRow, Tag } from "@konfidence/design-system/components";
     import type { Promotion } from "./promotions.ts";
     import { approvalGate, isActionable, statusLabel, statusTone } from "./promotions.ts";
     import PromotionActions from "./PromotionActions.svelte";
@@ -15,7 +15,7 @@
 <div data-row-id={promotion.id}>
 <SelectableRow id={`promotion-row-${promotion.id}`} ariaLabel={`View promotion ${promotion.id}`} value={promotion.id} inset>
     <span class="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
-        <StatusBadge status={statusTone(promotion)}>{statusLabel(promotion)}</StatusBadge>
+        <Tag status={statusTone(promotion)} shape="pill" variant="filled" size="md" showDot>{statusLabel(promotion)}</Tag>
         <span class="flex min-w-0 flex-1 basis-48 flex-col gap-1">
             <span title={promotion.vector || undefined} class="block max-w-full truncate font-mono font-semibold">{vectorLabel(promotion.vector) || "Vector not recorded"}</span>
             <span class="text-compact text-content-secondary">{promotion.id}</span>

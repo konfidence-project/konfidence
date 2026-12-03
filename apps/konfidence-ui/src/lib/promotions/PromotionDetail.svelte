@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { StatusBadge } from "@konfidence/design-system/components";
+    import { Tag } from "@konfidence/design-system/components";
     import type { Landscape } from "#lib/konfidence-api/types.ts";
     import type { Promotion } from "./promotions.ts";
     import { approvalGate, referenceLabel, statusLabel, statusTone } from "./promotions.ts";
@@ -31,7 +31,7 @@
     <h3 class="m-0 text-meta font-semibold uppercase tracking-wide text-content-tertiary">Info</h3>
     <dl class="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-4 gap-y-3 text-compact">
         <dt class="text-content-tertiary">Promotion ID</dt><dd class={fieldClass}>{promotion.id}</dd>
-        <dt class="text-content-tertiary">Status</dt><dd class={fieldClass}><StatusBadge status={statusTone(promotion)}>{statusLabel(promotion)}</StatusBadge></dd>
+        <dt class="text-content-tertiary">Status</dt><dd class={fieldClass}><Tag status={statusTone(promotion)} shape="pill" variant="filled" size="md" showDot>{statusLabel(promotion)}</Tag></dd>
         <dt class="text-content-tertiary">Vector</dt><dd class={[fieldClass, "font-mono"]}>{promotion.vector || "Not recorded"}</dd>
         <dt class="text-content-tertiary">Source</dt><dd class={fieldClass}>{referenceLabel(promotion.source, landscapes)}</dd>
         <dt class="text-content-tertiary">Target</dt><dd class={fieldClass}>{referenceLabel(promotion.target, landscapes)}</dd>

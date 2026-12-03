@@ -2,7 +2,6 @@ export {
   AppShell,
   Avatar,
   AvatarGroup,
-  Badge,
   Brandbar,
   Breadcrumbs,
   Button,
@@ -24,7 +23,6 @@ export {
   SidePanel,
   StageCard,
   StagePhase,
-  StatusBadge,
   Table,
   TableCell,
   TableHeaderCell,
@@ -43,5 +41,7 @@ export type {
   StagePhaseSize,
   StagePhaseState,
   TagColor,
+  TagShape,
   TagSize,
+  TagVariant,
 } from "../components/index.js";

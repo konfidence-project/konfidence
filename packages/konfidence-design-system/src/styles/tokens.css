@@ -22,12 +22,12 @@
   --status-superseded-fg: #334155;
   --status-superseded-bg: #f1f5f9;
   --status-superseded-solid: #a8a399;
-  --tag-height-sm: 20px;
-  --tag-height-md: 24px;
-  --tag-py-sm: 0px;
-  --tag-py-md: 2px;
-  --tag-px-sm: 6px;
-  --tag-px-md: 8px;
+  --tag-height-xs: 20px;
+  --tag-height-sm: 24px;
+  --tag-py-xs: 0px;
+  --tag-py-sm: 2px;
+  --tag-px-xs: 6px;
+  --tag-px-sm: 8px;
   --tag-line-height: 18px;
   --amber-50: #fff8ec;
   --amber-100: #ffefd0;

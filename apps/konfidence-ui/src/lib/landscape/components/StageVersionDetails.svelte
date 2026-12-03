@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { StatusBadge } from "@konfidence/design-system/components";
+    import { Tag } from "@konfidence/design-system/components";
     import { stageStatuses } from "#lib/landscape/stageStatus.ts";
     import type { StageVersion } from "#lib/konfidence-api/types.ts";
 
@@ -19,8 +19,8 @@
         {label} version
     </h2>
     {#if version}
-        <StatusBadge status={stageStatuses[version.status].badge}
-            >{stageStatuses[version.status].label}</StatusBadge
+        <Tag status={stageStatuses[version.status].badge} shape="pill" variant="filled" size="md" showDot
+            >{stageStatuses[version.status].label}</Tag
         >
         <dl class="grid gap-2 text-compact">
             <dt class="text-content-tertiary">Version ID</dt>
