@@ -11,6 +11,6 @@ jobs:
       contents: read
       pull-requests: read
     # Metadata only; scoped bot approval uses this repo's automation environment.
-    uses: konfidence-project/.github/.github/workflows/dependabot-automerge.yaml@d395e4badb15b5be0bab3db972ac13bde70b152a # Approval-bot cutover; release pending
+    uses: konfidence-project/.github/.github/workflows/dependabot-automerge.yaml@41161e7daa8c96f65857d16636eff704ff651b91 # Approval-bot cutover; release pending
     secrets:
       KONFIDENCE_PROJECT_APPROVAL_PRIVATE_KEY: ${{ secrets.KONFIDENCE_PROJECT_APPROVAL_PRIVATE_KEY }}
