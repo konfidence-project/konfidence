@@ -2,7 +2,6 @@ package controller
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/konfidence-project/konfidence/api/v1alpha1"
 	"ocm.software/open-component-model/bindings/go/oci/compref"
@@ -45,29 +44,12 @@ type ArtifactManifest struct {
 	Type       v1alpha1.ArtifactType
 	AllowReuse bool
 	Tasks      []TaskManifest
-	Resources  []OCMResource
-	Repository []byte
-}
-
-type OCMResource struct {
-	Name    string
-	Content []byte
-	Type    string
-	Labels  []OCMLabel
-	Digest  *OCMDigest
-}
-
-type OCMLabel struct {
-	Name    string
-	Value   json.RawMessage
-	Signing bool
-	Version string
-}
-
-type OCMDigest struct {
-	HashAlgorithm          string
-	NormalisationAlgorithm string
-	Value                  string
+	// DescriptorJSON holds the full OCM v2 component version descriptor JSON.
+	// Konfidence-internal resources (artifact manifest, task manifests) are stripped before storage.
+	// Use v1alpha1.ResourceFromDescriptor to locate a resource by type.
+	// Consumers, such as deployers, that import github.com/konfidence-project/konfidence/api/v1alpha1 get it without a new dependency.
+	DescriptorJSON []byte
+	Repository     []byte
 }
 
 type TaskManifest struct {

@@ -511,37 +511,6 @@ func mapTaskManifestsToLandscape(taskManifests []TaskManifest) []konfidence.Task
 	return landscapeTaskManifests
 }
 
-func mapArtifactResourcesToLandscape(resources []OCMResource) []konfidence.OCMResource {
-	landscapeResources := make([]konfidence.OCMResource, 0, len(resources))
-	for _, resource := range resources {
-		labels := make([]konfidence.OCMResourceLabel, len(resource.Labels))
-		for i, l := range resource.Labels {
-			labels[i] = konfidence.OCMResourceLabel{
-				Name:    l.Name,
-				Value:   runtime.RawExtension{Raw: l.Value},
-				Signing: l.Signing,
-				Version: l.Version,
-			}
-		}
-		var digest *konfidence.OCMResourceDigest
-		if resource.Digest != nil {
-			digest = &konfidence.OCMResourceDigest{
-				HashAlgorithm:          resource.Digest.HashAlgorithm,
-				NormalisationAlgorithm: resource.Digest.NormalisationAlgorithm,
-				Value:                  resource.Digest.Value,
-			}
-		}
-		landscapeResources = append(landscapeResources, konfidence.OCMResource{
-			Name:    resource.Name,
-			Content: runtime.RawExtension{Raw: resource.Content},
-			Type:    resource.Type,
-			Labels:  labels,
-			Digest:  digest,
-		})
-	}
-	return landscapeResources
-}
-
 // SetupWithManager sets up the controller with the Manager.
 func (r *VectorDeploymentReconciler) SetupWithManager(mgr ctrl.Manager, controllerName string) error {
 	if r.manifestPollInterval < 1 {
@@ -603,7 +572,6 @@ func (r *VectorDeploymentReconciler) constructArtifactDeployment(
 ) *konfidence.ArtifactDeployment {
 	// map task manifests from domain.TaskManifest to konfidence.TaskManifest
 	taskManifests := mapTaskManifestsToLandscape(artifactManifest.Tasks)
-	artifactResources := mapArtifactResourcesToLandscape(artifactManifest.Resources)
 
 	ann := map[string]string{
 		pkgctrl.ArtifactComponentAnnotation: ref.Component,
@@ -630,7 +598,7 @@ func (r *VectorDeploymentReconciler) constructArtifactDeployment(
 				Name:       ref.Component,
 				Version:    ref.Version,
 				Repository: runtime.RawExtension{Raw: artifactManifest.Repository},
-				Resources:  artifactResources,
+				Descriptor: runtime.RawExtension{Raw: artifactManifest.DescriptorJSON},
 			},
 		},
 	}

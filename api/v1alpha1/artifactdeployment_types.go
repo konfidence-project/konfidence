@@ -59,8 +59,7 @@ type ArtifactDeploymentSpec struct {
 	Component OCMComponent `json:"component,omitempty"`
 }
 
-// OCMComponent is a wrapper around the OCM ComponentVersion. It can be used to attach additional metadata to an
-// ArtifactDeployment. The component may include one or more OCM resources.
+// OCMComponent is a wrapper around the OCM ComponentVersion. It can be used to attach additional metadata to an ArtifactDeployment.
 type OCMComponent struct {
 	// Name is the OCM ComponentVersion name.
 	Name string `json:"name"`
@@ -75,72 +74,13 @@ type OCMComponent struct {
 	// +optional
 	Repository runtime.RawExtension `json:"repository,omitempty"`
 
-	// Resources contains OCM resources belonging to this component. The structure is intentionally generic to support
-	// the requirements of deployers targeting different runtimes.
-	// +optional
-	Resources []OCMResource `json:"resources,omitempty"`
-}
-
-// OCMResource represents a single resource of an OCM ComponentVersion. The content and type are deployer-specific and
-// opaque to the API.
-type OCMResource struct {
-	// Name is the resource name.
-	Name string `json:"name"`
-
-	// Content holds raw resource data, typically an embedded manifest, file, or
-	// binary payload.
-	Content runtime.RawExtension `json:"content"`
-
-	// Type describes the resource type, following OCM conventions.
-	Type string `json:"type"`
-
-	// Labels is the resource's OCM Labels. Each entry mirrors an OCM descriptor
-	// label (name, opaque JSON value, optional signing flag, optional version).
-	// Deployers use these to read routing or other per-resource metadata without
-	// re-opening the descriptor.
-	// +optional
-	Labels []OCMResourceLabel `json:"labels,omitempty"`
-
-	// Digest is the descriptor-side digest of the resource, if present. Deployers
-	// use it to verify downloaded content against the signed descriptor.
-	// +optional
-	Digest *OCMResourceDigest `json:"digest,omitempty"`
-}
-
-// OCMResourceLabel mirrors the OCM descriptor Label at the deployer surface.
-type OCMResourceLabel struct {
-	// Name is the label name.
-	Name string `json:"name"`
-
-	// Value is the raw JSON value of the label, opaque to the API. Schemaless
-	// keeps every JSON shape valid: controller-gen renders RawExtension as an
-	// object-only schema, which would reject scalar values like "/widget".
-	//
+	// Descriptor holds the full OCM component version descriptor serialized as a v2 JSON object.
+	// Konfidence-internal resources (artifact manifest, task manifests) are stripped before storage.
+	// Deployers use ResourceFromDescriptor to locate a resource by type and obtain its access spec.
 	// +kubebuilder:validation:Schemaless
 	// +kubebuilder:pruning:PreserveUnknownFields
-	Value runtime.RawExtension `json:"value"`
-
-	// Signing indicates whether the label participates in OCM signing.
 	// +optional
-	Signing bool `json:"signing,omitempty"`
-
-	// Version is an optional specification version of the label value.
-	// +optional
-	Version string `json:"version,omitempty"`
-}
-
-// OCMResourceDigest mirrors the OCM descriptor Digest at the deployer surface.
-type OCMResourceDigest struct {
-	// HashAlgorithm is the algorithm applied to the normalized representation (OCM digest-algorithms).
-	HashAlgorithm string `json:"hashAlgorithm,omitempty"`
-
-	// NormalisationAlgorithm is how the descriptor or artifact content is normalized before hashing
-	// (OCM normalization algorithms).
-	// +optional
-	NormalisationAlgorithm string `json:"normalisationAlgorithm,omitempty"`
-
-	// Value is the encoded digest.
-	Value string `json:"value,omitempty"`
+	Descriptor runtime.RawExtension `json:"descriptor,omitempty"`
 }
 
 // ArtifactDeploymentStatus defines the observed state of ArtifactDeployment.
