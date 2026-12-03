@@ -1,10 +1,10 @@
 <script lang="ts">
     import {
-        Badge,
         Table,
         TableCell,
         TableHeaderCell,
         TableRow,
+        Tag,
     } from "@konfidence/design-system/components";
     import Sample from "../Sample.svelte";
     import Section from "../Section.svelte";
@@ -86,7 +86,7 @@
 <Section
     id={name}
     title={name}
-    subtitle="Table primitives composed with sortable headers, keyboard-selectable rows, a sticky header and embedded <Badge> states."
+    subtitle="Table primitives composed with sortable headers, keyboard-selectable rows, a sticky header and embedded <Tag> states."
 >
     <div class="stack flex flex-col gap-5">
         <Sample
@@ -123,7 +123,7 @@
                                 <TableCell>{row.version}</TableCell>
                                 <TableCell>{row.stage}</TableCell>
                                 <TableCell>
-                                    <Badge status={row.status}>{row.status}</Badge>
+                                    <Tag status={row.status} shape="pill" variant="filled" size="md" showDot>{row.status}</Tag>
                                 </TableCell>
                                 <TableCell>{row.touchedBy}</TableCell>
                             </TableRow>

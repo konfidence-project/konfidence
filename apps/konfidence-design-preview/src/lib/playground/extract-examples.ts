@@ -2,7 +2,7 @@ import { parse } from "svelte/compiler";
 import type { AST } from "svelte/compiler";
 
 const COMPONENT_SECTION_PATTERN =
-  /\/gallery\/sections\/(?:Badges|Buttons|Changes|DataBlocks|Feedback|Forms|Hero|Lists|Navigation|Overlays|Pipeline|Primitives|Shell|ShellPatterns|Tags)\.svelte$/;
+  /\/gallery\/sections\/(?:Buttons|Changes|DataBlocks|Feedback|Forms|Hero|Lists|Navigation|Overlays|Pipeline|Primitives|Shell|ShellPatterns|Tags)\.svelte$/;
 
 // Svelte does not expose an AST walker. This visitor only reads compiler-owned
 // syntax trees, including the ESTree script and Svelte template nodes.

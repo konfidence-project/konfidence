@@ -9,7 +9,7 @@
     {#each colors as color (color)}
         <div class="flex items-center gap-3">
             <span class="w-16 text-meta text-content-secondary capitalize">{color}</span>
-            <Tag {color} size="sm">Metadata</Tag>
+            <Tag {color} size="xs">Metadata</Tag>
             <Tag {color} icon="accept">Metadata</Tag>
             <Tag {color} mono>US-30</Tag>
         </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { StatusBadge } from "@konfidence/design-system/components";
+    import { Tag } from "@konfidence/design-system/components";
     import type { VectorDeployment } from "#lib/konfidence-api/types.ts";
     import { statusLabel, statusTone } from "./deployments.js";
 
@@ -31,9 +31,9 @@
         </dd>
         <dt class="text-[color:var(--text-tertiary)]">Status</dt>
         <dd class="m-0 min-w-0 text-[color:var(--text-primary)]">
-            <StatusBadge status={statusTone(vectorDeployment.status)}>
+            <Tag status={statusTone(vectorDeployment.status)} shape="pill" variant="filled" size="md" showDot>
                 {statusLabel(vectorDeployment.status)}
-            </StatusBadge>
+            </Tag>
         </dd>
         <dt class="text-[color:var(--text-tertiary)]">Deployment id</dt>
         <dd

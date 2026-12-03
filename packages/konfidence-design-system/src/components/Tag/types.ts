@@ -12,6 +12,8 @@ type TagColor =
   | "violet"
   | "pink"
   | "slate";
-type TagSize = "sm" | "md";
+type TagSize = "xs" | "sm" | "md" | "lg";
+type TagShape = "rounded" | "pill";
+type TagVariant = "subtle" | "filled";
 
-export type { TagColor, TagSize };
+export type { TagColor, TagShape, TagSize, TagVariant };
