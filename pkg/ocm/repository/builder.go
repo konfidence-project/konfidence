@@ -84,11 +84,10 @@ func (b *OciClientBuilder) providerOpts() []provider.Option {
 	if len(hosts) == 0 {
 		return nil
 	}
-	plain := true
 	cfg := make(map[string]*httpv1alpha1.HostConfig, len(hosts))
 	for _, h := range hosts {
 		cfg[h] = &httpv1alpha1.HostConfig{
-			ProtocolConfig: httpv1alpha1.ProtocolConfig{PlainHTTP: &plain},
+			PlainHTTP: new(true),
 		}
 	}
 	return []provider.Option{provider.WithHTTPConfig(&httpv1alpha1.Config{Hosts: cfg})}
@@ -101,7 +100,7 @@ func plainHTTPHostsFromEnv() []string {
 		return nil
 	}
 	var hosts []string
-	for _, h := range strings.Split(raw, ",") {
+	for h := range strings.SplitSeq(raw, ",") {
 		if h = strings.TrimSpace(h); h != "" {
 			hosts = append(hosts, h)
 		}
