@@ -3,10 +3,12 @@
     import PromotionsView from "./PromotionsView.svelte";
     import { usePromotionRefresh } from "./use-promotion-refresh.ts";
     import type { PromotionUrlFilters } from "./filters.ts";
+    import { providePromotionActions } from "./promotion-actions.svelte.ts";
 
     interface Props { projectId: string; urlFilters: PromotionUrlFilters; }
     let { projectId, urlFilters }: Props = $props();
     const configsQuery = useVectorPromotionConfigs(() => ({ projectId }));
+    providePromotionActions(() => projectId, configsQuery);
     const landscapesQuery = useLandscapes(() => ({ projectId }));
     usePromotionRefresh(configsQuery.reload);
 </script>

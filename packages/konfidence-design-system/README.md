@@ -18,6 +18,10 @@ Skeleton v5, provides:
   `@ui5/webcomponents-icons/dist/AllIcons.js` themselves, so consumers
   only pass a SAP-icons name (e.g. `org-chart`, `slim-arrow-down`).
 
+UI5 icon registries are version-scoped, so mixed component and icon package
+versions can leave icons unregistered. The workspace overrides keep them aligned
+until a joint upgrade passes the repository's dependency trust checks.
+
 The package is workspace-only (`"private": true`); it ships TypeScript
 and Svelte source without a build step and relies on the consumer's
 Vite + `@sveltejs/vite-plugin-svelte` to compile.
@@ -106,6 +110,7 @@ available values; added, removed, and partial changes have no arrow.
 | `EmptyState`                                         | Tailwind utilities                               | Neutral shell for empty, info, and error placeholders (icon + text + action).                                                    |
 | `OrbitLoader`                                        | Tailwind utilities                               | Live-region loading indicator with an accessible label.                                                                          |
 | `SearchInput`                                        | Tailwind utilities                               | Icon-prefixed search field with inline clear button.                                                                             |
+| `Textarea`                                           | Tailwind utilities                               | Native multiline field with bindable string value, shared field tokens, and native HTML attributes.                              |
 | `SidePanel`                                          | Tailwind utilities                               | Right-anchored details drawer using Skeleton Dialog; modal by default, with an interactive-background mode.                      |
 | `StatusBadge`                                        | `.badge`, `.badge--<status>`                     | Passes `status` through to the class list; the API owns the vocabulary.                                                          |
 | `Table` + `TableRow`, `TableCell`, `TableHeaderCell` | Tailwind utilities                               | Scrollable, sticky-header data-table primitives; `TableRow` accepts an `onselect` callback for click / Enter / Space activation. |
@@ -120,6 +125,12 @@ available values; added, removed, and partial changes have no arrow.
 
 <StatusBadge status="deploying">Deploying</StatusBadge>
 ```
+
+### Multiline text fields
+
+`Textarea` accepts `bind:value` and forwards native attributes and events, including
+`id`, `rows`, `disabled`, and `aria-*`. Callers own its label, validation, and
+help/error text associations; the field owns its visual, focus, and disabled states.
 
 ### Expandable lists and selectable rows
 

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Button, EmptyState, ExpandableGroup, Link, OrbitLoader, PageHeader, SearchInput, Select, SidePanel } from "@konfidence/design-system/components";
     import type { Landscape, VectorPromotionConfig } from "#lib/konfidence-api/types.ts";
-    import { isActionable, referenceLabel } from "./promotions.ts";
+    import { canChangePromotion, isApprovalPending, referenceLabel } from "./promotions.ts";
     import { compatibleOptions, filterPromotionGroups } from "./filters.ts";
     import type { PromotionUrlFilters } from "./filters.ts";
     import { usePromotionFilters } from "./usePromotionFilters.svelte.ts";
@@ -9,6 +9,7 @@
     import { vectorLabel } from "./vector-label.ts";
     import PromotionDetail from "./PromotionDetail.svelte";
     import PromotionActions from "./PromotionActions.svelte";
+    import PromotionActionFeedback from "./PromotionActionFeedback.svelte";
     import { panelDimensions } from "#lib/shell/panelDimensions.svelte.ts";
     import { createDesktopPanelViewport } from "#lib/shell/panelPresentation.svelte.ts";
     import { outsidePanelDismiss } from "#lib/shell/panel-outside-dismiss.ts";
@@ -34,6 +35,7 @@
     // Do not close and re-enter the panel between a filter edit and a newer URL commit.
     const panelOpen = $derived(selected !== undefined || (filters.selectedId !== undefined && filters.selectionPending));
     const desktop = createDesktopPanelViewport();
+    let feedbackTarget = $state<HTMLElement>();
     let revealedId: string | undefined = undefined;
     let lastSelectedId: string | undefined = undefined;
     let lastConfigId: string | undefined = undefined;
@@ -78,9 +80,10 @@
     });
 </script>
 
-<section use:outsidePanelDismiss={{ dismiss: filters.close, enabled: () => selected !== undefined && desktop.current, ignoreSelector: "[data-promotion-group], [data-promotion-filters], [data-promotion-refresh]" }}
+<section use:outsidePanelDismiss={{ dismiss: filters.close, enabled: () => selected !== undefined && desktop.current, ignoreSelector: "[data-promotion-group], [data-promotion-filters], [data-promotion-refresh], [data-promotion-feedback]" }}
     class="mx-auto flex w-full max-w-[84rem] flex-col gap-5 px-6 pt-6 pb-10" aria-labelledby="promotions-view-title">
     <PageHeader id="promotions-view-title" title="Promotions" />
+    <PromotionActionFeedback portalTarget={panelOpen && !desktop.current ? feedbackTarget : undefined} />
     {#if hasLoaded}
         {#if error}
             <div data-promotion-refresh role="alert" class="flex flex-wrap items-center gap-3 rounded-[var(--card-radius)] border border-outline-subtle bg-status-error-bg p-3 text-compact text-status-error-fg">
@@ -134,9 +137,6 @@
     {:else if configs.length === 0}
         <EmptyState title="No promotion configurations" description="This project does not have any configured promotion flows yet." />
     {:else}
-        {#if groups.some((group) => group.promotions.some(isActionable))}
-            <p class="m-0 text-meta text-content-secondary">Approval and rejection are unavailable in the dashboard in this release.</p>
-        {/if}
         <p class="m-0 text-compact text-content-tertiary" aria-live="polite">{groups.length} of {configs.length} configurations</p>
         {#if groups.length === 0}
             <EmptyState title="No promotions match the current filters" description="Try widening your filters or search.">
@@ -164,12 +164,12 @@
                             <span class="flex flex-wrap items-center gap-x-3 gap-y-2 text-compact text-content-secondary">
                                 <span>{group.waiting} waiting</span>
                                 {#if group.latestWaiting}
-                                    <button type="button" aria-label={`Latest waiting promotion ${group.latestWaiting.id}${isActionable(group.latestWaiting) ? ", approval pending" : ""}`}
+                                    <button type="button" aria-label={`Latest waiting promotion ${group.latestWaiting.id}${isApprovalPending(group.latestWaiting) ? ", approval pending" : ""}`}
                                         onclick={(event) => { event.stopPropagation(); expanded[group.config.id] = true; filters.select(group.latestWaiting?.id); }}
                                         class="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--tag-teal-bd)] bg-[var(--tag-teal-bg)] px-2 py-1 text-[var(--tag-teal-fg)] focus-visible:outline-2 focus-visible:outline-outline-focus sm:max-w-96">
                                         <span class="shrink-0">Latest waiting:</span>
                                         <span title={group.latestWaiting.vector || group.latestWaiting.id} class="min-w-0 truncate font-mono">{vectorLabel(group.latestWaiting.vector) || group.latestWaiting.id}</span>
-                                        {#if isActionable(group.latestWaiting)}
+                                        {#if isApprovalPending(group.latestWaiting)}
                                             <span class="shrink-0 border-l border-current pl-2 text-meta font-semibold">Approval pending</span>
                                         {/if}
                                     </button>
@@ -187,9 +187,10 @@
     {/if}
 </section>
 
-{#snippet footer()}<PromotionActions />{/snippet}
+{#snippet footer()}{#if selected}<PromotionActions promotion={selected} />{/if}{/snippet}
 <SidePanel open={panelOpen} title={selected?.id ?? "Promotion"} onClose={closePanel}
     width={panelDimensions.width} onWidthChange={panelDimensions.setWidth} modal={!desktop.current} focusKey={panelFocusKey}
-    footer={selected && isActionable(selected) ? footer : undefined}>
+    footer={selected && canChangePromotion(selected) ? footer : undefined}>
+    <div bind:this={feedbackTarget} class="contents"></div>
     {#if selected}<PromotionDetail {projectId} promotion={selected} {landscapes} />{/if}
 </SidePanel>

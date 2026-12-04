@@ -122,6 +122,13 @@ for (const width of [390, 1200]) {
       await page.getByRole("button", { name: "View new value of rollout" }).click();
       const popover = page.getByRole("dialog", { name: "New value of rollout" });
       await expect(popover).toBeVisible();
+      // Visibility can precede the anchored position's first layout update.
+      await expect
+        .poll(async () => {
+          const position = await popover.boundingBox();
+          return position?.y;
+        })
+        .toBeGreaterThanOrEqual(0);
       const bounds = await popover.boundingBox();
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
       expect(bounds!.y).toBeGreaterThanOrEqual(0);
@@ -267,7 +274,11 @@ test("shows API changes against the desired target, not its active vector or the
   );
   expect(requests[0].searchParams.get("left")).toBe("desired-target");
   expect(requests[0].searchParams.get("right")).toBe("vector-a-waiting");
-  await expect(panel).toContainText("Current comparison");
+  const changes = panel.getByRole("region", { exact: true, name: "Promotion changes" });
+  await expect(changes).not.toContainText("Current comparison");
+  await expect(changes).not.toContainText("historical record");
+  await expect(changes).not.toContainText("desired-target");
+  await expect(changes).not.toContainText("vector-a-waiting");
 });
 
 test("interacting with a portalled value on desktop does not dismiss its owning panel", async ({
