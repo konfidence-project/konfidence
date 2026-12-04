@@ -27,7 +27,7 @@ Example usage:
 ```
       --access-token string      Access token used for bearer authentication. Env: KDEN_ACCESS_TOKEN
       --api-endpoint string      Address of the Konfidence API gateway. Env: KDEN_API_ENDPOINT (default: http://localhost:8090)
-  -h, --help                     help for kden
+  -h, --help[=true|false]        help for kden
       --log-format string        Defines the output format of the application's logs . Supported values are: 'json', 'text' and 'pretty'
       --log-level string         Defines the base log level for the application. Supported values are: 'info', 'debug' and 'error'
       --login-timeout string     Maximum time to wait for browser login. Env: KDEN_LOGIN_TIMEOUT (default: 2m)
@@ -63,7 +63,7 @@ kden artifact [flags]
 ### Options
 
 ```
-  -h, --help   help for artifact
+  -h, --help[=true|false]   help for artifact
 ```
 
 ### Options inherited from parent commands
@@ -104,7 +104,7 @@ kden artifact alias <source-ref> <alias> [flags]
 ### Options
 
 ```
-  -h, --help   help for alias
+  -h, --help[=true|false]   help for alias
 ```
 
 ### Options inherited from parent commands
@@ -135,9 +135,9 @@ kden artifact push [flags]
 ### Options
 
 ```
-  -f, --file string       --file=<path>
-  -h, --help              help for push
-  -r, --registry string   --registry=docker.io/<subpath>
+  -f, --file string         --file=<path>
+  -h, --help[=true|false]   help for push
+  -r, --registry string     --registry=docker.io/<subpath>
 ```
 
 ### Options inherited from parent commands
@@ -172,13 +172,13 @@ kden artifact sign [flags]
 ### Options
 
 ```
-      --dry-run                          If enabled, the signature will not be persisted
-      --hash-algorithm string            Hash algorithm to use. Supported values are: SHA-512, SHA-256 (default "SHA-256")
-  -h, --help                             help for sign
-      --normalization-algorithm string   Normalization algorithm to use (default "jsonNormalisation/v4alpha1")
-      --overwrite-signatures             Overwrite if a signature with the same name exists
-      --signature-name string            Name of the signature to use (default "default")
-      --signer-spec string               Path to signer specification file
+      --dry-run[=true|false]                If enabled, the signature will not be persisted
+      --hash-algorithm string               Hash algorithm to use. Supported values are: SHA-512, SHA-256 (default "SHA-256")
+  -h, --help[=true|false]                   help for sign
+      --normalization-algorithm string      Normalization algorithm to use (default "jsonNormalisation/v4alpha1")
+      --overwrite-signatures[=true|false]   Overwrite if a signature with the same name exists
+      --signature-name string               Name of the signature to use (default "default")
+      --signer-spec string                  Path to signer specification file
 ```
 
 ### Options inherited from parent commands
@@ -209,8 +209,8 @@ kden artifact validate [flags]
 ### Options
 
 ```
-      --files strings   comma-separated list of artifact path files to validate
-  -h, --help            help for validate
+      --files strings       comma-separated list of artifact path files to validate
+  -h, --help[=true|false]   help for validate
 ```
 
 ### Options inherited from parent commands
@@ -241,7 +241,7 @@ kden artifact-deployment [flags]
 ### Options
 
 ```
-  -h, --help   help for artifact-deployment
+  -h, --help[=true|false]   help for artifact-deployment
 ```
 
 ### Options inherited from parent commands
@@ -277,7 +277,7 @@ kden artifact-deployment list [flags]
 ### Options
 
 ```
-  -h, --help                        help for list
+  -h, --help[=true|false]           help for list
   -l, --landscapeId string          The ID of the landscape the artifact deployments belong to
   -p, --projectId string            The ID of the project the artifact deployments belong to (required)
   -d, --vectorDeploymentId string   The ID of the vector deployment the artifact deployments belong to
@@ -353,7 +353,7 @@ kden completion [bash|zsh|fish|powershell]
 ### Options
 
 ```
-  -h, --help   help for completion
+  -h, --help[=true|false]   help for completion
 ```
 
 ### Options inherited from parent commands
@@ -393,7 +393,7 @@ kden config [flags]
 ### Options
 
 ```
-  -h, --help   help for config
+  -h, --help[=true|false]   help for config
 ```
 
 ### Options inherited from parent commands
@@ -446,7 +446,7 @@ kden config set <configuration_property> <value> [flags]
 ### Options
 
 ```
-  -h, --help   help for set
+  -h, --help[=true|false]   help for set
 ```
 
 ### Options inherited from parent commands
@@ -490,7 +490,7 @@ kden config unset <configuration_property> [flags]
 ### Options
 
 ```
-  -h, --help   help for unset
+  -h, --help[=true|false]   help for unset
 ```
 
 ### Options inherited from parent commands
@@ -521,7 +521,7 @@ kden landscape [flags]
 ### Options
 
 ```
-  -h, --help   help for landscape
+  -h, --help[=true|false]   help for landscape
 ```
 
 ### Options inherited from parent commands
@@ -557,8 +557,8 @@ kden landscape list [flags]
 ### Options
 
 ```
-  -h, --help               help for list
-  -p, --projectId string   The ID of the project the landscapes belong to (required)
+  -h, --help[=true|false]   help for list
+  -p, --projectId string    The ID of the project the landscapes belong to (required)
 ```
 
 ### Options inherited from parent commands
@@ -593,7 +593,7 @@ kden login [flags]
 ### Options
 
 ```
-  -h, --help   help for login
+  -h, --help[=true|false]   help for login
 ```
 
 ### Options inherited from parent commands
@@ -628,7 +628,7 @@ kden logout [flags]
 ### Options
 
 ```
-  -h, --help   help for logout
+  -h, --help[=true|false]   help for logout
 ```
 
 ### Options inherited from parent commands
@@ -659,7 +659,7 @@ kden project [flags]
 ### Options
 
 ```
-  -h, --help   help for project
+  -h, --help[=true|false]   help for project
 ```
 
 ### Options inherited from parent commands
@@ -695,7 +695,7 @@ kden project list [flags]
 ### Options
 
 ```
-  -h, --help   help for list
+  -h, --help[=true|false]   help for list
 ```
 
 ### Options inherited from parent commands
@@ -726,7 +726,7 @@ kden stage [flags]
 ### Options
 
 ```
-  -h, --help   help for stage
+  -h, --help[=true|false]   help for stage
 ```
 
 ### Options inherited from parent commands
@@ -762,7 +762,7 @@ kden stage list [flags]
 ### Options
 
 ```
-  -h, --help                 help for list
+  -h, --help[=true|false]    help for list
   -l, --landscapeId string   The ID of the landscape the stages belong to
   -p, --projectId string     The ID of the project the stages belong to (required)
 ```
@@ -795,7 +795,7 @@ kden vector [flags]
 ### Options
 
 ```
-  -h, --help   help for vector
+  -h, --help[=true|false]   help for vector
 ```
 
 ### Options inherited from parent commands
@@ -829,10 +829,10 @@ kden vector push [flags]
 ### Options
 
 ```
-  -a, --alias string      --alias=<alias-name>
-  -f, --file string       --file=<path>
-  -h, --help              help for push
-  -r, --registry string   --registry=docker.io/<subpath>
+  -a, --alias string        --alias=<alias-name>
+  -f, --file string         --file=<path>
+  -h, --help[=true|false]   help for push
+  -r, --registry string     --registry=docker.io/<subpath>
 ```
 
 ### Options inherited from parent commands
@@ -867,13 +867,13 @@ kden vector sign [flags]
 ### Options
 
 ```
-      --dry-run                          If enabled, the signature will not be persisted
-      --hash-algorithm string            Hash algorithm to use. Supported values are: SHA-512, SHA-256 (default "SHA-256")
-  -h, --help                             help for sign
-      --normalization-algorithm string   Normalization algorithm to use (default "jsonNormalisation/v4alpha1")
-      --overwrite-signatures             Overwrite if a signature with the same name exists
-      --signature-name string            Name of the signature to use (default "default")
-      --signer-spec string               Path to signer specification file
+      --dry-run[=true|false]                If enabled, the signature will not be persisted
+      --hash-algorithm string               Hash algorithm to use. Supported values are: SHA-512, SHA-256 (default "SHA-256")
+  -h, --help[=true|false]                   help for sign
+      --normalization-algorithm string      Normalization algorithm to use (default "jsonNormalisation/v4alpha1")
+      --overwrite-signatures[=true|false]   Overwrite if a signature with the same name exists
+      --signature-name string               Name of the signature to use (default "default")
+      --signer-spec string                  Path to signer specification file
 ```
 
 ### Options inherited from parent commands
@@ -904,8 +904,8 @@ kden vector validate [flags]
 ### Options
 
 ```
-      --files strings   comma-separated list of vector path files to validate
-  -h, --help            help for validate
+      --files strings       comma-separated list of vector path files to validate
+  -h, --help[=true|false]   help for validate
 ```
 
 ### Options inherited from parent commands
@@ -936,7 +936,7 @@ kden vector-deployment [flags]
 ### Options
 
 ```
-  -h, --help   help for vector-deployment
+  -h, --help[=true|false]   help for vector-deployment
 ```
 
 ### Options inherited from parent commands
@@ -972,7 +972,7 @@ kden vector-deployment list [flags]
 ### Options
 
 ```
-  -h, --help                 help for list
+  -h, --help[=true|false]    help for list
   -l, --landscapeId string   The ID of the landscape the vector deployments belong to
   -p, --projectId string     The ID of the project the vector deployments belong to (required)
 ```
@@ -1005,7 +1005,7 @@ kden vector-promotion [flags]
 ### Options
 
 ```
-  -h, --help   help for vector-promotion
+  -h, --help[=true|false]   help for vector-promotion
 ```
 
 ### Options inherited from parent commands
@@ -1046,8 +1046,8 @@ kden vector-promotion approve <vectorPromotionId> [flags]
 ### Options
 
 ```
-  -h, --help               help for approve
-  -p, --projectId string   The ID of the project the vector promotion belongs to (required)
+  -h, --help[=true|false]   help for approve
+  -p, --projectId string    The ID of the project the vector promotion belongs to (required)
 ```
 
 ### Options inherited from parent commands
@@ -1082,9 +1082,9 @@ kden vector-promotion bypass-gates <vectorPromotionId> [flags]
 ### Options
 
 ```
-  -h, --help               help for bypass-gates
-  -p, --projectId string   The ID of the project the vector promotion belongs to (required)
-  -r, --reason string      Why the gates are bypassed (required)
+  -h, --help[=true|false]   help for bypass-gates
+  -p, --projectId string    The ID of the project the vector promotion belongs to (required)
+  -r, --reason string       Why the gates are bypassed (required)
 ```
 
 ### Options inherited from parent commands
@@ -1119,7 +1119,7 @@ kden vector-promotion get [flags]
 ### Options
 
 ```
-  -h, --help                             help for get
+  -h, --help[=true|false]                help for get
   -p, --projectId string                 The ID of the project the vector promotions belong to (required)
   -v, --vectorPromotionConfigId string   The ID of the vector promotion configuration (required)
 ```
@@ -1156,8 +1156,8 @@ kden vector-promotion list [flags]
 ### Options
 
 ```
-  -h, --help               help for list
-  -p, --projectId string   The ID of the project the vector promotions belong to (required)
+  -h, --help[=true|false]   help for list
+  -p, --projectId string    The ID of the project the vector promotions belong to (required)
 ```
 
 ### Options inherited from parent commands
@@ -1192,9 +1192,9 @@ kden vector-promotion reject <vectorPromotionId> [flags]
 ### Options
 
 ```
-  -h, --help               help for reject
-  -p, --projectId string   The ID of the project the vector promotion belongs to (required)
-  -r, --reason string      Why the promotion is rejected (required)
+  -h, --help[=true|false]   help for reject
+  -p, --projectId string    The ID of the project the vector promotion belongs to (required)
+  -r, --reason string       Why the promotion is rejected (required)
 ```
 
 ### Options inherited from parent commands
@@ -1229,8 +1229,8 @@ kden vector-promotion revoke-approval <vectorPromotionId> [flags]
 ### Options
 
 ```
-  -h, --help               help for revoke-approval
-  -p, --projectId string   The ID of the project the vector promotion belongs to (required)
+  -h, --help[=true|false]   help for revoke-approval
+  -p, --projectId string    The ID of the project the vector promotion belongs to (required)
 ```
 
 ### Options inherited from parent commands
@@ -1265,8 +1265,8 @@ kden version [flags]
 ### Options
 
 ```
-  -h, --help            help for version
-      --output string   Output format. Supported values: 'json', 'yaml', 'pretty' and 'plain' (bare version string)
+  -h, --help[=true|false]   help for version
+      --output string       Output format. Supported values: 'json', 'yaml', 'pretty' and 'plain' (bare version string)
 ```
 
 ### Options inherited from parent commands
