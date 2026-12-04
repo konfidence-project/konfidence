@@ -36,6 +36,9 @@ export default defineConfig({
       paths: { relative: false },
     }),
   ],
+  resolve: {
+    dedupe: ["@codemirror/language", "@codemirror/lint", "@codemirror/state", "@codemirror/view"],
+  },
   server: {
     port: 5174,
     strictPort: false,

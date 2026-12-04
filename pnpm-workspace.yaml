@@ -15,6 +15,9 @@ auditConfig:
     - GHSA-5p2g-fcmc-qvqq
     - GHSA-w3rx-r6r6-pgpr
 overrides:
+  # UI5 icon registries are version-scoped; retain a matched pair until a joint trusted upgrade.
+  "@ui5/webcomponents": 2.28.1
+  "@ui5/webcomponents-icons": 2.28.1
   cookie@<0.7.0: ^0.7.0
   js-yaml@<4.3.1: ^4.3.1
 allowBuilds:

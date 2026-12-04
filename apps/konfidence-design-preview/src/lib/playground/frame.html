@@ -99,6 +99,8 @@
           moduleURLs.push(empty);
           for (const name of [
             "svelte/internal/disclose-version",
+            // The bundled components already initialize Svelte's DOM operations.
+            "svelte/internal/init-operations",
             "svelte/internal/flags/legacy",
             "svelte/internal/flags/async",
             "@ui5/webcomponents/dist/Icon.js",

@@ -3,6 +3,7 @@
     import "@xyflow/svelte/dist/style.css";
     import {
         Controls,
+        MarkerType,
         PanOnScrollMode,
         Position,
         SvelteFlow,
@@ -14,6 +15,7 @@
     import LandscapeCanvasResize from "#lib/landscape/components/LandscapeCanvasResize.svelte";
     import LandscapeEmptyNode from "#lib/landscape/components/LandscapeEmptyNode.svelte";
     import StageNode from "#lib/landscape/components/StageNode.svelte";
+    import PromotionEdge from "#lib/landscape/components/PromotionEdge.svelte";
     import type { StageOverlayReference } from "#lib/landscape/stageOverlay.svelte.ts";
 
     interface Props {
@@ -49,6 +51,7 @@
         "landscape-empty": LandscapeEmptyNode,
         stage: StageNode,
     };
+    const edgeTypes = { promotion: PromotionEdge };
     // Cards have a fixed height with bounded vector previews; full references are on the details page.
     const CARD_WIDTH = 304;
     const CARD_HEIGHT = 256;
@@ -131,10 +134,20 @@
             },
             focusable: true,
             id: edge.id,
+            markerEnd: {
+                color: edge.id === selectedPromotionId
+                    ? "var(--border-strong, #b4851e)"
+                    : "var(--xy-edge-stroke, var(--xy-edge-stroke-default))",
+                height: 20,
+                markerUnits: "userSpaceOnUse",
+                type: MarkerType.ArrowClosed,
+                width: 20,
+            },
             selectable: false,
             selected: edge.id === selectedPromotionId,
             source: edge.sourceStageKey,
             target: edge.targetStageKey,
+            type: "promotion",
         })),
     );
 
@@ -162,6 +175,7 @@
         <SvelteFlow
             {nodes}
             {nodeTypes}
+            {edgeTypes}
             initialViewport={{
                 x: GAP,
                 y: GAP,
