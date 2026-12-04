@@ -21,8 +21,8 @@ test("uses the promotions-list presentation for the same promotion in the Landsc
       text: (await panel.getByRole("region", { exact: true, name }).textContent()) ?? "",
     })),
   );
-  await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeDisabled();
-  await expect(panel.getByRole("button", { exact: true, name: "Reject" })).toBeDisabled();
+  await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeEnabled();
+  await expect(panel.getByRole("button", { exact: true, name: "Reject" })).toBeEnabled();
   await page.screenshot({
     animations: "disabled",
     path: testInfo.outputPath("promotion-list-reference.png"),
@@ -36,8 +36,8 @@ test("uses the promotions-list presentation for the same promotion in the Landsc
       expect(panel.getByRole("region", { exact: true, name })).toHaveText(text),
     ),
   );
-  await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeDisabled();
-  await expect(panel.getByRole("button", { exact: true, name: "Reject" })).toBeDisabled();
+  await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeEnabled();
+  await expect(panel.getByRole("button", { exact: true, name: "Reject" })).toBeEnabled();
   await page.screenshot({
     animations: "disabled",
     path: testInfo.outputPath("landscape-aligned-details.png"),

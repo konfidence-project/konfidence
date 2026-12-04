@@ -21,8 +21,9 @@
     import { createDesktopPanelViewport } from "#lib/shell/panelPresentation.svelte.ts";
     import { projectLandscapeUrl } from "#lib/projects/url.ts";
     import { currentFlowPromotion } from "#lib/promotions/current-flow-promotion.ts";
-    import { isActionable } from "#lib/promotions/promotions.ts";
+    import { canChangePromotion } from "#lib/promotions/promotions.ts";
     import PromotionActions from "#lib/promotions/PromotionActions.svelte";
+    import PromotionActionFeedback from "#lib/promotions/PromotionActionFeedback.svelte";
 
     interface Props {
         error?: string;
@@ -236,6 +237,7 @@
             id="landscape-title"
             title="Landscape"
         />
+        <PromotionActionFeedback />
     </div>
     {#if status === "loading"}
         <div class="place-self-center p-6">
@@ -277,7 +279,7 @@
     {/if}
 </section>
 
-{#snippet promotionFooter()}<PromotionActions />{/snippet}
+{#snippet promotionFooter()}{#if selectedCandidate}<PromotionActions promotion={selectedCandidate} />{/if}{/snippet}
 <SidePanel
     open={panelOpen}
     title={selectedStage?.name ?? selectedCandidate?.id ?? "Details"}
@@ -287,7 +289,7 @@
     onWidthChange={panelDimensions.setWidth}
     modal={!desktopPanelViewport.current}
     focusKey={panelFocusKey}
-    footer={selectedCandidate && isActionable(selectedCandidate) ? promotionFooter : undefined}
+    footer={selectedCandidate && canChangePromotion(selectedCandidate) ? promotionFooter : undefined}
 >
     {#if selectedStage}
         <StageDetails {projectId} stage={selectedStage} status="ready" onRetry={() => undefined} />

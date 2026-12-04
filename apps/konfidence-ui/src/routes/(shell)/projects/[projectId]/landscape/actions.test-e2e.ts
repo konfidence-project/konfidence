@@ -1,0 +1,196 @@
+import { expect, test } from "@playwright/test";
+import type { VectorPromotionConfig } from "#lib/konfidence-api/types.ts";
+import { signIn } from "../../../../../../e2e/helpers.ts";
+import { promotion } from "../promotions/fixtures.ts";
+
+test("bypasses all gates from Landscape and retains feedback after the candidate finishes", async ({
+  page,
+}, testInfo) => {
+  await page.clock.install();
+  const candidate = promotion("candidate", 1, {
+    gates: [
+      { state: "Pending", type: "explicit-approval.konfidence.cloud" },
+      { message: "Checks unavailable", state: "Error", type: "checks.example.com" },
+    ],
+    source: { kind: "Stage", landscape: "development", name: "dev-us30" },
+    target: { kind: "Stage", landscape: "test", name: "test-eu20" },
+  });
+  const config: VectorPromotionConfig = {
+    id: "flow",
+    promotions: [candidate],
+    source: candidate.source,
+    target: candidate.target,
+  };
+  await page.route("**/v1/projects/payments-platform/vectorPromotionConfigs", (route) =>
+    route.fulfill({ json: { data: [config] } }),
+  );
+  await page.route(
+    "**/v1/projects/payments-platform/vectorPromotions/candidate/bypassGates",
+    async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ reason: "Emergency fix" });
+      candidate.override = {
+        reason: "Emergency fix",
+        setAt: "2026-12-04T09:00:00Z",
+        setBy: "operator",
+        type: "BypassGates",
+      };
+      candidate.status = "Ready";
+      await route.fulfill({ status: 204 });
+    },
+  );
+  const path = "/projects/payments-platform/landscape?promotion=flow&embedded=1&custom=retained";
+  await signIn(page, path, path);
+  const panel = page.getByTestId("side-panel");
+  await panel.getByRole("button", { name: "More promotion actions" }).click();
+  await page.getByRole("menuitem", { exact: true, name: "Bypass gates" }).click();
+  const dialog = page.getByRole("dialog", { name: "Bypass promotion gates" });
+  await expect(dialog).toContainText("all gates, including explicit approval");
+  await dialog.getByLabel("Reason", { exact: true }).fill("Emergency fix");
+  await page.screenshot({ path: testInfo.outputPath("bypass-dialog.png") });
+  await dialog.getByRole("button", { exact: true, name: "Bypass gates" }).click();
+  await expect(panel.getByRole("region", { name: "Operator decision" })).toContainText(
+    "Emergency fix",
+  );
+  await expect(panel.getByRole("region", { exact: true, name: "Gates" })).toContainText(
+    "Checks unavailable",
+  );
+  await expect(panel).not.toContainText("Approval required");
+  candidate.status = "Succeeded";
+  await page.clock.runFor(10_000);
+  await expect(panel).toBeHidden();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Gate bypass recorded for promotion candidate." }),
+  ).toBeVisible();
+  await expect(page).toHaveURL("/projects/payments-platform/landscape?embedded=1&custom=retained");
+});
+
+test("keeps a rejection dialog pinned when polling selects a newer Landscape candidate", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const original = promotion("original", 1, {
+    source: { kind: "Stage", landscape: "development", name: "dev-us30" },
+    target: { kind: "Stage", landscape: "test", name: "test-eu20" },
+  });
+  const config: VectorPromotionConfig = {
+    id: "flow",
+    promotions: [original],
+    source: original.source,
+    target: original.target,
+  };
+  const submittedIds: string[] = [];
+  await page.route("**/v1/projects/payments-platform/vectorPromotionConfigs", (route) =>
+    route.fulfill({ json: { data: [config] } }),
+  );
+  await page.route("**/vectorPromotions/*/reject", (route) => {
+    submittedIds.push(route.request().url().split("/").at(-2) ?? "");
+    original.override = {
+      reason: "Outdated vector",
+      setAt: "2026-12-04T09:00:00Z",
+      setBy: "operator",
+      type: "Reject",
+    };
+    return route.fulfill({ status: 204 });
+  });
+  const path = "/projects/payments-platform/landscape?promotion=flow";
+  await signIn(page, path, path);
+  const panel = page.getByTestId("side-panel");
+  await panel.getByRole("button", { exact: true, name: "Reject" }).click();
+  const dialog = page.getByRole("dialog", { name: "Reject promotion" });
+  await dialog.getByLabel("Reason", { exact: true }).fill("Outdated vector");
+  config.promotions.push({ ...original, id: "newer", sequence: 2, vector: "newer-vector" });
+  await page.clock.runFor(10_000);
+  await expect(panel).toContainText("newer");
+  await expect(dialog).toContainText("original");
+  await expect(dialog).not.toContainText("newer-vector");
+  await dialog.getByRole("button", { exact: true, name: "Reject promotion" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(submittedIds).toEqual(["original"]);
+  await expect(panel).toContainText("newer");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Rejection recorded for promotion original." }),
+  ).toBeVisible();
+});
+
+test("keeps a decision draft when its underlying panel closes and restores canvas focus", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const candidate = promotion("candidate", 1, {
+    source: { kind: "Stage", landscape: "development", name: "dev-us30" },
+    target: { kind: "Stage", landscape: "test", name: "test-eu20" },
+  });
+  const config: VectorPromotionConfig = {
+    id: "flow",
+    promotions: [candidate],
+    source: candidate.source,
+    target: candidate.target,
+  };
+  await page.route("**/v1/projects/payments-platform/vectorPromotionConfigs", (route) =>
+    route.fulfill({ json: { data: [config] } }),
+  );
+  const path = "/projects/payments-platform/landscape?promotion=flow";
+  await signIn(page, path, path);
+  const panel = page.getByTestId("side-panel");
+  await panel.getByRole("button", { exact: true, name: "Reject" }).click();
+  const dialog = page.getByRole("dialog", { name: "Reject promotion" });
+  await dialog.getByLabel("Reason", { exact: true }).fill("Keep this draft");
+  config.promotions = [];
+  await page.clock.runFor(10_000);
+  await expect(panel).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Reason", { exact: true })).toHaveValue("Keep this draft");
+  await dialog.getByRole("button", { exact: true, name: "Cancel" }).click();
+  await expect(page.getByTestId("landscape-flow")).toBeFocused();
+});
+
+test("retains a page-level refresh warning after the panel closes and a later refresh recovers", async ({
+  page,
+}) => {
+  const candidate = promotion("candidate", 1, {
+    source: { kind: "Stage", landscape: "development", name: "dev-us30" },
+    target: { kind: "Stage", landscape: "test", name: "test-eu20" },
+  });
+  const config: VectorPromotionConfig = {
+    id: "flow",
+    promotions: [candidate],
+    source: candidate.source,
+    target: candidate.target,
+  };
+  const post = Promise.withResolvers<void>();
+  let failed = false;
+  let gets = 0;
+  await page.route("**/v1/projects/payments-platform/vectorPromotionConfigs", (route) => {
+    gets += 1;
+    return route.fulfill(
+      failed ? { body: "Unavailable", status: 503 } : { json: { data: [config] } },
+    );
+  });
+  await page.route("**/vectorPromotions/candidate/approve", async (route) => {
+    await post.promise;
+    failed = true;
+    await route.fulfill({ status: 204 });
+  });
+  const path = "/projects/payments-platform/landscape?promotion=flow";
+  await signIn(page, path, path);
+  await page
+    .getByTestId("side-panel")
+    .getByRole("button", { exact: true, name: "Approve" })
+    .click();
+  await page.getByTestId("side-panel-close").click();
+  await expect(page.getByTestId("side-panel")).toBeHidden();
+  post.resolve();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Promotion candidate approved." }),
+  ).toBeVisible();
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: "The decision was accepted, but its refresh failed" });
+  await expect(warning).toBeVisible();
+  failed = false;
+  await page.getByRole("button", { exact: true, name: "Refresh promotions" }).click();
+  await expect.poll(() => gets).toBe(3);
+  await expect(warning).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss promotion message" }).click();
+  await expect(warning).toHaveCount(0);
+});

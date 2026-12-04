@@ -113,7 +113,7 @@ test("renders real gate order, satisfied counts and pending approval without sel
     "false",
   );
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("button", { exact: true, name: "Approve" })).toBeDisabled();
+  await expect(page.getByRole("button", { exact: true, name: "Approve" })).toBeEnabled();
 });
 
 test("missing gate information does not invent a successful zero-gate progress strip", async ({

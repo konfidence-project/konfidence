@@ -132,12 +132,19 @@ const useStage = createQuery<QueryError, StageReference, Readonly<Stage>>(
   },
 );
 
+const promotionConfigsKey = (projectId: string): string[] => [
+  AUTHENTICATED_QUERY_ROOT,
+  "projects",
+  projectId,
+  "vectorPromotionConfigs",
+];
+
 const useVectorPromotionConfigs = createQuery<
   QueryError,
   ProjectScope,
   readonly VectorPromotionConfig[]
 >(
-  (param) => [AUTHENTICATED_QUERY_ROOT, "projects", param.projectId, "vectorPromotionConfigs"],
+  (param) => promotionConfigsKey(param.projectId),
   async ({ projectId }, signal) => {
     try {
       const { data, error, response } = await getApiClient().GET(
@@ -290,6 +297,7 @@ const useArtifactDeployments = createQuery<
 );
 
 export {
+  promotionConfigsKey,
   useVectorDiff,
   AUTHENTICATED_QUERY_ROOT,
   useArtifactDeployments,
