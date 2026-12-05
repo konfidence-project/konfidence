@@ -91,6 +91,7 @@ var _ = Describe("OCM adapter cancellation", func() {
 						Version: artifactRef.Version,
 					},
 				},
+				Provider:  descruntime.Provider{Name: "example-org"},
 				Resources: []descruntime.Resource{resource},
 			},
 		}
