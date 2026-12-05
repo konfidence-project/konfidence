@@ -5,7 +5,6 @@
     import LogsAndCode from "./LogsAndCode.svelte";
     import MessageStrips from "./MessageStrips.svelte";
     import Misc from "./Misc.svelte";
-    import Tags from "./Tags.svelte";
     import NotYetImplemented from "../NotYetImplemented.svelte";
 
     let { name = "Roadmap" }: { name?: string } = $props();
@@ -13,5 +12,5 @@
 
 <section aria-label={name}>
 <NotYetImplemented planned={["<KpiTile>", "<Phases>", "<DiffRow>", "<Timeline>", "<KeyValue>", "<TextInput>", "<Checkbox>", "<RadioGroup>", "<Switch>", "<Tabs>", "<Segmented>", "<Filterbar>", "<Toast>", "<SkeletonBox>", "<ObjectHeader>", "<Promotion>", "<PipelineTimeline>", "<Dialog>", "<MasterDetail>", "<ActivityRow>", "<FilterCard>"]} />
-<ActivityFeed /><Atoms /><Charts /><LogsAndCode /><MessageStrips /><Misc /><Tags />
+<ActivityFeed /><Atoms /><Charts /><LogsAndCode /><MessageStrips /><Misc />
 </section>
