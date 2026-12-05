@@ -36,6 +36,7 @@ spec:
           imagePullPolicy: {{ .Values.api.image.pullPolicy }}
           args:
             - --addr={{ .Values.api.server.addr }}
+            - --metrics-addr={{ .Values.api.metricsBindAddress }}
             - --log-level={{ .Values.api.server.logLevel }}
             - --read-timeout={{ .Values.api.server.readTimeout }}
             - --write-timeout={{ .Values.api.server.writeTimeout }}
@@ -103,6 +104,11 @@ spec:
             - name: http
               containerPort: {{ include "konfidence.bindAddressPort" .Values.api.server.addr }}
               protocol: TCP
+            {{- if ne (toString .Values.api.metricsBindAddress) "0" }}
+            - name: metrics
+              containerPort: {{ include "konfidence.bindAddressPort" (toString .Values.api.metricsBindAddress) }}
+              protocol: TCP
+            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz

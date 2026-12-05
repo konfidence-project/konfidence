@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/go-logr/logr"
 	"github.com/konfidence-project/konfidence/internal/api/apierror"
 	"github.com/konfidence-project/konfidence/internal/api/config"
@@ -198,13 +197,11 @@ func (s *apiHandler) handler() http.Handler {
 		apierror.WriteInternal(w)
 	}
 
-	apiRouter := chi.NewRouter()
-	apiRouter.Mount("/api",
-		openapi.Handler(openapi.NewStrictHandlerWithOptions(s, nil, openapi.StrictHTTPServerOptions{
-			RequestErrorHandlerFunc:  errHandler,
-			ResponseErrorHandlerFunc: errHandler,
-		})))
-	return apiRouter
+	// routes are relative to /api, where the server mounts this handler.
+	return openapi.Handler(openapi.NewStrictHandlerWithOptions(s, nil, openapi.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  errHandler,
+		ResponseErrorHandlerFunc: errHandler,
+	}))
 }
 
 // serverBaseURL converts a listen address (e.g. ":8090" or "0.0.0.0:8090") to

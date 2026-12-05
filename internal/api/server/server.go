@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/konfidence-project/konfidence/internal/api/config"
 	"github.com/konfidence-project/konfidence/internal/api/handler"
+	"github.com/konfidence-project/konfidence/internal/api/metrics"
 	"github.com/konfidence-project/konfidence/internal/api/middleware"
 	"github.com/konfidence-project/konfidence/internal/api/openapi"
 	"github.com/konfidence-project/konfidence/internal/api/ui"
@@ -28,12 +29,28 @@ type Server struct {
 	logger       *slog.Logger
 	handler      http.Handler
 	authenticate func(http.Handler) http.Handler
+	instrument   bool
 }
 
-// New creates a Server from validated config and an http.Handler. Signal
+// Option customises a Server.
+type Option func(*Server)
+
+// WithMetrics records HTTP RED metrics for every request on the public
+// listener except kubelet probes. The metrics themselves are never served
+// from this listener.
+func WithMetrics() Option {
+	return func(s *Server) { s.instrument = true }
+}
+
+// New creates a Server from validated config and an http.Handler. apiHandler
+// is mounted at /api and routes the path below that prefix. Signal
 // handling belongs in the caller (cmd layer).
-func New(cfg config.Parsed, logger *slog.Logger, apiHandler http.Handler, authenticate func(http.Handler) http.Handler) *Server {
-	return &Server{cfg: cfg, logger: logger, handler: apiHandler, authenticate: authenticate}
+func New(cfg config.Parsed, logger *slog.Logger, apiHandler http.Handler, authenticate func(http.Handler) http.Handler, opts ...Option) *Server {
+	s := &Server{cfg: cfg, logger: logger, handler: apiHandler, authenticate: authenticate}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // ListenAndServe starts the HTTP server and blocks until the context is
@@ -164,12 +181,18 @@ func (s *Server) router() (http.Handler, error) {
 	})
 
 	r := chi.NewRouter()
+	if s.instrument {
+		r.Use(skipProbes(metrics.Middleware))
+	}
 	r.Use(middleware.Recovery(s.logger))
 	r.Use(middleware.Logging(s.logger))
-	r.Method(http.MethodGet, "/healthz", middleware.Handle(s.logger, handler.Healthz))
-	r.Method(http.MethodGet, "/readyz", middleware.Handle(s.logger, handler.Readyz))
-	r.Handle("/api", s.handler)
-	r.Handle("/api/*", s.handler)
+	r.Method(http.MethodGet, healthzPath, middleware.Handle(s.logger, handler.Healthz))
+	r.Method(http.MethodGet, readyzPath, middleware.Handle(s.logger, handler.Readyz))
+	// Mount strips /api from the routing path, so the generated routes match
+	// below it and chi reports the full pattern, e.g. /api/v1/projects/{projectId}.
+	// The wrapper is not a *chi.Mux, so the dashboard NotFound fallback never
+	// propagates into the API router.
+	r.Mount("/api", metrics.Mounted(s.handler))
 
 	docs := r.With(s.authenticate)
 	docs.Get("/docs", func(w http.ResponseWriter, r *http.Request) {
@@ -190,4 +213,25 @@ func (s *Server) router() (http.Handler, error) {
 	}
 
 	return r, nil
+}
+
+const (
+	healthzPath = "/healthz"
+	readyzPath  = "/readyz"
+)
+
+// skipProbes keeps kubelet probes out of instrument, so probe traffic does not
+// dominate the request metrics. Probes still pass the rest of the chain.
+func skipProbes(instrument func(http.Handler) http.Handler) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		instrumented := instrument(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case healthzPath, readyzPath:
+				next.ServeHTTP(w, r)
+			default:
+				instrumented.ServeHTTP(w, r)
+			}
+		})
+	}
 }

@@ -7,15 +7,14 @@ import (
 	"time"
 
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/prometheus/client_golang/prometheus"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"ocm.software/open-component-model/bindings/go/oci/compref"
 	ociv1 "ocm.software/open-component-model/bindings/go/oci/spec/repository/v1/oci"
+	crmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
 type testVectorOcmPort struct {
@@ -52,11 +51,18 @@ func testManifest(ref compref.Ref) ArtifactManifest {
 	}
 }
 
-func newManifestTestReconcilerWithMetrics(port VectorOcmPort, perDeployment, global int, metrics *observability.Metrics) *VectorDeploymentReconciler {
+// activeDownloads reads the process-wide gauge; specs compare it against a
+// baseline because other specs in this process share it.
+func activeDownloads() float64 {
+	value, err := metrictest.Value(crmetrics.Registry, "konfidence_vectordeployment_manifest_downloads_active", nil)
+	Expect(err).NotTo(HaveOccurred())
+	return value
+}
+
+func newManifestTestReconciler(port VectorOcmPort, perDeployment, global int) *VectorDeploymentReconciler {
 	return &VectorDeploymentReconciler{
 		OcmAdapter: port,
-		Metrics:    metrics,
-		jobs:       newJobRegistry(metrics),
+		jobs:       newJobRegistry(),
 		MaxArtifactManifestDownloadsPerDeployment: perDeployment,
 		manifestPollInterval:                      defaultArtifactManifestPollInterval,
 		MaxGlobalArtifactManifestDownloads:        global,
@@ -65,10 +71,6 @@ func newManifestTestReconcilerWithMetrics(port VectorOcmPort, perDeployment, glo
 			global,
 		),
 	}
-}
-
-func newManifestTestReconciler(port VectorOcmPort, perDeployment, global int) *VectorDeploymentReconciler {
-	return newManifestTestReconcilerWithMetrics(port, perDeployment, global, nil)
 }
 
 func updatePeak(peak *atomic.Int32, current int32) {
@@ -579,32 +581,24 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		promRegistry := prometheus.NewPedanticRegistry()
-		metrics, err := observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
+		activeBefore := activeDownloads()
 
-		r := newManifestTestReconcilerWithMetrics(port, 1, 1, metrics)
+		r := newManifestTestReconciler(port, 1, 1)
 		result := r.downloadArtifactManifests(context.Background(), []compref.Ref{ref})
 		Expect(result.err).To(HaveOccurred())
 		Expect(result.err.Error()).To(ContainSubstring("malformed registry content"))
 		Expect(result.err.Error()).To(ContainSubstring(ref.String()))
-		value, err := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_downloads_active", nil)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(value).To(BeZero())
+		Expect(activeDownloads()).To(Equal(activeBefore))
 
 		By("releasing the download slot after the panic")
 		result = r.downloadArtifactManifests(context.Background(), []compref.Ref{ref})
 		Expect(result.err).NotTo(HaveOccurred())
 		Expect(result.artifacts).To(HaveLen(1))
-		value, err = metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_downloads_active", nil)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(value).To(BeZero())
+		Expect(activeDownloads()).To(Equal(activeBefore))
 	})
 
 	It("tracks only downloads holding a global slot", func() {
-		promRegistry := prometheus.NewPedanticRegistry()
-		metrics, err := observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
+		activeBefore := activeDownloads()
 
 		release := make(chan struct{})
 		var calls atomic.Int32
@@ -622,7 +616,7 @@ var _ = Describe("Artifact manifest jobs", func() {
 			},
 		}
 
-		r := newManifestTestReconcilerWithMetrics(port, 2, 1, metrics)
+		r := newManifestTestReconciler(port, 2, 1)
 		results := make(chan artifactManifestResult, 1)
 
 		go func() {
@@ -638,15 +632,11 @@ var _ = Describe("Artifact manifest jobs", func() {
 		Eventually(calls.Load).Should(Equal(int32(1)))
 
 		Eventually(func() float64 {
-			value, metricErr := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_downloads_active", nil)
-			Expect(metricErr).NotTo(HaveOccurred())
-			return value
+			return activeDownloads() - activeBefore
 		}).Should(Equal(float64(1)))
 
 		Consistently(func() float64 {
-			value, metricErr := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_downloads_active", nil)
-			Expect(metricErr).NotTo(HaveOccurred())
-			return value
+			return activeDownloads() - activeBefore
 		}, 100*time.Millisecond).Should(Equal(float64(1)))
 
 		close(release)
@@ -656,9 +646,7 @@ var _ = Describe("Artifact manifest jobs", func() {
 		Expect(result.err).NotTo(HaveOccurred())
 
 		Eventually(func() float64 {
-			value, metricErr := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_downloads_active", nil)
-			Expect(metricErr).NotTo(HaveOccurred())
-			return value
+			return activeDownloads() - activeBefore
 		}).Should(BeZero())
 	})
 

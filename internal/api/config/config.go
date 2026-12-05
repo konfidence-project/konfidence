@@ -25,6 +25,7 @@ type Config struct {
 
 type ServerConfig struct {
 	Addr            string
+	MetricsAddr     string
 	ReadTimeout     string
 	WriteTimeout    string
 	ShutdownTimeout string
@@ -89,6 +90,7 @@ type Parsed struct {
 
 type ParsedServerConfig struct {
 	Addr            string
+	MetricsAddr     string
 	LogLevel        string
 	UIAssetPath     string
 	ReadTimeout     time.Duration
@@ -164,6 +166,9 @@ func (c ServerConfig) validate() (ParsedServerConfig, error) {
 	if c.Addr == "" {
 		return ParsedServerConfig{}, fmt.Errorf("addr must not be empty")
 	}
+	if c.MetricsAddr == "" {
+		return ParsedServerConfig{}, fmt.Errorf(`metrics-addr must not be empty, use "0" to disable the metrics listener`)
+	}
 	if c.TLSCertFile != "" || c.TLSKeyFile != "" {
 		if c.TLSCertFile == "" {
 			return ParsedServerConfig{}, fmt.Errorf("tls-cert-file must not be empty when tls is enabled")
@@ -192,6 +197,7 @@ func (c ServerConfig) validate() (ParsedServerConfig, error) {
 	}
 	return ParsedServerConfig{
 		Addr:            c.Addr,
+		MetricsAddr:     c.MetricsAddr,
 		LogLevel:        c.LogLevel,
 		UIAssetPath:     c.UIAssetPath,
 		ReadTimeout:     read,

@@ -11,7 +11,6 @@ import (
 
 	"github.com/go-logr/logr"
 	lru "github.com/hashicorp/golang-lru/v2/expirable"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	"ocm.software/open-component-model/bindings/go/credentials"
 	ocm "ocm.software/open-component-model/bindings/go/descriptor/runtime"
 )
@@ -30,10 +29,9 @@ import (
 // is known to have been compromised and stale verdicts must not be served for
 // the remainder of the TTL window.
 type cachingVerifier struct {
-	inner   Verifier
-	log     logr.Logger
-	cache   *lru.LRU[string, struct{}]
-	metrics *observability.Metrics
+	inner Verifier
+	log   logr.Logger
+	cache *lru.LRU[string, struct{}]
 }
 
 type cachingVerifierOption func(*cachingVerifier)
@@ -41,12 +39,6 @@ type cachingVerifierOption func(*cachingVerifier)
 func withCachingVerifierLogger(log logr.Logger) cachingVerifierOption {
 	return func(c *cachingVerifier) {
 		c.log = log
-	}
-}
-
-func withCachingVerifierMetrics(metrics *observability.Metrics) cachingVerifierOption {
-	return func(c *cachingVerifier) {
-		c.metrics = metrics
 	}
 }
 
@@ -107,11 +99,11 @@ func (c *cachingVerifier) verify(ctx context.Context, resolver credentials.Resol
 
 	key := cacheKey(sig, spec)
 	if _, hit := c.cache.Get(key); hit {
-		c.metrics.ObserveSignatureCacheLookup(observability.CacheResultHit)
+		observeSignatureCacheLookup(cacheResultHit)
 		return nil
 	}
 
-	c.metrics.ObserveSignatureCacheLookup(observability.CacheResultMiss)
+	observeSignatureCacheLookup(cacheResultMiss)
 	if err := c.inner.Verify(ctx, resolver, []SignatureSpec{spec}, []*ocm.Descriptor{desc}); err != nil {
 		return err
 	}

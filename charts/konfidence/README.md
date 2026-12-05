@@ -43,6 +43,7 @@ Kubernetes: `>=1.27.0-0`
 | api.ingress.enabled | bool | `false` | Create an Ingress for the API server. |
 | api.ingress.hosts | list | `[{"host":"","paths":[{"path":"/","pathType":"Prefix"}]}]` | Hosts and paths routed to the API server. `host` is required on each entry. |
 | api.ingress.tls | list | `[]` | TLS configuration of the Ingress. |
+| api.metricsBindAddress | string | `":9090"` | Bind address for the Prometheus `/metrics` endpoint, served on a listener separate from the public API port. Set to `"0"` to disable it entirely (also suppresses the metrics container port). Scrape annotations are not set by default; use `api.podAnnotations`. |
 | api.migrations.connectionSecretRef.key | string | `""` | Key inside that Secret. Empty uses `api.database.connectionSecretRef.key`. |
 | api.migrations.connectionSecretRef.name | string | `""` | Secret holding the connection string for migrations. Empty uses `api.database.connectionSecretRef`. Set it when migrations need a role with DDL privileges that the API itself must not have. |
 | api.migrations.enabled | bool | `true` | Run the migration Job. Disable only when you apply migrations outside the chart. |

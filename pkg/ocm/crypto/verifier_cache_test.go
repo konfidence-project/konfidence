@@ -8,11 +8,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/prometheus/client_golang/prometheus"
+	crmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 
 	"ocm.software/open-component-model/bindings/go/credentials"
 	ocm "ocm.software/open-component-model/bindings/go/descriptor/runtime"
@@ -324,12 +324,10 @@ var _ = Describe("CachingVerifier", func() {
 	})
 
 	It("records one miss followed by one hit", func() {
-		promRegistry := prometheus.NewPedanticRegistry()
-		metrics, err := observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
+		before := resultCounters("konfidence_ocm_signature_cache_lookups_total")
 
 		stub := newStub(nil)
-		cache := newCachingVerifier(stub, testCacheSize, testCacheTTL, withCachingVerifierMetrics(metrics))
+		cache := newCachingVerifier(stub, testCacheSize, testCacheTTL)
 
 		desc := descWith(sig("s1", "abc"))
 
@@ -337,75 +335,46 @@ var _ = Describe("CachingVerifier", func() {
 		Expect(cache.Verify(context.Background(), nil, specs, []*ocm.Descriptor{desc})).To(Succeed())
 		Expect(stub.calls.Load()).To(Equal(int64(1)))
 
-		misses, err := metrictest.Value(promRegistry, "konfidence_ocm_signature_cache_lookups_total",
-			prometheus.Labels{
-				"result": observability.CacheResultMiss,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		misses := resultCounter("konfidence_ocm_signature_cache_lookups_total", cacheResultMiss) - before[cacheResultMiss]
 		Expect(misses).To(Equal(float64(1)))
 
-		hits, err := metrictest.Value(promRegistry, "konfidence_ocm_signature_cache_lookups_total",
-			prometheus.Labels{
-				"result": observability.CacheResultHit,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		hits := resultCounter("konfidence_ocm_signature_cache_lookups_total", cacheResultHit) - before[cacheResultHit]
 		Expect(hits).To(Equal(float64(1)))
 	})
 
 	It("does not record a lookup when the signature is absent", func() {
-		promRegistry := prometheus.NewPedanticRegistry()
-		metrics, err := observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
+		before := resultCounters("konfidence_ocm_signature_cache_lookups_total")
 
 		stub := newStub(nil)
-		cache := newCachingVerifier(stub, testCacheSize, testCacheTTL, withCachingVerifierMetrics(metrics))
+		cache := newCachingVerifier(stub, testCacheSize, testCacheTTL)
 
 		Expect(cache.Verify(context.Background(), nil, specs, []*ocm.Descriptor{{}})).To(Succeed())
 
-		misses, err := metrictest.Value(promRegistry, "konfidence_ocm_signature_cache_lookups_total",
-			prometheus.Labels{
-				"result": observability.CacheResultMiss,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		misses := resultCounter("konfidence_ocm_signature_cache_lookups_total", cacheResultMiss) - before[cacheResultMiss]
 		Expect(misses).To(BeZero())
 
-		hits, err := metrictest.Value(promRegistry, "konfidence_ocm_signature_cache_lookups_total",
-			prometheus.Labels{
-				"result": observability.CacheResultHit,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		hits := resultCounter("konfidence_ocm_signature_cache_lookups_total", cacheResultHit) - before[cacheResultHit]
 		Expect(hits).To(BeZero())
 	})
 
 	It("does not record a lookup when the digest precheck fails", func() {
-		promRegistry := prometheus.NewPedanticRegistry()
-		metrics, err := observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
+		before := resultCounters("konfidence_ocm_signature_cache_lookups_total")
 
 		verifyDigestMatchesDescriptor = func(context.Context, *ocm.Descriptor, ocm.Signature, *slog.Logger) error {
 			return errors.New("digest mismatch")
 		}
 
 		stub := newStub(nil)
-		cache := newCachingVerifier(stub, testCacheSize, testCacheTTL, withCachingVerifierMetrics(metrics))
+		cache := newCachingVerifier(stub, testCacheSize, testCacheTTL)
 
-		err = cache.Verify(context.Background(), nil, specs,
+		err := cache.Verify(context.Background(), nil, specs,
 			[]*ocm.Descriptor{
 				descWith(sig("s1", "abc")),
 			},
 		)
 		Expect(err).To(HaveOccurred())
 
-		misses, metricErr := metrictest.Value(promRegistry, "konfidence_ocm_signature_cache_lookups_total",
-			prometheus.Labels{
-				"result": observability.CacheResultMiss,
-			},
-		)
-		Expect(metricErr).NotTo(HaveOccurred())
+		misses := resultCounter("konfidence_ocm_signature_cache_lookups_total", cacheResultMiss) - before[cacheResultMiss]
 		Expect(misses).To(BeZero())
 	})
 })
@@ -416,4 +385,26 @@ type ctxCheckVerifier struct{}
 
 func (v *ctxCheckVerifier) Verify(ctx context.Context, _ credentials.Resolver, _ []SignatureSpec, _ []*ocm.Descriptor) error {
 	return ctx.Err()
+}
+
+// resultCounters reads every result series of a process-wide counter so specs
+// can assert on the change their own calls caused.
+func resultCounters(name string) map[string]float64 {
+	results := []string{
+		cacheResultHit,
+		cacheResultMiss,
+		cryptoResultSuccess,
+		cryptoResultFailure,
+	}
+	counters := make(map[string]float64, len(results))
+	for _, result := range results {
+		counters[result] = resultCounter(name, result)
+	}
+	return counters
+}
+
+func resultCounter(name, result string) float64 {
+	value, err := metrictest.Value(crmetrics.Registry, name, prometheus.Labels{"result": result})
+	Expect(err).NotTo(HaveOccurred())
+	return value
 }

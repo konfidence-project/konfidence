@@ -6,17 +6,27 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/prometheus/client_golang/prometheus"
 	"k8s.io/apimachinery/pkg/types"
+	crmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
 var _ = Describe("Artifact manifest job registry", func() {
+	// The counters are process-wide, so metric specs compare against a
+	// baseline taken before the code under test runs.
+	metricValue := func(name string, labels prometheus.Labels) float64 {
+		value, err := metrictest.Value(crmetrics.Registry, name, labels)
+		Expect(err).NotTo(HaveOccurred())
+		return value
+	}
+	missLabels := prometheus.Labels{"result": cacheResultMiss}
+	hitLabels := prometheus.Labels{"result": cacheResultHit}
+
 	It("removes and cancels a job", func() {
-		registry := newJobRegistry(nil)
+		registry := newJobRegistry()
 		nn := types.NamespacedName{Namespace: "default", Name: "vector"}
 
 		started := make(chan struct{})
@@ -43,7 +53,7 @@ var _ = Describe("Artifact manifest job registry", func() {
 	})
 
 	It("clears retry state when a job succeeds or is removed", func() {
-		registry := newJobRegistry(nil)
+		registry := newJobRegistry()
 		nn := types.NamespacedName{Namespace: "default", Name: "vector"}
 
 		launched, retryAfter := registry.launch(nn, 1, types.UID("uid"), []string{"ref"},
@@ -102,7 +112,7 @@ var _ = Describe("Artifact manifest job registry", func() {
 	})
 
 	It("caches a permanent result until the job is removed", func() {
-		registry := newJobRegistry(nil)
+		registry := newJobRegistry()
 		DeferCleanup(registry.shutdown)
 
 		nn := types.NamespacedName{
@@ -164,7 +174,7 @@ var _ = Describe("Artifact manifest job registry", func() {
 	})
 
 	It("shuts down all jobs and rejects later launches", func() {
-		registry := newJobRegistry(nil)
+		registry := newJobRegistry()
 
 		var running atomic.Int32
 		exited := make(chan struct{}, 2)
@@ -212,7 +222,7 @@ var _ = Describe("Artifact manifest job registry", func() {
 	})
 
 	It("cancels an existing job before replacing it", func() {
-		registry := newJobRegistry(nil)
+		registry := newJobRegistry()
 		DeferCleanup(registry.shutdown)
 
 		nn := types.NamespacedName{
@@ -265,11 +275,10 @@ var _ = Describe("Artifact manifest job registry", func() {
 	})
 
 	It("records misses until a completed result is cached, then records a hit", func() {
-		promRegistry := prometheus.NewPedanticRegistry()
-		metrics, err := observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
+		missesBefore := metricValue("konfidence_vectordeployment_manifest_cache_lookups_total", missLabels)
+		hitsBefore := metricValue("konfidence_vectordeployment_manifest_cache_lookups_total", hitLabels)
 
-		registry := newJobRegistry(metrics)
+		registry := newJobRegistry()
 		DeferCleanup(registry.shutdown)
 
 		nn := types.NamespacedName{
@@ -306,32 +315,21 @@ var _ = Describe("Artifact manifest job registry", func() {
 		Expect(completed).To(BeTrue())
 		Expect(result.err).NotTo(HaveOccurred())
 
-		misses, err := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_cache_lookups_total",
-			prometheus.Labels{
-				"result": observability.CacheResultMiss,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		misses := metricValue("konfidence_vectordeployment_manifest_cache_lookups_total", missLabels) - missesBefore
 
 		// Initial launch, running poll, and first completion consumption are all
 		// lookups without an already-cached result.
 		Expect(misses).To(Equal(float64(3)))
 
-		hits, err := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_cache_lookups_total",
-			prometheus.Labels{
-				"result": observability.CacheResultHit,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		hits := metricValue("konfidence_vectordeployment_manifest_cache_lookups_total", hitLabels) - hitsBefore
 		Expect(hits).To(Equal(float64(1)))
 	})
 
 	It("records backoff as a miss and increments retry only when the retry launches", func() {
-		promRegistry := prometheus.NewPedanticRegistry()
-		metrics, err := observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
+		missesBefore := metricValue("konfidence_vectordeployment_manifest_cache_lookups_total", missLabels)
+		retriesBefore := metricValue("konfidence_vectordeployment_manifest_job_retries_total", nil)
 
-		registry := newJobRegistry(metrics)
+		registry := newJobRegistry()
 		DeferCleanup(registry.shutdown)
 
 		now := time.Date(2026, time.November, 25, 12, 0, 0, 0, time.UTC)
@@ -370,9 +368,7 @@ var _ = Describe("Artifact manifest job registry", func() {
 		Expect(launched).To(BeFalse())
 		Expect(retryAfter).To(Equal(defaultArtifactManifestRetryBaseDelay))
 
-		retries, err := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_job_retries_total", nil)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(retries).To(BeZero())
+		Expect(metricValue("konfidence_vectordeployment_manifest_job_retries_total", nil) - retriesBefore).To(BeZero())
 
 		now = now.Add(defaultArtifactManifestRetryBaseDelay)
 
@@ -384,16 +380,9 @@ var _ = Describe("Artifact manifest job registry", func() {
 		Expect(launched).To(BeTrue())
 		Expect(retryAfter).To(BeZero())
 
-		retries, err = metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_job_retries_total", nil)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(retries).To(Equal(float64(1)))
+		Expect(metricValue("konfidence_vectordeployment_manifest_job_retries_total", nil) - retriesBefore).To(Equal(float64(1)))
 
-		misses, err := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_cache_lookups_total",
-			prometheus.Labels{
-				"result": observability.CacheResultMiss,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		misses := metricValue("konfidence_vectordeployment_manifest_cache_lookups_total", missLabels) - missesBefore
 
 		// Initial launch, transient-result consumption, backoff poll, and retry
 		// launch are all lookups without an already-cached result.
@@ -402,11 +391,10 @@ var _ = Describe("Artifact manifest job registry", func() {
 	DescribeTable(
 		"records identity invalidation",
 		func(oldGeneration, newGeneration int64, oldUID, newUID types.UID, oldReferences, newReferences []string, expectedReason string) {
-			promRegistry := prometheus.NewPedanticRegistry()
-			metrics, err := observability.New(promRegistry)
-			Expect(err).NotTo(HaveOccurred())
+			reasonLabels := prometheus.Labels{"reason": expectedReason}
+			invalidationsBefore := metricValue("konfidence_vectordeployment_manifest_cache_invalidations_total", reasonLabels)
 
-			registry := newJobRegistry(metrics)
+			registry := newJobRegistry()
 			DeferCleanup(registry.shutdown)
 
 			nn := types.NamespacedName{
@@ -426,20 +414,17 @@ var _ = Describe("Artifact manifest job registry", func() {
 			)
 			Expect(launched).To(BeTrue())
 
-			value, err := metrictest.Value(promRegistry, "konfidence_vectordeployment_manifest_cache_invalidations_total",
-				prometheus.Labels{"reason": expectedReason},
-			)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(value).To(Equal(float64(1)))
+			Expect(metricValue("konfidence_vectordeployment_manifest_cache_invalidations_total", reasonLabels) - invalidationsBefore).
+				To(Equal(float64(1)))
 		},
 		Entry("for a UID change", int64(1), int64(1), types.UID("old"), types.UID("new"), []string{"ref"}, []string{"ref"},
-			observability.ManifestInvalidationUIDChanged,
+			manifestInvalidationUIDChanged,
 		),
 		Entry("for a generation change", int64(1), int64(2), types.UID("uid"), types.UID("uid"), []string{"ref"}, []string{"ref"},
-			observability.ManifestInvalidationGenerationChanged,
+			manifestInvalidationGenerationChanged,
 		),
 		Entry("for a reference change", int64(1), int64(1), types.UID("uid"), types.UID("uid"), []string{"old"}, []string{"new"},
-			observability.ManifestInvalidationReferencesChanged,
+			manifestInvalidationReferencesChanged,
 		),
 	)
 

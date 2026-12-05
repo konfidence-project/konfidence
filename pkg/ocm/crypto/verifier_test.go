@@ -8,11 +8,8 @@ import (
 	"log/slog"
 	"sync/atomic"
 
-	"github.com/konfidence-project/konfidence/pkg/observability"
-	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/go-logr/logr"
 	"github.com/konfidence-project/konfidence/pkg/ocm/crypto/internal/mocks"
@@ -415,9 +412,7 @@ var _ = Describe("OCMVerifier", func() {
 	})
 
 	It("records successful RSA verification", func() {
-		promRegistry := prometheus.NewPedanticRegistry()
-		metrics, err := observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
+		before := resultCounters("konfidence_ocm_signature_crypto_operations_total")
 
 		spec := defaultSpec("sig1")
 		desc := &runtime.Descriptor{
@@ -427,7 +422,6 @@ var _ = Describe("OCMVerifier", func() {
 		}
 
 		v := makeVerifier()
-		v.metrics = metrics
 
 		verifierMock.EXPECT().GetVerifyingCredentialConsumerIdentity(gomock.Any(), desc.Signatures[0], gomock.Nil()).Return(identity, nil)
 		resolverMock.EXPECT().Resolve(gomock.Any(), identity).Return(creds, nil)
@@ -448,21 +442,12 @@ var _ = Describe("OCMVerifier", func() {
 			[]*runtime.Descriptor{desc},
 		)).To(Succeed())
 
-		value, err := metrictest.Value(
-			promRegistry,
-			"konfidence_ocm_signature_crypto_operations_total",
-			prometheus.Labels{
-				"result": observability.ResultSuccess,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		value := resultCounter("konfidence_ocm_signature_crypto_operations_total", cryptoResultSuccess) - before[cryptoResultSuccess]
 		Expect(value).To(Equal(float64(1)))
 	})
 
 	It("records failed RSA verification", func() {
-		promRegistry := prometheus.NewPedanticRegistry()
-		metrics, err := observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
+		before := resultCounters("konfidence_ocm_signature_crypto_operations_total")
 
 		spec := defaultSpec("sig1")
 		desc := &runtime.Descriptor{
@@ -472,7 +457,6 @@ var _ = Describe("OCMVerifier", func() {
 		}
 
 		v := makeVerifier()
-		v.metrics = metrics
 
 		verifierMock.EXPECT().
 			GetVerifyingCredentialConsumerIdentity(
@@ -502,27 +486,17 @@ var _ = Describe("OCMVerifier", func() {
 			[]*runtime.Descriptor{desc},
 		)).To(HaveOccurred())
 
-		value, err := metrictest.Value(
-			promRegistry,
-			"konfidence_ocm_signature_crypto_operations_total",
-			prometheus.Labels{
-				"result": observability.ResultFailure,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		value := resultCounter("konfidence_ocm_signature_crypto_operations_total", cryptoResultFailure) - before[cryptoResultFailure]
 		Expect(value).To(Equal(float64(1)))
 	})
 
 	It("does not record crypto when validation fails before RSA", func() {
-		promRegistry := prometheus.NewPedanticRegistry()
-		metrics, err := observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
+		before := resultCounters("konfidence_ocm_signature_crypto_operations_total")
 
 		spec := defaultSpec("sig1")
 		desc := &runtime.Descriptor{}
 
 		v := makeVerifier()
-		v.metrics = metrics
 
 		Expect(v.Verify(
 			context.Background(),
@@ -531,24 +505,10 @@ var _ = Describe("OCMVerifier", func() {
 			[]*runtime.Descriptor{desc},
 		)).To(HaveOccurred())
 
-		successes, err := metrictest.Value(
-			promRegistry,
-			"konfidence_ocm_signature_crypto_operations_total",
-			prometheus.Labels{
-				"result": observability.ResultSuccess,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		successes := resultCounter("konfidence_ocm_signature_crypto_operations_total", cryptoResultSuccess) - before[cryptoResultSuccess]
 		Expect(successes).To(BeZero())
 
-		failures, err := metrictest.Value(
-			promRegistry,
-			"konfidence_ocm_signature_crypto_operations_total",
-			prometheus.Labels{
-				"result": observability.ResultFailure,
-			},
-		)
-		Expect(err).NotTo(HaveOccurred())
+		failures := resultCounter("konfidence_ocm_signature_crypto_operations_total", cryptoResultFailure) - before[cryptoResultFailure]
 		Expect(failures).To(BeZero())
 	})
 })

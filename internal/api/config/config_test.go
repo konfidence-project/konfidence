@@ -15,7 +15,7 @@ var _ = Describe("Config.Validate", func() {
 	valid := func() config.Config {
 		return config.Config{
 			Server: config.ServerConfig{
-				Addr: ":8090", ReadTimeout: "10s", WriteTimeout: "10s", ShutdownTimeout: "15s", LogLevel: "info",
+				Addr: ":8090", MetricsAddr: ":9090", ReadTimeout: "10s", WriteTimeout: "10s", ShutdownTimeout: "15s", LogLevel: "info",
 			},
 			OIDC: config.OIDCConfig{
 				Enabled:   true,
@@ -43,6 +43,7 @@ var _ = Describe("Config.Validate", func() {
 		parsed, err := valid().Validate()
 		Expect(err).NotTo(HaveOccurred())
 		Expect(parsed.Server.Addr).To(Equal(":8090"))
+		Expect(parsed.Server.MetricsAddr).To(Equal(":9090"))
 		Expect(parsed.Server.UIAssetPath).To(BeEmpty())
 		Expect(parsed.OIDC.IssuerURL).To(Equal("http://localhost:5556/oauth"))
 		Expect(parsed.OIDC.Enabled).To(BeTrue())
@@ -78,6 +79,21 @@ var _ = Describe("Config.Validate", func() {
 		c.Server.Addr = ""
 		_, err := c.Validate()
 		Expect(err).To(MatchError(ContainSubstring("addr")))
+	})
+
+	It("rejects an empty metrics-addr", func() {
+		c := valid()
+		c.Server.MetricsAddr = ""
+		_, err := c.Validate()
+		Expect(err).To(MatchError(ContainSubstring("metrics-addr")))
+	})
+
+	It("passes the metrics-addr that disables the listener through unchanged", func() {
+		c := valid()
+		c.Server.MetricsAddr = "0"
+		parsed, err := c.Validate()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(parsed.Server.MetricsAddr).To(Equal("0"))
 	})
 
 	DescribeTable("rejects invalid durations",
@@ -212,7 +228,7 @@ var _ = Describe("Config.Validate", func() {
 
 	It("returns parsed durations on success", func() {
 		c := config.Config{
-			Server: config.ServerConfig{Addr: ":8090", ReadTimeout: "5s", WriteTimeout: "7s", ShutdownTimeout: "20s", LogLevel: "debug"},
+			Server: config.ServerConfig{Addr: ":8090", MetricsAddr: ":9090", ReadTimeout: "5s", WriteTimeout: "7s", ShutdownTimeout: "20s", LogLevel: "debug"},
 			OIDC: config.OIDCConfig{
 				Enabled:   true,
 				IssuerURL: "https://idp.example.com", TokenURL: "https://idp.example.com/token",

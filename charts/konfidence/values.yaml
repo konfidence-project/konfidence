@@ -76,6 +76,12 @@ api:
   # (Deployment, Service, RBAC) are skipped.
   enabled: true
 
+  # -- Bind address for the Prometheus `/metrics` endpoint, served on a listener
+  # separate from the public API port. Set to `"0"` to disable it entirely
+  # (also suppresses the metrics container port). Scrape annotations are not
+  # set by default; use `api.podAnnotations`.
+  metricsBindAddress: ":9090"
+
   image:
     # -- API server image repository.
     repository: ghcr.io/konfidence-project/api

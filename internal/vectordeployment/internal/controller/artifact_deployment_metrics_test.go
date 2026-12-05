@@ -6,7 +6,6 @@ import (
 	"github.com/go-logr/logr"
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
-	"github.com/konfidence-project/konfidence/pkg/observability"
 	metrictest "github.com/konfidence-project/konfidence/pkg/testutil/metrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -17,29 +16,25 @@ import (
 	"k8s.io/client-go/tools/events"
 	"ocm.software/open-component-model/bindings/go/oci/compref"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	crmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
 var _ = Describe("ArtifactDeployment metrics", func() {
 	const namespace = "default"
 
 	var (
-		scheme       *runtime.Scheme
-		promRegistry *prometheus.Registry
-		metrics      *observability.Metrics
-		vd           *konfidence.VectorDeployment
-		artifact     resolvedArtifactManifest
+		scheme   *runtime.Scheme
+		vd       *konfidence.VectorDeployment
+		artifact resolvedArtifactManifest
+		// baseline holds counter values from before the spec, because the
+		// counters are process-wide.
+		baseline map[string]float64
 	)
 
 	BeforeEach(func() {
 		scheme = runtime.NewScheme()
 		Expect(corev1.AddToScheme(scheme)).To(Succeed())
 		Expect(konfidence.AddToScheme(scheme)).To(Succeed())
-
-		promRegistry = prometheus.NewPedanticRegistry()
-
-		var err error
-		metrics, err = observability.New(promRegistry)
-		Expect(err).NotTo(HaveOccurred())
 
 		vd = &konfidence.VectorDeployment{
 			Name:      "vector",
@@ -78,12 +73,11 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 				Build(),
 			Scheme:   scheme,
 			Recorder: events.NewFakeRecorder(20),
-			Metrics:  metrics,
 		}
 	}
 
-	metricValue := func(policy, result string) float64 {
-		value, err := metrictest.Value(promRegistry, "konfidence_vectordeployment_artifact_deployments_total",
+	absoluteValue := func(policy, result string) float64 {
+		value, err := metrictest.Value(crmetrics.Registry, "konfidence_vectordeployment_artifact_deployments_total",
 			prometheus.Labels{
 				"reuse_policy": policy,
 				"result":       result,
@@ -93,6 +87,23 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 		return value
 	}
 
+	results := []string{
+		artifactDeploymentResultCreated,
+		artifactDeploymentResultReused,
+		artifactDeploymentResultCollision,
+	}
+
+	BeforeEach(func() {
+		baseline = make(map[string]float64, len(results))
+		for _, result := range results {
+			baseline[result] = absoluteValue(reusePolicyEnabled, result)
+		}
+	})
+
+	metricValue := func(policy, result string) float64 {
+		return absoluteValue(policy, result) - baseline[result]
+	}
+
 	It("records creation without also recording reuse", func() {
 		r := newReconciler()
 
@@ -100,8 +111,8 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ready).To(BeFalse())
 
-		Expect(metricValue(observability.ReusePolicyEnabled, observability.ArtifactDeploymentResultCreated)).To(Equal(float64(1)))
-		Expect(metricValue(observability.ReusePolicyEnabled, observability.ArtifactDeploymentResultReused)).To(BeZero())
+		Expect(metricValue(reusePolicyEnabled, artifactDeploymentResultCreated)).To(Equal(float64(1)))
+		Expect(metricValue(reusePolicyEnabled, artifactDeploymentResultReused)).To(BeZero())
 	})
 
 	It("records an existing unowned deployment as reused", func() {
@@ -129,8 +140,8 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 		_, err = r.handleArtifactDeployments(context.Background(), []resolvedArtifactManifest{artifact}, vd, logr.Discard())
 		Expect(err).NotTo(HaveOccurred())
 
-		Expect(metricValue(observability.ReusePolicyEnabled, observability.ArtifactDeploymentResultReused)).To(Equal(float64(1)))
-		Expect(metricValue(observability.ReusePolicyEnabled, observability.ArtifactDeploymentResultCreated)).To(BeZero())
+		Expect(metricValue(reusePolicyEnabled, artifactDeploymentResultReused)).To(Equal(float64(1)))
+		Expect(metricValue(reusePolicyEnabled, artifactDeploymentResultCreated)).To(BeZero())
 	})
 
 	It("records a deterministic-name collision", func() {
@@ -156,6 +167,6 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 		_, err = r.handleArtifactDeployments(context.Background(), []resolvedArtifactManifest{artifact}, vd, logr.Discard())
 		Expect(err).To(MatchError(errArtifactDeploymentCollision))
 
-		Expect(metricValue(observability.ReusePolicyEnabled, observability.ArtifactDeploymentResultCollision)).To(Equal(float64(1)))
+		Expect(metricValue(reusePolicyEnabled, artifactDeploymentResultCollision)).To(Equal(float64(1)))
 	})
 })
