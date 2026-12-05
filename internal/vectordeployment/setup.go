@@ -8,12 +8,8 @@ import (
 	"strings"
 
 	"github.com/go-logr/logr"
+	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	"github.com/konfidence-project/konfidence/pkg/observability"
-	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/types"
-	ocmcredentials "ocm.software/open-component-model/bindings/go/credentials"
-	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
 	"github.com/konfidence-project/konfidence/internal/vectordeployment/internal/controller"
@@ -26,10 +22,6 @@ import (
 const OperatorFlagName = "VectorDeployment"
 
 const (
-	VectorSignaturesEnv                                = "KONFIDENCE_DEPLOYMENT_VECTOR_SIGNATURES"
-	ArtifactSignaturesEnv                              = "KONFIDENCE_DEPLOYMENT_ARTIFACT_SIGNATURES"
-	CredentialsSecretNameEnv                           = "KONFIDENCE_DEPLOYMENT_CREDENTIALS_SECRET_NAME"
-	CredentialsSecretNsEnv                             = "KONFIDENCE_DEPLOYMENT_CREDENTIALS_SECRET_NAMESPACE"
 	MaxArtifactManifestDownloadsPerVectorDeploymentEnv = "KONFIDENCE_MAX_ARTIFACT_MANIFEST_DOWNLOADS_PER_VECTOR_DEPLOYMENT"
 	MaxGlobalArtifactManifestDownloadsEnv              = "KONFIDENCE_MAX_GLOBAL_ARTIFACT_MANIFEST_DOWNLOADS"
 )
@@ -40,42 +32,16 @@ func Domain() operator.Domain {
 		Name:        OperatorFlagName,
 		Controllers: "VectorDeployment",
 		Setup: func(ctx context.Context, deps operator.Deps) error {
-			registrySecret, err := resolveRegistryCredentials(ctx, deps.Mgr)
-			if err != nil {
-				return fmt.Errorf("load registry credentials secret: %w", err)
-			}
 			return SetupControllers(ctx, deps.Mgr, deps.Logger, Options{
-				OCISecret: registrySecret,
-				Verifier:  deps.Verifier,
-				Metrics:   deps.Metrics,
+				Verifier: deps.Verifier,
+				Metrics:  deps.Metrics,
 			})
 		},
 	}
 }
 
-// resolveRegistryCredentials loads the optional registry-credentials secret;
-// nil means no secret is configured.
-func resolveRegistryCredentials(ctx context.Context, mgr manager.Manager) (*corev1.Secret, error) {
-	const secretName = "registry-credentials"
-	const secretNamespace = "konfidence-system"
-
-	secret := &corev1.Secret{}
-	err := mgr.GetAPIReader().Get(ctx, types.NamespacedName{Namespace: secretNamespace, Name: secretName}, secret)
-	if apierrors.IsNotFound(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("failed to get secret %s/%s: %w", secretNamespace, secretName, err)
-	}
-	return secret, nil
-}
-
 // Options configures the vector deployment controllers.
 type Options struct {
-	// OCISecret is an optional Secret holding OCI credentials (.ocmconfig or .dockerconfigjson).
-	// Flat-merged with the credentials Secret from env vars into one resolver.
-	OCISecret *corev1.Secret
-
 	// Verifier is the shared process-wide OCM verifier. Required; usually from operator.Deps.Verifier.
 	Verifier crypto.Verifier
 
@@ -112,27 +78,23 @@ func SetupControllers(ctx context.Context, mgr manager.Manager, logger logr.Logg
 		return err
 	}
 
-	log := logf.FromContext(ctx)
-
-	resolver, err := buildResolver(ctx, mgr, opts.OCISecret)
-	if err != nil {
-		return fmt.Errorf("building credential resolver: %w", err)
-	}
-
-	vectorSpecs := loadSpecs(log, VectorSignaturesEnv, "vector")
-	artifactSpecs := loadSpecs(log, ArtifactSignaturesEnv, "artifact")
-
-	ocmAdapter, err := ocm.NewAdapter(ctx, resolver, opts.Verifier, vectorSpecs, artifactSpecs, opts.Metrics)
-	if err != nil {
-		return fmt.Errorf("unable to create OCM adapter: %w", err)
-	}
+	verifier := opts.Verifier
+	metrics := opts.Metrics
 
 	if err := (&controller.VectorDeploymentReconciler{
-		Client:     mgr.GetClient(),
-		Scheme:     mgr.GetScheme(),
-		Recorder:   mgr.GetEventRecorder(controller.VectorDeploymentControllerName),
-		OcmAdapter: ocmAdapter,
-		Metrics:    opts.Metrics,
+		Client:   mgr.GetClient(),
+		Scheme:   mgr.GetScheme(),
+		Recorder: mgr.GetEventRecorder(controller.VectorDeploymentControllerName),
+		Metrics:  metrics,
+		PerProjectAdapter: func(ctx context.Context, projectName, projectNamespace string, cfg *konfidence.OCMCryptoConfig) (controller.VectorOcmPort, error) {
+			resolver, err := pkgcredentials.ResolverFromOCMCryptoConfig(ctx, mgr.GetClient(), projectNamespace, cfg)
+			if err != nil {
+				return nil, fmt.Errorf("resolve credentials for project %q: %w", projectName, err)
+			}
+			verifyVectorSpecs := crypto.SpecsFromSignatures(cfg.VectorVerificationSpecs())
+			verifyArtifactSpecs := crypto.SpecsFromSignatures(cfg.ArtifactVerificationSpecs())
+			return ocm.NewAdapter(ctx, resolver, verifier, verifyVectorSpecs, verifyArtifactSpecs, metrics)
+		},
 		MaxArtifactManifestDownloadsPerDeployment: manifestDownloadsPerDeployment,
 		MaxGlobalArtifactManifestDownloads:        globalManifestDownloads,
 	}).SetupWithManager(mgr, "vectordeployment"); err != nil {
@@ -168,72 +130,4 @@ func parseManifestDownloadLimit(option int, envVar string, fallback int) (int, e
 	}
 
 	return value, nil
-}
-
-// buildResolver constructs a single flat-merged credentials.Resolver from the credentials
-// Secret named by env vars and the optional OCISecret. Returns nil if neither is configured.
-func buildResolver(ctx context.Context, mgr manager.Manager, ociSecret *corev1.Secret) (ocmcredentials.Resolver, error) {
-	secretName := os.Getenv(CredentialsSecretNameEnv)
-	secretNs := os.Getenv(CredentialsSecretNsEnv)
-
-	switch {
-	case secretName != "" && secretNs == "":
-		return nil, fmt.Errorf("%s is set but %s is missing", CredentialsSecretNameEnv, CredentialsSecretNsEnv)
-	case secretName == "" && secretNs != "":
-		return nil, fmt.Errorf("%s is set but %s is missing", CredentialsSecretNsEnv, CredentialsSecretNameEnv)
-	}
-
-	var refs []pkgcredentials.Ref
-	if secretName != "" {
-		refs = append(refs, pkgcredentials.Ref{Name: secretName})
-	}
-	if ociSecret != nil {
-		refs = append(refs, pkgcredentials.Ref{Name: ociSecret.Name})
-	}
-
-	namespace := secretNs
-	if namespace == "" && ociSecret != nil {
-		namespace = ociSecret.Namespace
-	}
-
-	return pkgcredentials.ResolverFromRefs(ctx, mgr.GetAPIReader(), namespace, refs)
-}
-
-// loadSpecs reads a comma-separated list of signature names from envVar and
-// converts them to SignatureSpecs. An empty env var produces an empty slice,
-// which the shared Verifier no-ops on — the "verification disabled" state.
-func loadSpecs(log logr.Logger, envVar, kind string) []crypto.SignatureSpec {
-	names := parseSignatureNames(envVar)
-	if len(names) == 0 {
-		log.Info(kind + " verification disabled")
-		return nil
-	}
-	log.Info(kind+" verification enabled", "signatures", names)
-	return makeSpecs(names)
-}
-
-func makeSpecs(names []string) []crypto.SignatureSpec {
-	specs := make([]crypto.SignatureSpec, len(names))
-	for i, name := range names {
-		specs[i] = crypto.DefaultSignatureSpec(name, nil)
-	}
-	return specs
-}
-
-func parseSignatureNames(envVar string) []string {
-	val := strings.TrimSpace(os.Getenv(envVar))
-	if val == "" {
-		return nil
-	}
-	parts := strings.Split(val, ",")
-	names := make([]string, 0, len(parts))
-	for _, p := range parts {
-		if n := strings.TrimSpace(p); n != "" {
-			names = append(names, n)
-		}
-	}
-	if len(names) == 0 {
-		return nil
-	}
-	return names
 }

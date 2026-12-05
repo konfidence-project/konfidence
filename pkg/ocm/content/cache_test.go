@@ -72,7 +72,7 @@ func (c contentType) String() string {
 	return "artifacts"
 }
 
-func get(ctx context.Context, c contentType, cache *cachingReader, ref string) error {
+func callGet(ctx context.Context, c contentType, cache *cachingReader, ref string) error {
 	if c == vectorContent {
 		_, err := cache.GetVectorContent(ctx, ref)
 		return err
@@ -106,7 +106,7 @@ var _ = Describe("Caching OCM content reader", func() {
 
 	newCacheAt := func(now *time.Time) *cachingReader {
 		c := newCache()
-		c.clock = func() time.Time {
+		c.cache.clock = func() time.Time {
 			return *now
 		}
 		return c
@@ -315,9 +315,9 @@ var _ = Describe("Caching OCM content reader", func() {
 		func(ct contentType, ref string, advance time.Duration, expectedCalls int64) {
 			now := time.Now()
 			cache := newCacheAt(&now)
-			Expect(get(ctx, ct, cache, ref)).To(Succeed())
+			Expect(callGet(ctx, ct, cache, ref)).To(Succeed())
 			now = now.Add(advance)
-			Expect(get(ctx, ct, cache, ref)).To(Succeed())
+			Expect(callGet(ctx, ct, cache, ref)).To(Succeed())
 			Expect(callCount(ct, mockReader)).To(Equal(expectedCalls))
 		},
 		Entry("semver ref never expires for vectors", vectorContent, semverRef, 100*testTagTTL, int64(1)),
@@ -336,8 +336,8 @@ var _ = Describe("Caching OCM content reader", func() {
 			Expect(err).ToNot(HaveOccurred())
 			cache := r.(*cachingReader)
 
-			Expect(get(ctx, ct, cache, ref)).To(Succeed())
-			Expect(get(ctx, ct, cache, ref)).To(Succeed())
+			Expect(callGet(ctx, ct, cache, ref)).To(Succeed())
+			Expect(callGet(ctx, ct, cache, ref)).To(Succeed())
 			Expect(callCount(ct, mockReader)).To(Equal(expectedCalls))
 		},
 		Entry("alias ref is refetched every time for vectors", vectorContent, aliasRef, int64(2)),
@@ -360,12 +360,12 @@ var _ = Describe("Caching OCM content reader", func() {
 				refC = refCommonPrefix + "-c:latest"
 			)
 
-			Expect(get(ctx, ct, cache, refA)).To(Succeed())
-			Expect(get(ctx, ct, cache, refB)).To(Succeed())
-			Expect(get(ctx, ct, cache, refC)).To(Succeed())
+			Expect(callGet(ctx, ct, cache, refA)).To(Succeed())
+			Expect(callGet(ctx, ct, cache, refB)).To(Succeed())
+			Expect(callGet(ctx, ct, cache, refC)).To(Succeed())
 			Expect(callCount(ct, mockReader)).To(Equal(int64(3)))
 
-			Expect(get(ctx, ct, cache, refA)).To(Succeed())
+			Expect(callGet(ctx, ct, cache, refA)).To(Succeed())
 			Expect(callCount(ct, mockReader)).To(Equal(int64(4)))
 		},
 		Entry("for vectors", vectorContent),
@@ -402,6 +402,100 @@ var _ = Describe("Caching OCM content reader", func() {
 		r, err := NewCachingReader(mockReader, -1, testTagTTL)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(r).To(BeIdenticalTo(Reader(mockReader)))
+	})
+
+	DescribeTable("maxTTL caps the lifetime of digest-pinned and semver entries",
+		func(ct contentType, ref string) {
+			const testMaxTTL = 10 * time.Minute
+			now := time.Now()
+			cache, err := NewContentCache(testCacheSize, testTagTTL, testMaxTTL)
+			Expect(err).ToNot(HaveOccurred())
+			cache.clock = func() time.Time { return now }
+			r := cache.WrapReader(mockReader).(*cachingReader)
+
+			Expect(callGet(context.Background(), ct, r, ref)).To(Succeed())
+			Expect(callCount(ct, mockReader)).To(Equal(int64(1)))
+
+			// within maxTTL — cache hit
+			now = now.Add(testMaxTTL - time.Second)
+			Expect(callGet(context.Background(), ct, r, ref)).To(Succeed())
+			Expect(callCount(ct, mockReader)).To(Equal(int64(1)))
+
+			// past maxTTL — entry expires and is refetched
+			now = now.Add(2 * time.Second)
+			Expect(callGet(context.Background(), ct, r, ref)).To(Succeed())
+			Expect(callCount(ct, mockReader)).To(Equal(int64(2)))
+		},
+		Entry("caps digest-pinned ref for vectors", vectorContent, digestRef),
+		Entry("caps digest-pinned ref for artifacts", artifactContent, digestRef),
+		Entry("caps semver ref for vectors", vectorContent, semverRef),
+		Entry("caps semver ref for artifacts", artifactContent, semverRef),
+	)
+
+	It("maxTTL of zero does not expire digest-pinned or semver entries", func() {
+		now := time.Now()
+		cache, err := NewContentCache(testCacheSize, testTagTTL, 0)
+		Expect(err).ToNot(HaveOccurred())
+		cache.clock = func() time.Time { return now }
+		r := cache.WrapReader(mockReader).(*cachingReader)
+
+		Expect(callGet(context.Background(), vectorContent, r, digestRef)).To(Succeed())
+		now = now.Add(100 * testTagTTL)
+		Expect(callGet(context.Background(), vectorContent, r, digestRef)).To(Succeed())
+		Expect(mockReader.vectorCalls.Load()).To(Equal(int64(1)))
+	})
+
+	It("result is cached after fetch even when the triggering caller was cancelled", func() {
+		mockReader.gate = make(chan struct{})
+		cache := newCache()
+
+		var fetcherWg sync.WaitGroup
+		fetcherWg.Add(1)
+		go func() {
+			defer fetcherWg.Done()
+			_, _ = cache.GetVectorContent(ctx, semverRef)
+		}()
+
+		Eventually(mockReader.vectorCalls.Load).Should(Equal(int64(1)))
+
+		cancelCtx, cancel := context.WithCancel(ctx)
+		cancel()
+		cancelled := make(chan error, 1)
+		go func() {
+			_, err := cache.GetVectorContent(cancelCtx, semverRef)
+			cancelled <- err
+		}()
+		Eventually(cancelled).Should(Receive(MatchError(context.Canceled)))
+
+		close(mockReader.gate)
+		fetcherWg.Wait()
+
+		// fetch completed and stored the result — next call must be a cache hit
+		_, err := cache.GetVectorContent(ctx, semverRef)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(mockReader.vectorCalls.Load()).To(Equal(int64(1)))
+	})
+
+	It("shares the LRU and singleflight state across readers wrapping the same ContentCache", func() {
+		contentCache, err := NewContentCache(testCacheSize, testTagTTL, 0)
+		Expect(err).ToNot(HaveOccurred())
+
+		readerA := contentCache.WrapReader(mockReader)
+		readerB := contentCache.WrapReader(mockReader)
+
+		_, err = readerA.GetVectorContent(ctx, semverRef)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(mockReader.vectorCalls.Load()).To(Equal(int64(1)))
+
+		// readerB hits the shared cache — no second inner call
+		_, err = readerB.GetVectorContent(ctx, semverRef)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(mockReader.vectorCalls.Load()).To(Equal(int64(1)))
+	})
+
+	It("WrapReader returns inner reader unchanged when ContentCache is nil", func() {
+		var c *ContentCache
+		Expect(c.WrapReader(mockReader)).To(BeIdenticalTo(Reader(mockReader)))
 	})
 
 })

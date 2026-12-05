@@ -59,7 +59,6 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			Scheme:   k8sManager.GetScheme(),
 			Recorder: k8sManager.GetEventRecorder(VectorDeploymentControllerName),
 		}
-
 		SetManifestPollIntervalForTest(reconciler, 20*time.Millisecond)
 		gomega.Expect(reconciler.SetupWithManager(k8sManager, controllerName)).To(gomega.Succeed())
 	})

@@ -92,6 +92,14 @@ type ProjectSpec struct {
 	// +kubebuilder:validation:MaxProperties=32
 	// +optional
 	RoleBindings map[string]Subjects `json:"roleBindings,omitempty"`
+
+	// OCMCryptoConfig configures OCM registry access, signing, and verification for this
+	// project. All referenced Secrets must be in the project namespace. Landscapes
+	// within this project resolve OCM credentials directly from this namespace —
+	// no cross-namespace Secret copying is needed. When omitted, the OCM client
+	// runs unauthenticated with signing and verification disabled.
+	// +optional
+	OCMCryptoConfig *OCMCryptoConfig `json:"ocmCryptoConfig,omitempty"`
 }
 
 // Subjects is the list of subjects that hold a role. A caller holds the role

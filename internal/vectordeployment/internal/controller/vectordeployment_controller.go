@@ -50,12 +50,17 @@ const (
 // the re-salted name.
 var errArtifactDeploymentCollision = errors.New("artifact deployment name collision; salt bumped, requeueing")
 
+// PerProjectAdapterFunc builds a per-reconcile VectorOcmPort from the owning
+// project's name, its namespace, and its OCMCryptoConfig.
+type PerProjectAdapterFunc func(ctx context.Context, projectName, projectNamespace string, cfg *konfidence.OCMCryptoConfig) (VectorOcmPort, error)
+
 // VectorDeploymentReconciler reconciles a VectorDeployment object
 type VectorDeploymentReconciler struct {
 	client.Client
 	Scheme                                    *runtime.Scheme
 	Recorder                                  events.EventRecorder
 	OcmAdapter                                VectorOcmPort
+	PerProjectAdapter                         PerProjectAdapterFunc
 	Metrics                                   *observability.Metrics
 	jobs                                      *jobRegistry
 	MaxArtifactManifestDownloadsPerDeployment int
@@ -95,6 +100,8 @@ func (l *artifactManifestDownloadLimiter) acquire(ctx context.Context) (func(), 
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordeployments/finalizers,verbs=update
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=artifactdeployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordata,verbs=get;list;watch;create;delete
+// +kubebuilder:rbac:groups=konfidence.cloud,resources=projects,verbs=get
+// +kubebuilder:rbac:groups="",resources=namespaces,verbs=get
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch
 
@@ -121,7 +128,12 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, fmt.Errorf("failed to parse vector reference %s: %w", vectorDeployment.Spec.Vector, err)
 	}
 
-	resolvedVector, err := r.resolveVector(ctx, vectorDeployment, *vectorRef)
+	adapter, err := r.adapterForReconcile(ctx, vectorDeployment)
+	if err != nil {
+		return ctrl.Result{}, fmt.Errorf("build OCM adapter: %w", err)
+	}
+
+	resolvedVector, err := r.resolveVector(ctx, vectorDeployment, *vectorRef, adapter)
 	if err != nil {
 		// The status patch further down is never reached on this path, so persist a stall here.
 		if stallOnPermanentError(vectorDeployment, err) {
@@ -150,7 +162,7 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 
 	manifestResult, manifestRequeueAfter := r.resolveArtifactManifestsAsync(req.NamespacedName, vectorDeployment.Generation,
-		vectorDeployment.UID, resolvedVector.artifactRefs)
+		vectorDeployment.UID, resolvedVector.artifactRefs, adapter)
 	if manifestRequeueAfter > 0 {
 		if !isReadyForCurrentGeneration(vectorDeployment) {
 			setReadyConditionFalse(vectorDeployment, konfidence.VectorReadyReasonArtifactDeploymentsNotReady, "Waiting for download of artifactManifests")
@@ -221,7 +233,7 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	// DeploymentResults. This step is a singleton action per vector.
 	// The runtime-specific implementor (e.g. the in-tree Kubernetes adapter in `internal/vectordata`)
 	// watches VectorData and materializes it on the target runtime (e.g. as a ConfigMap).
-	resolvedVector, err = r.ensureVectorDataConfigResolved(ctx, vectorDeployment, *vectorRef, resolvedVector)
+	resolvedVector, err = r.ensureVectorDataConfigResolved(ctx, vectorDeployment, *vectorRef, resolvedVector, adapter)
 	if err != nil {
 		if !reflect.DeepEqual(vectorDeployment.Status, originalVectorDeployment.Status) {
 			if patchError := r.Client.Status().Patch(ctx, vectorDeployment, patch); patchError != nil {
@@ -642,11 +654,12 @@ func (r *VectorDeploymentReconciler) resolveVector(
 	ctx context.Context,
 	vd *konfidence.VectorDeployment,
 	vectorRef compref.Ref,
+	adapter VectorOcmPort,
 ) (resolvedVector, error) {
 	var resolved resolvedVector
 
 	if vd.Status.ResolvedVectorOcm == "" {
-		descr, err := r.OcmAdapter.GetVectorDescriptor(ctx, vectorRef)
+		descr, err := adapter.GetVectorDescriptor(ctx, vectorRef)
 		if err != nil {
 			return resolvedVector{}, fmt.Errorf("failed to fetch vector OCM for vector deployment %s: %w", vd.Name, err)
 		}
@@ -695,6 +708,7 @@ func (r *VectorDeploymentReconciler) ensureVectorDataConfigResolved(
 	vd *konfidence.VectorDeployment,
 	vectorRef compref.Ref,
 	resolved resolvedVector,
+	adapter VectorOcmPort,
 ) (resolvedVector, error) {
 	if resolved.configResolved {
 		return resolved, nil
@@ -707,7 +721,7 @@ func (r *VectorDeploymentReconciler) ensureVectorDataConfigResolved(
 	} else if !apierrors.IsNotFound(err) {
 		return resolvedVector{}, fmt.Errorf("get VectorData %s/%s: %w", vd.Namespace, vd.Name, err)
 	}
-	descr, err := r.OcmAdapter.GetVectorDescriptor(ctx, vectorRef)
+	descr, err := adapter.GetVectorDescriptor(ctx, vectorRef)
 	if err != nil {
 		return resolvedVector{}, fmt.Errorf("refetch OCM config blob: %w", err)
 	}
@@ -719,7 +733,7 @@ func (r *VectorDeploymentReconciler) ensureVectorDataConfigResolved(
 // resolveArtifactManifestsAsync returns a positive requeue duration while a
 // background job is running or while a failed job is in retry backoff.
 func (r *VectorDeploymentReconciler) resolveArtifactManifestsAsync(nn types.NamespacedName, generation int64,
-	uid types.UID, artifactReferences []compref.Ref) (artifactManifestResult, time.Duration) {
+	uid types.UID, artifactReferences []compref.Ref, adapter VectorOcmPort) (artifactManifestResult, time.Duration) {
 	if len(artifactReferences) == 0 {
 		// Remove any registered job and retry state so an obsolete result cannot be applied later.
 		if r.jobs.remove(nn) {
@@ -755,8 +769,10 @@ func (r *VectorDeploymentReconciler) resolveArtifactManifestsAsync(nn types.Name
 	}
 
 	// Do not capture storage owned by the current reconciliation after it returns.
+	// The adapter is passed by value so each job holds its own project-scoped reference,
+	// preventing concurrent reconciles from racing on a shared r.OcmAdapter field.
 	launched, retryAfter := r.jobs.launch(nn, generation, uid, referenceKeys, func(ctx context.Context) artifactManifestResult {
-		return r.downloadArtifactManifests(ctx, references)
+		return r.downloadArtifactManifests(ctx, references, adapter)
 	})
 
 	if retryAfter > 0 {
@@ -769,7 +785,9 @@ func (r *VectorDeploymentReconciler) resolveArtifactManifestsAsync(nn types.Name
 	return artifactManifestResult{}, r.manifestPollInterval
 }
 
-func (r *VectorDeploymentReconciler) downloadArtifactManifests(ctx context.Context, artifactReferences []compref.Ref) artifactManifestResult {
+func (r *VectorDeploymentReconciler) downloadArtifactManifests(
+	ctx context.Context, artifactReferences []compref.Ref, adapter VectorOcmPort,
+) artifactManifestResult {
 	if len(artifactReferences) == 0 {
 		return artifactManifestResult{}
 	}
@@ -807,7 +825,7 @@ func (r *VectorDeploymentReconciler) downloadArtifactManifests(ctx context.Conte
 			downloadCtx, cancel := context.WithTimeout(poolCtx, r.manifestDownloadTimeout)
 			defer cancel()
 
-			manifest, err := r.OcmAdapter.GetArtifactManifestByReference(downloadCtx, artifactRef)
+			manifest, err := adapter.GetArtifactManifestByReference(downloadCtx, artifactRef)
 			if err != nil {
 				return fmt.Errorf("failed to fetch artifact component version for %q: %w", artifactRef.String(), err)
 			}
@@ -859,4 +877,42 @@ func artifactReusePolicy(allowReuse bool) string {
 		return observability.ReusePolicyEnabled
 	}
 	return observability.ReusePolicyDisabled
+}
+
+// adapterForReconcile returns the VectorOcmPort to use for the current reconcile.
+// When PerProjectAdapter is set it builds a fresh adapter from the owning Project's
+// OCMCryptoConfig — isolating credentials per project and picking up rotations without
+// a restart. When PerProjectAdapter is nil (unit tests) it returns r.OcmAdapter directly.
+// The returned adapter must NOT be stored back on r — callers pass it through as a local
+// to avoid racing with background goroutines that hold adapters from earlier reconciles.
+func (r *VectorDeploymentReconciler) adapterForReconcile(ctx context.Context, vd *konfidence.VectorDeployment) (VectorOcmPort, error) {
+	if r.PerProjectAdapter == nil {
+		return r.OcmAdapter, nil
+	}
+
+	ns := &corev1.Namespace{}
+	if err := r.Get(ctx, types.NamespacedName{Name: vd.Namespace}, ns); err != nil {
+		return nil, fmt.Errorf("get namespace %q: %w", vd.Namespace, err)
+	}
+
+	projectName := ns.Labels[pkgctrl.ProjectNameLabel]
+	if projectName == "" {
+		return nil, fmt.Errorf("namespace %q is missing label %s", vd.Namespace, pkgctrl.ProjectNameLabel)
+	}
+
+	project := &konfidence.Project{}
+	if err := r.Get(ctx, types.NamespacedName{Name: projectName}, project); err != nil {
+		return nil, fmt.Errorf("get project %q: %w", projectName, err)
+	}
+
+	projectNamespace := project.Status.Namespace
+	if projectNamespace == "" {
+		return nil, fmt.Errorf("project %q has no namespace configured", projectName)
+	}
+
+	adapter, err := r.PerProjectAdapter(ctx, projectName, projectNamespace, project.Spec.OCMCryptoConfig)
+	if err != nil {
+		return nil, fmt.Errorf("build OCM adapter for project %q: %w", projectName, err)
+	}
+	return adapter, nil
 }
