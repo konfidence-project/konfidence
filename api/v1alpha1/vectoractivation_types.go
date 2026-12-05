@@ -34,6 +34,11 @@ type VectorActivationSpec struct {
 	Vector string `json:"vector"`
 
 	VectorDeployment string `json:"vectorDeployment"`
+
+	// ArtifactTypes lists the fully qualified artifact types of the vector deployment being activated.
+	// +optional
+	// +listType=set
+	ArtifactTypes []ArtifactType `json:"artifactTypes,omitempty"`
 }
 
 // VectorActivationStatus defines the observed state of VectorActivation.
