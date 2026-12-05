@@ -83,7 +83,7 @@ test.describe("promotions overview", () => {
     await expect(page.getByTestId("page-heading")).toHaveText("Promotions");
   });
 
-  test("expands histories independently without duplicating rows and never mutates", async ({
+  test("expands histories independently without duplicating rows or submitting decisions", async ({
     page,
   }) => {
     let mutations = 0;
@@ -113,9 +113,9 @@ test.describe("promotions overview", () => {
       /vector-a-older-waiting/,
       /vector-a-history/,
     ]);
-    await expect(page.getByRole("button", { exact: true, name: "Approve" }).first()).toBeDisabled();
-    await expect(page.getByRole("button", { exact: true, name: "Reject" }).first()).toBeDisabled();
-    await expect(page.getByText(/Approval and rejection are unavailable/).first()).toBeVisible();
+    await expect(page.getByRole("button", { exact: true, name: "Approve" }).first()).toBeEnabled();
+    await expect(page.getByRole("button", { exact: true, name: "Reject" }).first()).toBeEnabled();
+    await expect(page.getByText(/Approval and rejection are unavailable/)).toHaveCount(0);
     expect(mutations).toBe(0);
     await flow.click();
     await expect(

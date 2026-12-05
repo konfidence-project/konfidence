@@ -1,5 +1,6 @@
 import type { Landscape, VectorPromotionConfig } from "#lib/konfidence-api/types.ts";
 import { EXPLICIT_APPROVAL_GATE } from "./gates.ts";
+import type { PromotionAction } from "#lib/konfidence-api/promotion-actions.ts";
 
 type Promotion = VectorPromotionConfig["promotions"][number];
 type PromotionReference = Promotion["source"] | Promotion["target"];
@@ -7,8 +8,35 @@ type PromotionReference = Promotion["source"] | Promotion["target"];
 const approvalGate = (promotion: Promotion) =>
   promotion.gates?.find((gate) => gate.type === EXPLICIT_APPROVAL_GATE);
 
-const isActionable = (promotion: Promotion): boolean =>
-  promotion.status === "Waiting" && approvalGate(promotion)?.state === "Pending";
+const canChangePromotion = (promotion: Promotion): boolean =>
+  promotion.status === "Waiting" && !promotion.override;
+
+const isApprovalPending = (promotion: Promotion): boolean =>
+  canChangePromotion(promotion) && approvalGate(promotion)?.state === "Pending";
+
+const canExecutePromotionAction = (promotion: Promotion, action: PromotionAction): boolean => {
+  if (!canChangePromotion(promotion)) {
+    return false;
+  }
+  if (action === "reject" || action === "bypassGates") {
+    return true;
+  }
+  const state = approvalGate(promotion)?.state;
+  return action === "approve" ? state === "Pending" || state === "Error" : state === "Satisfied";
+};
+
+const promotionReasonError = (value: string): string | undefined => {
+  const reason = value.trim();
+  if (!reason) {
+    return "Enter a reason.";
+  }
+  // The Go API additionally enforces a UTF-8 byte limit, unlike OpenAPI maxLength.
+  const maxReasonBytes = 1024;
+  if (new TextEncoder().encode(reason).length > maxReasonBytes) {
+    return "The reason must not exceed 1024 UTF-8 bytes.";
+  }
+  return undefined;
+};
 
 const statusLabel = (promotion: Promotion): string =>
   promotion.status === "InProgress" ? "In progress" : (promotion.status ?? "Unknown");
@@ -88,7 +116,10 @@ const toPromotionGroup = (
 
 export {
   approvalGate,
-  isActionable,
+  canChangePromotion,
+  canExecutePromotionAction,
+  isApprovalPending,
+  promotionReasonError,
   landscapeLabel,
   referenceLabel,
   statusLabel,
