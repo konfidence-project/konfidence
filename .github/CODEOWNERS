@@ -8,4 +8,6 @@
 /bin/ @konfidence-project/kden-maintainer
 /package.json @konfidence-project/kden-maintainer
 /pnpm-lock.yaml @konfidence-project/kden-maintainer
+**/go.mod @konfidence-project/kden-maintainer
+**/go.sum @konfidence-project/kden-maintainer
 /.goreleaser* @konfidence-project/kden-maintainer

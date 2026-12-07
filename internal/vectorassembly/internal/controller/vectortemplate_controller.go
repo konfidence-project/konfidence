@@ -592,7 +592,10 @@ func (r *VectorTemplateReconciler) buildAdapter(ctx context.Context, vt *konfide
 	if err != nil {
 		return nil, fmt.Errorf("resolving credentials: %w", err)
 	}
-	ociClient, err := repository.NewOciClientBuilder().WithResolver(resolver).WithLogger(r.Log).Build(ctx)
+	ociClient, err := repository.NewOciClientBuilder().
+		WithResolver(resolver).
+		WithLogger(r.Log).
+		Build(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("building OCI client: %w", err)
 	}
