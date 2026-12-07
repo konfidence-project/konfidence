@@ -9,6 +9,7 @@ import type {
   VectorPromotionConfig,
 } from "#lib/konfidence-api/types.ts";
 import LandscapeOverview from "#lib/landscape/components/LandscapeOverview.svelte";
+import type * as Queries from "#lib/queries.svelte.ts";
 
 const navigation = vi.hoisted(() => ({
   goto: vi.fn<(url: URL | string, options?: Record<string, unknown>) => Promise<void>>(),
@@ -33,8 +34,11 @@ const vectorDeployment = vi.hoisted(() => ({
   reload: vi.fn(),
   states: new Map<string, MockQueryState>(),
 }));
+const api = vi.hoisted(() => ({ GET: vi.fn() }));
+vi.mock("#lib/konfidence-api/client-instance.ts", () => ({ getApiClient: () => api }));
 
-vi.mock("#lib/queries.svelte.ts", () => ({
+vi.mock("#lib/queries.svelte.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof Queries>()),
   useVectorDeployment: (paramGetter: () => { vectorDeploymentId: string }): MockQueryState => {
     const { vectorDeploymentId } = paramGetter();
     return (
@@ -96,6 +100,7 @@ const stage: Stage = {
     stageGeneration: 1,
     status: "Ready",
     vector: "registry.example.com/delivery/vector:1.0.0",
+    vectorDeploymentId: "dev-api-v1",
   },
   id: "dev-api",
   landscapeId: "primary",
@@ -105,6 +110,7 @@ const stage: Stage = {
     stageGeneration: 2,
     status: "DeployingVector",
     vector: "registry.example.com/delivery/vector:2.0.0",
+    vectorDeploymentId: "dev-api-v2",
   },
 };
 const stages: readonly Stage[] = [stage];
@@ -116,6 +122,7 @@ const rolledOutStage: Stage = {
     stageGeneration: 1,
     status: "Ready",
     vector: "registry.example.com/delivery/vector:1.0.0",
+    vectorDeploymentId: "dev-api-v1",
   },
   id: "prod-api",
   landscapeId: "primary",
@@ -125,6 +132,7 @@ const rolledOutStage: Stage = {
     stageGeneration: 1,
     status: "Ready",
     vector: "registry.example.com/delivery/vector:1.0.0",
+    vectorDeploymentId: "dev-api-v1",
   },
 };
 
@@ -139,6 +147,16 @@ const baseProps = {
 };
 
 beforeEach(() => {
+  api.GET.mockImplementation(async (path: string) => ({
+    data: path.includes("/vectors/diff")
+      ? {
+          components: [],
+          left: rolledOutStage.targetStageVersion!.vector,
+          right: stage.targetStageVersion!.vector,
+        }
+      : rolledOutStage,
+    response: { ok: true, status: 200 },
+  }));
   navigation.goto.mockReset();
   navigation.goto.mockResolvedValue();
   navigation.pushState.mockReset();
@@ -407,16 +425,18 @@ describe("<LandscapeOverview> promotion overlay", () => {
     await expect.element(page.getByTestId("side-panel")).not.toBeVisible();
   });
 
-  it("opens the side panel titled source → target for the selected promotion", async () => {
+  it("opens the same promotion-titled detail presentation as the promotions list", async () => {
     setUrl(`?promotion=${encodeURIComponent(promotionId)}`);
     await render(LandscapeOverview, promotionProps);
 
-    await expect.element(page.getByRole("dialog", { name: "dev-api → prod-api" })).toBeVisible();
+    await expect.element(page.getByRole("dialog", { name: "promo-1" })).toBeVisible();
     const details = page.getByTestId("promotion-details");
     await expect.element(details).toBeVisible();
     await expect.element(page.getByRole("heading", { name: "Artifact Changes" })).toBeVisible();
     await expect.element(page.getByRole("heading", { name: "Feature Toggles" })).toBeVisible();
     await expect.element(page.getByRole("heading", { name: "Info" })).toBeVisible();
+    await expect.element(page.getByRole("region", { name: "Promotion flow" })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Gates" })).toBeVisible();
   });
 
   it("opens promotion details with Enter from an accessible edge button", async () => {
@@ -434,27 +454,38 @@ describe("<LandscapeOverview> promotion overlay", () => {
     expect(new URL(next).searchParams.get("promotion")).toBe(promotionId);
   });
 
-  it("stacks promotion sections in a narrow drawer on desktop", async () => {
+  it("orders unframed Info before artifact changes and feature toggles in a narrow drawer", async () => {
     await page.viewport(1200, 800);
     setUrl(`?promotion=${encodeURIComponent(promotionId)}`);
     await render(LandscapeOverview, promotionProps);
     const resizer = page.getByTestId("side-panel-resizer");
     resizer.element().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "End" }));
     await expect.element(resizer).toHaveAttribute("aria-valuenow", "360");
+    await expect.element(page.getByRole("heading", { name: "Feature Toggles" })).toBeVisible();
 
     const artifacts = page
-      .getByRole("region", { name: "Artifact Changes" })
+      .getByRole("region", { name: "Artifact changes" })
       .element()
       .getBoundingClientRect();
     const toggles = page
-      .getByRole("region", { name: "Feature Toggles" })
+      .getByRole("region", { name: "Feature changes" })
       .element()
       .getBoundingClientRect();
-    const info = page.getByRole("region", { name: "Info" }).element().getBoundingClientRect();
+    const info = page
+      .getByRole("region", { name: "Promotion information" })
+      .element()
+      .getBoundingClientRect();
     expect(toggles.top).toBeGreaterThanOrEqual(artifacts.bottom);
-    expect(info.top).toBeGreaterThanOrEqual(toggles.bottom);
+    expect(artifacts.top).toBeGreaterThanOrEqual(info.bottom);
     expect(toggles.left).toBeCloseTo(artifacts.left, 0);
     expect(info.left).toBeCloseTo(artifacts.left, 0);
+    const infoStyle = getComputedStyle(
+      page.getByRole("region", { name: "Promotion information" }).element(),
+    );
+    expect(infoStyle.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(infoStyle.borderTopWidth).toBe("0px");
+    expect(infoStyle.borderRadius).toBe("0px");
+    expect(infoStyle.paddingLeft).toBe("0px");
   });
 
   it("closes promotion details when blank canvas is clicked", async () => {
@@ -511,7 +542,7 @@ describe("<LandscapeOverview> promotion overlay", () => {
     setUrl(`?promotion=${encodeURIComponent(promotionId)}`);
     await render(LandscapeOverview, promotionProps);
 
-    const dialog = page.getByRole("dialog", { name: "dev-api → prod-api" });
+    const dialog = page.getByRole("dialog", { name: "promo-1" });
     await expect.element(dialog).toBeVisible();
     (dialog.getByTestId("side-panel-close").element() as HTMLButtonElement).click();
 

@@ -105,12 +105,17 @@ const stageVersion = (
   stageGeneration: number,
   status: StageVersion["status"],
   version: string,
-): StageVersion => ({
-  id: `${stageId}-v${stageGeneration}`,
-  stageGeneration,
-  status,
-  vector: `${VECTOR_REPOSITORY}//delivery-vector:${version}`,
-});
+): StageVersion => {
+  const id = `${stageId}-v${stageGeneration}`;
+
+  return {
+    id,
+    stageGeneration,
+    status,
+    vector: `${VECTOR_REPOSITORY}//delivery-vector:${version}`,
+    vectorDeploymentId: status === "PendingDeployment" ? null : id,
+  };
+};
 
 const stage = (
   id: string,
@@ -204,9 +209,12 @@ const versionFromVector = (vector: string): string => vector.split(":").at(-1) ?
 // Derives one deployment per stageVersion so getVectorDeploymentV1 resolves the stageVersion ids the UI requests (see StageDetails.svelte and useVectorDeployment).
 const stageVersionDeployments: VectorDeployment[] = stages.flatMap((entry) =>
   [entry.targetStageVersion, entry.activeStageVersion]
-    .filter((version): version is StageVersion => version !== undefined)
+    .filter(
+      (version): version is StageVersion & { vectorDeploymentId: string } =>
+        version !== undefined && version.vectorDeploymentId !== null,
+    )
     .map((version) => ({
-      id: version.id,
+      id: version.vectorDeploymentId,
       landscapeId: entry.landscapeId,
       stageId: entry.id,
       status: vectorDeploymentStatus(version.status),
@@ -232,7 +240,7 @@ const vectorContents: VectorContent[] = [
       { componentName: PAYMENTS_UI_COMPONENT, version: rows[0].version },
     ],
     config: {
-      authored: { replicaCount: 5, db: { host: "mysql-prod.internal", port: 5432 } },
+      authored: { db: { host: "mysql-prod.internal", port: 5432 }, replicaCount: 5 },
       features: { "dark-mode": true, "new-checkout-flow": true },
     },
     ref: `${VECTOR_REPOSITORY}//test-vector:${rows[0].version}`,
@@ -243,7 +251,7 @@ const vectorContents: VectorContent[] = [
       { componentName: PAYMENTS_UI_COMPONENT, version: rows[1].version },
     ],
     config: {
-      authored: { replicaCount: 3, db: { host: "mysql-test.internal", port: 5432 } },
+      authored: { db: { host: "mysql-test.internal", port: 5432 }, replicaCount: 3 },
       features: { "dark-mode": false, "legacy-payment-provider": true },
     },
     ref: `${VECTOR_REPOSITORY}//test-vector:${rows[1].version}`,
@@ -254,7 +262,7 @@ const vectorContents: VectorContent[] = [
       { componentName: PAYMENTS_UI_COMPONENT, version: rows[2].version },
     ],
     config: {
-      authored: { replicaCount: 3, db: { host: "mysql-prod.internal", port: 5432 } },
+      authored: { db: { host: "mysql-prod.internal", port: 5432 }, replicaCount: 3 },
       features: { "dark-mode": false, "legacy-payment-provider": true },
     },
     ref: `${VECTOR_REPOSITORY}//test-vector:${rows[2].version}`,
@@ -410,7 +418,30 @@ const populatedProject: ProjectFixture = {
   resolvableVectorDeployments,
   roles: ["admin", "dev"],
   stages,
-  vectorContents,
+  vectorContents: [
+    ...vectorContents,
+    ...[
+      ...new Set([
+        ...stages.flatMap((item) =>
+          [item.targetStageVersion?.vector, item.activeStageVersion?.vector].filter(
+            (ref): ref is string => ref !== undefined,
+          ),
+        ),
+        ...vectorPromotionConfigs.flatMap((config) =>
+          config.promotions.map(({ vector }) => vector),
+        ),
+      ]),
+    ].map((ref) => {
+      const version = ref.slice(ref.lastIndexOf(":") + 1);
+      const example =
+        vectorContents.find((content) => content.ref.endsWith(`:${version}`)) ?? vectorContents[0];
+      return {
+        components: example.components.map(({ componentName }) => ({ componentName, version })),
+        config: example.config,
+        ref,
+      };
+    }),
+  ],
   vectorDeployments,
   vectorPromotionConfigs,
 };

@@ -14,8 +14,10 @@ import (
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	vectorocm "github.com/konfidence-project/konfidence/internal/vectorassembly/internal/ocm"
 	"github.com/konfidence-project/konfidence/internal/vectorassembly/internal/vector"
+	"github.com/konfidence-project/konfidence/pkg/collection"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
 	"github.com/konfidence-project/konfidence/pkg/jsonschema"
+	"github.com/konfidence-project/konfidence/pkg/observability"
 	konfcompref "github.com/konfidence-project/konfidence/pkg/ocm/compref"
 	"github.com/konfidence-project/konfidence/pkg/ocm/credentials"
 	"github.com/konfidence-project/konfidence/pkg/ocm/crypto"
@@ -68,6 +70,7 @@ type VectorTemplateReconciler struct {
 	VersionGenerator     vector.VersionGenerator
 	jobs                 *jobRegistry
 	assemblyPollInterval time.Duration
+	Metrics              *observability.Metrics
 }
 
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectortemplates,verbs=get;list;watch
@@ -280,7 +283,13 @@ func (r *VectorTemplateReconciler) runAssembly(
 	}
 
 	// Combine base + component artifacts and check for drift.
-	desiredArtifacts := combineBaseArtifactsAndComponentArtifacts(baseArtifacts, componentArtifacts)
+	desiredArtifacts, err := combineBaseArtifactsAndComponentArtifacts(baseArtifacts, componentArtifacts)
+	if err != nil {
+		return assemblyResult{
+			componentName: uploadTarget.Component,
+			err:           fmt.Errorf("unable to assemble desired vector artifacts: %w %w", err, errDriftDetectionFailed),
+		}
+	}
 	desiredVector := vector.Vector{
 		Name:         uploadTarget.Component,
 		Artifacts:    desiredArtifacts,
@@ -429,8 +438,10 @@ func (r *VectorTemplateReconciler) resolveBaseRef(ctx context.Context, vt *konfi
 func (r *VectorTemplateReconciler) getVectorCached(ctx context.Context, adapter vector.OcmPort, ref compref.Ref) (vector.Vector, error) {
 	key := ref.String()
 	if v, ok := r.VectorCache.Get(key); ok {
+		r.Metrics.ObserveVectorCacheLookup(observability.CacheResultHit)
 		return v.Clone(), nil
 	}
+	r.Metrics.ObserveVectorCacheLookup(observability.CacheResultMiss)
 	v, err := adapter.GetVector(ctx, ref)
 	if err != nil {
 		return vector.Vector{}, err
@@ -439,28 +450,56 @@ func (r *VectorTemplateReconciler) getVectorCached(ctx context.Context, adapter 
 	return v.Clone(), nil
 }
 
-func combineBaseArtifactsAndComponentArtifacts(baseArtifacts, componentArtifacts []vector.Artifact) []vector.Artifact {
-	if len(baseArtifacts) == 0 {
-		return componentArtifacts
+func combineBaseArtifactsAndComponentArtifacts(baseArtifacts, componentArtifacts []vector.Artifact) ([]vector.Artifact, error) {
+	baseDuplicates := collection.FindDuplicatesBy(baseArtifacts,
+		func(artifact vector.Artifact) string {
+			return artifact.Name
+		},
+	)
+	if len(baseDuplicates) > 0 {
+		duplicate := baseDuplicates[0]
+		return nil, fmt.Errorf("base VectorTemplate contains artifact %q more than once with versions %q and %q; "+
+			"update the base VectorTemplate to only use a single artifact version",
+			duplicate.Duplicate.Name,
+			duplicate.First.Version,
+			duplicate.Duplicate.Version,
+		)
+	}
+
+	componentDuplicates := collection.FindDuplicatesBy(componentArtifacts,
+		func(artifact vector.Artifact) string {
+			return artifact.Name
+		},
+	)
+	if len(componentDuplicates) > 0 {
+		duplicate := componentDuplicates[0]
+		return nil, fmt.Errorf("vectorTemplate contains artifact %q more than once with versions %q and %q; "+
+			"update the VectorTemplate to only use a single artifact version",
+			duplicate.Duplicate.Name,
+			duplicate.First.Version,
+			duplicate.Duplicate.Version,
+		)
 	}
 
 	result := make([]vector.Artifact, len(baseArtifacts))
 	copy(result, baseArtifacts)
 
-	for _, componentArtifact := range componentArtifacts {
-		found := false
-		for i, baseArtifact := range result {
-			if componentArtifact.Name == baseArtifact.Name {
-				result[i] = componentArtifact
-				found = true
-				break
-			}
-		}
-		if !found {
-			result = append(result, componentArtifact)
-		}
+	artifactIndexes := make(map[string]int, len(baseArtifacts)+len(componentArtifacts))
+	for index, artifact := range baseArtifacts {
+		artifactIndexes[artifact.Name] = index
 	}
-	return result
+
+	for _, artifact := range componentArtifacts {
+		if index, inherited := artifactIndexes[artifact.Name]; inherited {
+			result[index] = artifact
+			continue
+		}
+
+		artifactIndexes[artifact.Name] = len(result)
+		result = append(result, artifact)
+	}
+
+	return result, nil
 }
 
 func mapComponentsToOCMReferences(components []konfidence.Component) ([]compref.Ref, error) {
@@ -529,6 +568,7 @@ func NewVectorTemplateReconciler(
 	log logr.Logger,
 	vectorCache *lru.Cache[string, vector.Vector],
 	versionGenerator vector.VersionGenerator,
+	metrics *observability.Metrics,
 ) *VectorTemplateReconciler {
 	return &VectorTemplateReconciler{
 		Client:               mgr.GetClient(),
@@ -540,6 +580,7 @@ func NewVectorTemplateReconciler(
 		VersionGenerator:     versionGenerator,
 		jobs:                 newJobRegistry(),
 		assemblyPollInterval: defaultAssemblyPollInterval,
+		Metrics:              metrics,
 	}
 }
 
@@ -551,7 +592,10 @@ func (r *VectorTemplateReconciler) buildAdapter(ctx context.Context, vt *konfide
 	if err != nil {
 		return nil, fmt.Errorf("resolving credentials: %w", err)
 	}
-	ociClient, err := repository.NewOciClientBuilder().WithResolver(resolver).WithLogger(r.Log).Build(ctx)
+	ociClient, err := repository.NewOciClientBuilder().
+		WithResolver(resolver).
+		WithLogger(r.Log).
+		Build(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("building OCI client: %w", err)
 	}
@@ -571,6 +615,7 @@ func (r *VectorTemplateReconciler) buildAdapter(ctx context.Context, vt *konfide
 		vectorocm.WithVectorVerifySpecs(crypto.SpecsFromVerify(vt.Spec.VerifyVector)),
 		vectorocm.WithArtifactVerifySpecs(crypto.SpecsFromVerify(vt.Spec.VerifyArtifacts)),
 		vectorocm.WithVectorSigner(signer),
+		vectorocm.WithMetrics(r.Metrics),
 	), nil
 }
 

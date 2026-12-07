@@ -8,11 +8,14 @@ import type {
   Project,
   Stage,
   VectorDeployment,
+  VectorDiff,
   VectorPromotionConfig,
 } from "#lib/konfidence-api/types.ts";
 import { getVectorDeployment } from "#lib/konfidence-api/vector-deployments.ts";
 import type { StageReference } from "#lib/konfidence-api/stages.ts";
 import type { VectorDeploymentReference } from "#lib/konfidence-api/vector-deployments.ts";
+import { getVectorDiff } from "#lib/konfidence-api/vector-diff.ts";
+import type { VectorDiffReference } from "#lib/konfidence-api/vector-diff.ts";
 
 interface ProjectScope {
   [key: string]: string | undefined;
@@ -157,6 +160,33 @@ const useVectorPromotionConfigs = createQuery<
   },
 );
 
+const useVectorDiff = createQuery<QueryError, VectorDiffReference, Readonly<VectorDiff>>(
+  ({ projectId, left, right }) => [
+    AUTHENTICATED_QUERY_ROOT,
+    "projects",
+    projectId,
+    "vectorDiff",
+    left,
+    right,
+    "false",
+  ],
+  async (reference, signal) => {
+    try {
+      const result = await getVectorDiff(reference, signal);
+      if ("error" in result) {
+        return fail<QueryError>({
+          message: "Vector changes are currently unavailable.",
+          status: result.status,
+        });
+      }
+      return succeed<Readonly<VectorDiff>>(result.data);
+    } catch {
+      return fail<QueryError>({ message: "Vector changes are currently unavailable." });
+    }
+  },
+  { staleTime: Infinity },
+);
+
 const useVectorDeployments = createQuery<QueryError, LandscapeFilter, readonly VectorDeployment[]>(
   (param) => [
     AUTHENTICATED_QUERY_ROOT,
@@ -260,6 +290,7 @@ const useArtifactDeployments = createQuery<
 );
 
 export {
+  useVectorDiff,
   AUTHENTICATED_QUERY_ROOT,
   useArtifactDeployments,
   useLandscapes,

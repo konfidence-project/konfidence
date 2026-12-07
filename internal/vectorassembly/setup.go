@@ -6,6 +6,7 @@ import (
 
 	lru "github.com/hashicorp/golang-lru/v2"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
+	"github.com/konfidence-project/konfidence/pkg/observability"
 	ctrl "sigs.k8s.io/controller-runtime"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -26,6 +27,7 @@ func Domain() operator.Domain {
 			return SetupControllers(deps.Mgr, Options{
 				Limiter:  deps.Limiter,
 				Verifier: deps.Verifier,
+				Metrics:  deps.Metrics,
 			}, deps.ExcludedNamespaces)
 		},
 	}
@@ -38,6 +40,8 @@ type Options struct {
 
 	// Verifier is the shared process-wide OCM verifier. Required; usually from operator.Deps.Verifier.
 	Verifier crypto.Verifier
+
+	Metrics *observability.Metrics
 }
 
 // SetupControllers registers all vector assembly controllers with the given manager.
@@ -63,6 +67,7 @@ func SetupControllers(mgr ctrl.Manager, opts Options, excludedNamespaces pkgctrl
 		log,
 		vectorCache,
 		vector.TimestampVectorVersionGenerator,
+		opts.Metrics,
 	).SetupWithManager(mgr, excludedNamespaces); err != nil {
 		return err
 	}

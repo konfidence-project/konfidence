@@ -42,6 +42,9 @@
         onRetry={reload}
         projectId={data.projectId}
         promotionConfigs={promotionConfigsQuery.data ?? []}
+        promotionConfigsHasLoaded={promotionConfigsQuery.data !== undefined}
+        promotionConfigsError={promotionConfigsQuery.error?.message}
+        onRefreshPromotionConfigs={promotionConfigsQuery.reload}
         stages={stagesQuery.data ?? []}
         {status}
     />
