@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
+	"slices"
 
 	"github.com/go-logr/logr"
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
@@ -14,12 +16,13 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
-// handleVectorData creates the VectorData CR carrying the OCM-resolved envelope and aggregated DeploymentResults.
-// The owning VectorDeployment is set as the controller-owner so K8s GC cascades teardown; no finalizer here. The
-// landscape orchestrator materialises the payload for the target runtime.
+// handleVectorData creates the VectorData CR carrying the OCM-resolved envelope, aggregated DeploymentResults,
+// and the set of ArtifactTypes expected to report readiness (ExpectedDeployers).
+// The owning VectorDeployment is set as the controller-owner so K8s GC cascades teardown; no finalizer here.
 //
 // Caller is responsible for resolving `configBlob` (i.e. fetching from OCM) before calling. This function only
 // observes-or-creates given an already-resolved blob; it has no awareness of cache or refetch semantics.
@@ -55,6 +58,7 @@ func (r *VectorDeploymentReconciler) handleVectorData(
 			Features:          features,
 			Authored:          authored,
 			DeploymentResults: vd.Status.DeploymentResults,
+			ExpectedDeployers: collectExpectedDeployers(vd),
 		},
 	}
 	if err := controllerutil.SetControllerReference(vd, desired, r.Scheme); err != nil {
@@ -112,7 +116,110 @@ func (r *VectorDeploymentReconciler) vectorDataIsReady(ctx context.Context, vd *
 		}
 		return false, err
 	}
-	return meta.IsStatusConditionTrue(current.Status.Conditions, konfidence.VectorDataReadyCondition), nil
+	// aggregateVectorDataReady sets the Ready condition in-memory and patches it.
+	// We return its result directly so the caller sees the aggregated state
+	// without waiting for the informer cache to reflect the patch.
+	return aggregateVectorDataReady(r.Client, ctx, current)
+}
+
+// aggregateVectorDataReady computes the aggregate Ready state from DeployerReports.
+// All entries in Spec.ExpectedDeployers must have a matching report with Ready=true.
+// If any deployer is missing or not ready, returns false.
+// Also sets the aggregate Ready condition on the VectorData status via a merge patch.
+func aggregateVectorDataReady(c client.Client, ctx context.Context, vd *konfidence.VectorData) (bool, error) {
+	expected := vd.Spec.ExpectedDeployers
+	base := vd.DeepCopy()
+
+	var ready bool
+	// No deployers expected — nothing to wait for; mark ready immediately.
+	if len(expected) == 0 {
+		meta.SetStatusCondition(&vd.Status.Conditions, metav1.Condition{
+			Type:               konfidence.VectorDataReadyCondition,
+			Status:             metav1.ConditionTrue,
+			Reason:             konfidence.VectorDataReasonMaterialized,
+			Message:            "No deployers expected; VectorData is ready.",
+			ObservedGeneration: vd.Generation,
+			LastTransitionTime: metav1.Now(),
+		})
+		ready = true
+	} else {
+		var pending, failed []string
+		for _, artifactType := range expected {
+			report, ok := vd.Status.DeployerReports[string(artifactType)]
+			if !ok || !report.Ready {
+				if ok && report.Reason == konfidence.DeployerReasonFailed {
+					failed = append(failed, string(artifactType))
+				} else {
+					pending = append(pending, string(artifactType))
+				}
+			}
+		}
+
+		switch {
+		case len(failed) > 0:
+			msg := fmt.Sprintf("deployer(s) reported failure: %v", failed)
+			if len(pending) > 0 {
+				msg += fmt.Sprintf("; still pending: %v", pending)
+			}
+			meta.SetStatusCondition(&vd.Status.Conditions, metav1.Condition{
+				Type:               konfidence.VectorDataReadyCondition,
+				Status:             metav1.ConditionFalse,
+				Reason:             konfidence.VectorDataReasonDeployerFailed,
+				Message:            msg,
+				ObservedGeneration: vd.Generation,
+				LastTransitionTime: metav1.Now(),
+			})
+		case len(pending) > 0:
+			meta.SetStatusCondition(&vd.Status.Conditions, metav1.Condition{
+				Type:               konfidence.VectorDataReadyCondition,
+				Status:             metav1.ConditionFalse,
+				Reason:             konfidence.VectorDataReasonDeployersPending,
+				Message:            fmt.Sprintf("waiting for deployer(s): %v", pending),
+				ObservedGeneration: vd.Generation,
+				LastTransitionTime: metav1.Now(),
+			})
+		default:
+			meta.SetStatusCondition(&vd.Status.Conditions, metav1.Condition{
+				Type:               konfidence.VectorDataReadyCondition,
+				Status:             metav1.ConditionTrue,
+				Reason:             konfidence.VectorDataReasonMaterialized,
+				Message:            "All deployers reported ready.",
+				ObservedGeneration: vd.Generation,
+				LastTransitionTime: metav1.Now(),
+			})
+			ready = true
+		}
+	}
+
+	// Only patch when the condition actually changed to avoid spurious writes.
+	if reflect.DeepEqual(vd.Status, base.Status) {
+		return ready, nil
+	}
+	if err := c.Status().Patch(ctx, vd, client.MergeFrom(base)); err != nil {
+		return false, fmt.Errorf("patch VectorData status: %w", err)
+	}
+	return ready, nil
+}
+
+// collectExpectedDeployers returns the deduplicated set of ArtifactTypes from the
+// VectorDeployment's ResultingArtifactDeployments. Called at VectorData creation time
+// to record which deployers core expects to report readiness.
+func collectExpectedDeployers(vd *konfidence.VectorDeployment) []konfidence.ArtifactType {
+	seen := make(map[konfidence.ArtifactType]struct{}, len(vd.Status.ResultingArtifactDeployments))
+	for _, ref := range vd.Status.ResultingArtifactDeployments {
+		if ref.ArtifactType != "" {
+			seen[ref.ArtifactType] = struct{}{}
+		}
+	}
+	if len(seen) == 0 {
+		return nil
+	}
+	result := make([]konfidence.ArtifactType, 0, len(seen))
+	for t := range seen {
+		result = append(result, t)
+	}
+	slices.Sort(result)
+	return result
 }
 
 func setVectorDataCreatedCondition(vd *konfidence.VectorDeployment, status metav1.ConditionStatus, reason, message string) {

@@ -8,18 +8,33 @@ import (
 const (
 	VectorDataKind = "VectorData"
 
-	// VectorDataReadyCondition is set to True by the landscape orchestrator once the
-	// runtime-specific materialisation (a ConfigMap on Kubernetes) is in place.
+	// VectorDataReadyCondition is set to True by core once all expected deployers have
+	// reported readiness in DeployerReports. It must not be written directly by deployers.
 	VectorDataReadyCondition = "Ready"
 
 	// VectorDataReasonMaterialized is the canonical Reason on VectorDataReadyCondition=True.
 	VectorDataReasonMaterialized = "Materialized"
+
+	// VectorDataReasonDeployersPending is set when one or more expected deployers have not
+	// yet reported readiness.
+	VectorDataReasonDeployersPending = "DeployersPending"
+
+	// VectorDataReasonDeployerFailed is set when at least one deployer has reported a
+	// non-retryable failure.
+	VectorDataReasonDeployerFailed = "DeployerFailed"
+
+	// DeployerReasonFailed is the canonical Reason value a deployer must set on its
+	// DeployerReadinessEntry to signal a non-retryable failure. Core treats any entry
+	// with Ready=false and this Reason as terminal; all other non-ready entries are
+	// treated as still pending.
+	DeployerReasonFailed = "Failed"
 )
 
 // VectorDataSpec is the LCP→landscape-orchestrator contract for vector-scoped data.
-// The vector deployment controller resolves the OCM envelope `{features, authored}` and aggregates per-AD
-// DeploymentResults; the landscape orchestrator materialises the payload on its
-// target runtime (ConfigMap on K8s, etc.).
+// The vector deployment controller resolves the OCM envelope `{features, authored}`, aggregates per-AD
+// DeploymentResults, and records the set of deployers expected to contribute readiness.
+// Each deployer reports its own readiness via DeployerReports on the status subresource.
+// Core aggregates those reports and sets the Ready condition once all expected deployers have reported.
 type VectorDataSpec struct {
 	// Features carries the optional "features" subset of the OCM envelope, verbatim JSON.
 	// +optional
@@ -36,15 +51,47 @@ type VectorDataSpec struct {
 	// +kubebuilder:validation:MaxProperties=64
 	// +kubebuilder:validation:XValidation:rule="self.all(k,self[k].all(a,self[k].exists_one(b,b.name==a.name&&b.type==a.type)))"
 	DeploymentResults map[string]ComponentDeploymentResults `json:"deploymentResults,omitempty"`
+
+	// ExpectedDeployers lists the ArtifactTypes whose deployers are expected to contribute a
+	// readiness report on this VectorData. Set by core at creation time from the distinct
+	// ArtifactTypes present in the vector's ArtifactDeployments. Immutable once set.
+	// +optional
+	// +kubebuilder:validation:MaxItems=32
+	ExpectedDeployers []ArtifactType `json:"expectedDeployers,omitempty"`
 }
 
 // ComponentDeploymentResults lists the deployment results emitted by a single component.
 // +kubebuilder:validation:MaxItems=16
 type ComponentDeploymentResults []DeploymentResult
 
+// DeployerReadinessEntry is a deployer's self-reported readiness for a VectorData instance.
+// Deployers write their own entry in VectorData.Status.DeployerReports keyed by their ArtifactType.
+// Core reads all entries, compares against Spec.ExpectedDeployers, and sets the Ready condition.
+type DeployerReadinessEntry struct {
+	// Ready is true when the deployer has successfully completed its VectorData-related work.
+	Ready bool `json:"ready"`
+
+	// Reason is a CamelCase word summarising why Ready is in its current state.
+	// +optional
+	Reason string `json:"reason,omitempty"`
+
+	// Message is a human-readable description of the current state.
+	// +optional
+	Message string `json:"message,omitempty"`
+
+	// LastTransitionTime is when Ready last changed.
+	LastTransitionTime metav1.Time `json:"lastTransitionTime"`
+}
+
 type VectorDataStatus struct {
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
+
+	// DeployerReports holds each deployer's self-reported readiness, keyed by ArtifactType.
+	// Deployers patch only their own key. Core reads this map to compute the aggregate Ready condition.
+	// +optional
+	// +kubebuilder:validation:MaxProperties=32
+	DeployerReports map[string]DeployerReadinessEntry `json:"deployerReports,omitempty"`
 }
 
 // VectorData is the schema for the vectordata API.
