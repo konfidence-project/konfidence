@@ -95,6 +95,7 @@ func (l *artifactManifestDownloadLimiter) acquire(ctx context.Context) (func(), 
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordeployments/finalizers,verbs=update
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=artifactdeployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordata,verbs=get;list;watch;create;delete
+// +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordata/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch
 
@@ -443,6 +444,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		// recompute the unsalted (colliding) name and orphan this deployment.
 		resultingArtifactDeployments[artifactRef.Component] = konfidence.LocalArtifactDeploymentReference{
 			Name:           artifactDeployment.Name,
+			ArtifactType:   artifactManifest.Type,
 			CollisionCount: prev.CollisionCount,
 		}
 

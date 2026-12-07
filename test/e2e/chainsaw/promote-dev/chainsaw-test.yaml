@@ -160,6 +160,25 @@ spec:
                 (length(resultingArtifactDeployments)): 2
                 (resultingArtifactDeployments == $devDeployment.status.resultingArtifactDeployments): true
               (length(x_k8s_list($client, 'konfidence.cloud/v1alpha1', 'ArtifactDeployment', 'kden-l-dev').items)): 2
+        - assert:
+            bindings:
+              - *stage-version
+              - name: vdName
+                value: (x_k8s_list($client, 'konfidence.cloud/v1alpha1', 'VectorDeployment', 'kden-l-dev').items[?metadata.labels."konfidence.cloud/stage-version-name" == $stageVersion] | [0].metadata.name)
+            resource:
+              apiVersion: konfidence.cloud/v1alpha1
+              kind: VectorData
+              metadata: {namespace: kden-l-dev, name: ($vdName)}
+              spec:
+                # Core records which deployers are expected at creation time.
+                # With two artifact components in the example-app vector this must be non-empty.
+                (length(expectedDeployers) > `0`): true
+              status:
+                # Core sets Ready=True once all DeployerReports are ready.
+                (conditions[?type == 'Ready']): [{status: "True"}]
+                # Every expected deployer must have written a ready report.
+                (length(deployerReports) >= length(expectedDeployers)): true
+                (length(deployerReports[?ready == `true`]) == length(deployerReports)): true
         - command:
             bindings:
               - *stage-version

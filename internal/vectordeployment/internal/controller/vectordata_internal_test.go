@@ -122,18 +122,178 @@ var _ = Describe("VectorData internals", func() {
 		r, c := newReconciler(vd, cr)
 		ctx := context.Background()
 
+		// No ExpectedDeployers — core immediately marks ready on first call.
 		ready, err := r.vectorDataIsReady(ctx, vd)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ready).To(BeTrue())
+
+		// With an expected deployer that has not yet reported, it is not ready.
+		Expect(c.Get(ctx, types.NamespacedName{Name: "vd-r", Namespace: "landscape-a"}, cr)).To(Succeed())
+		cr.Spec.ExpectedDeployers = []konfidence.ArtifactType{"app.example.com"}
+		Expect(c.Update(ctx, cr)).To(Succeed())
+
+		ready, err = r.vectorDataIsReady(ctx, vd)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ready).To(BeFalse())
 
-		meta.SetStatusCondition(&cr.Status.Conditions, metav1.Condition{
-			Type: konfidence.VectorDataReadyCondition, Status: metav1.ConditionTrue, Reason: konfidence.VectorDataReasonMaterialized,
-		})
+		// Deployer reports ready — aggregate flips to true.
+		Expect(c.Get(ctx, types.NamespacedName{Name: "vd-r", Namespace: "landscape-a"}, cr)).To(Succeed())
+		cr.Status.DeployerReports = map[string]konfidence.DeployerReadinessEntry{
+			"app.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
+		}
 		Expect(c.Status().Update(ctx, cr)).To(Succeed())
 
 		ready, err = r.vectorDataIsReady(ctx, vd)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ready).To(BeTrue())
+	})
+
+	Describe("aggregateVectorDataReady — multi-deployer scenarios", func() {
+		makeVectorData := func(name string, expected []konfidence.ArtifactType, reports map[string]konfidence.DeployerReadinessEntry) *konfidence.VectorData {
+			return &konfidence.VectorData{
+				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "landscape-a"},
+				Spec:       konfidence.VectorDataSpec{ExpectedDeployers: expected},
+				Status:     konfidence.VectorDataStatus{DeployerReports: reports},
+			}
+		}
+
+		It("is immediately ready when no deployers are expected", func() {
+			cr := makeVectorData("vd-no-dep", nil, nil)
+			_, c := newReconciler(cr)
+			ready, err := aggregateVectorDataReady(c, context.Background(), cr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ready).To(BeTrue())
+			Expect(meta.IsStatusConditionTrue(cr.Status.Conditions, konfidence.VectorDataReadyCondition)).To(BeTrue())
+			Expect(meta.FindStatusCondition(cr.Status.Conditions, konfidence.VectorDataReadyCondition).Reason).
+				To(Equal(konfidence.VectorDataReasonMaterialized))
+		})
+
+		It("is not ready when no deployer has reported yet", func() {
+			cr := makeVectorData("vd-pending", []konfidence.ArtifactType{"app.example.com", "db.example.com"}, nil)
+			_, c := newReconciler(cr)
+			ready, err := aggregateVectorDataReady(c, context.Background(), cr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ready).To(BeFalse())
+			cond := meta.FindStatusCondition(cr.Status.Conditions, konfidence.VectorDataReadyCondition)
+			Expect(cond.Reason).To(Equal(konfidence.VectorDataReasonDeployersPending))
+			Expect(cond.Message).To(ContainSubstring("app.example.com"))
+			Expect(cond.Message).To(ContainSubstring("db.example.com"))
+		})
+
+		It("is not ready when only some deployers have reported", func() {
+			cr := makeVectorData("vd-partial",
+				[]konfidence.ArtifactType{"app.example.com", "db.example.com"},
+				map[string]konfidence.DeployerReadinessEntry{
+					"app.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
+				},
+			)
+			_, c := newReconciler(cr)
+			ready, err := aggregateVectorDataReady(c, context.Background(), cr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ready).To(BeFalse())
+			cond := meta.FindStatusCondition(cr.Status.Conditions, konfidence.VectorDataReadyCondition)
+			Expect(cond.Reason).To(Equal(konfidence.VectorDataReasonDeployersPending))
+			Expect(cond.Message).To(ContainSubstring("db.example.com"))
+			Expect(cond.Message).NotTo(ContainSubstring("app.example.com"))
+		})
+
+		It("is ready when all deployers have reported ready", func() {
+			cr := makeVectorData("vd-all-ready",
+				[]konfidence.ArtifactType{"app.example.com", "db.example.com"},
+				map[string]konfidence.DeployerReadinessEntry{
+					"app.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
+					"db.example.com":  {Ready: true, Reason: "Migrated", LastTransitionTime: metav1.Now()},
+				},
+			)
+			_, c := newReconciler(cr)
+			ready, err := aggregateVectorDataReady(c, context.Background(), cr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ready).To(BeTrue())
+			cond := meta.FindStatusCondition(cr.Status.Conditions, konfidence.VectorDataReadyCondition)
+			Expect(cond.Status).To(Equal(metav1.ConditionTrue))
+			Expect(cond.Reason).To(Equal(konfidence.VectorDataReasonMaterialized))
+		})
+
+		It("is not ready and sets Failed reason when a deployer reports failure", func() {
+			cr := makeVectorData("vd-failed",
+				[]konfidence.ArtifactType{"app.example.com", "db.example.com"},
+				map[string]konfidence.DeployerReadinessEntry{
+					"app.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
+					"db.example.com":  {Ready: false, Reason: konfidence.DeployerReasonFailed, Message: "migration error", LastTransitionTime: metav1.Now()},
+				},
+			)
+			_, c := newReconciler(cr)
+			ready, err := aggregateVectorDataReady(c, context.Background(), cr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ready).To(BeFalse())
+			cond := meta.FindStatusCondition(cr.Status.Conditions, konfidence.VectorDataReadyCondition)
+			Expect(cond.Reason).To(Equal(konfidence.VectorDataReasonDeployerFailed))
+			Expect(cond.Message).To(ContainSubstring("db.example.com"))
+		})
+
+		It("ignores reports from unexpected deployers", func() {
+			cr := makeVectorData("vd-extra",
+				[]konfidence.ArtifactType{"app.example.com"},
+				map[string]konfidence.DeployerReadinessEntry{
+					// unexpected deployer — should be ignored
+					"cdn.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
+				},
+			)
+			_, c := newReconciler(cr)
+			ready, err := aggregateVectorDataReady(c, context.Background(), cr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ready).To(BeFalse())
+			cond := meta.FindStatusCondition(cr.Status.Conditions, konfidence.VectorDataReadyCondition)
+			Expect(cond.Reason).To(Equal(konfidence.VectorDataReasonDeployersPending))
+			Expect(cond.Message).To(ContainSubstring("app.example.com"))
+		})
+
+		It("failed takes precedence over pending", func() {
+			cr := makeVectorData("vd-fail-pending",
+				[]konfidence.ArtifactType{"app.example.com", "db.example.com", "cdn.example.com"},
+				map[string]konfidence.DeployerReadinessEntry{
+					"db.example.com": {Ready: false, Reason: konfidence.DeployerReasonFailed, LastTransitionTime: metav1.Now()},
+					// app and cdn not reported yet
+				},
+			)
+			_, c := newReconciler(cr)
+			ready, err := aggregateVectorDataReady(c, context.Background(), cr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ready).To(BeFalse())
+			cond := meta.FindStatusCondition(cr.Status.Conditions, konfidence.VectorDataReadyCondition)
+			Expect(cond.Reason).To(Equal(konfidence.VectorDataReasonDeployerFailed))
+			Expect(cond.Message).To(ContainSubstring("db.example.com"))
+			Expect(cond.Message).To(ContainSubstring("app.example.com"))
+			Expect(cond.Message).To(ContainSubstring("cdn.example.com"))
+		})
+	})
+
+	Describe("collectExpectedDeployers", func() {
+		It("returns nil when no artifact deployments exist", func() {
+			vd := newVD("vd-no-ads", nil)
+			Expect(collectExpectedDeployers(vd)).To(BeNil())
+		})
+
+		It("collects distinct artifact types sorted", func() {
+			vd := newVD("vd-ads", nil)
+			vd.Status.ResultingArtifactDeployments = map[string]konfidence.LocalArtifactDeploymentReference{
+				"github.com/acme/svc-a": {Name: "ad-a", ArtifactType: "app.example.com"},
+				"github.com/acme/svc-b": {Name: "ad-b", ArtifactType: "db.example.com"},
+				"github.com/acme/svc-c": {Name: "ad-c", ArtifactType: "app.example.com"}, // duplicate type
+			}
+			result := collectExpectedDeployers(vd)
+			Expect(result).To(Equal([]konfidence.ArtifactType{"app.example.com", "db.example.com"}))
+		})
+
+		It("skips entries with empty ArtifactType", func() {
+			vd := newVD("vd-empty-type", nil)
+			vd.Status.ResultingArtifactDeployments = map[string]konfidence.LocalArtifactDeploymentReference{
+				"github.com/acme/svc-a": {Name: "ad-a", ArtifactType: ""},
+				"github.com/acme/svc-b": {Name: "ad-b", ArtifactType: "app.example.com"},
+			}
+			result := collectExpectedDeployers(vd)
+			Expect(result).To(Equal([]konfidence.ArtifactType{"app.example.com"}))
+		})
 	})
 
 	Describe("splitEnvelope", func() {
