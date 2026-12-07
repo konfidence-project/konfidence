@@ -14,6 +14,6 @@ jobs:
       contents: read
       pull-requests: read
       statuses: read
-    uses: konfidence-project/.github/.github/workflows/dependabot-automerge.yaml@42f188dbf51167f044e6565746d100934779c5ac # Merged post-CI workflow (.github#128)
+    uses: konfidence-project/.github/.github/workflows/dependabot-automerge.yaml@04b2f6ff1c3bc9ff9de367513853c7fdbd43f3c0 # Default merge action with async result checking
     secrets:
       KONFIDENCE_PROJECT_APPROVAL_PRIVATE_KEY: ${{ secrets.KONFIDENCE_PROJECT_APPROVAL_PRIVATE_KEY }}
