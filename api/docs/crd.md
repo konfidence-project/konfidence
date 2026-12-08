@@ -278,6 +278,8 @@ section 1.1 of conformance/specs/deployer.md. It is encouraged to use MustArtifa
 _Appears in:_
 - [ArtifactDeploymentSpec](#artifactdeploymentspec)
 - [DeploymentTargetSpec](#deploymenttargetspec)
+- [LocalArtifactDeploymentReference](#localartifactdeploymentreference)
+- [VectorDataSpec](#vectordataspec)
 
 
 
@@ -372,6 +374,27 @@ _Appears in:_
 | --- | --- |
 | `Delete` | DeletionPolicyDelete deletes the namespace together with the resource.<br /> |
 | `Orphan` | DeletionPolicyOrphan leaves the namespace in place and only strips the<br />konfidence.cloud/* management labels.<br /> |
+
+
+### DeployerReadinessEntry
+
+
+
+DeployerReadinessEntry is a deployer's self-reported readiness for a VectorData instance.
+Deployers write their own entry in VectorData.Status.DeployerReports keyed by their ArtifactType.
+Core reads all entries, compares against Spec.ExpectedDeployers, and sets the Ready condition.
+
+
+
+_Appears in:_
+- [VectorDataStatus](#vectordatastatus)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `ready` _boolean_ | Ready is true when the deployer has successfully completed its VectorData-related work. |  |  |
+| `reason` _string_ | Reason is a CamelCase word summarising why Ready is in its current state. |  | Optional: \{\} <br /> |
+| `message` _string_ | Message is a human-readable description of the current state. |  | Optional: \{\} <br /> |
+| `lastTransitionTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#time-v1-meta)_ | LastTransitionTime is when Ready last changed. |  |  |
 
 
 ### DeploymentResult
@@ -598,6 +621,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `name` _string_ | Name	is the name of the ArtifactDeployment. Required. |  |  |
+| `artifactType` _[ArtifactType](#artifacttype)_ | ArtifactType is the artifact type handled by the deployer for this ArtifactDeployment.<br />Set by core at creation time; used to populate VectorData.Spec.ExpectedDeployers. |  | Optional: \{\} <br /> |
 | `collisionCount` _integer_ | CollisionCount salts the ArtifactDeployment name hash to recover from a<br />(rare) hash collision with a different artifact. nil and 0 both mean "no<br />salt" and yield the original, unsalted name. Once bumped it is permanent<br />for this artifact slot. Mirrors Deployment.Status.CollisionCount. |  | Optional: \{\} <br /> |
 
 
@@ -1593,9 +1617,10 @@ spec:
 
 
 VectorDataSpec is the LCP→landscape-orchestrator contract for vector-scoped data.
-The vector deployment controller resolves the OCM envelope `{features, authored}` and aggregates per-AD
-DeploymentResults; the landscape orchestrator materialises the payload on its
-target runtime (ConfigMap on K8s, etc.).
+The vector deployment controller resolves the OCM envelope `{features, authored}`, aggregates per-AD
+DeploymentResults, and records the set of deployers expected to contribute readiness.
+Each deployer reports its own readiness via DeployerReports on the status subresource.
+Core aggregates those reports and sets the Ready condition once all expected deployers have reported.
 
 
 
@@ -1607,6 +1632,7 @@ _Appears in:_
 | `features` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Features carries the optional "features" subset of the OCM envelope, verbatim JSON. |  | Optional: \{\} <br /> |
 | `authored` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Authored carries the optional "authored" subset of the OCM envelope, verbatim JSON. |  | Optional: \{\} <br /> |
 | `deploymentResults` _object (keys:string, values:[ComponentDeploymentResults](#componentdeploymentresults))_ | DeploymentResults aggregated from underlying ArtifactDeployments, keyed by artifact<br />component name; the value lists every result emitted by that component. Within a<br />component's list, results are unique by (name, type). |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
+| `expectedDeployers` _[ArtifactType](#artifacttype) array_ | ExpectedDeployers lists the ArtifactTypes whose deployers are expected to contribute a<br />readiness report on this VectorData. Set by core at creation time from the distinct<br />ArtifactTypes present in the vector's ArtifactDeployments. Immutable once set. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
 
 
 ### VectorDataStatus
@@ -1623,6 +1649,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#condition-v1-meta) array_ |  |  | Optional: \{\} <br /> |
+| `deployerReports` _object (keys:string, values:[DeployerReadinessEntry](#deployerreadinessentry))_ | DeployerReports holds each deployer's self-reported readiness, keyed by ArtifactType.<br />Deployers patch only their own key. Core reads this map to compute the aggregate Ready condition. |  | MaxProperties: 32 <br />Optional: \{\} <br /> |
 
 
 ### VectorDeployment
