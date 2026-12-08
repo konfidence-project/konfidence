@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"runtime"
 	"time"
@@ -155,7 +156,7 @@ var _ = Describe("VectorDeployment pki enabled", Ordered, Serial, func() {
 
 		gomega.Expect(vectordeployment.SetupControllers(pkiCtx, pkiManager, ctrl.Log, vectordeployment.Options{
 			Verifier: pkiVerifier,
-		})).To(gomega.Succeed())
+		}, pkgctrl.NamespaceExclusions{})).To(gomega.Succeed())
 	})
 
 	AfterEach(func() {
@@ -312,7 +313,7 @@ var _ = Describe("VectorDeployment pki disabled", Ordered, Serial, func() {
 
 		gomega.Expect(vectordeployment.SetupControllers(noVerifyCtx, noVerifyManager, ctrl.Log, vectordeployment.Options{
 			Verifier: noVerifyVerifier,
-		})).To(gomega.Succeed())
+		}, pkgctrl.NamespaceExclusions{})).To(gomega.Succeed())
 	})
 
 	AfterEach(func() {
