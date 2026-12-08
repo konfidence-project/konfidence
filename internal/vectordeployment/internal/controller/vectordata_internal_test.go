@@ -138,7 +138,7 @@ var _ = Describe("VectorData internals", func() {
 
 		// Deployer reports ready — aggregate flips to true.
 		Expect(c.Get(ctx, types.NamespacedName{Name: "vd-r", Namespace: "landscape-a"}, cr)).To(Succeed())
-		cr.Status.DeployerReports = map[string]konfidence.DeployerReadinessEntry{
+		cr.Status.DeployerReports = map[string]konfidence.DeployerReadinessStatus{
 			"app.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
 		}
 		Expect(c.Status().Update(ctx, cr)).To(Succeed())
@@ -149,7 +149,7 @@ var _ = Describe("VectorData internals", func() {
 	})
 
 	Describe("aggregateVectorDataReady — multi-deployer scenarios", func() {
-		makeVectorData := func(name string, expected []konfidence.ArtifactType, reports map[string]konfidence.DeployerReadinessEntry) *konfidence.VectorData {
+		makeVectorData := func(name string, expected []konfidence.ArtifactType, reports map[string]konfidence.DeployerReadinessStatus) *konfidence.VectorData {
 			return &konfidence.VectorData{
 				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "landscape-a"},
 				Spec:       konfidence.VectorDataSpec{ExpectedDeployers: expected},
@@ -183,7 +183,7 @@ var _ = Describe("VectorData internals", func() {
 		It("is not ready when only some deployers have reported", func() {
 			cr := makeVectorData("vd-partial",
 				[]konfidence.ArtifactType{"app.example.com", "db.example.com"},
-				map[string]konfidence.DeployerReadinessEntry{
+				map[string]konfidence.DeployerReadinessStatus{
 					"app.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
 				},
 			)
@@ -200,7 +200,7 @@ var _ = Describe("VectorData internals", func() {
 		It("is ready when all deployers have reported ready", func() {
 			cr := makeVectorData("vd-all-ready",
 				[]konfidence.ArtifactType{"app.example.com", "db.example.com"},
-				map[string]konfidence.DeployerReadinessEntry{
+				map[string]konfidence.DeployerReadinessStatus{
 					"app.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
 					"db.example.com":  {Ready: true, Reason: "Migrated", LastTransitionTime: metav1.Now()},
 				},
@@ -217,7 +217,7 @@ var _ = Describe("VectorData internals", func() {
 		It("is not ready and sets Failed reason when a deployer reports failure", func() {
 			cr := makeVectorData("vd-failed",
 				[]konfidence.ArtifactType{"app.example.com", "db.example.com"},
-				map[string]konfidence.DeployerReadinessEntry{
+				map[string]konfidence.DeployerReadinessStatus{
 					"app.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
 					"db.example.com":  {Ready: false, Reason: konfidence.DeployerReasonFailed, Message: "migration error", LastTransitionTime: metav1.Now()},
 				},
@@ -234,7 +234,7 @@ var _ = Describe("VectorData internals", func() {
 		It("ignores reports from unexpected deployers", func() {
 			cr := makeVectorData("vd-extra",
 				[]konfidence.ArtifactType{"app.example.com"},
-				map[string]konfidence.DeployerReadinessEntry{
+				map[string]konfidence.DeployerReadinessStatus{
 					// unexpected deployer — should be ignored
 					"cdn.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
 				},
@@ -251,7 +251,7 @@ var _ = Describe("VectorData internals", func() {
 		It("failed takes precedence over pending", func() {
 			cr := makeVectorData("vd-fail-pending",
 				[]konfidence.ArtifactType{"app.example.com", "db.example.com", "cdn.example.com"},
-				map[string]konfidence.DeployerReadinessEntry{
+				map[string]konfidence.DeployerReadinessStatus{
 					"db.example.com": {Ready: false, Reason: konfidence.DeployerReasonFailed, LastTransitionTime: metav1.Now()},
 					// app and cdn not reported yet
 				},

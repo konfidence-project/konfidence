@@ -376,11 +376,11 @@ _Appears in:_
 | `Orphan` | DeletionPolicyOrphan leaves the namespace in place and only strips the<br />konfidence.cloud/* management labels.<br /> |
 
 
-### DeployerReadinessEntry
+### DeployerReadinessStatus
 
 
 
-DeployerReadinessEntry is a deployer's self-reported readiness for a VectorData instance.
+DeployerReadinessStatus is a deployer's self-reported readiness for a VectorData instance.
 Deployers write their own entry in VectorData.Status.DeployerReports keyed by their ArtifactType.
 Core reads all entries, compares against Spec.ExpectedDeployers, and sets the Ready condition.
 
@@ -1649,7 +1649,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#condition-v1-meta) array_ |  |  | Optional: \{\} <br /> |
-| `deployerReports` _object (keys:string, values:[DeployerReadinessEntry](#deployerreadinessentry))_ | DeployerReports holds each deployer's self-reported readiness, keyed by ArtifactType.<br />Deployers patch only their own key. Core reads this map to compute the aggregate Ready condition. |  | MaxProperties: 32 <br />Optional: \{\} <br /> |
+| `deployerReports` _object (keys:string, values:[DeployerReadinessStatus](#deployerreadinessstatus))_ | DeployerReports holds each deployer's self-reported readiness, keyed by ArtifactType.<br />Deployers patch only their own key. Core reads this map to compute the aggregate Ready condition. |  | MaxProperties: 32 <br />Optional: \{\} <br /> |
 
 
 ### VectorDeployment
