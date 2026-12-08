@@ -24,7 +24,7 @@ const (
 	VectorDataReasonDeployerFailed = "DeployerFailed"
 
 	// DeployerReasonFailed is the canonical Reason value a deployer must set on its
-	// DeployerReadinessEntry to signal a non-retryable failure. Core treats any entry
+	// DeployerReadinessStatus to signal a non-retryable failure. Core treats any entry
 	// with Ready=false and this Reason as terminal; all other non-ready entries are
 	// treated as still pending.
 	DeployerReasonFailed = "Failed"
@@ -64,10 +64,10 @@ type VectorDataSpec struct {
 // +kubebuilder:validation:MaxItems=16
 type ComponentDeploymentResults []DeploymentResult
 
-// DeployerReadinessEntry is a deployer's self-reported readiness for a VectorData instance.
+// DeployerReadinessStatus is a deployer's self-reported readiness for a VectorData instance.
 // Deployers write their own entry in VectorData.Status.DeployerReports keyed by their ArtifactType.
 // Core reads all entries, compares against Spec.ExpectedDeployers, and sets the Ready condition.
-type DeployerReadinessEntry struct {
+type DeployerReadinessStatus struct {
 	// Ready is true when the deployer has successfully completed its VectorData-related work.
 	Ready bool `json:"ready"`
 
@@ -91,7 +91,7 @@ type VectorDataStatus struct {
 	// Deployers patch only their own key. Core reads this map to compute the aggregate Ready condition.
 	// +optional
 	// +kubebuilder:validation:MaxProperties=32
-	DeployerReports map[string]DeployerReadinessEntry `json:"deployerReports,omitempty"`
+	DeployerReports map[string]DeployerReadinessStatus `json:"deployerReports,omitempty"`
 }
 
 // VectorData is the schema for the vectordata API.

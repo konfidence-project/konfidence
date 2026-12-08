@@ -183,7 +183,7 @@ spec:
               deployerReports:
                 additionalProperties:
                   description: |-
-                    DeployerReadinessEntry is a deployer's self-reported readiness for a VectorData instance.
+                    DeployerReadinessStatus is a deployer's self-reported readiness for a VectorData instance.
                     Deployers write their own entry in VectorData.Status.DeployerReports keyed by their ArtifactType.
                     Core reads all entries, compares against Spec.ExpectedDeployers, and sets the Ready condition.
                   properties:

@@ -358,10 +358,10 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: ocmName, Namespace: testNamespace}, vectorData)).To(gomega.Succeed())
 			base := vectorData.DeepCopy()
 			if vectorData.Status.DeployerReports == nil {
-				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessEntry{}
+				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessStatus{}
 			}
 			for _, dt := range vectorData.Spec.ExpectedDeployers {
-				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessEntry{
+				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessStatus{
 					Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now(),
 				}
 			}
@@ -774,10 +774,10 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: stalledOcmName, Namespace: testNamespace}, vectorData)).To(gomega.Succeed())
 			base := vectorData.DeepCopy()
 			if vectorData.Status.DeployerReports == nil {
-				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessEntry{}
+				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessStatus{}
 			}
 			for _, dt := range vectorData.Spec.ExpectedDeployers {
-				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessEntry{
+				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessStatus{
 					Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now(),
 				}
 			}
@@ -897,10 +897,10 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: readyOcmName, Namespace: testNamespace}, vectorData)).To(gomega.Succeed())
 			base := vectorData.DeepCopy()
 			if vectorData.Status.DeployerReports == nil {
-				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessEntry{}
+				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessStatus{}
 			}
 			for _, dt := range vectorData.Spec.ExpectedDeployers {
-				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessEntry{
+				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessStatus{
 					Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now(),
 				}
 			}
