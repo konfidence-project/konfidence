@@ -15,7 +15,7 @@ jobs:
   update-release-pr:
     name: Update Release PR
     if: github.event_name == 'push'
-    uses: konfidence-project/.github/.github/workflows/release-pr.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/release-pr.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     secrets:
       KONFIDENCE_PROJECT_REPO_ACCESS_PRIVATE_KEY: ${{ secrets.KONFIDENCE_PROJECT_REPO_ACCESS_PRIVATE_KEY }}
   release-please:
@@ -25,7 +25,7 @@ jobs:
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(github.event.pull_request.labels.*.name, 'autorelease: pending')
-    uses: konfidence-project/.github/.github/workflows/release-please.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/release-please.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     secrets:
       KONFIDENCE_PROJECT_REPO_ACCESS_PRIVATE_KEY: ${{ secrets.KONFIDENCE_PROJECT_REPO_ACCESS_PRIVATE_KEY }}
   release:
@@ -39,7 +39,7 @@ jobs:
     permissions:
       contents: write
       packages: write
-    uses: konfidence-project/.github/.github/workflows/goreleaser.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/goreleaser.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       mode: release
       snapshot-tag: ${{ needs.release-please.outputs.tag_name }}
@@ -50,7 +50,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: konfidence-project/.github/.github/workflows/publish-helm-charts.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/publish-helm-charts.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       version: ${{ needs.release-please.outputs.tag_name }}
       charts: charts/konfidence
