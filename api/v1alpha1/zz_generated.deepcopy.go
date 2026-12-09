@@ -1830,8 +1830,8 @@ func (in *VectorDataSpec) DeepCopyInto(out *VectorDataSpec) {
 			(*out)[key] = outVal
 		}
 	}
-	if in.ExpectedDeployers != nil {
-		in, out := &in.ExpectedDeployers, &out.ExpectedDeployers
+	if in.ArtifactTypes != nil {
+		in, out := &in.ArtifactTypes, &out.ArtifactTypes
 		*out = make([]ArtifactType, len(*in))
 		copy(*out, *in)
 	}

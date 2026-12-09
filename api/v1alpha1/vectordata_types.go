@@ -52,12 +52,12 @@ type VectorDataSpec struct {
 	// +kubebuilder:validation:XValidation:rule="self.all(k,self[k].all(a,self[k].exists_one(b,b.name==a.name&&b.type==a.type)))"
 	DeploymentResults map[string]ComponentDeploymentResults `json:"deploymentResults,omitempty"`
 
-	// ExpectedDeployers lists the ArtifactTypes whose deployers are expected to contribute a
+	// ArtifactTypes lists the ArtifactTypes whose deployers are expected to contribute a
 	// readiness report on this VectorData. Set by core at creation time from the distinct
 	// ArtifactTypes present in the vector's ArtifactDeployments. Immutable once set.
 	// +optional
 	// +kubebuilder:validation:MaxItems=32
-	ExpectedDeployers []ArtifactType `json:"expectedDeployers,omitempty"`
+	ArtifactTypes []ArtifactType `json:"artifactTypes,omitempty"`
 }
 
 // ComponentDeploymentResults lists the deployment results emitted by a single component.
@@ -66,7 +66,7 @@ type ComponentDeploymentResults []DeploymentResult
 
 // DeployerReadinessStatus is a deployer's self-reported readiness for a VectorData instance.
 // Deployers write their own entry in VectorData.Status.DeployerReports keyed by their ArtifactType.
-// Core reads all entries, compares against Spec.ExpectedDeployers, and sets the Ready condition.
+// Core reads all entries, compares against Spec.ArtifactTypes, and sets the Ready condition.
 type DeployerReadinessStatus struct {
 	// Ready is true when the deployer has successfully completed its VectorData-related work.
 	Ready bool `json:"ready"`

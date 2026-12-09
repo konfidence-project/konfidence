@@ -172,12 +172,12 @@ spec:
               spec:
                 # Core records which deployers are expected at creation time.
                 # With two artifact components in the example-app vector this must be non-empty.
-                (length(expectedDeployers) > `0`): true
+                (length(artifactTypes) > `0`): true
               status:
                 # Core sets Ready=True once all DeployerReports are ready.
                 (conditions[?type == 'Ready']): [{status: "True"}]
                 # Every expected deployer must have written a ready report.
-                (length(deployerReports) >= length(expectedDeployers)): true
+                (length(deployerReports) >= length(artifactTypes)): true
                 (length(deployerReports[?ready == `true`]) == length(deployerReports)): true
         - command:
             bindings:

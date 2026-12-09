@@ -207,7 +207,7 @@ spec:
                     artifactType:
                       description: |-
                         ArtifactType is the artifact type handled by the deployer for this ArtifactDeployment.
-                        Set by core at creation time; used to populate VectorData.Spec.ExpectedDeployers.
+                        Set by core at creation time; used to populate VectorData.Spec.ArtifactTypes.
                       type: string
                     collisionCount:
                       description: |-

@@ -122,14 +122,14 @@ var _ = Describe("VectorData internals", func() {
 		r, c := newReconciler(vd, cr)
 		ctx := context.Background()
 
-		// No ExpectedDeployers — core immediately marks ready on first call.
+		// No ArtifactTypes — core immediately marks ready on first call.
 		ready, err := r.vectorDataIsReady(ctx, vd)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ready).To(BeTrue())
 
 		// With an expected deployer that has not yet reported, it is not ready.
 		Expect(c.Get(ctx, types.NamespacedName{Name: "vd-r", Namespace: "landscape-a"}, cr)).To(Succeed())
-		cr.Spec.ExpectedDeployers = []konfidence.ArtifactType{"app.example.com"}
+		cr.Spec.ArtifactTypes = []konfidence.ArtifactType{"app.example.com"}
 		Expect(c.Update(ctx, cr)).To(Succeed())
 
 		ready, err = r.vectorDataIsReady(ctx, vd)
@@ -152,7 +152,7 @@ var _ = Describe("VectorData internals", func() {
 		makeVectorData := func(name string, expected []konfidence.ArtifactType, reports map[string]konfidence.DeployerReadinessStatus) *konfidence.VectorData {
 			return &konfidence.VectorData{
 				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "landscape-a"},
-				Spec:       konfidence.VectorDataSpec{ExpectedDeployers: expected},
+				Spec:       konfidence.VectorDataSpec{ArtifactTypes: expected},
 				Status:     konfidence.VectorDataStatus{DeployerReports: reports},
 			}
 		}
@@ -268,10 +268,10 @@ var _ = Describe("VectorData internals", func() {
 		})
 	})
 
-	Describe("collectExpectedDeployers", func() {
+	Describe("collectArtifactTypes", func() {
 		It("returns nil when no artifact deployments exist", func() {
 			vd := newVD("vd-no-ads", nil)
-			Expect(collectExpectedDeployers(vd)).To(BeNil())
+			Expect(collectArtifactTypes(vd)).To(BeNil())
 		})
 
 		It("collects distinct artifact types sorted", func() {
@@ -281,7 +281,7 @@ var _ = Describe("VectorData internals", func() {
 				"github.com/acme/svc-b": {Name: "ad-b", ArtifactType: "db.example.com"},
 				"github.com/acme/svc-c": {Name: "ad-c", ArtifactType: "app.example.com"}, // duplicate type
 			}
-			result := collectExpectedDeployers(vd)
+			result := collectArtifactTypes(vd)
 			Expect(result).To(Equal([]konfidence.ArtifactType{"app.example.com", "db.example.com"}))
 		})
 
@@ -291,7 +291,7 @@ var _ = Describe("VectorData internals", func() {
 				"github.com/acme/svc-a": {Name: "ad-a", ArtifactType: ""},
 				"github.com/acme/svc-b": {Name: "ad-b", ArtifactType: "app.example.com"},
 			}
-			result := collectExpectedDeployers(vd)
+			result := collectArtifactTypes(vd)
 			Expect(result).To(Equal([]konfidence.ArtifactType{"app.example.com"}))
 		})
 	})
