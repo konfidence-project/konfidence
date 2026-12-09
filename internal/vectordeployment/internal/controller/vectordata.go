@@ -21,7 +21,7 @@ import (
 )
 
 // handleVectorData creates the VectorData CR carrying the OCM-resolved envelope, aggregated DeploymentResults,
-// and the set of ArtifactTypes expected to report readiness (ExpectedDeployers).
+// and the set of ArtifactTypes expected to report readiness (ArtifactTypes).
 // The owning VectorDeployment is set as the controller-owner so K8s GC cascades teardown; no finalizer here.
 //
 // Caller is responsible for resolving `configBlob` (i.e. fetching from OCM) before calling. This function only
@@ -58,7 +58,7 @@ func (r *VectorDeploymentReconciler) handleVectorData(
 			Features:          features,
 			Authored:          authored,
 			DeploymentResults: vd.Status.DeploymentResults,
-			ExpectedDeployers: collectExpectedDeployers(vd),
+			ArtifactTypes:     collectArtifactTypes(vd),
 		},
 	}
 	if err := controllerutil.SetControllerReference(vd, desired, r.Scheme); err != nil {
@@ -123,11 +123,11 @@ func (r *VectorDeploymentReconciler) vectorDataIsReady(ctx context.Context, vd *
 }
 
 // aggregateVectorDataReady computes the aggregate Ready state from DeployerReports.
-// All entries in Spec.ExpectedDeployers must have a matching report with Ready=true.
+// All entries in Spec.ArtifactTypes must have a matching report with Ready=true.
 // If any deployer is missing or not ready, returns false.
 // Also sets the aggregate Ready condition on the VectorData status via a merge patch.
 func aggregateVectorDataReady(c client.Client, ctx context.Context, vd *konfidence.VectorData) (bool, error) {
-	expected := vd.Spec.ExpectedDeployers
+	expected := vd.Spec.ArtifactTypes
 	base := vd.DeepCopy()
 
 	var ready bool
@@ -201,10 +201,10 @@ func aggregateVectorDataReady(c client.Client, ctx context.Context, vd *konfiden
 	return ready, nil
 }
 
-// collectExpectedDeployers returns the deduplicated set of ArtifactTypes from the
+// collectArtifactTypes returns the deduplicated set of ArtifactTypes from the
 // VectorDeployment's ResultingArtifactDeployments. Called at VectorData creation time
 // to record which deployers core expects to report readiness.
-func collectExpectedDeployers(vd *konfidence.VectorDeployment) []konfidence.ArtifactType {
+func collectArtifactTypes(vd *konfidence.VectorDeployment) []konfidence.ArtifactType {
 	seen := make(map[konfidence.ArtifactType]struct{}, len(vd.Status.ResultingArtifactDeployments))
 	for _, ref := range vd.Status.ResultingArtifactDeployments {
 		if ref.ArtifactType != "" {

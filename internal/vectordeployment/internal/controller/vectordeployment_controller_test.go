@@ -360,7 +360,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			if vectorData.Status.DeployerReports == nil {
 				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessStatus{}
 			}
-			for _, dt := range vectorData.Spec.ExpectedDeployers {
+			for _, dt := range vectorData.Spec.ArtifactTypes {
 				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessStatus{
 					Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now(),
 				}
@@ -776,7 +776,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			if vectorData.Status.DeployerReports == nil {
 				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessStatus{}
 			}
-			for _, dt := range vectorData.Spec.ExpectedDeployers {
+			for _, dt := range vectorData.Spec.ArtifactTypes {
 				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessStatus{
 					Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now(),
 				}
@@ -899,7 +899,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			if vectorData.Status.DeployerReports == nil {
 				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessStatus{}
 			}
-			for _, dt := range vectorData.Spec.ExpectedDeployers {
+			for _, dt := range vectorData.Spec.ArtifactTypes {
 				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessStatus{
 					Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now(),
 				}

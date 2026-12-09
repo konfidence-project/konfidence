@@ -18,7 +18,7 @@ type LocalArtifactDeploymentReference struct {
 	Name string `json:"name"`
 
 	// ArtifactType is the artifact type handled by the deployer for this ArtifactDeployment.
-	// Set by core at creation time; used to populate VectorData.Spec.ExpectedDeployers.
+	// Set by core at creation time; used to populate VectorData.Spec.ArtifactTypes.
 	// +optional
 	ArtifactType ArtifactType `json:"artifactType,omitempty"`
 

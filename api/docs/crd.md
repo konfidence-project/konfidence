@@ -382,7 +382,7 @@ _Appears in:_
 
 DeployerReadinessStatus is a deployer's self-reported readiness for a VectorData instance.
 Deployers write their own entry in VectorData.Status.DeployerReports keyed by their ArtifactType.
-Core reads all entries, compares against Spec.ExpectedDeployers, and sets the Ready condition.
+Core reads all entries, compares against Spec.ArtifactTypes, and sets the Ready condition.
 
 
 
@@ -621,7 +621,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `name` _string_ | Name	is the name of the ArtifactDeployment. Required. |  |  |
-| `artifactType` _[ArtifactType](#artifacttype)_ | ArtifactType is the artifact type handled by the deployer for this ArtifactDeployment.<br />Set by core at creation time; used to populate VectorData.Spec.ExpectedDeployers. |  | Optional: \{\} <br /> |
+| `artifactType` _[ArtifactType](#artifacttype)_ | ArtifactType is the artifact type handled by the deployer for this ArtifactDeployment.<br />Set by core at creation time; used to populate VectorData.Spec.ArtifactTypes. |  | Optional: \{\} <br /> |
 | `collisionCount` _integer_ | CollisionCount salts the ArtifactDeployment name hash to recover from a<br />(rare) hash collision with a different artifact. nil and 0 both mean "no<br />salt" and yield the original, unsalted name. Once bumped it is permanent<br />for this artifact slot. Mirrors Deployment.Status.CollisionCount. |  | Optional: \{\} <br /> |
 
 
@@ -1632,7 +1632,7 @@ _Appears in:_
 | `features` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Features carries the optional "features" subset of the OCM envelope, verbatim JSON. |  | Optional: \{\} <br /> |
 | `authored` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Authored carries the optional "authored" subset of the OCM envelope, verbatim JSON. |  | Optional: \{\} <br /> |
 | `deploymentResults` _object (keys:string, values:[ComponentDeploymentResults](#componentdeploymentresults))_ | DeploymentResults aggregated from underlying ArtifactDeployments, keyed by artifact<br />component name; the value lists every result emitted by that component. Within a<br />component's list, results are unique by (name, type). |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
-| `expectedDeployers` _[ArtifactType](#artifacttype) array_ | ExpectedDeployers lists the ArtifactTypes whose deployers are expected to contribute a<br />readiness report on this VectorData. Set by core at creation time from the distinct<br />ArtifactTypes present in the vector's ArtifactDeployments. Immutable once set. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
+| `artifactTypes` _[ArtifactType](#artifacttype) array_ | ArtifactTypes lists the ArtifactTypes whose deployers are expected to contribute a<br />readiness report on this VectorData. Set by core at creation time from the distinct<br />ArtifactTypes present in the vector's ArtifactDeployments. Immutable once set. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
 
 
 ### VectorDataStatus
