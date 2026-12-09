@@ -6,51 +6,51 @@ permissions:
 jobs:
   lint:
     name: Lint
-    uses: konfidence-project/.github/.github/workflows/golang-lint.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/golang-lint.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
   reuse-lint:
     name: REUSE
-    uses: konfidence-project/.github/.github/workflows/reuse-lint.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/reuse-lint.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
   check-manifests:
     name: Check / Manifests
-    uses: konfidence-project/.github/.github/workflows/test.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       test-cmd: check-manifests
   check-generate:
     name: Check / Generate
-    uses: konfidence-project/.github/.github/workflows/test.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       test-cmd: check-generate
   check-openapi:
     name: Check / OpenAPI
-    uses: konfidence-project/.github/.github/workflows/test.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       test-cmd: check-openapi
   check-validate:
     name: Check / Validate Samples
-    uses: konfidence-project/.github/.github/workflows/test.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       test-cmd: validate
   test-operators:
     name: Test / Operators
-    uses: konfidence-project/.github/.github/workflows/test.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       test-cmd: test-operators
   test-pkg:
     name: Test / Pkg
-    uses: konfidence-project/.github/.github/workflows/test.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       test-cmd: test-pkg
   test-kden-cli:
     name: Test / kden CLI
-    uses: konfidence-project/.github/.github/workflows/test.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       test-cmd: test-kden-cli
   test-api:
     name: Test / API
-    uses: konfidence-project/.github/.github/workflows/test.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/test.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
       test-cmd: test-api
   build:
     name: Build / Konfidence
     needs: [lint, reuse-lint, check-manifests, check-generate, check-openapi, check-validate, test-operators, test-pkg, test-kden-cli, test-api]
-    uses: konfidence-project/.github/.github/workflows/goreleaser-pr.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/goreleaser-pr.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0

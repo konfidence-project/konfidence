@@ -10,4 +10,4 @@ permissions:
   contents: read
 jobs:
   lint:
-    uses: konfidence-project/.github/.github/workflows/workflow-lint.yaml@0f9c7cb51a008531b2e1e7d01643a0c98e98fa10 # v5.0.1
+    uses: konfidence-project/.github/.github/workflows/workflow-lint.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
