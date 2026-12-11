@@ -188,9 +188,13 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 
 		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ActivationSucceeded", "ActivationSucceeded", successMessage)
 		log.Info(successMessage)
+		return ctrl.Result{}, nil
 	}
 
-	return ctrl.Result{}, nil
+	// Executions can run far longer than the lease TTL, and nothing else
+	// reconciles this activation meanwhile. Requeue to renew the lease, or it
+	// expires and another activation of the stage starts in parallel.
+	return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL / 2}, nil
 }
 
 func (r *VectorActivationReconciler) checkExecutionsStatusAndPatchOnFailure(

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
+	leaselock "github.com/konfidence-project/konfidence/internal/vectoractivation/internal/lock"
 	"github.com/konfidence-project/konfidence/internal/vectoractivation/internal/usage"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -44,6 +45,7 @@ var _ = Describe("VectorActivation Controller", func() {
 		DeleteAll[*v1.Lease, *v1.LeaseList](ctx, k8sClient, client.InNamespace(Namespace))
 		DeleteAll[*konfidence.StageVersionUsage, *konfidence.StageVersionUsageList](ctx, k8sClient, client.InNamespace(Namespace))
 		Delete[*konfidence.ActivationTaskRegistration](ctx, k8sClient, RegistrationName, Namespace)
+		DeleteAll[*konfidence.ActivationTaskExecution, *konfidence.ActivationTaskExecutionList](ctx, k8sClient, client.InNamespace(Namespace))
 	})
 
 	Context("When reconciling a vector activation", func() {
@@ -236,6 +238,32 @@ var _ = Describe("VectorActivation Controller", func() {
 				g.Expect(lease.Spec.HolderIdentity).To(BeNil())
 				g.Expect(lease.Spec.RenewTime).To(BeNil())
 				g.Expect(lease.Spec.AcquireTime).To(BeNil())
+			}, timeout, interval).Should(Succeed())
+		})
+
+		It("requeues to renew the lease while executions run", func() {
+			// GIVEN: an activation whose executions have not finished
+			SetupResources()
+			CreateVectorActivation()
+			Eventually(func(g Gomega) {
+				executionList := &konfidence.ActivationTaskExecutionList{}
+				g.Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(executionList.Items).ToNot(BeEmpty())
+			}, timeout, interval).Should(Succeed())
+			reconciler := &VectorActivationReconciler{
+				Client:       k8sClient,
+				Scheme:       k8sManager.GetScheme(),
+				ControllerID: ActivationControllerName,
+				Recorder:     k8sManager.GetEventRecorder(ActivationControllerName),
+			}
+
+			// WHEN/THEN: a reconcile comes back before the lease expires
+			Eventually(func(g Gomega) {
+				result, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{
+					Name: VectorActivationName, Namespace: Namespace,
+				}})
+				g.Expect(err).ToNot(HaveOccurred()) // the manager's reconciler can cause conflicts
+				g.Expect(result.RequeueAfter).To(Equal(leaselock.DefaultLeaseTTL / 2))
 			}, timeout, interval).Should(Succeed())
 		})
 	})
