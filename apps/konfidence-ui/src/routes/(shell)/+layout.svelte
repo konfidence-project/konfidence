@@ -17,6 +17,9 @@
     import ThemeSwitcher from "#lib/shell/ThemeSwitcher.svelte";
     import UserMenu from "#lib/shell/UserMenu.svelte";
     import { KONFIDENCE_API_DOCS_URL } from "#lib/konfidence-api/client.ts";
+    import { providePromotionMutations } from "#lib/promotions/promotion-mutations.svelte.ts";
+
+    providePromotionMutations();
 
     /**
      * Authenticated shell layout.

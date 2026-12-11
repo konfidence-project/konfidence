@@ -16,7 +16,6 @@
 </script>
 
 <section aria-label="Promotion changes" class="flex min-w-0 flex-col gap-3">
-    <p class="m-0 text-compact text-content-secondary">Current comparison: desired target vector → this promotion’s pinned vector. This is not a historical record of applied changes.</p>
     {#if !targetRecorded || !promotion.vector}
         <p class="m-0 text-compact text-content-secondary">Comparison unavailable: the promotion’s target or vector is not recorded.</p>
     {:else if stageQuery.loading && !stageQuery.data}

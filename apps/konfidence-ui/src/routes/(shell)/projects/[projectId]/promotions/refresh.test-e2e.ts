@@ -156,8 +156,16 @@ test("retains data on failed refreshes, retries and closes removed selection onl
     page.getByRole("button", { name: "Promotion configuration a-flow" }),
   ).toHaveAttribute("aria-expanded", "true");
   fail = false;
+  current = configs.map((config) => ({
+    ...config,
+    promotions: config.promotions.map((item) =>
+      item.id === "a-history" ? { ...item, vector: "retry-confirmed-vector" } : item,
+    ),
+  }));
   await overview.getByRole("button", { exact: true, name: "Retry" }).click();
   await expect(overview.getByRole("alert")).toHaveCount(0);
+  // Error dismissal alone does not mean the retry GET has finished.
+  await expect(panel.getByText("retry-confirmed-vector", { exact: true })).toBeVisible();
   await expect(panel).toBeVisible();
   await page.getByTestId("side-panel-close").focus();
   current = structuredClone(configs);

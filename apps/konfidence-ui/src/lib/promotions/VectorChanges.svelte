@@ -19,7 +19,6 @@
     {#if presentation}<ChangeValue {presentation} name={item.name} {side} />{:else}{value}{/if}
 {/snippet}
 
-<p class="m-0 text-meta text-content-tertiary [overflow-wrap:anywhere]">{reference.left} → {reference.right}</p>
 {#if query.loading && !changes}
     <OrbitLoader label="Loading vector changes" />
 {:else if query.error}
