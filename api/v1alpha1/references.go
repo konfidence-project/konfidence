@@ -17,6 +17,11 @@ type LocalArtifactDeploymentReference struct {
 	// Name	is the name of the ArtifactDeployment. Required.
 	Name string `json:"name"`
 
+	// ArtifactType is the artifact type handled by the deployer for this ArtifactDeployment.
+	// Set by core at creation time; used to populate VectorData.Spec.ArtifactTypes.
+	// +optional
+	ArtifactType ArtifactType `json:"artifactType,omitempty"`
+
 	// CollisionCount salts the ArtifactDeployment name hash to recover from a
 	// (rare) hash collision with a different artifact. nil and 0 both mean "no
 	// salt" and yield the original, unsalted name. Once bumped it is permanent

@@ -204,6 +204,11 @@ spec:
                   description: LocalArtifactDeploymentReference holds a reference
                     to an ArtifactDeployment in the same namespace.
                   properties:
+                    artifactType:
+                      description: |-
+                        ArtifactType is the artifact type handled by the deployer for this ArtifactDeployment.
+                        Set by core at creation time; used to populate VectorData.Spec.ArtifactTypes.
+                      type: string
                     collisionCount:
                       description: |-
                         CollisionCount salts the ArtifactDeployment name hash to recover from a
