@@ -6,6 +6,7 @@ import (
 	"time"
 
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
+	leaselock "github.com/konfidence-project/konfidence/internal/vectoractivation/internal/lock"
 	"github.com/konfidence-project/konfidence/internal/vectoractivation/internal/usage"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -44,6 +45,7 @@ var _ = Describe("VectorActivation Controller", func() {
 		DeleteAll[*v1.Lease, *v1.LeaseList](ctx, k8sClient, client.InNamespace(Namespace))
 		DeleteAll[*konfidence.StageVersionUsage, *konfidence.StageVersionUsageList](ctx, k8sClient, client.InNamespace(Namespace))
 		Delete[*konfidence.ActivationTaskRegistration](ctx, k8sClient, RegistrationName, Namespace)
+		DeleteAll[*konfidence.ActivationTaskExecution, *konfidence.ActivationTaskExecutionList](ctx, k8sClient, client.InNamespace(Namespace))
 	})
 
 	Context("When reconciling a vector activation", func() {
@@ -236,6 +238,120 @@ var _ = Describe("VectorActivation Controller", func() {
 				g.Expect(lease.Spec.HolderIdentity).To(BeNil())
 				g.Expect(lease.Spec.RenewTime).To(BeNil())
 				g.Expect(lease.Spec.AcquireTime).To(BeNil())
+			}, timeout, interval).Should(Succeed())
+		})
+
+		It("requeues to renew the lease while executions run", func() {
+			// GIVEN: an activation whose executions have not finished
+			SetupResources()
+			CreateVectorActivation()
+			Eventually(func(g Gomega) {
+				executionList := &konfidence.ActivationTaskExecutionList{}
+				g.Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(executionList.Items).ToNot(BeEmpty())
+			}, timeout, interval).Should(Succeed())
+			reconciler := &VectorActivationReconciler{
+				Client:       k8sClient,
+				Scheme:       k8sManager.GetScheme(),
+				ControllerID: ActivationControllerName,
+				Recorder:     k8sManager.GetEventRecorder(ActivationControllerName),
+			}
+
+			// WHEN/THEN: a reconcile comes back before the lease expires
+			Eventually(func(g Gomega) {
+				result, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{
+					Name: VectorActivationName, Namespace: Namespace,
+				}})
+				g.Expect(err).ToNot(HaveOccurred()) // the manager's reconciler can cause conflicts
+				g.Expect(result.RequeueAfter).To(Equal(leaselock.DefaultLeaseTTL / 3))
+			}, timeout, interval).Should(Succeed())
+		})
+
+		It("cancels the unfinished executions of a failed activation and keeps the failed one", func() {
+			// GIVEN: an activation with two executions
+			SetupResources()
+			second := &konfidence.ActivationTaskRegistration{
+				ObjectMeta: metav1.ObjectMeta{Name: RegistrationName + "-second", Namespace: Namespace},
+				Spec:       konfidence.ActivationTaskRegistrationSpec{Type: RegistrationType, Spec: runtime.RawExtension{Raw: []byte("{}")}},
+			}
+			Create(ctx, k8sClient, second)
+			DeferCleanup(DeleteObj, ctx, k8sClient, second)
+			CreateVectorActivation()
+			executionList := &konfidence.ActivationTaskExecutionList{}
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(executionList.Items).To(HaveLen(2))
+			}, timeout, interval).Should(Succeed())
+
+			// WHEN: the second registration's execution fails while the first still runs
+			var failed *konfidence.ActivationTaskExecution
+			for i := range executionList.Items {
+				if executionList.Items[i].Labels["registration"] == second.Name {
+					failed = executionList.Items[i].DeepCopy()
+				}
+			}
+			Expect(failed).ToNot(BeNil())
+			meta.SetStatusCondition(&failed.Status.Conditions, metav1.Condition{
+				Type: konfidence.ActivationTaskExecutionFailed, Status: metav1.ConditionTrue,
+				Reason: konfidence.ActivationTaskExecutionFailed, Message: "marked failed by test",
+			})
+			Expect(k8sClient.Status().Update(ctx, failed)).To(Succeed())
+
+			// THEN: the activation fails, only the failed execution remains and the lease is free
+			Eventually(func(g Gomega) {
+				va := Get(ctx, k8sClient, VectorActivationName, Namespace, &konfidence.VectorActivation{}, false)
+				g.Expect(meta.IsStatusConditionTrue(va.Status.Conditions, konfidence.ActivationFailed)).To(BeTrue())
+				remaining := &konfidence.ActivationTaskExecutionList{}
+				g.Expect(k8sClient.List(ctx, remaining, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(remaining.Items).To(HaveLen(1))
+				g.Expect(remaining.Items[0].Name).To(Equal(failed.Name))
+				lease := &v1.Lease{}
+				g.Expect(k8sClient.Get(ctx, types.NamespacedName{
+					Name: fmt.Sprintf("vectoractivation-%s-lock", StageName), Namespace: Namespace,
+				}, lease)).To(Succeed())
+				g.Expect(lease.Spec.HolderIdentity).To(BeNil())
+			}, timeout, interval).Should(Succeed())
+		})
+
+		It("fails an activation past its deadline, cancels its executions and frees the stage", func() {
+			// GIVEN: an activation whose executions have not finished
+			SetupResources()
+			CreateVectorActivation()
+			Eventually(func(g Gomega) {
+				executionList := &konfidence.ActivationTaskExecutionList{}
+				g.Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(executionList.Items).ToNot(BeEmpty())
+			}, timeout, interval).Should(Succeed())
+			reconciler := &VectorActivationReconciler{
+				Client:       k8sClient,
+				Scheme:       k8sManager.GetScheme(),
+				ControllerID: ActivationControllerName,
+				Recorder:     k8sManager.GetEventRecorder(ActivationControllerName),
+				Deadline:     time.Nanosecond,
+			}
+
+			// WHEN: it is reconciled after its deadline
+			Eventually(func(g Gomega) {
+				_, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{
+					Name: VectorActivationName, Namespace: Namespace,
+				}})
+				g.Expect(err).ToNot(HaveOccurred()) // the manager's reconciler can cause conflicts
+				va := Get(ctx, k8sClient, VectorActivationName, Namespace, &konfidence.VectorActivation{}, false)
+				failed := meta.FindStatusCondition(va.Status.Conditions, konfidence.ActivationFailed)
+				g.Expect(failed).ToNot(BeNil())
+				g.Expect(failed.Reason).To(Equal(ActivationDeadlineExceeded))
+			}, timeout, interval).Should(Succeed())
+
+			// THEN: its executions are deleted and the stage lease is free
+			Eventually(func(g Gomega) {
+				executionList := &konfidence.ActivationTaskExecutionList{}
+				g.Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(executionList.Items).To(BeEmpty())
+				lease := &v1.Lease{}
+				g.Expect(k8sClient.Get(ctx, types.NamespacedName{
+					Name: fmt.Sprintf("vectoractivation-%s-lock", StageName), Namespace: Namespace,
+				}, lease)).To(Succeed())
+				g.Expect(lease.Spec.HolderIdentity).To(BeNil())
 			}, timeout, interval).Should(Succeed())
 		})
 	})
