@@ -1,0 +1,202 @@
+package cmd
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
+	"github.com/konfidence-project/konfidence/internal/conformance/setup"
+	"github.com/konfidence-project/konfidence/pkg/build"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+func registerCommandImplementationSpecs() {
+	Describe("Conformance command", func() {
+		It("defines the report directory default on the run flag", func() {
+			command, _, err := NewCommand().Find([]string{"run"})
+			Expect(err).NotTo(HaveOccurred())
+			directory, err := command.Flags().GetString("report-dir")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(directory).To(Equal("conformance-results"))
+		})
+
+		DescribeTable("shows help without executing the suite", func(args []string, runHelp bool) {
+			command := NewCommand()
+			var output bytes.Buffer
+			command.SetOut(&output)
+			command.SetArgs(args)
+			Expect(command.Execute()).To(Succeed())
+			Expect(output.String()).To(ContainSubstring("kden-conformance"))
+			if runHelp {
+				Expect(output.String()).To(ContainSubstring("--preset-namespace"))
+				Expect(output.String()).To(ContainSubstring("--report-dir"))
+				Expect(output.String()).NotTo(ContainSubstring("--artifact-reference"))
+			} else {
+				Expect(output.String()).To(ContainSubstring("run"))
+				Expect(output.String()).To(ContainSubstring("version"))
+			}
+			Expect(output.String()).NotTo(ContainSubstring("Executed "))
+		},
+			Entry("no subcommand", []string{}, false),
+			Entry("root help", []string{"--help"}, false),
+			Entry("run help", []string{"run", "--help"}, true),
+		)
+
+		DescribeTable("rejects invalid arguments", func(args []string) {
+			command := NewCommand()
+			command.SetArgs(args)
+			Expect(command.Execute()).NotTo(Succeed())
+		},
+			Entry("unknown command", []string{"unexpected"}),
+			Entry("unknown flag", []string{"--unknown"}),
+			Entry("removed version flag", []string{"--version"}),
+			Entry("removed context flag", []string{"--context", "test"}),
+			Entry("old registry config flag", []string{"--registry-config", "config.json"}),
+			Entry("version positional argument", []string{"version", "unexpected"}),
+			Entry("version output flag", []string{"version", "--output", "json"}),
+			Entry("missing run inputs", []string{"run"}),
+			Entry("run positional argument", []string{"run", "unexpected"}),
+			Entry("removed artifact flag", []string{"run", "--artifact-reference", "registry.example.com/app:1.0.0"}),
+			Entry("removed target flag", []string{"run", "--deployment-target-spec", "target.yaml"}),
+			Entry("removed target setup flag", []string{"run", "--target-setup", "setup.yaml"}),
+			Entry("removed registry flag", []string{"run", "--ocm-registry-config", "registry.yaml"}),
+			Entry("invalid namespace", []string{"run", "--preset-namespace", "INVALID"}),
+			Entry("execution flags at root", []string{"--preset-namespace", "preset"}),
+		)
+
+		It("prints version metadata as JSON without suite inputs", func() {
+			command := NewCommand()
+			command.SetArgs([]string{"version"})
+			var stdout, stderr bytes.Buffer
+			command.SetOut(&stdout)
+			command.SetErr(&stderr)
+			Expect(command.Execute()).To(Succeed())
+			var info build.Info
+			Expect(json.Unmarshal(stdout.Bytes(), &info)).To(Succeed())
+			Expect(info).To(Equal(build.Current()))
+			Expect(stderr.String()).To(BeEmpty())
+		})
+
+		It("executes the runner and writes both reports", func() {
+			executable, err := os.Executable()
+			Expect(err).NotTo(HaveOccurred())
+			command := exec.Command(executable, "-test.run=^TestConformanceCommands$")
+			command.Env = append(os.Environ(), "KDEN_CONFORMANCE_COMMAND_FIXTURE=empty",
+				"KDEN_CONFORMANCE_COMMAND_FIXTURE_DIR="+GinkgoT().TempDir())
+			output, err := command.CombinedOutput()
+			Expect(err).NotTo(HaveOccurred(), string(output))
+		})
+	})
+}
+
+// runEmptySuiteFixture runs the embedded suite without nesting it inside the
+// command implementation's Ginkgo suite.
+func runEmptySuiteFixture(t *testing.T) {
+	g := NewWithT(t)
+	directory := os.Getenv("KDEN_CONFORMANCE_COMMAND_FIXTURE_DIR")
+	server := presetAPIServer()
+	defer server.Close()
+	files := map[string]string{
+		"kubeconfig": fmt.Sprintf(`
+apiVersion: v1
+kind: Config
+clusters:
+- name: test
+  cluster:
+    server: %s
+contexts:
+- name: test
+  context:
+    cluster: test
+current-context: test
+`, server.URL),
+	}
+	for name, data := range files {
+		g.Expect(os.WriteFile(filepath.Join(directory, name), []byte(data), 0600)).To(Succeed())
+	}
+	command := NewCommand()
+	command.SetArgs([]string{
+		"run",
+		"--kubeconfig", filepath.Join(directory, "kubeconfig"),
+		"--preset-namespace", "preset",
+		"--report-dir", filepath.Join(directory, "reports"),
+	})
+	var output bytes.Buffer
+	command.SetOut(&output)
+	g.Expect(command.Execute()).To(Succeed())
+	g.Expect(output.String()).To(ContainSubstring("Executed 0"))
+	g.Expect(output.String()).To(ContainSubstring("No conformance checks"))
+	for _, name := range []string{"junit.xml", "report.json"} {
+		_, err := os.Stat(filepath.Join(directory, "reports", name))
+		g.Expect(err).NotTo(HaveOccurred(), "missing report %s", name)
+	}
+}
+
+// presetAPIServer exposes a read-only Kubernetes API for the command integration
+// fixture, including discovery endpoints used by controller-runtime's mapper.
+func presetAPIServer() *httptest.Server {
+	groupVersion := "konfidence.cloud/v1alpha1"
+	group := metav1.APIGroup{
+		Name:             "konfidence.cloud",
+		Versions:         []metav1.GroupVersionForDiscovery{{GroupVersion: groupVersion, Version: "v1alpha1"}},
+		PreferredVersion: metav1.GroupVersionForDiscovery{GroupVersion: groupVersion, Version: "v1alpha1"},
+	}
+	resources := map[string]any{
+		"/api":  &metav1.APIVersions{TypeMeta: metav1.TypeMeta{Kind: "APIVersions", APIVersion: "v1"}, Versions: []string{"v1"}},
+		"/apis": &metav1.APIGroupList{TypeMeta: metav1.TypeMeta{Kind: "APIGroupList", APIVersion: "v1"}, Groups: []metav1.APIGroup{group}},
+		"/api/v1": &metav1.APIResourceList{GroupVersion: "v1", APIResources: []metav1.APIResource{
+			{Name: "namespaces", Kind: "Namespace"},
+			{Name: "configmaps", Kind: "ConfigMap", Namespaced: true},
+			{Name: "secrets", Kind: "Secret", Namespaced: true},
+		}},
+		"/apis/konfidence.cloud/v1alpha1": &metav1.APIResourceList{GroupVersion: groupVersion, APIResources: []metav1.APIResource{
+			{Name: "deploymenttargets", Kind: "DeploymentTarget", Namespaced: true},
+		}},
+		"/api/v1/namespaces/preset": &corev1.Namespace{
+			TypeMeta:   metav1.TypeMeta{Kind: "Namespace", APIVersion: "v1"},
+			ObjectMeta: metav1.ObjectMeta{Name: "preset"},
+		},
+		"/api/v1/namespaces/preset/configmaps": &corev1.ConfigMapList{
+			TypeMeta: metav1.TypeMeta{Kind: "ConfigMapList", APIVersion: "v1"},
+			Items: []corev1.ConfigMap{{
+				ObjectMeta: metav1.ObjectMeta{Name: "artifact", Namespace: "preset",
+					Annotations: map[string]string{setup.ConformanceAnnotation: "artifact"}},
+				Data: map[string]string{"artifactReference": "registry.example.com/app:1.0.0"},
+			}},
+		},
+		"/apis/konfidence.cloud/v1alpha1/namespaces/preset/deploymenttargets": &konfidence.DeploymentTargetList{
+			TypeMeta: metav1.TypeMeta{Kind: "DeploymentTargetList", APIVersion: groupVersion},
+			Items: []konfidence.DeploymentTarget{{
+				ObjectMeta: metav1.ObjectMeta{Name: "target", Namespace: "preset",
+					Annotations: map[string]string{setup.ConformanceAnnotation: "deployment-target"}},
+				Spec: konfidence.DeploymentTargetSpec{ArtifactType: "app.example.com"},
+			}},
+		},
+		"/api/v1/namespaces/preset/secrets": &corev1.SecretList{
+			TypeMeta: metav1.TypeMeta{Kind: "SecretList", APIVersion: "v1"},
+		},
+	}
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if request.Method != http.MethodGet {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		object, ok := resources[request.URL.Path]
+		if !ok {
+			http.NotFound(w, request)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(object)
+	}))
+}
