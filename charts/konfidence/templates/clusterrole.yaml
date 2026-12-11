@@ -60,10 +60,20 @@ rules:
   - konfidence.cloud
   resources:
   - activationtaskexecutions
+  - activationtaskregistrations
+  - artifactdeployments
+  - landscapes
+  - projects
+  - stages
+  - stageversions
+  - stageversionusages
+  - taskexecutions
+  - vectoractivations
+  - vectordeployments
+  - vectormigrations
   verbs:
   - create
   - delete
-  - deletecollection
   - get
   - list
   - patch
@@ -91,28 +101,6 @@ rules:
   - get
   - patch
   - update
-- apiGroups:
-  - konfidence.cloud
-  resources:
-  - activationtaskregistrations
-  - artifactdeployments
-  - landscapes
-  - projects
-  - stages
-  - stageversions
-  - stageversionusages
-  - taskexecutions
-  - vectoractivations
-  - vectordeployments
-  - vectormigrations
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
 - apiGroups:
   - konfidence.cloud
   resources:

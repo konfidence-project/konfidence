@@ -76,7 +76,7 @@ type ActivationContext struct {
 
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectoractivations,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectoractivations/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=konfidence.cloud,resources=activationtaskexecutions,verbs=get;list;watch;create;update;patch;delete;deletecollection
+// +kubebuilder:rbac:groups=konfidence.cloud,resources=activationtaskexecutions,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=activationtaskexecutions/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=activationtaskregistrations,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=activationtaskregistrations/status,verbs=get;update;patch
@@ -266,11 +266,11 @@ func (r *VectorActivationReconciler) checkExecutionsStatusAndPatchOnFailure(
 			}
 			r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ActivationFailed", "ActivationFailed",
 				fmt.Sprintf("VectorActivation %s failed because execution %s failed", vectorActivation.Name, exec.Name))
-			allExecutionsSucceeded = false
+			return false, nil
 		}
+		// No break: a failure behind an unfinished execution must still be seen.
 		if !meta.IsStatusConditionTrue(exec.Status.Conditions, konfidence.ActivationTaskExecutionSucceeded) {
 			allExecutionsSucceeded = false
-			break
 		}
 	}
 	return allExecutionsSucceeded, nil
@@ -328,12 +328,11 @@ func (r *VectorActivationReconciler) cleanupVectorActivation(
 	stage *konfidence.Stage,
 ) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
-	if failed := meta.FindStatusCondition(vectorActivation.Status.Conditions, konfidence.ActivationFailed); failed != nil &&
-		failed.Status == metav1.ConditionTrue && failed.Reason == ActivationDeadlineExceeded {
-		// Deleting the executions cancels them: deployers own their work through them.
-		if err := r.DeleteAllOf(ctx, &konfidence.ActivationTaskExecution{}, client.InNamespace(req.Namespace),
-			client.MatchingLabels{"activation": vectorActivation.Name}); err != nil {
-			return ctrl.Result{}, fmt.Errorf("failed to cancel executions: %w", err)
+	if meta.IsStatusConditionTrue(vectorActivation.Status.Conditions, konfidence.ActivationFailed) {
+		// Releasing the lease lets the next activation of the stage start, so no
+		// execution of this one may keep running.
+		if err := r.cancelUnfinishedExecutions(ctx, req.Namespace, vectorActivation); err != nil {
+			return ctrl.Result{}, err
 		}
 	}
 	if err := usage.DeleteActivationUsage(ctx, r.Client, stage, vectorActivation); err != nil {
@@ -348,4 +347,28 @@ func (r *VectorActivationReconciler) cleanupVectorActivation(
 		return ctrl.Result{}, fmt.Errorf("failed to release lease: %w", err)
 	}
 	return ctrl.Result{}, nil
+}
+
+// cancelUnfinishedExecutions deletes the executions of vectorActivation that have
+// not finished. Deployers own their work through them, so deleting cancels it.
+// Finished executions stay for their status.
+func (r *VectorActivationReconciler) cancelUnfinishedExecutions(
+	ctx context.Context, namespace string, vectorActivation *konfidence.VectorActivation,
+) error {
+	executions := &konfidence.ActivationTaskExecutionList{}
+	if err := r.List(ctx, executions, client.InNamespace(namespace),
+		client.MatchingLabels{"activation": vectorActivation.Name}); err != nil {
+		return fmt.Errorf("failed to list executions to cancel: %w", err)
+	}
+	for i := range executions.Items {
+		execution := &executions.Items[i]
+		if meta.IsStatusConditionTrue(execution.Status.Conditions, konfidence.ActivationTaskExecutionSucceeded) ||
+			meta.IsStatusConditionTrue(execution.Status.Conditions, konfidence.ActivationTaskExecutionFailed) {
+			continue
+		}
+		if err := r.Delete(ctx, execution); client.IgnoreNotFound(err) != nil {
+			return fmt.Errorf("failed to cancel execution %s: %w", execution.Name, err)
+		}
+	}
+	return nil
 }

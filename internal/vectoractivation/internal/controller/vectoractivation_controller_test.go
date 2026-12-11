@@ -267,6 +267,52 @@ var _ = Describe("VectorActivation Controller", func() {
 			}, timeout, interval).Should(Succeed())
 		})
 
+		It("cancels the unfinished executions of a failed activation and keeps the failed one", func() {
+			// GIVEN: an activation with two executions
+			SetupResources()
+			second := &konfidence.ActivationTaskRegistration{
+				ObjectMeta: metav1.ObjectMeta{Name: RegistrationName + "-second", Namespace: Namespace},
+				Spec:       konfidence.ActivationTaskRegistrationSpec{Type: RegistrationType, Spec: runtime.RawExtension{Raw: []byte("{}")}},
+			}
+			Create(ctx, k8sClient, second)
+			DeferCleanup(DeleteObj, ctx, k8sClient, second)
+			CreateVectorActivation()
+			executionList := &konfidence.ActivationTaskExecutionList{}
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(executionList.Items).To(HaveLen(2))
+			}, timeout, interval).Should(Succeed())
+
+			// WHEN: the second registration's execution fails while the first still runs
+			var failed *konfidence.ActivationTaskExecution
+			for i := range executionList.Items {
+				if executionList.Items[i].Labels["registration"] == second.Name {
+					failed = executionList.Items[i].DeepCopy()
+				}
+			}
+			Expect(failed).ToNot(BeNil())
+			meta.SetStatusCondition(&failed.Status.Conditions, metav1.Condition{
+				Type: konfidence.ActivationTaskExecutionFailed, Status: metav1.ConditionTrue,
+				Reason: konfidence.ActivationTaskExecutionFailed, Message: "marked failed by test",
+			})
+			Expect(k8sClient.Status().Update(ctx, failed)).To(Succeed())
+
+			// THEN: the activation fails, only the failed execution remains and the lease is free
+			Eventually(func(g Gomega) {
+				va := Get(ctx, k8sClient, VectorActivationName, Namespace, &konfidence.VectorActivation{}, false)
+				g.Expect(meta.IsStatusConditionTrue(va.Status.Conditions, konfidence.ActivationFailed)).To(BeTrue())
+				remaining := &konfidence.ActivationTaskExecutionList{}
+				g.Expect(k8sClient.List(ctx, remaining, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(remaining.Items).To(HaveLen(1))
+				g.Expect(remaining.Items[0].Name).To(Equal(failed.Name))
+				lease := &v1.Lease{}
+				g.Expect(k8sClient.Get(ctx, types.NamespacedName{
+					Name: fmt.Sprintf("vectoractivation-%s-lock", StageName), Namespace: Namespace,
+				}, lease)).To(Succeed())
+				g.Expect(lease.Spec.HolderIdentity).To(BeNil())
+			}, timeout, interval).Should(Succeed())
+		})
+
 		It("fails an activation past its deadline, cancels its executions and frees the stage", func() {
 			// GIVEN: an activation whose executions have not finished
 			SetupResources()
