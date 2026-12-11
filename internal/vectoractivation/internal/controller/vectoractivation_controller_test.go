@@ -266,6 +266,48 @@ var _ = Describe("VectorActivation Controller", func() {
 				g.Expect(result.RequeueAfter).To(Equal(leaselock.DefaultLeaseTTL / 3))
 			}, timeout, interval).Should(Succeed())
 		})
+
+		It("fails an activation past its deadline, cancels its executions and frees the stage", func() {
+			// GIVEN: an activation whose executions have not finished
+			SetupResources()
+			CreateVectorActivation()
+			Eventually(func(g Gomega) {
+				executionList := &konfidence.ActivationTaskExecutionList{}
+				g.Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(executionList.Items).ToNot(BeEmpty())
+			}, timeout, interval).Should(Succeed())
+			reconciler := &VectorActivationReconciler{
+				Client:       k8sClient,
+				Scheme:       k8sManager.GetScheme(),
+				ControllerID: ActivationControllerName,
+				Recorder:     k8sManager.GetEventRecorder(ActivationControllerName),
+				Deadline:     time.Nanosecond,
+			}
+
+			// WHEN: it is reconciled after its deadline
+			Eventually(func(g Gomega) {
+				_, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{
+					Name: VectorActivationName, Namespace: Namespace,
+				}})
+				g.Expect(err).ToNot(HaveOccurred()) // the manager's reconciler can cause conflicts
+				va := Get(ctx, k8sClient, VectorActivationName, Namespace, &konfidence.VectorActivation{}, false)
+				failed := meta.FindStatusCondition(va.Status.Conditions, konfidence.ActivationFailed)
+				g.Expect(failed).ToNot(BeNil())
+				g.Expect(failed.Reason).To(Equal(ActivationDeadlineExceeded))
+			}, timeout, interval).Should(Succeed())
+
+			// THEN: its executions are deleted and the stage lease is free
+			Eventually(func(g Gomega) {
+				executionList := &konfidence.ActivationTaskExecutionList{}
+				g.Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(executionList.Items).To(BeEmpty())
+				lease := &v1.Lease{}
+				g.Expect(k8sClient.Get(ctx, types.NamespacedName{
+					Name: fmt.Sprintf("vectoractivation-%s-lock", StageName), Namespace: Namespace,
+				}, lease)).To(Succeed())
+				g.Expect(lease.Spec.HolderIdentity).To(BeNil())
+			}, timeout, interval).Should(Succeed())
+		})
 	})
 })
 

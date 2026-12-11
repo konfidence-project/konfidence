@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/go-logr/logr"
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
@@ -33,10 +34,38 @@ type VectorActivationReconciler struct {
 	Config       *rest.Config
 	ControllerID string
 	Recorder     events.EventRecorder
+	// Deadline overrides DefaultActivationDeadline when set.
+	Deadline time.Duration
+}
+
+func (r *VectorActivationReconciler) deadline() time.Duration {
+	if r.Deadline > 0 {
+		return r.Deadline
+	}
+	return DefaultActivationDeadline
+}
+
+// oldestCreation is when the activation started its executions, zero without any.
+func oldestCreation(executions *konfidence.ActivationTaskExecutionList) time.Time {
+	var oldest time.Time
+	for _, e := range executions.Items {
+		if created := e.CreationTimestamp.Time; oldest.IsZero() || created.Before(oldest) {
+			oldest = created
+		}
+	}
+	return oldest
 }
 
 const (
 	ActivationControllerName = "vector-activation-controller"
+
+	// ActivationDeadlineExceeded is the Failed reason of an activation whose
+	// executions ran longer than its deadline.
+	ActivationDeadlineExceeded = "DeadlineExceeded"
+
+	// DefaultActivationDeadline bounds how long one activation holds the stage
+	// lease. Without it a hung execution would lock the stage forever.
+	DefaultActivationDeadline = 30 * time.Minute
 )
 
 type ActivationContext struct {
@@ -47,7 +76,7 @@ type ActivationContext struct {
 
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectoractivations,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectoractivations/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=konfidence.cloud,resources=activationtaskexecutions,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=konfidence.cloud,resources=activationtaskexecutions,verbs=get;list;watch;create;update;patch;delete;deletecollection
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=activationtaskexecutions/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=activationtaskregistrations,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=activationtaskregistrations/status,verbs=get;update;patch
@@ -191,9 +220,25 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, nil
 	}
 
+	if started := oldestCreation(executionsInActivation); !started.IsZero() && time.Since(started) > r.deadline() &&
+		!meta.IsStatusConditionTrue(vectorActivation.Status.Conditions, konfidence.ActivationFailed) {
+		msg := fmt.Sprintf("executions did not finish within %s", r.deadline())
+		log.Info(msg)
+		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeWarning, ActivationDeadlineExceeded, ActivationDeadlineExceeded, msg)
+		// The final status releases the lease and cancels the executions on the next reconcile.
+		return ctrl.Result{}, activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
+			Type:               konfidence.ActivationFailed,
+			Status:             metav1.ConditionTrue,
+			Reason:             ActivationDeadlineExceeded,
+			Message:            msg,
+			ObservedGeneration: vectorActivation.Generation,
+		})
+	}
+
 	// Executions can run far longer than the lease TTL, and nothing else
-	// reconciles this activation meanwhile. Requeue to renew the lease twice per
-	// TTL, or it expires and another activation of the stage starts in parallel.
+	// reconciles this activation meanwhile. Renew every third of the TTL, so a
+	// late reconcile still leaves another renewal before the lease expires and
+	// another activation of the stage starts in parallel.
 	return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL / 3}, nil
 }
 
@@ -283,6 +328,14 @@ func (r *VectorActivationReconciler) cleanupVectorActivation(
 	stage *konfidence.Stage,
 ) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
+	if failed := meta.FindStatusCondition(vectorActivation.Status.Conditions, konfidence.ActivationFailed); failed != nil &&
+		failed.Status == metav1.ConditionTrue && failed.Reason == ActivationDeadlineExceeded {
+		// Deleting the executions cancels them: deployers own their work through them.
+		if err := r.DeleteAllOf(ctx, &konfidence.ActivationTaskExecution{}, client.InNamespace(req.Namespace),
+			client.MatchingLabels{"activation": vectorActivation.Name}); err != nil {
+			return ctrl.Result{}, fmt.Errorf("failed to cancel executions: %w", err)
+		}
+	}
 	if err := usage.DeleteActivationUsage(ctx, r.Client, stage, vectorActivation); err != nil {
 		return ctrl.Result{}, fmt.Errorf("failed to delete activation usage: %w", err)
 	}
