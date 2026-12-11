@@ -192,9 +192,9 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 
 	// Executions can run far longer than the lease TTL, and nothing else
-	// reconciles this activation meanwhile. Requeue to renew the lease, or it
-	// expires and another activation of the stage starts in parallel.
-	return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL / 2}, nil
+	// reconciles this activation meanwhile. Requeue to renew the lease twice per
+	// TTL, or it expires and another activation of the stage starts in parallel.
+	return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL / 3}, nil
 }
 
 func (r *VectorActivationReconciler) checkExecutionsStatusAndPatchOnFailure(

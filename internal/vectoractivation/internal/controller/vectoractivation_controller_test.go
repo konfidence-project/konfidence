@@ -263,7 +263,7 @@ var _ = Describe("VectorActivation Controller", func() {
 					Name: VectorActivationName, Namespace: Namespace,
 				}})
 				g.Expect(err).ToNot(HaveOccurred()) // the manager's reconciler can cause conflicts
-				g.Expect(result.RequeueAfter).To(Equal(leaselock.DefaultLeaseTTL / 2))
+				g.Expect(result.RequeueAfter).To(Equal(leaselock.DefaultLeaseTTL / 3))
 			}, timeout, interval).Should(Succeed())
 		})
 	})
