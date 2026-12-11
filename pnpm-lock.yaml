@@ -121,8 +121,8 @@ importers:
         specifier: ^2.28.1
         version: 2.28.1
       '@ui5/webcomponents-icons':
-        specifier: ^2.29.0
-        version: 2.29.0
+        specifier: 2.28.1
+        version: 2.28.1
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -252,8 +252,8 @@ importers:
         specifier: ^2.28.1
         version: 2.28.1
       '@ui5/webcomponents-icons':
-        specifier: ^2.29.0
-        version: 2.29.0
+        specifier: 2.28.1
+        version: 2.28.1
       '@xyflow/svelte':
         specifier: ^2.0.3
         version: 2.0.3(svelte@5.59.2(@typescript-eslint/types@8.74.0))
@@ -362,8 +362,8 @@ importers:
         specifier: ^2.28.1
         version: 2.28.1
       '@ui5/webcomponents-icons':
-        specifier: ^2.29.0
-        version: 2.29.0
+        specifier: 2.28.1
+        version: 2.28.1
     devDependencies:
       '@skeletonlabs/skeleton':
         specifier: ^5.0.6
@@ -1617,14 +1617,6 @@ packages:
       react:
         optional: true
 
-  '@ui5/webcomponents-base@2.29.0':
-    resolution: {integrity: sha512-AwzBZMVcLSyQSssJQ8YnXLyP+ethU8Qz2I5FPmJGrqrj5+/FsIsk41zjVncBTMPw1PNion79BkwOQNLrqGnwVA==}
-    peerDependencies:
-      react: '>=18'
-    peerDependenciesMeta:
-      react:
-        optional: true
-
   '@ui5/webcomponents-icons-business-suite@2.28.1':
     resolution: {integrity: sha512-hmYQ7FEWNLkn5DQBWcbdyfxDvHfFTG8bxuuDe2SBXyCY4u6lkfF1db1wUuqhPcOa0jHssP0KmJw/1ifWjwbowg==}
 
@@ -1633,9 +1625,6 @@ packages:
 
   '@ui5/webcomponents-icons@2.28.1':
     resolution: {integrity: sha512-6cHjmzEuUAtryHoqDBtQELmFA0KnFTIi9Hc6+hCzC5lEEE38I1NSm5Gyd75M4H91374e154SOldVKi2qKM0Y8w==}
-
-  '@ui5/webcomponents-icons@2.29.0':
-    resolution: {integrity: sha512-vaPze6GXjqEqNKmI6oMFMhyKHGvaFXO1Ae6W+48EhsjpKwSodntAqgUrntIjLat2prre6dKhiu+xUI/3OLWIeQ==}
 
   '@ui5/webcomponents-localization@2.28.1':
     resolution: {integrity: sha512-Z7C+yA8tbRq+ONg17kVbVMRsVeqMWezM1CN2MOcpaXydDhJSS/hYr+BxLyj9tEMwI4QW5/PrkXGcdJCldYwg1A==}
@@ -4121,11 +4110,6 @@ snapshots:
       '@lit-labs/ssr-dom-shim': 1.6.0
       lit-html: 2.8.0
 
-  '@ui5/webcomponents-base@2.29.0':
-    dependencies:
-      '@lit-labs/ssr-dom-shim': 1.6.0
-      lit-html: 2.8.0
-
   '@ui5/webcomponents-icons-business-suite@2.28.1':
     dependencies:
       '@ui5/webcomponents-base': 2.28.1
@@ -4141,12 +4125,6 @@ snapshots:
   '@ui5/webcomponents-icons@2.28.1':
     dependencies:
       '@ui5/webcomponents-base': 2.28.1
-    transitivePeerDependencies:
-      - react
-
-  '@ui5/webcomponents-icons@2.29.0':
-    dependencies:
-      '@ui5/webcomponents-base': 2.29.0
     transitivePeerDependencies:
       - react
 

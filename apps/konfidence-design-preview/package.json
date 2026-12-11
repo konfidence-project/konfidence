@@ -37,7 +37,7 @@
     "@skeletonlabs/skeleton": "^5.0.6",
     "@skeletonlabs/skeleton-svelte": "^5.0.6",
     "@ui5/webcomponents": "^2.28.1",
-    "@ui5/webcomponents-icons": "^2.29.0",
+    "@ui5/webcomponents-icons": "2.28.1",
     "codemirror": "^6.0.2",
     "dompurify": "^3.5.0",
     "marked": "^18.3.0",
