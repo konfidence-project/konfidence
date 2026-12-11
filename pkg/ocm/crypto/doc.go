@@ -65,7 +65,7 @@
 //
 //   - pkg/ocm/credentials.ResolverFromRefs — builds a graph from one or more
 //     Secrets/ConfigMaps holding .ocmconfig data.
-//   - pkg/ocm/credentials.ResolverFromCredentials — translates *konfidence.Credentials
+//   - pkg/ocm/credentials.ResolverFromOCMCryptoConfig — translates *konfidence.OCMCryptoConfig
 //     to []Ref and calls ResolverFromRefs.
 //   - credentials.NewStaticCredentialsResolver — simple in-memory map, useful in tests.
 //

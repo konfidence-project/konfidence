@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
+	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	"github.com/konfidence-project/konfidence/internal/api/openapi"
 	"github.com/konfidence-project/konfidence/internal/auth"
 	kompref "github.com/konfidence-project/konfidence/pkg/ocm/compref"
@@ -15,6 +16,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("GetVectorContentV1", func() {
@@ -97,8 +99,7 @@ var _ = Describe("GetVectorContentV1", func() {
 	})
 
 	It("returns 404 when project does not exist", func() {
-		h2 := newProjectHandlerForTest()
-		h2.ocmReader = mockReader
+		h2 := newProjectHandlerWithReader(mockReader)
 
 		resp, err := h2.GetVectorContentV1(ctx, openapi.GetVectorContentV1RequestObject{
 			ProjectId: "my-project",
@@ -469,5 +470,56 @@ var _ = Describe("GetVectorDiffV1", func() {
 			},
 		})
 		expectAPIError(resp, err, http.StatusUnauthorized)
+	})
+})
+
+var _ = Describe("buildOCMReaderForNamespace", func() {
+	ctx := ctxWithProjectRoles(auth.ProjectRoles{"my-project": {"admin"}})
+
+	It("builds an unauthenticated reader when no VectorTemplate exists in the namespace", func() {
+		project := landscapeProjectFixture("my-project", "kden-p-my-project")
+		h := newProjectHandlerWithReader(nil, project)
+
+		reader, err := h.buildOCMReaderForNamespace(ctx, "kden-p-my-project")
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(reader).NotTo(BeNil())
+	})
+
+	It("builds a reader using OCMCryptoConfig from the VectorTemplate in the namespace", func() {
+		project := landscapeProjectFixture("my-project", "kden-p-my-project")
+		vt := &konfidence.VectorTemplate{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "my-vt",
+				Namespace: "kden-p-my-project",
+			},
+			Spec: konfidence.VectorTemplateSpec{
+				OCMCryptoConfig: &konfidence.OCMCryptoConfig{
+					VectorVerificationSignatures: []konfidence.Signature{
+						{Name: "my-sig"},
+					},
+				},
+			},
+		}
+		h := newProjectHandlerWithReader(nil, project, vt)
+
+		reader, err := h.buildOCMReaderForNamespace(ctx, "kden-p-my-project")
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(reader).NotTo(BeNil())
+	})
+
+	It("returns the override reader directly without listing VectorTemplates", func() {
+		mockCtrl := gomock.NewController(GinkgoT())
+		defer mockCtrl.Finish()
+		mockReader := contentmocks.NewMockReader(mockCtrl)
+
+		project := landscapeProjectFixture("my-project", "kden-p-my-project")
+		h := newProjectHandlerWithReader(mockReader, project)
+
+		reader, err := h.buildOCMReaderForNamespace(ctx, "kden-p-my-project")
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(reader).To(Equal(mockReader))
 	})
 })

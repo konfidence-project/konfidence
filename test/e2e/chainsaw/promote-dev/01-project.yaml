@@ -9,3 +9,6 @@ spec:
     admin:
       - session:
           memberOf: [local-admin]
+  ocmCryptoConfig:
+    registrySecret:
+      name: registry-credentials

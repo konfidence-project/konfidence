@@ -72,7 +72,7 @@ func createVectorTemplateCR(
 	baseName string,
 	vectorConfig *konfidence.VectorConfig) *konfidence.VectorTemplate {
 	return createPKIVectorTemplateCR(ctx, name, namespace, artifacts, vector, baseName,
-		pkiVectorTemplateOptions{credSecretNames: credSecretNames, vectorConfig: vectorConfig},
+		pkiVectorTemplateOptions{credSecretNames: []string{ociCredSecretName}, vectorConfig: vectorConfig},
 	)
 }
 
@@ -96,9 +96,7 @@ func getVectorConfigurationContent(vectorConfig konfidence.VectorConfig) ([]byte
 type pkiVectorTemplateOptions struct {
 	credSecretNames []string
 	vectorConfig    *konfidence.VectorConfig
-	signVector      *konfidence.Sign
-	verifyVector    *konfidence.Verify
-	verifyArtifacts *konfidence.Verify
+	ocmConfig       *konfidence.OCMCryptoConfig
 }
 
 // createPKIVectorTemplateCR creates a VectorTemplate CR with optional credential refs,
@@ -125,13 +123,15 @@ func createPKIVectorTemplateCR(
 		}
 	}
 
-	var creds *konfidence.Credentials
-	if len(opts.credSecretNames) > 0 {
-		refs := make([]konfidence.CredentialRef, len(opts.credSecretNames))
-		for i, n := range opts.credSecretNames {
-			refs[i] = konfidence.CredentialRef{Name: n}
+	var ocmConfig *konfidence.OCMCryptoConfig
+	if len(opts.credSecretNames) > 0 || opts.ocmConfig != nil {
+		if opts.ocmConfig != nil {
+			ocmConfig = opts.ocmConfig
+		} else {
+			ocmConfig = &konfidence.OCMCryptoConfig{
+				RegistrySecret: &konfidence.SecretRef{Name: opts.credSecretNames[0]},
+			}
 		}
-		creds = &konfidence.Credentials{OCM: &konfidence.OCMCredentials{Refs: refs}}
 	}
 
 	vt := &konfidence.VectorTemplate{
@@ -141,23 +141,19 @@ func createPKIVectorTemplateCR(
 			UploadTarget:      vector.String(),
 			Base:              baseRef,
 			Components:        components,
-			Credentials:       creds,
+			OCMCryptoConfig:   ocmConfig,
 			VectorConfig:      opts.vectorConfig,
-			SignVector:        opts.signVector,
-			VerifyVector:      opts.verifyVector,
-			VerifyArtifacts:   opts.verifyArtifacts,
 		},
 	}
 	Expect(k8sClient.Create(ctx, vt)).To(Succeed())
 	return vt
 }
 
-// signSpec returns a *konfidence.Sign with a single signature using the given name and all defaults.
-func signSpec(sigName string) *konfidence.Sign {
-	return &konfidence.Sign{Signatures: []konfidence.Signature{{Name: sigName}}}
-}
-
-// verifySpec returns a *konfidence.Verify with a single signature using the given name and all defaults.
-func verifySpec(sigName string) *konfidence.Verify {
-	return &konfidence.Verify{Signatures: []konfidence.Signature{{Name: sigName}}}
+// ocmConfigWithVerify returns an *konfidence.OCMCryptoConfig with the given cred secret
+// and artifact verification signatures only.
+func ocmConfigWithVerify(credSecret, sigName string) *konfidence.OCMCryptoConfig {
+	return &konfidence.OCMCryptoConfig{
+		RegistrySecret:                 &konfidence.SecretRef{Name: credSecret},
+		ArtifactVerificationSignatures: []konfidence.Signature{{Name: sigName}},
+	}
 }

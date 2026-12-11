@@ -21,15 +21,15 @@ import (
 	"github.com/konfidence-project/konfidence/pkg/testutil/pki"
 )
 
-var _ = Describe("ResolverFromCredentials", func() {
-	It("returns nil resolver when creds is nil", func() {
-		r, err := credentials.ResolverFromCredentials(context.Background(), nil, "default", nil)
+var _ = Describe("ResolverFromOCMCryptoConfig", func() {
+	It("returns nil resolver when cfg is nil", func() {
+		r, err := credentials.ResolverFromOCMCryptoConfig(context.Background(), nil, "default", nil)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(r).To(BeNil())
 	})
 
-	It("returns nil resolver when creds.OCM is nil", func() {
-		r, err := credentials.ResolverFromCredentials(context.Background(), nil, "default", &konfidence.Credentials{OCM: nil})
+	It("returns nil resolver when cfg.RegistrySecret is nil", func() {
+		r, err := credentials.ResolverFromOCMCryptoConfig(context.Background(), nil, "default", &konfidence.OCMCryptoConfig{})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(r).To(BeNil())
 	})
@@ -39,12 +39,10 @@ var _ = Describe("ResolverFromCredentials", func() {
 		Expect(corev1.AddToScheme(scheme)).To(Succeed())
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 
-		creds := &konfidence.Credentials{
-			OCM: &konfidence.OCMCredentials{
-				Refs: []konfidence.CredentialRef{{Name: "does-not-exist"}},
-			},
+		cfg := &konfidence.OCMCryptoConfig{
+			RegistrySecret: &konfidence.SecretRef{Name: "does-not-exist"},
 		}
-		_, err := credentials.ResolverFromCredentials(context.Background(), fakeClient, "default", creds)
+		_, err := credentials.ResolverFromOCMCryptoConfig(context.Background(), fakeClient, "default", cfg)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("does-not-exist"))
 	})

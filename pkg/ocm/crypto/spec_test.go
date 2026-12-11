@@ -11,15 +11,15 @@ import (
 	rsav1alpha1 "ocm.software/open-component-model/bindings/go/rsa/signing/v1alpha1"
 )
 
-var _ = Describe("SpecsFromVerify", func() {
-	DescribeTable("converts Verify.Signatures into []SignatureSpec",
-		func(verify *konfidence.Verify, expected []SignatureSpec) {
-			Expect(SpecsFromVerify(verify)).To(Equal(expected))
+var _ = Describe("SpecsFromSignatures", func() {
+	DescribeTable("converts []Signature into []SignatureSpec",
+		func(sigs []konfidence.Signature, expected []SignatureSpec) {
+			Expect(SpecsFromSignatures(sigs)).To(Equal(expected))
 		},
-		Entry("returns []SignatureSpec{} in case input is nil", nil, []SignatureSpec{}),
-		Entry("empty signatures", &konfidence.Verify{}, []SignatureSpec{}),
+		Entry("returns []SignatureSpec{} when nil", nil, []SignatureSpec{}),
+		Entry("returns []SignatureSpec{} when empty", []konfidence.Signature{}, []SignatureSpec{}),
 		Entry("single signature with defaults",
-			&konfidence.Verify{Signatures: []konfidence.Signature{{Name: "sig-a"}}},
+			[]konfidence.Signature{{Name: "sig-a"}},
 			[]SignatureSpec{
 				{
 					Name:                   "sig-a",
@@ -32,14 +32,14 @@ var _ = Describe("SpecsFromVerify", func() {
 			},
 		),
 		Entry("single signature with all fields overridden",
-			&konfidence.Verify{Signatures: []konfidence.Signature{{
+			[]konfidence.Signature{{
 				Name:                   "sig-b",
 				Algorithm:              new("RSA_FANCY"),
 				SignatureMediaType:     new("myMediaType"),
 				HashAlgorithm:          new("SHA256"),
 				NormalisationAlgorithm: new("my_norm"),
 				Issuer:                 new("my_issuer"),
-			}}},
+			}},
 			[]SignatureSpec{{
 				Name:                   "sig-b",
 				Algorithm:              "RSA_FANCY",
@@ -50,10 +50,10 @@ var _ = Describe("SpecsFromVerify", func() {
 			}},
 		),
 		Entry("multiple signatures",
-			&konfidence.Verify{Signatures: []konfidence.Signature{
+			[]konfidence.Signature{
 				{Name: "sig-1"},
 				{Name: "sig-2", Issuer: new("CN=ca2")},
-			}},
+			},
 			[]SignatureSpec{
 				DefaultSignatureSpec("sig-1", nil),
 				DefaultSignatureSpec("sig-2", new("CN=ca2")),
@@ -62,23 +62,60 @@ var _ = Describe("SpecsFromVerify", func() {
 	)
 })
 
-var _ = Describe("SpecsFromSign", func() {
-	DescribeTable("converts Sign.Signatures into []SignatureSpec",
-		func(sign *konfidence.Sign, expected []SignatureSpec) {
-			Expect(SpecsFromSign(sign)).To(Equal(expected))
-		},
-		Entry("returns []SignatureSpec{} in case input is nil", nil, []SignatureSpec{}),
-		Entry("empty signatures", &konfidence.Sign{}, []SignatureSpec{}),
-		Entry("single signature with defaults",
-			&konfidence.Sign{Signatures: []konfidence.Signature{{Name: "sign-a"}}},
+var _ = Describe("OCMCryptoConfig accessors", func() {
+	It("SigningSpecs returns nil when cfg is nil", func() {
+		var cfg *konfidence.OCMCryptoConfig
+		Expect(cfg.SigningSpecs()).To(BeNil())
+	})
+
+	It("VectorVerificationSpecs returns nil when cfg is nil", func() {
+		var cfg *konfidence.OCMCryptoConfig
+		Expect(cfg.VectorVerificationSpecs()).To(BeNil())
+	})
+
+	It("ArtifactVerificationSpecs returns nil when cfg is nil", func() {
+		var cfg *konfidence.OCMCryptoConfig
+		Expect(cfg.ArtifactVerificationSpecs()).To(BeNil())
+	})
+
+	It("SigningSpecs returns SigningSignatures", func() {
+		cfg := &konfidence.OCMCryptoConfig{
+			SigningSignatures: []konfidence.Signature{{Name: "sign-a"}},
+		}
+		Expect(SpecsFromSignatures(cfg.SigningSpecs())).To(Equal(
 			[]SignatureSpec{DefaultSignatureSpec("sign-a", nil)},
-		),
-		Entry("single signature with issuer",
-			&konfidence.Sign{Signatures: []konfidence.Signature{{
-				Name:   "sign-b",
-				Issuer: new("CN=ca2"),
-			}}},
-			[]SignatureSpec{DefaultSignatureSpec("sign-b", new("CN=ca2"))},
-		),
-	)
+		))
+	})
+
+	It("VectorVerificationSpecs returns VectorVerificationSignatures", func() {
+		cfg := &konfidence.OCMCryptoConfig{
+			VectorVerificationSignatures: []konfidence.Signature{{Name: "vec-verify-a"}},
+		}
+		Expect(SpecsFromSignatures(cfg.VectorVerificationSpecs())).To(Equal(
+			[]SignatureSpec{DefaultSignatureSpec("vec-verify-a", nil)},
+		))
+	})
+
+	It("ArtifactVerificationSpecs returns ArtifactVerificationSignatures", func() {
+		cfg := &konfidence.OCMCryptoConfig{
+			ArtifactVerificationSignatures: []konfidence.Signature{{Name: "art-verify-a"}},
+		}
+		Expect(SpecsFromSignatures(cfg.ArtifactVerificationSpecs())).To(Equal(
+			[]SignatureSpec{DefaultSignatureSpec("art-verify-a", nil)},
+		))
+	})
+
+	It("signing and verification specs are independent", func() {
+		cfg := &konfidence.OCMCryptoConfig{
+			SigningSignatures:              []konfidence.Signature{{Name: "sign-only"}},
+			VectorVerificationSignatures:   []konfidence.Signature{{Name: "vec-verify-only"}},
+			ArtifactVerificationSignatures: []konfidence.Signature{{Name: "art-verify-only"}},
+		}
+		Expect(cfg.SigningSpecs()).To(HaveLen(1))
+		Expect(cfg.SigningSpecs()[0].Name).To(Equal("sign-only"))
+		Expect(cfg.VectorVerificationSpecs()).To(HaveLen(1))
+		Expect(cfg.VectorVerificationSpecs()[0].Name).To(Equal("vec-verify-only"))
+		Expect(cfg.ArtifactVerificationSpecs()).To(HaveLen(1))
+		Expect(cfg.ArtifactVerificationSpecs()[0].Name).To(Equal("art-verify-only"))
+	})
 })
