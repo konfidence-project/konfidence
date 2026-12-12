@@ -42,6 +42,30 @@
   --color-status-queued-fg: var(--status-queued-fg);
   --color-status-queued-bg: var(--status-queued-bg);
   --color-status-queued-solid: var(--status-queued-solid);
+  --color-status-rejected-fg: var(--status-rejected-fg);
+  --color-status-rejected-bg: var(--status-rejected-bg);
+  --color-status-rejected-solid: var(--status-rejected-solid);
+  --color-status-superseded-fg: var(--status-superseded-fg);
+  --color-status-superseded-bg: var(--status-superseded-bg);
+  --color-status-superseded-solid: var(--status-superseded-solid);
+  --color-badge-lime-fg: var(--badge-lime-fg);
+  --color-badge-lime-bg: var(--badge-lime-bg);
+  --color-badge-lime-solid: var(--badge-lime-solid);
+  --color-badge-teal-fg: var(--badge-teal-fg);
+  --color-badge-teal-bg: var(--badge-teal-bg);
+  --color-badge-teal-solid: var(--badge-teal-solid);
+  --color-badge-cyan-fg: var(--badge-cyan-fg);
+  --color-badge-cyan-bg: var(--badge-cyan-bg);
+  --color-badge-cyan-solid: var(--badge-cyan-solid);
+  --color-badge-indigo-fg: var(--badge-indigo-fg);
+  --color-badge-indigo-bg: var(--badge-indigo-bg);
+  --color-badge-indigo-solid: var(--badge-indigo-solid);
+  --color-badge-pink-fg: var(--badge-pink-fg);
+  --color-badge-pink-bg: var(--badge-pink-bg);
+  --color-badge-pink-solid: var(--badge-pink-solid);
+  --color-tag-fg: var(--tag-fg);
+  --color-tag-bg: var(--tag-bg);
+  --color-tag-bd: var(--tag-bd);
   --text-compact: var(--font-size-compact);
   --text-meta: var(--font-size-meta);
   --text-body: var(--font-size-body);
@@ -60,4 +84,17 @@
   --font-weight-semibold: var(--weight-semibold);
   --font-weight-bold: var(--weight-bold);
   --font-weight-display: var(--weight-display);
+}
+
+@theme {
+  --animate-badge-pulse: badge-pulse 1.4s ease-in-out infinite;
+  @keyframes badge-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
 }
