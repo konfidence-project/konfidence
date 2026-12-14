@@ -19,6 +19,10 @@ const (
 
 	// ActivationInProgress indicates that the vectorActivation is in progress.
 	ActivationInProgress = "InProgress"
+
+	// ActivationFailedReasonDeadlineExceeded indicates that the executions of the vectorActivation did not finish
+	// within the activation deadline. Executions still running are not cancelled.
+	ActivationFailedReasonDeadlineExceeded = "DeadlineExceeded"
 )
 
 // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!

@@ -441,7 +441,7 @@ var _ = Describe("VectorActivation Controller", func() {
 				va := Get(ctx, k8sClient, VectorActivationName, Namespace, &konfidence.VectorActivation{}, false)
 				failed := meta.FindStatusCondition(va.Status.Conditions, konfidence.ActivationFailed)
 				g.Expect(failed).ToNot(BeNil())
-				g.Expect(failed.Reason).To(Equal(ActivationDeadlineExceeded))
+				g.Expect(failed.Reason).To(Equal(konfidence.ActivationFailedReasonDeadlineExceeded))
 			}, timeout, interval).Should(Succeed())
 
 			// THEN: the stage lease is free and the executions still exist

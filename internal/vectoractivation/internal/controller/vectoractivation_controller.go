@@ -58,10 +58,6 @@ func oldestCreation(executions *konfidence.ActivationTaskExecutionList) time.Tim
 const (
 	ActivationControllerName = "vector-activation-controller"
 
-	// ActivationDeadlineExceeded is the Failed reason of an activation whose
-	// executions ran longer than its deadline.
-	ActivationDeadlineExceeded = "DeadlineExceeded"
-
 	// DefaultActivationDeadline bounds how long one activation holds the stage
 	// lease. Activations are meant to be fast. Executions still running past it
 	// are not cancelled; they may overlap with the next activation.
@@ -238,7 +234,7 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 	if pastDeadline {
 		// The executions are left running; the final status releases the lease.
-		return ctrl.Result{}, r.fail(ctx, vectorActivation, ActivationDeadlineExceeded,
+		return ctrl.Result{}, r.fail(ctx, vectorActivation, konfidence.ActivationFailedReasonDeadlineExceeded,
 			fmt.Sprintf("executions did not finish within %s", r.deadline()))
 	}
 
