@@ -47,7 +47,11 @@ func testManifest(ref compref.Ref) ArtifactManifest {
 	return ArtifactManifest{
 		Type:       konfidence.MustArtifactType("test.konfidence.cloud"),
 		AllowReuse: true,
-		DescriptorJSON: []byte(fmt.Sprintf(`{"component":{"name":%q,"version":"1.0.0","provider":"test","resources":[{"name":%q,"type":"ociImage","version":"1.0.0","relation":"external","access":{"type":"ociArtifact/v1","imageReference":"registry.example.com/test:1.0.0"}}]}}`,
+		DescriptorJSON: []byte(fmt.Sprintf(
+			`{"component":{"name":%q,"version":"1.0.0","provider":"test",`+
+				`"resources":[{"name":%q,"type":"ociImage","version":"1.0.0","relation":"external",`+
+				`"access":{"type":"ociArtifact/v1","imageReference":"registry.example.com/test:1.0.0"}`+
+				`}]}}`,
 			ref.Component, ref.String())),
 	}
 }
