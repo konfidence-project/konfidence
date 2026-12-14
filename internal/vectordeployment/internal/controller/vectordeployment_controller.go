@@ -15,6 +15,7 @@ import (
 	"github.com/konfidence-project/konfidence/pkg/collection"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
 	"github.com/konfidence-project/konfidence/pkg/observability"
+	ocmdescriptor "github.com/konfidence-project/konfidence/pkg/ocm/descriptor"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/semaphore"
 	corev1 "k8s.io/api/core/v1"
@@ -350,8 +351,11 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			}
 
 			log.Info("ArtifactDeployment not found, create new one", "name", deploymentName)
-			artifactDeployment = r.constructArtifactDeployment(artifactRef, artifactManifest, vectorDeployment, deploymentName,
+			artifactDeployment, err = r.constructArtifactDeployment(artifactRef, artifactManifest, vectorDeployment, deploymentName,
 				deploymentHash, uid, landscapeName)
+			if err != nil {
+				return false, fmt.Errorf("failed to construct ArtifactDeployment %s: %w", deploymentName, err)
+			}
 			if err := r.Create(ctx, artifactDeployment); err != nil {
 				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 				return false, fmt.Errorf("failed to create ArtifactDeployment resource %s: %w", deploymentName, err)
@@ -521,37 +525,6 @@ func mapTaskManifestsToLandscape(taskManifests []TaskManifest) []konfidence.Task
 	return landscapeTaskManifests
 }
 
-func mapArtifactResourcesToLandscape(resources []OCMResource) []konfidence.OCMResource {
-	landscapeResources := make([]konfidence.OCMResource, 0, len(resources))
-	for _, resource := range resources {
-		labels := make([]konfidence.OCMResourceLabel, len(resource.Labels))
-		for i, l := range resource.Labels {
-			labels[i] = konfidence.OCMResourceLabel{
-				Name:    l.Name,
-				Value:   runtime.RawExtension{Raw: l.Value},
-				Signing: l.Signing,
-				Version: l.Version,
-			}
-		}
-		var digest *konfidence.OCMResourceDigest
-		if resource.Digest != nil {
-			digest = &konfidence.OCMResourceDigest{
-				HashAlgorithm:          resource.Digest.HashAlgorithm,
-				NormalisationAlgorithm: resource.Digest.NormalisationAlgorithm,
-				Value:                  resource.Digest.Value,
-			}
-		}
-		landscapeResources = append(landscapeResources, konfidence.OCMResource{
-			Name:    resource.Name,
-			Content: runtime.RawExtension{Raw: resource.Content},
-			Type:    resource.Type,
-			Labels:  labels,
-			Digest:  digest,
-		})
-	}
-	return landscapeResources
-}
-
 // SetupWithManager sets up the controller with the Manager.
 func (r *VectorDeploymentReconciler) SetupWithManager(mgr ctrl.Manager, controllerName string, excludedNamespaces pkgctrl.NamespaceExclusions) error {
 	if r.manifestPollInterval < 1 {
@@ -610,10 +583,14 @@ func (r *VectorDeploymentReconciler) constructArtifactDeployment(
 	deploymentHash string,
 	uid *string,
 	landscapeName string,
-) *konfidence.ArtifactDeployment {
+) (*konfidence.ArtifactDeployment, error) {
 	// map task manifests from domain.TaskManifest to konfidence.TaskManifest
 	taskManifests := mapTaskManifestsToLandscape(artifactManifest.Tasks)
-	artifactResources := mapArtifactResourcesToLandscape(artifactManifest.Resources)
+
+	descriptor, err := ocmdescriptor.FromRaw(artifactManifest.DescriptorJSON)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal descriptor for component %q: %w", ref.Component, err)
+	}
 
 	ann := map[string]string{
 		pkgctrl.ArtifactComponentAnnotation: ref.Component,
@@ -640,10 +617,10 @@ func (r *VectorDeploymentReconciler) constructArtifactDeployment(
 				Name:       ref.Component,
 				Version:    ref.Version,
 				Repository: runtime.RawExtension{Raw: artifactManifest.Repository},
-				Resources:  artifactResources,
+				Descriptor: descriptor,
 			},
 		},
-	}
+	}, nil
 }
 
 // resolveVector returns the vector data needed by the reconcile flow. Artifact references can be reconstructed from

@@ -53,8 +53,9 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 				Version:   "1.0.0",
 			},
 			Manifest: ArtifactManifest{
-				Type:       konfidence.MustArtifactType("artifact.example.test"),
-				AllowReuse: true,
+				Type:           konfidence.MustArtifactType("artifact.example.test"),
+				AllowReuse:     true,
+				DescriptorJSON: []byte(`{"component":{"name":"example.com/artifact","version":"1.0.0","provider":"test","resources":[]}}`),
 			},
 		}
 	})
@@ -113,7 +114,7 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 		)
 		Expect(err).NotTo(HaveOccurred())
 
-		existing := (&VectorDeploymentReconciler{}).
+		existing, err := (&VectorDeploymentReconciler{}).
 			constructArtifactDeployment(
 				artifact.Reference,
 				artifact.Manifest,
@@ -123,6 +124,7 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 				nil,
 				"test",
 			)
+		Expect(err).NotTo(HaveOccurred())
 
 		r := newReconciler(existing)
 

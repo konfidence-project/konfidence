@@ -549,19 +549,18 @@ var _ = Describe("OcmAdapter", func() {
 				gomega.Expect(manifest.Type).To(gomega.Equal(konfidence.ArtifactType("cloud.konfidence.flux.helm")))
 				gomega.Expect(manifest.AllowReuse).To(gomega.BeTrue())
 
-				By("collecting non-manifest resources into Resources")
-				gomega.Expect(manifest.Resources).To(gomega.HaveLen(2))
-				gomega.Expect(manifest.Resources[0].Name).To(gomega.Equal("service-helm-chart"))
-				gomega.Expect(manifest.Resources[0].Type).To(gomega.Equal("helmChart"))
-				gomega.Expect(manifest.Resources[0].Content).To(gomega.Equal(helmChartJSON))
-				gomega.Expect(manifest.Resources[1].Name).To(gomega.Equal("service-image"))
-				gomega.Expect(manifest.Resources[1].Type).To(gomega.Equal("ociImage"))
-				gomega.Expect(manifest.Resources[1].Content).To(gomega.Equal(ociImageJSON))
+				By("storing non-manifest resources in DescriptorJSON")
+				gomega.Expect(manifest.DescriptorJSON).ToNot(gomega.BeEmpty())
+				gomega.Expect(string(manifest.DescriptorJSON)).To(gomega.ContainSubstring("service-helm-chart"))
+				gomega.Expect(string(manifest.DescriptorJSON)).To(gomega.ContainSubstring("service-image"))
+
+				By("stripping the Konfidence manifest resource from the descriptor")
+				gomega.Expect(string(manifest.DescriptorJSON)).ToNot(gomega.ContainSubstring("artifact-manifest"))
 			})
 		})
 
 		Context("with resource labels, a digest and a hosting repository", func() {
-			It("carries them through to the ArtifactManifest", func() {
+			It("carries labels, digest and repository through into the descriptor and manifest", func() {
 				manifestJSON := []byte(`{"type":"s3.konfidence.cloud","allowReuse":false}`)
 				accessJSON := []byte(`{"type":"localBlob/v1","localReference":"sha256:7f3a9c"}`)
 
@@ -581,7 +580,7 @@ var _ = Describe("OcmAdapter", func() {
 				bare := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "bare"}},
 					Type:        "s3.konfidence.cloud/v1alpha1",
-					Access:      &ocmruntime.Raw{Data: accessJSON},
+					Access:      &ocmruntime.Raw{Data: []byte(`{"type":"s3.konfidence.cloud/v1alpha1"}`)},
 				}
 
 				descriptor := buildDescriptor([]descruntime.Resource{manifestResource, widget, bare})
@@ -593,50 +592,15 @@ var _ = Describe("OcmAdapter", func() {
 				manifest, err := adapter.GetArtifactManifestByReference(ctx, artifactRef)
 
 				gomega.Expect(err).ToNot(gomega.HaveOccurred())
-				gomega.Expect(manifest.Resources).To(gomega.HaveLen(2))
 
-				By("copying labels and digest of a resource that has them")
-				gomega.Expect(manifest.Resources[0].Labels).To(gomega.Equal([]controller.OCMLabel{
-					{Name: "route", Value: []byte(`"/widget"`), Signing: true, Version: "v1"},
-				}))
-				gomega.Expect(manifest.Resources[0].Digest).To(gomega.Equal(&controller.OCMDigest{
-					HashAlgorithm: "SHA-256", NormalisationAlgorithm: "genericBlobDigest/v1", Value: "7f3a9c",
-				}))
-
-				By("leaving both empty for a resource without them")
-				gomega.Expect(manifest.Resources[1].Labels).To(gomega.BeEmpty())
-				gomega.Expect(manifest.Resources[1].Digest).To(gomega.BeNil())
+				By("storing non-manifest resources in the descriptor JSON")
+				gomega.Expect(manifest.DescriptorJSON).ToNot(gomega.BeEmpty())
+				gomega.Expect(string(manifest.DescriptorJSON)).To(gomega.ContainSubstring("widget"))
+				gomega.Expect(string(manifest.DescriptorJSON)).To(gomega.ContainSubstring("route"))
+				gomega.Expect(string(manifest.DescriptorJSON)).To(gomega.ContainSubstring("7f3a9c"))
 
 				By("serializing the hosting repository spec")
 				gomega.Expect(manifest.Repository).To(gomega.MatchJSON(`{"type":"OCIRepository/v1","baseUrl":"https://registry.example.com"}`))
-			})
-		})
-
-		Context("when a non-manifest resource has no access spec", func() {
-			It("returns an error", func() {
-				manifestJSON := []byte(`{"type":"cloud.konfidence.flux.helm","allowReuse":false}`)
-
-				manifestResource := descruntime.Resource{
-					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
-					Type:        "cloud.konfidence.artifact.manifest",
-				}
-				helmChartResource := descruntime.Resource{
-					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "service-helm-chart"}},
-					Type:        "helmChart",
-					// Access intentionally nil
-				}
-
-				descriptor := buildDescriptor([]descruntime.Resource{manifestResource, helmChartResource})
-
-				mockClient.EXPECT().Get(gomock.Any(), artifactRef).Return(descriptor, nil)
-				mockClient.EXPECT().GetLocalResource(gomock.Any(), artifactRef, manifestResource.ToIdentity()).
-					Return(inmemory.New(bytes.NewReader(manifestJSON)), &manifestResource, nil)
-
-				_, err := adapter.GetArtifactManifestByReference(ctx, artifactRef)
-
-				gomega.Expect(err).To(gomega.HaveOccurred())
-				gomega.Expect(err.Error()).To(gomega.ContainSubstring("missing access spec"))
-				expectPermanent(err, konfidence.VectorDeploymentStalledReasonManifestInvalid)
 			})
 		})
 	})
