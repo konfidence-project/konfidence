@@ -33,7 +33,7 @@ type VectorActivationReconciler struct {
 	Config       *rest.Config
 	ControllerID string
 	Recorder     events.EventRecorder
-	// Deadline overrides DefaultActivationDeadline when set.
+	// Deadline overrides konfidence.DefaultActivationDeadline when set.
 	Deadline time.Duration
 }
 
@@ -41,7 +41,7 @@ func (r *VectorActivationReconciler) deadline() time.Duration {
 	if r.Deadline > 0 {
 		return r.Deadline
 	}
-	return DefaultActivationDeadline
+	return konfidence.DefaultActivationDeadline
 }
 
 // oldestCreation is when the activation started its executions, zero without any.
@@ -57,11 +57,6 @@ func oldestCreation(executions *konfidence.ActivationTaskExecutionList) time.Tim
 
 const (
 	ActivationControllerName = "vector-activation-controller"
-
-	// DefaultActivationDeadline bounds how long one activation holds the stage
-	// lease. Activations are meant to be fast. Executions still running past it
-	// are not cancelled; they may overlap with the next activation.
-	DefaultActivationDeadline = time.Minute
 )
 
 type ActivationContext struct {
