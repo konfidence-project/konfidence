@@ -110,6 +110,10 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return r.cleanupVectorActivation(ctx, req, vectorActivation, stage)
 	}
 
+	// Renewals rerun this reconcile every few seconds. Events and the InProgress
+	// status are only written on the first run, so renewals only touch the lease.
+	firstRun := !meta.IsStatusConditionTrue(vectorActivation.Status.Conditions, konfidence.ActivationInProgress)
+
 	acquired, err := leaselock.AcquireResourceLease(
 		ctx, r.Client, string(vectorActivation.UID), req.Namespace, r.ControllerID, konfidence.VectorActivationKind, stage,
 	)
@@ -122,8 +126,10 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL / 3}, nil
 	}
 	log.Info("Lease acquired")
-	r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "LeaseAcquired", "LeaseAcquired",
-		fmt.Sprintf("Lease acquired by controller %s for VectorActivation %s", r.ControllerID, vectorActivation.Name))
+	if firstRun {
+		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "LeaseAcquired", "LeaseAcquired",
+			fmt.Sprintf("Lease acquired by controller %s for VectorActivation %s", r.ControllerID, vectorActivation.Name))
+	}
 
 	activeStageVersionUsage, err := usage.GetCurrentActiveUsage(ctx, r.Client, stage)
 	if err != nil {
@@ -165,25 +171,29 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, err
 	}
 
-	if err := activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
-		Type:               konfidence.ActivationInProgress,
-		Status:             metav1.ConditionTrue,
-		Reason:             konfidence.ActivationInProgress,
-		Message:            "read in registrations, activation is in progress",
-		ObservedGeneration: vectorActivation.Generation,
-		LastTransitionTime: metav1.Now(),
-	}); err != nil {
-		return ctrl.Result{}, err
+	if firstRun {
+		if err := activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
+			Type:               konfidence.ActivationInProgress,
+			Status:             metav1.ConditionTrue,
+			Reason:             konfidence.ActivationInProgress,
+			Message:            "read in registrations, activation is in progress",
+			ObservedGeneration: vectorActivation.Generation,
+			LastTransitionTime: metav1.Now(),
+		}); err != nil {
+			return ctrl.Result{}, err
+		}
+		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ActivationInProgress", "ActivationInProgress",
+			fmt.Sprintf("VectorActivation %s is in progress", vectorActivation.Name))
 	}
-	r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ActivationInProgress", "ActivationInProgress",
-		fmt.Sprintf("VectorActivation %s is in progress", vectorActivation.Name))
 
 	executionsInActivation, err := activation.EnsureExecutionsForRegistrations(ctx, r.Client, req.Namespace, registrationList, vectorActivation)
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("could not create executions: %w", err)
 	}
-	r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ExecutionsEnsured", "ExecutionsEnsured",
-		fmt.Sprintf("Ensured %d executions for %d registrations", len(executionsInActivation.Items), len(registrationList.Items)))
+	if firstRun {
+		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ExecutionsEnsured", "ExecutionsEnsured",
+			fmt.Sprintf("Ensured %d executions for %d registrations", len(executionsInActivation.Items), len(registrationList.Items)))
+	}
 
 	allExecutionsSucceeded, err := r.checkExecutionsStatusAndPatchOnFailure(ctx, vectorActivation, executionsInActivation, log)
 	if err != nil {

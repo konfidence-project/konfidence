@@ -267,6 +267,42 @@ var _ = Describe("VectorActivation Controller", func() {
 			}, timeout, interval).Should(Succeed())
 		})
 
+		It("renews without rewriting the InProgress status", func() {
+			// GIVEN: an activation in progress whose executions have not finished
+			SetupResources()
+			CreateVectorActivation()
+			var inProgress metav1.Condition
+			Eventually(func(g Gomega) {
+				va := Get(ctx, k8sClient, VectorActivationName, Namespace, &konfidence.VectorActivation{}, false)
+				c := meta.FindStatusCondition(va.Status.Conditions, konfidence.ActivationInProgress)
+				g.Expect(c).ToNot(BeNil())
+				inProgress = *c
+				executionList := &konfidence.ActivationTaskExecutionList{}
+				g.Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
+				g.Expect(executionList.Items).ToNot(BeEmpty())
+			}, timeout, interval).Should(Succeed())
+			reconciler := &VectorActivationReconciler{
+				Client:       k8sClient,
+				Scheme:       k8sManager.GetScheme(),
+				ControllerID: ActivationControllerName,
+				Recorder:     k8sManager.GetEventRecorder(ActivationControllerName),
+			}
+			time.Sleep(1100 * time.Millisecond) // a rewrite would carry a later, second-precision timestamp
+
+			// WHEN: it is reconciled again to renew the lease
+			Eventually(func(g Gomega) {
+				_, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{
+					Name: VectorActivationName, Namespace: Namespace,
+				}})
+				g.Expect(err).ToNot(HaveOccurred()) // the manager's reconciler can cause conflicts
+			}, timeout, interval).Should(Succeed())
+
+			// THEN: the InProgress condition is untouched
+			va := Get(ctx, k8sClient, VectorActivationName, Namespace, &konfidence.VectorActivation{}, false)
+			Expect(meta.FindStatusCondition(va.Status.Conditions, konfidence.ActivationInProgress).LastTransitionTime).
+				To(Equal(inProgress.LastTransitionTime))
+		})
+
 		It("polls as often as the holder renews while another activation holds the lease", func() {
 			// GIVEN: the stage lease is held by another activation
 			SetupResources()
