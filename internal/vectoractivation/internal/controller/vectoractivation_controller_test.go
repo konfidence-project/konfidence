@@ -267,7 +267,36 @@ var _ = Describe("VectorActivation Controller", func() {
 			}, timeout, interval).Should(Succeed())
 		})
 
-		It("cancels the unfinished executions of a failed activation and keeps the failed one", func() {
+		It("polls as often as the holder renews while another activation holds the lease", func() {
+			// GIVEN: the stage lease is held by another activation
+			SetupResources()
+			stage := Get(ctx, k8sClient, StageName, Namespace, &konfidence.Stage{}, false)
+			acquired, err := leaselock.AcquireResourceLease(ctx, k8sClient, "other-activation-uid", Namespace,
+				ActivationControllerName, konfidence.VectorActivationKind, stage)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(acquired).To(BeTrue())
+			CreateVectorActivation()
+			reconciler := &VectorActivationReconciler{
+				Client:       k8sClient,
+				Scheme:       k8sManager.GetScheme(),
+				ControllerID: ActivationControllerName,
+				Recorder:     k8sManager.GetEventRecorder(ActivationControllerName),
+			}
+
+			// WHEN: the waiting activation is reconciled
+			result, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{
+				Name: VectorActivationName, Namespace: Namespace,
+			}})
+
+			// THEN: it retries after a third of the TTL and creates no executions
+			Expect(err).ToNot(HaveOccurred())
+			Expect(result.RequeueAfter).To(Equal(leaselock.DefaultLeaseTTL / 3))
+			executionList := &konfidence.ActivationTaskExecutionList{}
+			Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
+			Expect(executionList.Items).To(BeEmpty())
+		})
+
+		It("fails the activation when an execution behind an unfinished one fails", func() {
 			// GIVEN: an activation with two executions
 			SetupResources()
 			second := &konfidence.ActivationTaskRegistration{
@@ -297,14 +326,13 @@ var _ = Describe("VectorActivation Controller", func() {
 			})
 			Expect(k8sClient.Status().Update(ctx, failed)).To(Succeed())
 
-			// THEN: the activation fails, only the failed execution remains and the lease is free
+			// THEN: the activation fails, the running execution is left alone and the lease is free
 			Eventually(func(g Gomega) {
 				va := Get(ctx, k8sClient, VectorActivationName, Namespace, &konfidence.VectorActivation{}, false)
 				g.Expect(meta.IsStatusConditionTrue(va.Status.Conditions, konfidence.ActivationFailed)).To(BeTrue())
 				remaining := &konfidence.ActivationTaskExecutionList{}
 				g.Expect(k8sClient.List(ctx, remaining, client.InNamespace(Namespace))).To(Succeed())
-				g.Expect(remaining.Items).To(HaveLen(1))
-				g.Expect(remaining.Items[0].Name).To(Equal(failed.Name))
+				g.Expect(remaining.Items).To(HaveLen(2))
 				lease := &v1.Lease{}
 				g.Expect(k8sClient.Get(ctx, types.NamespacedName{
 					Name: fmt.Sprintf("vectoractivation-%s-lock", StageName), Namespace: Namespace,
@@ -313,7 +341,7 @@ var _ = Describe("VectorActivation Controller", func() {
 			}, timeout, interval).Should(Succeed())
 		})
 
-		It("fails an activation past its deadline, cancels its executions and frees the stage", func() {
+		It("fails an activation past its deadline and frees the stage, leaving its executions running", func() {
 			// GIVEN: an activation whose executions have not finished
 			SetupResources()
 			CreateVectorActivation()
@@ -342,11 +370,11 @@ var _ = Describe("VectorActivation Controller", func() {
 				g.Expect(failed.Reason).To(Equal(ActivationDeadlineExceeded))
 			}, timeout, interval).Should(Succeed())
 
-			// THEN: its executions are deleted and the stage lease is free
+			// THEN: the stage lease is free and the executions still exist
 			Eventually(func(g Gomega) {
 				executionList := &konfidence.ActivationTaskExecutionList{}
 				g.Expect(k8sClient.List(ctx, executionList, client.InNamespace(Namespace))).To(Succeed())
-				g.Expect(executionList.Items).To(BeEmpty())
+				g.Expect(executionList.Items).ToNot(BeEmpty())
 				lease := &v1.Lease{}
 				g.Expect(k8sClient.Get(ctx, types.NamespacedName{
 					Name: fmt.Sprintf("vectoractivation-%s-lock", StageName), Namespace: Namespace,

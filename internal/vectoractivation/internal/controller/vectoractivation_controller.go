@@ -64,8 +64,9 @@ const (
 	ActivationDeadlineExceeded = "DeadlineExceeded"
 
 	// DefaultActivationDeadline bounds how long one activation holds the stage
-	// lease. Without it a hung execution would lock the stage forever.
-	DefaultActivationDeadline = 30 * time.Minute
+	// lease. Activations are meant to be fast. Executions still running past it
+	// are not cancelled; they may overlap with the next activation.
+	DefaultActivationDeadline = time.Minute
 )
 
 type ActivationContext struct {
@@ -117,7 +118,8 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 	if !acquired {
 		log.Info("Lease not acquired, requeuing")
-		return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL}, nil
+		// Nothing signals a release, so poll as often as the holder renews.
+		return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL / 3}, nil
 	}
 	log.Info("Lease acquired")
 	r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "LeaseAcquired", "LeaseAcquired",
@@ -225,7 +227,8 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		msg := fmt.Sprintf("executions did not finish within %s", r.deadline())
 		log.Info(msg)
 		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeWarning, ActivationDeadlineExceeded, ActivationDeadlineExceeded, msg)
-		// The final status releases the lease and cancels the executions on the next reconcile.
+		// The final status releases the lease on the next reconcile. The executions
+		// are left running.
 		return ctrl.Result{}, activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
 			Type:               konfidence.ActivationFailed,
 			Status:             metav1.ConditionTrue,
@@ -235,10 +238,9 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		})
 	}
 
-	// Executions can run far longer than the lease TTL, and nothing else
-	// reconciles this activation meanwhile. Renew every third of the TTL, so a
-	// late reconcile still leaves another renewal before the lease expires and
-	// another activation of the stage starts in parallel.
+	// Nothing else reliably reconciles this activation while its executions run.
+	// Requeue every third of the TTL to renew the lease, so it lasts until the
+	// deadline even past one late reconcile, and to notice the deadline at all.
 	return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL / 3}, nil
 }
 
@@ -328,13 +330,6 @@ func (r *VectorActivationReconciler) cleanupVectorActivation(
 	stage *konfidence.Stage,
 ) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
-	if meta.IsStatusConditionTrue(vectorActivation.Status.Conditions, konfidence.ActivationFailed) {
-		// Releasing the lease lets the next activation of the stage start, so no
-		// execution of this one may keep running.
-		if err := r.cancelUnfinishedExecutions(ctx, req.Namespace, vectorActivation); err != nil {
-			return ctrl.Result{}, err
-		}
-	}
 	if err := usage.DeleteActivationUsage(ctx, r.Client, stage, vectorActivation); err != nil {
 		return ctrl.Result{}, fmt.Errorf("failed to delete activation usage: %w", err)
 	}
@@ -347,28 +342,4 @@ func (r *VectorActivationReconciler) cleanupVectorActivation(
 		return ctrl.Result{}, fmt.Errorf("failed to release lease: %w", err)
 	}
 	return ctrl.Result{}, nil
-}
-
-// cancelUnfinishedExecutions deletes the executions of vectorActivation that have
-// not finished. Deployers own their work through them, so deleting cancels it.
-// Finished executions stay for their status.
-func (r *VectorActivationReconciler) cancelUnfinishedExecutions(
-	ctx context.Context, namespace string, vectorActivation *konfidence.VectorActivation,
-) error {
-	executions := &konfidence.ActivationTaskExecutionList{}
-	if err := r.List(ctx, executions, client.InNamespace(namespace),
-		client.MatchingLabels{"activation": vectorActivation.Name}); err != nil {
-		return fmt.Errorf("failed to list executions to cancel: %w", err)
-	}
-	for i := range executions.Items {
-		execution := &executions.Items[i]
-		if meta.IsStatusConditionTrue(execution.Status.Conditions, konfidence.ActivationTaskExecutionSucceeded) ||
-			meta.IsStatusConditionTrue(execution.Status.Conditions, konfidence.ActivationTaskExecutionFailed) {
-			continue
-		}
-		if err := r.Delete(ctx, execution); client.IgnoreNotFound(err) != nil {
-			return fmt.Errorf("failed to cancel execution %s: %w", execution.Name, err)
-		}
-	}
-	return nil
 }
