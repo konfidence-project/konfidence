@@ -6,7 +6,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/go-logr/logr"
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	"github.com/konfidence-project/konfidence/internal/vectoractivation/internal/activation"
 	leaselock "github.com/konfidence-project/konfidence/internal/vectoractivation/internal/lock"
@@ -195,12 +194,8 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 			fmt.Sprintf("Ensured %d executions for %d registrations", len(executionsInActivation.Items), len(registrationList.Items)))
 	}
 
-	allExecutionsSucceeded, err := r.checkExecutionsStatusAndPatchOnFailure(ctx, vectorActivation, executionsInActivation, log)
-	if err != nil {
-		return ctrl.Result{}, err
-	}
-
-	if allExecutionsSucceeded {
+	allSucceeded, allDone, failed := executionOutcome(executionsInActivation)
+	if allSucceeded {
 		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ExecutionsSucceeded", "ExecutionsSucceeded",
 			fmt.Sprintf("All executions in VectorActivation %s succeeded", vectorActivation.Name))
 		log.Info("all executions in activation succeeded")
@@ -232,20 +227,19 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, nil
 	}
 
-	if started := oldestCreation(executionsInActivation); !started.IsZero() && time.Since(started) > r.deadline() &&
-		!meta.IsStatusConditionTrue(vectorActivation.Status.Conditions, konfidence.ActivationFailed) {
-		msg := fmt.Sprintf("executions did not finish within %s", r.deadline())
-		log.Info(msg)
-		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeWarning, ActivationDeadlineExceeded, ActivationDeadlineExceeded, msg)
-		// The final status releases the lease on the next reconcile. The executions
-		// are left running.
-		return ctrl.Result{}, activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
-			Type:               konfidence.ActivationFailed,
-			Status:             metav1.ConditionTrue,
-			Reason:             ActivationDeadlineExceeded,
-			Message:            msg,
-			ObservedGeneration: vectorActivation.Generation,
-		})
+	started := oldestCreation(executionsInActivation)
+	pastDeadline := !started.IsZero() && time.Since(started) > r.deadline()
+	// A failed execution fails the activation only once the others are done or
+	// the deadline passed, so the lease is not released next to running ones.
+	// The failure then wins over the deadline as the reason.
+	if failed != "" && (allDone || pastDeadline) {
+		return ctrl.Result{}, r.fail(ctx, vectorActivation, konfidence.ActivationTaskExecutionFailed,
+			fmt.Sprintf("ActivationTaskExecution failed: %s", failed))
+	}
+	if pastDeadline {
+		// The executions are left running; the final status releases the lease.
+		return ctrl.Result{}, r.fail(ctx, vectorActivation, ActivationDeadlineExceeded,
+			fmt.Sprintf("executions did not finish within %s", r.deadline()))
 	}
 
 	// Nothing else reliably reconciles this activation while its executions run.
@@ -254,38 +248,36 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL / 3}, nil
 }
 
-func (r *VectorActivationReconciler) checkExecutionsStatusAndPatchOnFailure(
-	ctx context.Context,
-	vectorActivation *konfidence.VectorActivation,
-	executionsInActivation *konfidence.ActivationTaskExecutionList,
-	log logr.Logger,
-) (bool, error) {
-	allExecutionsSucceeded := true
-
-	for _, exec := range executionsInActivation.Items {
-		if meta.IsStatusConditionTrue(exec.Status.Conditions, konfidence.ActivationTaskExecutionFailed) {
-			msg := fmt.Sprintf("ActivationTaskExecution failed: %s", exec.Name)
-			log.Info(msg)
-			if err := activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
-				Type:               konfidence.ActivationFailed,
-				Status:             metav1.ConditionTrue,
-				Reason:             konfidence.ActivationTaskExecutionFailed,
-				Message:            msg,
-				ObservedGeneration: vectorActivation.Generation,
-				LastTransitionTime: metav1.Now(),
-			}); err != nil {
-				return false, err
+// executionOutcome reports whether all executions succeeded, whether all are
+// done, and the name of the first failed one, empty if none failed.
+func executionOutcome(executions *konfidence.ActivationTaskExecutionList) (allSucceeded, allDone bool, failed string) {
+	allSucceeded, allDone = true, true
+	for _, exec := range executions.Items {
+		switch {
+		case meta.IsStatusConditionTrue(exec.Status.Conditions, konfidence.ActivationTaskExecutionSucceeded):
+		case meta.IsStatusConditionTrue(exec.Status.Conditions, konfidence.ActivationTaskExecutionFailed):
+			allSucceeded = false
+			if failed == "" {
+				failed = exec.Name
 			}
-			r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ActivationFailed", "ActivationFailed",
-				fmt.Sprintf("VectorActivation %s failed because execution %s failed", vectorActivation.Name, exec.Name))
-			return false, nil
-		}
-		// No break: a failure behind an unfinished execution must still be seen.
-		if !meta.IsStatusConditionTrue(exec.Status.Conditions, konfidence.ActivationTaskExecutionSucceeded) {
-			allExecutionsSucceeded = false
+		default:
+			allSucceeded, allDone = false, false
 		}
 	}
-	return allExecutionsSucceeded, nil
+	return allSucceeded, allDone, failed
+}
+
+// fail sets the final Failed status; the next reconcile releases the lease.
+func (r *VectorActivationReconciler) fail(ctx context.Context, vectorActivation *konfidence.VectorActivation, reason, msg string) error {
+	logf.FromContext(ctx).Info(msg)
+	r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeWarning, reason, "ActivationFailed", msg)
+	return activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
+		Type:               konfidence.ActivationFailed,
+		Status:             metav1.ConditionTrue,
+		Reason:             reason,
+		Message:            msg,
+		ObservedGeneration: vectorActivation.Generation,
+	})
 }
 
 func (r *VectorActivationReconciler) LoadActivationContextData(
