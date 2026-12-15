@@ -49,8 +49,8 @@ Exit check: the repository runner builds every binary from a clean clone.
 - [x] Pick the repository runner and the toolchain manager (D-164).
 - [ ] Answer the open questions of `docs/specs/toolchain/spec.md`.
 - [ ] Add lint, test, and generate targets for each end.
-- [ ] Start a local Postgres for the control plane with one command.
-- [ ] Start a local cluster for the bridge with one command.
+- [ ] Start a native local Postgres for the control plane with one command (D-167).
+- [ ] Pick a local cluster without Docker for the real engine adapters (Q-281).
 - [ ] Add CI that builds and tests each end in its own job.
 
 Exit check: CI passes on `v2`, and each end builds without the other end's code.

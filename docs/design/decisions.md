@@ -2045,3 +2045,17 @@ D-165 answers Q-272.
 - Replaces: none
 
 D-166 answers Q-274, Q-275, Q-276, Q-277, and Q-278.
+
+## D-167 runs local services as native processes, as pgx does
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Local development and tests run without Docker. process-compose supervises a native PostgreSQL 18, and each checkout gets its own ports and state.
+- Rejected: Docker Compose. Containers fit badly into the workspaces of AI agents.
+- Replaces: none
+
+The setup follows `DEVELOPMENT.md` of `jackc/pgx`, which gives every git worktree its own clusters.
+In pgx, the system package manager installs PostgreSQL, and mise installs everything else.
+kind and k3d need Docker, so Q-281 asks for another local cluster.
+PostgreSQL 18 matches pgx and is a proposal.
+D-167 answers Q-279.
