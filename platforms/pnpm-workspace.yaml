@@ -1,0 +1,8 @@
+packages:
+  - web
+  - kden-api
+
+# TC-03 for npm packages: never resolve a release younger than 7 days.
+minimumReleaseAge: 10080
+# Exact versions, so the lockfile and package.json never disagree on intent.
+savePrefix: ''
