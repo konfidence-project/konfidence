@@ -1,0 +1,25 @@
+go 1.27.5
+
+use (
+	./adapters/argocd
+	./adapters/fake
+	./adapters/flux
+	./api
+	./bridge
+	./cmd/kden
+	./cmd/konfidence
+	./cmd/konfidence-adapter-argocd
+	./cmd/konfidence-adapter-fake
+	./cmd/konfidence-adapter-flux
+	./cmd/konfidence-bridge
+	./controlplane/builder
+	./controlplane/core
+	./controlplane/issuer
+	./controlplane/keyring
+	./controlplane/notifier
+	./controlplane/promoter
+	./controlplane/scanner
+	./controlplane/signer
+	./internal
+	./kden
+)
