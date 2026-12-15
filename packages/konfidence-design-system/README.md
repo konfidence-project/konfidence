@@ -162,6 +162,10 @@ breakpoint so users can inspect another landscape edge, stage, or deployment
 row without first dismissing the current details. Mobile panels fill the
 available area below the app header and retain modal behavior.
 
+Bind `SidePanel.closeFocusElement` when a child dialog needs to restore focus
+to the panel's close button. The caller owns any fallback when the panel closes;
+no test selectors are needed to retrieve the button.
+
 ## Linux screenshots
 
 Each component lives in `src/components/<Component>/` with its tests,

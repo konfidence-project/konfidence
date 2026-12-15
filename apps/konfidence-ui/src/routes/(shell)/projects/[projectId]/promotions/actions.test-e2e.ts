@@ -49,6 +49,7 @@ test("approves from a history row, protects the matching footer and refreshes wi
     page.getByRole("status").filter({ hasText: "Promotion a-waiting approved." }),
   ).toBeVisible();
   await expect(panel).toContainText("recorded-approver");
+  await expect(row.getByRole("button", { exact: true, name: "Revoke approval" })).toBeFocused();
   await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toHaveCount(0);
   await expect(page).toHaveURL(path);
   await expect(

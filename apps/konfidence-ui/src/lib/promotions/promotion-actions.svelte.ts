@@ -69,7 +69,6 @@ interface PromotionDecision {
   open: boolean;
   promotion: Promotion;
   trigger?: HTMLElement;
-  groupFocusId?: string;
   error?: string;
 }
 
@@ -203,12 +202,8 @@ const createPromotionActions = (projectId: () => string, query: PromotionQuery) 
       }
       revision += 1;
       notice = undefined;
-      const config = query.data?.find((item) =>
-        item.promotions.some(({ id }) => id === promotion.id),
-      );
       dialog = {
         action,
-        groupFocusId: config ? `promotion-group-${config.id}` : undefined,
         open: true,
         promotion,
         trigger:

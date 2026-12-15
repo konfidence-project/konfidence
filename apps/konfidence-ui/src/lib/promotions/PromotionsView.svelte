@@ -2,6 +2,7 @@
     import { Button, EmptyState, ExpandableGroup, Link, OrbitLoader, PageHeader, SearchInput, Select, SidePanel } from "@konfidence/design-system/components";
     import type { Landscape, VectorPromotionConfig } from "#lib/konfidence-api/types.ts";
     import { canChangePromotion, isApprovalPending, referenceLabel } from "./promotions.ts";
+    import type { Promotion } from "./promotions.ts";
     import { compatibleOptions, filterPromotionGroups } from "./filters.ts";
     import type { PromotionUrlFilters } from "./filters.ts";
     import { usePromotionFilters } from "./usePromotionFilters.svelte.ts";
@@ -36,6 +37,16 @@
     const panelOpen = $derived(selected !== undefined || (filters.selectedId !== undefined && filters.selectionPending));
     const desktop = createDesktopPanelViewport();
     let feedbackTarget = $state<HTMLElement>();
+    let panelCloseFocus = $state<HTMLButtonElement>();
+    const decisionFocus = (promotion: Promotion): HTMLElement | undefined => {
+        const config = configs.find((item) => item.promotions.some(({ id }) => id === promotion.id));
+        return [
+            panelCloseFocus,
+            document.getElementById(`promotion-row-${promotion.id}`),
+            config ? document.getElementById(`promotion-group-${config.id}`) : undefined,
+            document.getElementById("promotions-view-title"),
+        ].find((element) => element?.isConnected && element.getClientRects().length && !element.matches(":disabled")) ?? undefined;
+    };
     let revealedId: string | undefined = undefined;
     let lastSelectedId: string | undefined = undefined;
     let lastConfigId: string | undefined = undefined;
@@ -83,7 +94,7 @@
 <section use:outsidePanelDismiss={{ dismiss: filters.close, enabled: () => selected !== undefined && desktop.current, ignoreSelector: "[data-promotion-group], [data-promotion-filters], [data-promotion-refresh], [data-promotion-feedback]" }}
     class="mx-auto flex w-full max-w-[84rem] flex-col gap-5 px-6 pt-6 pb-10" aria-labelledby="promotions-view-title">
     <PageHeader id="promotions-view-title" title="Promotions" />
-    <PromotionActionFeedback portalTarget={panelOpen && !desktop.current ? feedbackTarget : undefined} />
+    <PromotionActionFeedback portalTarget={panelOpen && !desktop.current ? feedbackTarget : undefined} fallbackFocus={decisionFocus} />
     {#if hasLoaded}
         {#if error}
             <div data-promotion-refresh role="alert" class="flex flex-wrap items-center gap-3 rounded-[var(--card-radius)] border border-outline-subtle bg-status-error-bg p-3 text-compact text-status-error-fg">
@@ -147,7 +158,7 @@
             {#each groups as group (group.config.id)}
                 {#snippet history()}
                     {#each group.promotions as promotion (promotion.id)}
-                        <PromotionRow {promotion} />
+                        <PromotionRow {promotion} fallbackFocus={() => decisionFocus(promotion)} />
                     {/each}
                 {/snippet}
                 <div data-promotion-group>
@@ -187,9 +198,10 @@
     {/if}
 </section>
 
-{#snippet footer()}{#if selected}<PromotionActions promotion={selected} />{/if}{/snippet}
+{#snippet footer()}{#if selected}<PromotionActions promotion={selected} fallbackFocus={() => panelOpen ? panelCloseFocus : document.getElementById("promotions-view-title") ?? undefined} />{/if}{/snippet}
 <SidePanel open={panelOpen} title={selected?.id ?? "Promotion"} onClose={closePanel}
     width={panelDimensions.width} onWidthChange={panelDimensions.setWidth} modal={!desktop.current} focusKey={panelFocusKey}
+    bind:closeFocusElement={panelCloseFocus}
     footer={selected && canChangePromotion(selected) ? footer : undefined}>
     <div bind:this={feedbackTarget} class="contents"></div>
     {#if selected}<PromotionDetail {projectId} promotion={selected} {landscapes} />{/if}

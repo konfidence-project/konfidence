@@ -17,6 +17,7 @@
         onWidthChange?: (width: number) => void;
         modal?: boolean;
         focusKey?: string;
+        closeFocusElement?: HTMLButtonElement;
     }
 
     const DEFAULT_WIDTH = 544;
@@ -34,6 +35,7 @@
         onWidthChange,
         modal = true,
         focusKey,
+        closeFocusElement = $bindable(),
     }: Props = $props();
 
     const effectiveWidth = $derived(clampPanelSize(width, MIN_WIDTH, MAX_WIDTH));
@@ -49,6 +51,7 @@
     {onClose}
     {modal}
     {focusKey}
+    bind:closeFocusElement
     {footer}
 >
     {#snippet resizer()}

@@ -102,6 +102,10 @@
     let focusAfterClose: CloseFocus | undefined = undefined;
     let overlayWasOpen = false;
     let feedbackTarget = $state<HTMLElement>();
+    let panelCloseFocus = $state<HTMLButtonElement>();
+    let canvasFocus = $state<HTMLDivElement>();
+    const decisionFocus = (): HTMLElement | undefined =>
+        panelOpen && panelCloseFocus?.getClientRects().length ? panelCloseFocus : canvasFocus;
     let suppressStageFocusReveal = $state(false);
 
     const overviewUrl = (): URL =>
@@ -238,7 +242,7 @@
             id="landscape-title"
             title="Landscape"
         />
-        <PromotionActionFeedback portalTarget={panelOpen && !desktopPanelViewport.current ? feedbackTarget : undefined} />
+        <PromotionActionFeedback portalTarget={panelOpen && !desktopPanelViewport.current ? feedbackTarget : undefined} fallbackFocus={decisionFocus} />
     </div>
     {#if status === "loading"}
         <div class="place-self-center p-6">
@@ -262,6 +266,7 @@
         </div>
     {:else}
         <LandscapeFlow
+            bind:focusElement={canvasFocus}
             {landscapes}
             {stages}
             {promotionConfigs}
@@ -280,7 +285,7 @@
     {/if}
 </section>
 
-{#snippet promotionFooter()}{#if selectedCandidate}<PromotionActions promotion={selectedCandidate} />{/if}{/snippet}
+{#snippet promotionFooter()}{#if selectedCandidate}<PromotionActions promotion={selectedCandidate} fallbackFocus={decisionFocus} />{/if}{/snippet}
 <SidePanel
     open={panelOpen}
     title={selectedStage?.name ?? selectedCandidate?.id ?? "Details"}
@@ -290,6 +295,7 @@
     onWidthChange={panelDimensions.setWidth}
     modal={!desktopPanelViewport.current}
     focusKey={panelFocusKey}
+    bind:closeFocusElement={panelCloseFocus}
     footer={selectedCandidate && canChangePromotion(selectedCandidate) ? promotionFooter : undefined}
 >
     <div bind:this={feedbackTarget} class="contents"></div>

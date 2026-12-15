@@ -5,7 +5,7 @@
     import { usePromotionActions } from "./promotion-actions.svelte.ts";
     import { promotionReasonError, referenceLabel } from "./promotions.ts";
 
-    let { decision }: { decision: PromotionDecision } = $props();
+    let { decision, fallbackFocus }: { decision: PromotionDecision; fallbackFocus?: () => HTMLElement | undefined } = $props();
     const actions = usePromotionActions();
     const id = $props.id();
     let reason = $state("");
@@ -18,12 +18,7 @@
         if (!actions.active) { return null; }
         const target = [
             decision.trigger,
-            document.querySelector<HTMLElement>('[data-testid="side-panel"]:not([hidden]) [data-testid="side-panel-close"]'),
-            document.getElementById(`promotion-row-${decision.promotion.id}`),
-            decision.groupFocusId ? document.getElementById(decision.groupFocusId) : undefined,
-            document.querySelector<HTMLElement>('[data-testid="landscape-flow"]'),
-            document.getElementById("promotions-view-title"),
-            document.getElementById("landscape-title"),
+            fallbackFocus?.(),
         ].find((element) => element?.isConnected && element.getClientRects().length && !element.matches(":disabled"));
         if (target && !target.matches("button, a[href], [tabindex]")) { target.tabIndex = -1; }
         // oxlint-disable-next-line unicorn/no-null -- Skeleton's MaybeElement uses null.

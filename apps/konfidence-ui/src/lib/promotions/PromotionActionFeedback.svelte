@@ -3,9 +3,10 @@
     import { Portal, Toast, createToaster } from "@skeletonlabs/skeleton-svelte";
     import { usePromotionActions } from "./promotion-actions.svelte.ts";
     import PromotionDecisionDialog from "./PromotionDecisionDialog.svelte";
+    import type { Promotion } from "./promotions.ts";
 
     // A modal panel must also contain the notification in its keyboard focus scope.
-    let { portalTarget }: { portalTarget?: HTMLElement } = $props();
+    let { portalTarget, fallbackFocus }: { portalTarget?: HTMLElement; fallbackFocus?: (promotion: Promotion) => HTMLElement | undefined } = $props();
     const actions = usePromotionActions();
     const toaster = createToaster({
         duration: Infinity,
@@ -61,6 +62,6 @@
 {#if actions.dialog}
     <!-- Keep a closed dialog mounted so Skeleton can finish restoring focus. -->
     {#key actions.dialog}
-        <PromotionDecisionDialog decision={actions.dialog} />
+        <PromotionDecisionDialog decision={actions.dialog} fallbackFocus={() => actions.dialog ? fallbackFocus?.(actions.dialog.promotion) : undefined} />
     {/key}
 {/if}

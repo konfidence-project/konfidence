@@ -8,8 +8,9 @@
 
     interface Props {
         promotion: Promotion;
+        fallbackFocus?: () => HTMLElement | undefined;
     }
-    let { promotion }: Props = $props();
+    let { promotion, fallbackFocus }: Props = $props();
 </script>
 
 <div data-row-id={promotion.id}>
@@ -26,7 +27,7 @@
     </span>
     {#snippet actions()}
         {#if promotion.gates}<GateProgress gates={promotion.gates} />{/if}
-        {#if canChangePromotion(promotion)}<PromotionActions {promotion} />{/if}
+        {#if canChangePromotion(promotion)}<PromotionActions {promotion} {fallbackFocus} />{/if}
     {/snippet}
 </SelectableRow>
 </div>

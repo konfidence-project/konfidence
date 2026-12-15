@@ -51,6 +51,38 @@ for (const next of ["approve", "dialog"] as const) {
   });
 }
 
+for (const moveFocus of [false, true]) {
+  test(`handles removed approval controls without stealing moved focus (${moveFocus})`, async ({
+    page,
+  }) => {
+    const current = structuredClone(configs);
+    const submitted = Promise.withResolvers<void>();
+    let posts = 0;
+    await page.route(API, (route) => route.fulfill({ json: { data: current } }));
+    await page.route("**/vectorPromotions/a-waiting/approve", async (route) => {
+      posts += 1;
+      await submitted.promise;
+      current[1].promotions[1].status = "Succeeded";
+      return route.fulfill({ status: 204 });
+    });
+    await signIn(page, PATH, PATH);
+    await page.getByRole("button", { name: "Promotion configuration a-flow" }).click();
+    const row = page.locator('[data-row-id="a-waiting"]');
+    await row.getByRole("button", { exact: true, name: "Approve" }).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => posts).toBe(1);
+    const search = page.getByRole("searchbox", { name: "Search promotions" });
+    if (moveFocus) {
+      await search.focus();
+    }
+    submitted.resolve();
+    await expect(row.getByRole("button", { exact: true, name: "Approve" })).toHaveCount(0);
+    await expect(
+      moveFocus ? search : row.getByRole("button", { name: "View promotion a-waiting" }),
+    ).toBeFocused();
+  });
+}
+
 for (const outcome of ["lost", "500"] as const) {
   test(`blocks an edited rejection until reconciliation after a ${outcome} response`, async ({
     page,

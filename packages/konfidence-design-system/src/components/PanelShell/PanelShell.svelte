@@ -21,6 +21,8 @@
         modal?: boolean;
         /** Changing this value refocuses the panel without replaying its animation. */
         focusKey?: string;
+        /** Caller-owned fallback for focus restoration from a child dialog. */
+        closeFocusElement?: HTMLButtonElement;
     }
 
     let {
@@ -38,11 +40,11 @@
         onClose,
         modal = true,
         focusKey,
+        closeFocusElement = $bindable(),
     }: Props = $props();
 
     let anchor: HTMLSpanElement | undefined = $state();
     let panel: HTMLDivElement | undefined = $state();
-    let closeButton: HTMLButtonElement | undefined = $state();
     let dialogOpen = $state(false);
     let converting = $state(false);
     let conversionFocus: HTMLElement | undefined = undefined;
@@ -63,7 +65,7 @@
         // open so changing modality preserves form state and the animation.
         conversionFocus = panel?.contains(document.activeElement)
             && document.activeElement instanceof HTMLElement
-            ? document.activeElement : closeButton;
+            ? document.activeElement : closeFocusElement;
         converting = true;
         dialogOpen = false;
         let cancelled = false;
@@ -92,14 +94,14 @@
 
     $effect(() => {
         if (open && previouslyFocusedOpen && previousFocusKey !== focusKey) {
-            queueMicrotask(() => closeButton?.focus({ preventScroll: true }));
+            queueMicrotask(() => closeFocusElement?.focus({ preventScroll: true }));
         }
         previouslyFocusedOpen = open;
         previousFocusKey = focusKey;
     });
 
     // oxlint-disable-next-line unicorn/no-null -- Skeleton's MaybeElement requires null rather than undefined.
-    const initialFocus = (): HTMLElement | null => conversionFocus ?? closeButton ?? null;
+    const initialFocus = (): HTMLElement | null => conversionFocus ?? closeFocusElement ?? null;
 
     const handleOpenChange = (details: { open: boolean }): void => {
         if (!details.open && open) {
@@ -165,7 +167,7 @@
                                         data-testid="{testid}-close"
                                     >
                                         {#snippet element(closeAttributes)}
-                                            <button {...closeAttributes} bind:this={closeButton}>
+                                            <button {...closeAttributes} bind:this={closeFocusElement}>
                                                 <ui5-icon class="text-current" name="decline" aria-hidden="true"></ui5-icon>
                                             </button>
                                         {/snippet}
