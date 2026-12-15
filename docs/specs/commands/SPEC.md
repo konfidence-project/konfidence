@@ -20,6 +20,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Command | One node of a Cobra tree. |
 | Noun | A command that only groups verbs, such as `promotion`. |
 | Verb | A command that runs an action, such as `approve`. |
+| Data verb | A verb of `kden` named `list`, `get`, or `diff`. It prints records and takes `--output`. |
 | User operation | An action of a person or a CI job on releases, promotions, gates, or transfers (D-193). |
 | Configuration | Projects, applications, rings, landscape groups, landscapes, grants, roles, and values. |
 | Context | A named target of `kden`: a control plane or the bridge of a landscape (D-199). |
