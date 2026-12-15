@@ -58,9 +58,7 @@ for (const viewport of [
   });
 }
 
-test("keeps mobile feedback persistent and keyboard-dismissible without closing details", async ({
-  page,
-}) => {
+test("keeps mobile feedback keyboard-dismissible without closing details", async ({ page }) => {
   await page.clock.install();
   await page.setViewportSize({ height: 844, width: 390 });
   await page.route("**/vectorPromotions/promo-dev-to-test-2/approve", (route) =>
@@ -72,7 +70,7 @@ test("keeps mobile feedback persistent and keyboard-dismissible without closing 
   await panel.getByRole("button", { exact: true, name: "Approve" }).click();
   const feedback = page.locator("[data-promotion-feedback]");
   await expect(feedback).toContainText("Promotion promo-dev-to-test-2 approved.");
-  await page.clock.runFor(30_000);
+  await page.clock.runFor(1000);
   await expect(feedback).toBeVisible();
   await page.getByTestId("side-panel-close").click();
   await expect(panel).toBeHidden();
@@ -96,7 +94,7 @@ test("keeps mobile feedback persistent and keyboard-dismissible without closing 
   await expect(page).toHaveURL(path);
 });
 
-test("bypasses all gates from Landscape and retains feedback after the candidate finishes", async ({
+test("bypasses all gates from Landscape and closes details when the candidate finishes", async ({
   page,
 }, testInfo) => {
   await page.clock.install();
@@ -148,12 +146,15 @@ test("bypasses all gates from Landscape and retains feedback after the candidate
     "Checks unavailable",
   );
   await expect(panel).not.toContainText("Approval required");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Gate bypass recorded for promotion candidate." }),
+  ).toBeVisible();
   candidate.status = "Succeeded";
   await page.clock.runFor(10_000);
   await expect(panel).toBeHidden();
   await expect(
     page.getByRole("status").filter({ hasText: "Gate bypass recorded for promotion candidate." }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page).toHaveURL("/projects/payments-platform/landscape?embedded=1&custom=retained");
 });
 

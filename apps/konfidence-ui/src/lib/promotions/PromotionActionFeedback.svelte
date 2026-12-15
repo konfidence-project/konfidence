@@ -8,13 +8,23 @@
     // A modal panel must also contain the notification in its keyboard focus scope.
     let { portalTarget, fallbackFocus }: { portalTarget?: HTMLElement; fallbackFocus?: (promotion: Promotion) => HTMLElement | undefined } = $props();
     const actions = usePromotionActions();
+    const SUCCESS_DURATION_MS = 5000;
     const toaster = createToaster({
         duration: Infinity,
         max: 1,
-        // Leave the panel's action footer accessible beneath the notification.
-        offsets: { bottom: "5rem", left: "1rem", right: "1rem", top: "1rem" },
-        placement: "bottom-end",
+        // Keep feedback away from the action footer and its More menu.
+        offsets: { bottom: "1rem", left: "1rem", right: "1rem", top: "5rem" },
+        placement: "top-end",
         removeDelay: 0,
+    });
+
+    $effect(() => {
+        const { notice } = actions;
+        if (!notice || notice.error || notice.refreshPending || notice.refreshWarning) { return; }
+        const timer = setTimeout(() => {
+            if (actions.notice === notice) { actions.dismissNotice(); }
+        }, SUCCESS_DURATION_MS);
+        return () => clearTimeout(timer);
     });
 
     $effect(() => {
@@ -32,6 +42,7 @@
     });
 </script>
 
+{#if actions.notice}
 <Portal target={portalTarget}>
     <Toast.Group {toaster} aria-label="Promotion notifications" class="w-[calc(100vw-2rem)] max-w-sm">
         {#snippet children(toast)}
@@ -53,11 +64,13 @@
                     {/if}
                 </div>
                 <Toast.CloseTrigger aria-label="Dismiss promotion message"
+                    onclick={() => actions.dismissNotice()}
                     class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-content-tertiary hover:bg-surface-sunken hover:text-content-primary focus-visible:outline-2 focus-visible:outline-outline-focus" />
             </Toast>
         {/snippet}
     </Toast.Group>
 </Portal>
+{/if}
 
 {#if actions.dialog}
     <!-- Keep a closed dialog mounted so Skeleton can finish restoring focus. -->

@@ -51,6 +51,77 @@ for (const next of ["approve", "dialog"] as const) {
   });
 }
 
+test("keeps More usable during success feedback and dismisses the message after reconciliation", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.setViewportSize({ height: 800, width: 1280 });
+  const current = structuredClone(configs);
+  await page.route(API, (route) => route.fulfill({ json: { data: current } }));
+  await page.route("**/vectorPromotions/a-waiting/approve", (route) => {
+    current[1].promotions[1].gates = [
+      { state: "Satisfied", type: "explicit-approval.konfidence.cloud" },
+    ];
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/vectorPromotions/a-waiting/revoke-approval", (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  const path = `${PATH}?promotionId=a-waiting`;
+  await signIn(page, path, path);
+  const panel = page.getByTestId("side-panel");
+  await panel.getByRole("button", { exact: true, name: "Approve" }).click();
+  const feedback = page.locator("[data-promotion-feedback]");
+  await expect(feedback).toContainText("Promotion a-waiting approved.");
+  await panel.getByRole("button", { name: "More promotion actions" }).click();
+  await page.getByRole("menuitem", { name: "Bypass gates" }).click();
+  const dialog = page.getByRole("dialog", { name: "Bypass promotion gates" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await panel.getByRole("button", { exact: true, name: "Revoke approval" }).click();
+  await expect(feedback).toContainText("Approval revoked for promotion a-waiting.");
+  await expect(panel.getByRole("button", { exact: true, name: "Revoke approval" })).toBeEnabled();
+  await page.clock.runFor(6000);
+  await expect(feedback).toHaveCount(0);
+  await expect(panel).toBeVisible();
+});
+
+test("keeps success feedback until a slow reconciliation returns before starting its timeout", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const current = structuredClone(configs);
+  const refresh = Promise.withResolvers<void>();
+  let accepted = false;
+  let gets = 0;
+  await page.route(API, async (route) => {
+    gets += 1;
+    if (accepted) {
+      await refresh.promise;
+    }
+    return route.fulfill({ json: { data: current } });
+  });
+  await page.route("**/vectorPromotions/a-waiting/approve", (route) => {
+    accepted = true;
+    current[1].promotions[1].gates = [
+      { state: "Satisfied", type: "explicit-approval.konfidence.cloud" },
+    ];
+    return route.fulfill({ status: 204 });
+  });
+  const path = `${PATH}?promotionId=a-waiting`;
+  await signIn(page, path, path);
+  const panel = page.getByTestId("side-panel");
+  await panel.getByRole("button", { exact: true, name: "Approve" }).click();
+  await expect.poll(() => gets).toBe(2);
+  await page.clock.runFor(6000);
+  const feedback = page.locator("[data-promotion-feedback]");
+  await expect(feedback).toContainText("Promotion a-waiting approved.");
+  refresh.resolve();
+  await expect(panel.getByRole("button", { exact: true, name: "Revoke approval" })).toBeEnabled();
+  await page.clock.runFor(6000);
+  await expect(feedback).toHaveCount(0);
+});
+
 for (const moveFocus of [false, true]) {
   test(`handles removed approval controls without stealing moved focus (${moveFocus})`, async ({
     page,
