@@ -56,7 +56,7 @@ A rule without a row MUST NOT get a check.
 | commands §10: a verb sets `RunE`, a noun sets none | analyzer `kdencommand` |
 | commands §11: every command sets `Short` | analyzer `kdencommand` |
 | commands §11: a data verb of `kden` registers `--output` | analyzer `kdencommand` |
-| commands §10: no `init()` and no package-level variable under `cmd/` | `gochecknoinits` and `gochecknoglobals`, scoped to `cmd/` |
+| commands §10: a command uses no `init()` and no package-level variable | `gochecknoinits` and `gochecknoglobals`, scoped to non-test files in `cmd/*/cmd/` |
 | TC-23: `cmd/` holds no database access and no protocol handlers | `depguard`, scoped to `cmd/` |
 | D-202: `kden` imports no configuration client | `depguard`, scoped to `kden/` and `cmd/kden/` |
 | TC-30: Go tests use Ginkgo and Gomega | `depguard` denies other test libraries |
@@ -88,13 +88,15 @@ A rule without a row MUST NOT get a check.
 ## 7. The linter binary builds from local source
 
 ```yaml
-version: v2.16.0
+version: v2.15.0
 plugins:
   - module: git.konfidence.cloud/tools/lint
     path: ./tools/lint
 ```
 
 - `.custom-gcl.yml` MUST pin the golangci-lint version that `mise.toml` pins.
+- `main.go` MAY hold the package-level `version`, because `-ldflags -X` reaches only such a variable.
+- A Ginkgo test file MAY use `var _ = Describe(...)`, the form Ginkgo requires.
 - A plugin MUST come from `path`, never from a Go proxy. The vanity domain serves no module proxy.
 - `task lint` MUST build the linter binary when `tools/lint` or `.custom-gcl.yml` changed, then run it.
 - The linter binary MUST NOT enter the repository. `.gitignore` lists it.
