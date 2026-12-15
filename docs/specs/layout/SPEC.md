@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -39,7 +39,7 @@ proto/ ──buf generate──► api/ (Go) and platforms/kden-api/ (TypeScript
 An arrow means "imports".
 No arrow points back up, and no arrow joins two boxes on the same level.
 
-## 4. The repository has eleven top-level folders
+## 4. The repository has twelve top-level folders
 
 | Folder | Holds | Modules |
 | --- | --- | --- |
@@ -53,6 +53,7 @@ No arrow points back up, and no arrow joins two boxes on the same level.
 | `cmd/` | One folder per binary | one per binary |
 | `platforms/` | `web/` for the UI and `kden-api/` for the generated TypeScript (D-187) | none |
 | `helm/` | The Helm charts (D-180) | none |
+| `tools/` | Development tools, such as the analyzers in `tools/lint` (D-206) | one per tool |
 | `docs/` | Design log and repository specs | none |
 
 - The repository MUST NOT hold another top-level folder with Go code.
@@ -106,6 +107,7 @@ folder      = <the path of the module's folder, relative to the repository root>
 | `cmd/konfidence-bridge` | `internal`, `bridge` | `controlplane`, `adapters`, `kden` |
 | `cmd/konfidence-adapter-<engine>` | `internal`, its adapter | every other module |
 | `cmd/kden` | `internal`, `kden` | `controlplane`, `bridge`, `adapters` |
+| a module under `tools/` | nothing | everything |
 
 - Components talk only through the API of the core (D-117), never through imports.
 - The bridge talks to an adapter only through gRPC over a Unix socket (D-184).
@@ -142,7 +144,7 @@ CI runs `task lint` on every change, so a violation fails the change.
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.2.0 does not cover these cases
+## 11. Version 0.3.0 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.

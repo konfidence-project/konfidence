@@ -8,7 +8,9 @@
 /Taskfile.yml @konfidence-project/kden-maintainer
 /mise.toml @konfidence-project/kden-maintainer
 /compose.yaml @konfidence-project/kden-maintainer
-**/.golangci.yml @konfidence-project/kden-maintainer
+/.golangci.yml @konfidence-project/kden-maintainer
+/.custom-gcl.yml @konfidence-project/kden-maintainer
+/tools/ @konfidence-project/kden-maintainer
 **/.air.toml @konfidence-project/kden-maintainer
 
 # Dependencies and modules

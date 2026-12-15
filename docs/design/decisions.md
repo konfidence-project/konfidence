@@ -2421,6 +2421,7 @@ D-200 answers Q-288.
 - Replaces: none
 
 A test then builds a fresh command tree without shared state.
+A leaf in the same package uses `new<Name>Command`, because Go allows one `NewCommand` per package.
 
 ## D-202 keeps configuration changes in protobuf services of their own
 
@@ -2451,3 +2452,22 @@ D-202 answers Q-290.
 - Replaces: none
 
 The toolchain spec states the rules as TC-33 to TC-38.
+
+## D-205 keeps one hand-written golangci-lint configuration
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: One `.golangci.yml` at the repository root holds every lint rule, and people maintain it by hand. Each rule message names the spec section it enforces.
+- Rejected: A configuration generated from the tables of the specs. One configuration per module.
+- Replaces: none
+
+## D-206 puts the Konfidence analyzers under tools
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The analyzers of Konfidence live in the module `tools/lint`. `golangci-lint custom` builds them into the linter binary as module plugins.
+- Rejected: Analyzers inside `internal/`, which holds code that the binaries ship.
+- Replaces: none
+
+`tools/` becomes the twelfth top-level folder of the layout spec.
+`tools/lint/SPEC.md` states each analyzer and its rules (D-188).

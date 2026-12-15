@@ -49,6 +49,8 @@ Check: `task bridge:build` succeeds in a tree without the core's sources.
 - TC-21: Each command lives in a file of its own under `cmd/<binary>/cmd/`, nested as the layout spec says (D-194).
 - TC-22: A command file defines the command, reads flags and configuration, and calls one function outside `cmd/`.
 - TC-23: `cmd/` holds no business logic, no database access, and no protocol handlers.
+- TC-24: `task lint` runs a golangci-lint binary that `golangci-lint custom` builds with the analyzers of `tools/lint` (D-206).
+- TC-25: One hand-written `.golangci.yml` at the repository root holds every rule. Each message names its spec section (D-205).
 
 Check: golangci-lint rejects imports of database, gRPC server, and domain packages under `cmd/` (D-166).
 

@@ -115,10 +115,13 @@ verb       = 1*( LOWER / DIGIT )
 ## 10. Command code stays wiring only
 
 ```go
-func NewCommand(deps Deps) *cobra.Command
+func NewCommand(deps Deps) *cobra.Command        // the command a package stands for
+func newApproveCommand(deps Deps) *cobra.Command // a leaf in the same package
 ```
 
-- Each command MUST have a constructor `NewCommand`, and its parent MUST call it (D-201).
+- The command a package stands for MUST be built by `NewCommand` (D-201).
+- A leaf command in the same package MUST be built by `new<Name>Command` in a file of its own.
+- A parent MUST call `NewCommand` of a child package, or `new<Name>Command` of a leaf in its own package.
 - A command MUST NOT use `init()` or a package-level variable.
 - A parent MUST add only its immediate subcommands (D-194).
 - A verb MUST set `RunE`, read its flags, and call one function outside `cmd/` (TC-22).

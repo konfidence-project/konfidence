@@ -36,7 +36,7 @@ The full rules are TC-33 to TC-38 in [`docs/specs/toolchain/SPEC.md`](docs/specs
 The full rules are in [`docs/specs/commands/SPEC.md`](docs/specs/commands/SPEC.md). These are the short form.
 
 - Order a command as noun, then verb, such as `kden promotion approve`.
-- Build each command through `NewCommand`. Never use `init()` or a package-level variable.
+- Build the command of a package through `NewCommand`, and a leaf beside it through `new<Name>Command`. Never use `init()` or a package-level variable.
 - A verb sets `RunE` and calls one function outside `cmd/`. A noun sets no `RunE`.
 - `kden` never changes configuration. The Terraform provider does.
 - Data goes to stdout with `--output table|json|yaml`. Logs go to stderr.
