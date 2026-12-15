@@ -38,7 +38,7 @@ Exit check: the design owner signs off one table of deployables and one boundary
 
 - [x] Decide the number of Go modules and where each lives (`docs/specs/layout/SPEC.md`).
 - [x] Decide the binaries (D-176, D-184, D-189).
-- [ ] Decide the command tree of each binary.
+- [x] Decide the command tree of each binary (`docs/specs/commands/SPEC.md`).
 - [x] Decide where protobuf files and generated code live (D-180, D-187, D-189).
 - [ ] Rewrite `.github/CODEOWNERS` for the new paths.
 - [ ] Commit a skeleton whose binaries build and print their version.

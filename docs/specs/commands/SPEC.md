@@ -1,0 +1,165 @@
+# Command tree specification
+
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-201
+**Implementation plan:** `docs/design/build-plan.md`, phase 2
+
+This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
+Engineers, reviewers, and AI agents read it before they add or change a command.
+The layout spec fixes where command code lives (D-194).
+
+## 1. Key words follow RFC 2119
+
+Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
+
+"A binary" means `konfidence`, `konfidence-bridge`, `konfidence-adapter-<engine>`, or `kden`.
+
+## 2. Each term has one meaning
+
+| Term | Meaning |
+| --- | --- |
+| Command | One node of a Cobra tree. |
+| Noun | A command that only groups verbs, such as `promotion`. |
+| Verb | A command that runs an action, such as `approve`. |
+| User operation | An action of a person or a CI job on releases, promotions, gates, or transfers (D-193). |
+| Configuration | Projects, applications, rings, landscape groups, landscapes, grants, roles, and values. |
+| Context | A named target of `kden`: a control plane or the bridge of a landscape (D-199). |
+| Control-plane context | A context that points at the public port of a control plane. |
+| Landscape context | A context that reaches a bridge through the Kubernetes API of its landscape (D-200). |
+
+## 3. kden reaches both sides through its current context
+
+```text
+kden ── control-plane context ── HTTPS ─────────────────────► public port of the core
+kden ── landscape context ── kubeconfig ──► Kubernetes API ── port-forward ──► bridge API on localhost
+CI   ── kden in a CI job ── token ──────────────────────────► public port of the core
+```
+
+## 4. Every command follows one grammar
+
+```abnf
+invocation = binary *( SP noun ) SP verb *( SP argument ) *( SP flag )
+binary     = "konfidence" / "konfidence-bridge" / "konfidence-adapter-" engine / "kden"
+noun       = 1*( LOWER / DIGIT )
+verb       = 1*( LOWER / DIGIT )
+```
+
+- A command MUST order noun before verb (D-192).
+- A noun and a verb MUST each be one lowercase word without a hyphen.
+- A verb MAY sit at the root when no noun fits: `run`, `migrate`, `enrol`, `login`, `logout`, `serve`, `version`, and `completion`.
+
+## 5. konfidence runs the control plane
+
+| Command | Action | Decision |
+| --- | --- | --- |
+| `run <component>...` | Start the named components, or every component with `all`. | D-178, D-183 |
+| `migrate up` | Change the database schema, as a job of its own. | D-195 |
+| `migrate status` | Show the applied and the pending migrations. | D-195 |
+| `signer keys init` | Create the signing keys of an installation. | D-198 |
+| `config validate <file>` | Check a configuration file. | none |
+| `config defaults` | Print the default configuration. | none |
+| `version`, `completion <shell>` | Print the version, or a shell completion script. | none |
+
+- `run` MUST reject an unknown component name before it starts any component.
+- The core MUST NOT migrate the schema on start (D-195).
+
+## 6. konfidence-bridge runs on a landscape
+
+| Command | Action | Decision |
+| --- | --- | --- |
+| `run` | Enrol on the first start, sync, and start the adapters. | D-038, D-190, D-196 |
+| `enrol` | Enrol without a network path. | D-196 |
+| `version` | Print the version. | none |
+
+- The bridge MUST NOT offer offline transfers or attestation exports. `kden` owns them (D-197).
+
+## 7. An adapter only serves its bridge
+
+| Command | Action | Decision |
+| --- | --- | --- |
+| `serve --socket <path>` | Serve the adapter API on a Unix socket. | D-184, D-190 |
+| `version` | Print the version. | none |
+
+## 8. kden runs user operations and shows configuration
+
+| Command | Context | Action |
+| --- | --- | --- |
+| `login`, `logout` | control plane | Log in through the browser with PKCE (D-142), or log out. |
+| `context list`, `context use <name>` | none | Show or switch the current context. |
+| `application list`, `application get <app>` | control plane | Show applications. |
+| `release list`, `release get <release>`, `release diff <a> <b>` | control plane | Show releases and their differences. |
+| `promotion start <app> <release>` | control plane | Start a promotion. |
+| `promotion list`, `promotion get <id>` | control plane | Show promotions. |
+| `promotion approve <id>`, `promotion reject <id>` | control plane | Decide a manual approval (D-051). |
+| `gate set <promotion> <gate> --payload <file>` | control plane | Report a gate result (D-051). |
+| `landscape list`, `landscape get <landscape>` | control plane | Show landscapes and what runs on them. |
+| `ring list`, `ring get <ring>` | control plane | Show rings, read-only. |
+| `group list`, `group get <group>` | control plane | Show landscape groups, read-only. |
+| `grant list`, `grant get <grant>` | control plane | Show grants, read-only. |
+| `offline export <landscape> --to <dir>` | control plane | Write an offline archive (D-021). |
+| `attestation import <file>` | control plane | Read an offline attestation (D-112). |
+| `offline import <archive>` | landscape | Apply an offline archive on the landscape. |
+| `attestation export` | landscape | Write the signed attestation to a file (R-042). |
+| `version`, `completion <shell>` | none | Print the version, or a shell completion script. |
+
+- `kden` MUST NOT change configuration. Configuration changes go through the Terraform provider (D-193).
+- A command MUST fail before any call when the current context has the wrong kind.
+- `attestation export` MUST let the operator add and redact information before it writes the file (R-043).
+
+## 9. Every binary prints data to stdout and logs to stderr
+
+- A verb that shows data MUST accept `--output` with the values `table`, `json`, and `yaml`. The default is `table`.
+- JSON and YAML output MUST stay stable across minor versions. A field MAY be added, never renamed or removed.
+- Logs and progress MUST go to stderr.
+- A binary MUST exit with 0 on success and with a non-zero code on failure.
+
+## 10. Command code stays wiring only
+
+```go
+func NewCommand(deps Deps) *cobra.Command
+```
+
+- Each command MUST have a constructor `NewCommand`, and its parent MUST call it (D-201).
+- A command MUST NOT use `init()` or a package-level variable.
+- A parent MUST add only its immediate subcommands (D-194).
+- A verb MUST set `RunE`, read its flags, and call one function outside `cmd/` (TC-22).
+- A noun MUST NOT set `RunE`.
+
+## 11. Conformance is tested on the built tree
+
+| Violation | Fails in |
+| --- | --- |
+| a command name against section 4 | the tree test of the binary |
+| a verb without `RunE`, a noun with `RunE` | the tree test of the binary |
+| a command without `Short` | the tree test of the binary |
+| a data verb without `--output` | the tree test of the binary |
+| `init()` or a package-level variable under `cmd/` | golangci-lint |
+| a `kden` call that changes configuration | Q-290 decides the check |
+
+The tree test of each binary builds the tree through `NewCommand` and walks every command.
+
+## 12. A command changes safely in these steps
+
+| Change | Safe in one release | How |
+| --- | --- | --- |
+| add a command or a flag | yes | add it with `Short` and a test |
+| rename a command | no | keep the old name as an alias for one minor version |
+| remove a flag | no | mark it deprecated for one minor version |
+| change JSON or YAML output | only additions | add fields, and never rename or remove one |
+
+## 13. Version 0.1.0 does not cover these cases
+
+- The flags of each verb beyond those named in section 8.
+- Exit codes beyond zero and non-zero.
+- How an offline enrolment travels (D-196). Phase 5 of the build plan fixes it.
+- The configuration file and the environment variables of each binary.
+
+## Appendix A. Example: one promotion from CI and from a person
+
+The repository holds no code yet, so the example shows calls, not code.
+
+```console
+$ kden context use prod-eu
+$ kden promotion start checkout-api 1.4.2 --output json
+$ kden gate set 7f3c integration-tests --payload result.json
+$ kden promotion approve 7f3c
+```

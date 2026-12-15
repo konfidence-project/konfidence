@@ -22,3 +22,13 @@ The full rules are in [`docs/specs/layout/SPEC.md`](docs/specs/layout/SPEC.md). 
 - Only `controlplane/core` imports a Postgres driver.
 - Shared Go code lives only in `internal/` or `api/`. No module has a `pkg` folder.
 - A binary in `cmd/` holds only Cobra wiring: `main.go`, then one package per command group under `cmd/`, one file per command.
+
+## The commands spec decides every command
+
+The full rules are in [`docs/specs/commands/SPEC.md`](docs/specs/commands/SPEC.md). These are the short form.
+
+- Order a command as noun, then verb, such as `kden promotion approve`.
+- Build each command through `NewCommand`. Never use `init()` or a package-level variable.
+- A verb sets `RunE` and calls one function outside `cmd/`. A noun sets no `RunE`.
+- `kden` never changes configuration. The Terraform provider does.
+- Data goes to stdout with `--output table|json|yaml`. Logs go to stderr.

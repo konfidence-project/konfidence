@@ -2389,3 +2389,35 @@ Q-288 asks how `kden` reaches a bridge, and Q-289 asks for the form of the lands
 - Decision: `konfidence signer keys init` creates the signing keys of an installation.
 - Rejected: Keys only from Vault or a KMS.
 - Replaces: none
+
+## D-199 makes a landscape a kind of kden context
+
+- Date: 2026-12-15
+- Stage: 6
+- Decision: A `kden` context points at a control plane or at the bridge of a landscape. A command runs against the current context.
+- Rejected: A `landscape` subcommand, which clashes with `landscape list`. A `--landscape` flag on each command.
+- Replaces: none
+
+D-199 answers Q-289.
+
+## D-200 lets kden reach a bridge through the Kubernetes API
+
+- Date: 2026-12-15
+- Stage: 6
+- Decision: `kden` port-forwards through the Kubernetes API of the landscape to a bridge API. That API listens only on localhost inside the pod.
+- Rejected: A Unix socket that needs `kden` inside the pod. A port that the landscape exposes.
+- Replaces: none
+
+The RBAC of the landscape decides who may export attestations or import archives, as R-019 asks.
+The bridge API on localhost comes on top of the operations port of D-186.
+D-200 answers Q-288.
+
+## D-201 builds every command through a constructor
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Each command has a constructor `NewCommand`, and its parent calls it. No command uses `init()` or a package-level variable.
+- Rejected: Registration through `init()`, as the Cobra user guide shows.
+- Replaces: none
+
+A test then builds a fresh command tree without shared state.
