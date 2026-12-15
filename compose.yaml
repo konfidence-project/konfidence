@@ -1,0 +1,25 @@
+# Local Postgres for development. Start and stop it through
+# `task postgres:start` and `task postgres:stop`: the tasks give every checkout
+# its own project name and host port, so worktrees run side by side (TC-72).
+services:
+  postgres:
+    # Pinned by digest (TC-71); the tag only documents which release it is.
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      POSTGRES_USER: konfidence
+      POSTGRES_PASSWORD: konfidence
+      POSTGRES_DB: konfidence
+    ports:
+      - "127.0.0.1:${KONFIDENCE_POSTGRES_PORT:?run postgres through task}:5432"
+    volumes:
+      # Postgres 18 images keep their data in a versioned directory below
+      # this path, so a later major version does not mount over old data.
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username=konfidence", "--dbname=konfidence"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  postgres:
