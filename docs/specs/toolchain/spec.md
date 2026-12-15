@@ -83,7 +83,7 @@ Check: `task web:build` produces static files, and `task dev` serves the UI with
 - TC-61: `buf.gen.yaml` generates Go messages, connect-go v2 code, and TypeScript types for the UI (D-165, D-170).
 - TC-62: Every code generator runs locally at the version that mise pins. No build calls the Buf Schema Registry.
 - TC-63: `task lint` runs `buf breaking` against the branch `v2` (D-128).
-- TC-64: connect-go v2 serves every API. The internal API and the public API listen on two distinct ports (D-170).
+- TC-64: connect-go v2 serves every API. The public API, the bridge API, and the internal API each listen on a port of their own (D-170, D-172).
 - TC-65: The repository commits generated code.
 - TC-66: Every method of the public API carries a `google.api.http` annotation, and Vanguard serves it as REST (D-171).
 
