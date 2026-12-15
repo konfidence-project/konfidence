@@ -1,0 +1,11 @@
+# internal/runtime
+
+The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
+
+- Register a component with a name, its dependencies, and a constructor. `konfidence run` starts only the named ones.
+- Only the core opens the public, bridge, and internal ports. Every process opens the operations port 9090.
+- A component calls the core only through `Env.Core`. It never opens a port and never detects its transport.
+- Every hop to the core speaks TLS in production. Reload certificates through `certwatcher`.
+- One YAML file configures every process. Each component reads its own section. Unknown keys fail the start.
+- One failed component stops the process. A drain ends within 30 s.
+- Test the outcomes an operator checks: ports, status codes, exit codes, and logs.
