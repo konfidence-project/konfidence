@@ -1953,6 +1953,7 @@ The pitch opens with this statement (D-029).
 - Replaces: none
 
 D-070 still covers the modes of the control plane.
+D-176 names the CLI binary.
 
 ## D-159 keeps the core and the bridge in one repository
 
@@ -2136,3 +2137,71 @@ D-172 answers Q-280.
 Code generators still run locally (D-166).
 A new commit of the module lands only through a reviewed change of `buf.lock`.
 D-173 answers Q-283.
+
+## D-174 gives each component a Go module of its own
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Each component is a Go module of its own. One `go.work` at the repository root joins all modules.
+- Rejected: One module for the whole repository. One module per end.
+- Replaces: none
+
+The design owner asked for a new rule for `internal/` and `pkg/` folders.
+Q-284 asks for the strict layout of a module.
+
+## D-175 puts every Go module under git.konfidence.cloud
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Every Go module path starts with `git.konfidence.cloud`.
+- Rejected: Module paths under `github.com/konfidence-project/konfidence`.
+- Replaces: none
+
+Go tools resolve the domain only if it serves `go-import` meta tags.
+
+## D-176 names the CLI binary kden
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The CLI binary is `kden`.
+- Rejected: none discussed
+- Replaces: none
+
+## D-177 allows the signer next to the core in single-binary mode
+
+- Date: 2026-12-15
+- Stage: 9
+- Decision: In single-binary mode, the signer runs in the same process as the core, without an extra flag.
+- Rejected: A development flag that guards this combination.
+- Replaces: none
+
+D-079 keeps a signing key out of every process that parses input from outside.
+Single-binary mode breaks that rule, so a compromised core reaches the signing keys there.
+D-127 limits the damage of a compromised control plane through a separate signer. That limit needs separate processes.
+
+## D-178 starts each component through a subcommand
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: One image ships the control plane. A subcommand of the binary selects the components a process runs.
+- Rejected: One image per component.
+- Replaces: none
+
+Single-binary mode runs every component in one process.
+In production, each subcommand runs as a deployment of its own.
+
+## D-179 always starts all three ports of the core
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The core always listens on the public port, the bridge port, and the internal port.
+- Rejected: A core that starts only some of its ports.
+- Replaces: none
+
+## D-180 keeps the Helm charts and the generated TypeScript code in this repository
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The Helm charts live in this repository. The generated TypeScript code lives under `platforms/`.
+- Rejected: A repository of its own for the charts.
+- Replaces: none

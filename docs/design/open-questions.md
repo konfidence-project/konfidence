@@ -60,6 +60,10 @@ The design owner gave no figure for Q-186, because sizes differ widely between a
 Stage 4 therefore sizes the store without a typical image size.
 D-165 to D-173 answered Q-272, Q-280, Q-282, and Q-283 on 2026-12-15.
 
+| ID | Question | Answer as |
+|----|----------|-----------|
+| Q-284 | Which strict layout does every Go module follow, and how do components call each other in one process (D-174)? | prose |
+
 ## Stage 5 has no open question
 
 The design position for this stage comes next, as a stage note.
