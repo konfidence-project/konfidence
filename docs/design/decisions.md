@@ -2492,3 +2492,81 @@ The toolchain spec states the rules as TC-33 to TC-38.
 - Replaces: D-207
 
 The import rules stay in lint, because a wrong import breaks the separation of components and keys (D-117, D-127).
+
+## D-209 queues work in the core on River and lets workers stream to any core
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The core keeps a work queue on River in its database. A worker holds a stream to any core replica and receives jobs from the queue through it. It stores each result through the API of the core. A failed job goes to the next worker.
+- Rejected: Jobs held in the memory of one core replica. A scaled core loses or strands them.
+- Replaces: none
+
+River v0.51.2 is MPL-2.0 and uses the pgx v5 driver. Only the core touches its tables, so D-058 holds.
+`konfidence migrate up` applies the River migrations together with the schema of the core (D-195).
+A replica without an idle worker of the right kind snoozes the job. A snooze adds no attempt, as `river.JobSnooze` states in v0.51.2.
+A retried job may run twice, so storing a result accepts the same result again.
+The job hand-off spec states the details. D-209 answers Q-293.
+
+## D-210 stops the whole process when one component fails
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: A component that fails stops every component of its process, and the process exits with a non-zero code.
+- Rejected: A process that keeps its other components running.
+- Replaces: none
+
+Kubernetes restarts the process. D-210 answers Q-294.
+
+## D-211 drains a process for at most 30 seconds
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: On SIGTERM, a process drains for at most 30 s and then exits. Held sync calls end at once, so bridges reconnect to another replica.
+- Rejected: A drain that waits for held sync calls.
+- Replaces: none
+
+The design owner set 30 s. Ending held calls at once was the proposal that came with Q-295.
+D-211 answers Q-295.
+
+## D-212 fixes the default ports
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The default ports are public 8443, bridge 8444, internal 8445, and operations 9090.
+- Rejected: none discussed
+- Replaces: none
+
+D-212 answers Q-296.
+
+## D-213 speaks TLS on every hop to the core and reloads certificates from files
+
+- Date: 2026-12-15
+- Stage: 9
+- Decision: Every API port of the core and every client of the core supports TLS in both directions. Each process reloads its certificates from files through certwatcher. A gateway balances bridge traffic in front of the bridge port.
+- Rejected: TLS only at an ingress.
+- Replaces: none
+
+certwatcher is the package `sigs.k8s.io/controller-runtime/pkg/certwatcher`. It reloads a certificate and key pair when the files change.
+It offers `GetCertificate` for servers. A client wraps it as `GetClientCertificate`.
+Q-302 asks whether the gateway passes TLS through, because D-001 pins keys. D-213 answers Q-297.
+
+## D-214 reads one YAML file with a section per component
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: One YAML file configures every process, with one section per component. A value may name an environment variable as `${NAME}` or `${NAME:-default}`.
+- Rejected: One file per component, and environment variables that override keys.
+- Replaces: none
+
+The design owner asked for environment support. The `${NAME}` form is the proposal of the runtime spec, after the expansion of Loki.
+D-214 answers Q-298.
+
+## D-215 serves liveness, readiness, and metrics on the operations port
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The operations port serves `/livez`, `/readyz`, and `/metrics`. A process is ready when every component it runs is ready.
+- Rejected: none discussed
+- Replaces: none
+
+D-215 answers Q-299.

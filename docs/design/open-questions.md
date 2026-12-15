@@ -56,15 +56,9 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-286 | Which libraries and concepts get a SPEC.md first (D-188)? | list |
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
-| Q-293 | Does a worker pull its jobs from the core, or does the core call the worker? | pick |
-| Q-294 | Does one failed component stop its whole process, or do the other components keep running? | pick |
-| Q-295 | How long does a process drain before it stops, and does a held sync call end at once? | number |
-| Q-296 | Which default numbers do the four ports use? | list |
-| Q-297 | Does the core terminate TLS on its ports, or does an ingress or mesh do it? | pick |
-| Q-298 | Does one configuration file serve every component, with a section for each? | yes/no |
-| Q-299 | Which paths does the operations port serve for liveness, readiness, and metrics? | list |
 | Q-300 | How does `go mod tidy` resolve a sibling module once one module imports another: `replace` lines, or go-import tags on the domain? | pick |
 | Q-301 | Does TC-13 mean each end builds alone from the full repository, or from a tree without the other ends? | pick |
+| Q-302 | Does the gateway in front of the bridge port pass TLS through, or end it and lose the key pinning of D-001? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -75,7 +69,7 @@ D-191 answered Q-265 and Q-287 on 2026-12-15.
 D-199 and D-200 answered Q-288 and Q-289 on 2026-12-15.
 D-202 answered Q-290 on 2026-12-15.
 The design owner deferred Q-291 and Q-292 on 2026-12-15.
-Q-293 to Q-299 feed the runtime spec in `internal/runtime/SPEC.md`.
+D-209 to D-215 answered Q-293 to Q-299 on 2026-12-15.
 
 ## Stage 5 has no open question
 
