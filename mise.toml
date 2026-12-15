@@ -1,0 +1,23 @@
+# Every version here is at least 7 days old when it lands (TC-03).
+
+[tools]
+go = "1.27.5"
+node = "26.15.0"
+pnpm = "12.28.0"
+task = "3.55.0"
+buf = "1.76.0"
+golangci-lint = "2.15.0"
+air = "1.67.5"
+ginkgo = "2.36.0"
+protoc-gen-go = "1.36.12"
+"go:connectrpc.com/connect/v2/cmd/protoc-gen-connect-go" = "2.1.0"
+"npm:@bufbuild/protoc-gen-es" = "2.17.0"
+kind = "0.33.0"
+
+[env]
+# The pinned Go must build everything; a silent toolchain download would
+# bypass the pin.
+GOTOOLCHAIN = "local"
+# git.konfidence.cloud serves no go-import tags yet, so its module paths must
+# never reach the public proxy or checksum database.
+GOPRIVATE = "git.konfidence.cloud"
