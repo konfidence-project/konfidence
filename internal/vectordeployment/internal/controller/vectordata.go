@@ -192,6 +192,10 @@ func aggregateVectorDataReady(c client.Client, ctx context.Context, vd *konfiden
 	}
 
 	// Only patch when the condition actually changed to avoid spurious writes.
+	// meta.SetStatusCondition only updates LastTransitionTime when the condition Status flips; it
+	// does update Reason, Message, and ObservedGeneration independently. So passing metav1.Now()
+	// on every call does not cause a spurious diff — the new timestamp is stored only on a Status
+	// transition, and all other field-level changes are caught by the DeepEqual guard here.
 	if reflect.DeepEqual(vd.Status, base.Status) {
 		return ready, nil
 	}

@@ -220,6 +220,14 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 
 	// Create (or re-use) the VectorData CR carrying the resolved authored configuration and aggregated
 	// DeploymentResults. This step is a singleton action per vector.
+	//
+	// ORDERING INVARIANT: handleVectorData is only called after handleArtifactDeployments returns
+	// allDeploymentsReady=true. That function fully populates
+	// vectorDeployment.Status.ResultingArtifactDeployments before returning true, so
+	// collectArtifactTypes always snapshots the complete set of ArtifactTypes. VectorData.Spec
+	// is immutable once created, so a partial snapshot would be permanent and unrecoverable
+	// without deleting the VectorData.
+	//
 	// The runtime-specific implementor (e.g. the in-tree Kubernetes adapter in `internal/vectordata`)
 	// watches VectorData and materializes it on the target runtime (e.g. as a ConfigMap).
 	resolvedVector, err = r.ensureVectorDataConfigResolved(ctx, vectorDeployment, *vectorRef, resolvedVector)

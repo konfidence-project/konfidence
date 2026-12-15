@@ -48,6 +48,14 @@ func newVD(name string, results map[string]konfidence.ComponentDeploymentResults
 }
 
 var _ = Describe("VectorData internals", func() {
+	makeVectorData := func(name string, expected []konfidence.ArtifactType, reports map[string]konfidence.DeployerReadinessStatus) *konfidence.VectorData {
+		return &konfidence.VectorData{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "landscape-a"},
+			Spec:       konfidence.VectorDataSpec{ArtifactTypes: expected},
+			Status:     konfidence.VectorDataStatus{DeployerReports: reports},
+		}
+	}
+
 	It("creates VectorData with the split envelope", func() {
 		envelope := []byte(`{"features":{"darkMode":true},"authored":{"db":{"host":"mysql"}}}`)
 		results := map[string]konfidence.ComponentDeploymentResults{
@@ -149,14 +157,6 @@ var _ = Describe("VectorData internals", func() {
 	})
 
 	Describe("aggregateVectorDataReady — multi-deployer scenarios", func() {
-		makeVectorData := func(name string, expected []konfidence.ArtifactType, reports map[string]konfidence.DeployerReadinessStatus) *konfidence.VectorData {
-			return &konfidence.VectorData{
-				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "landscape-a"},
-				Spec:       konfidence.VectorDataSpec{ArtifactTypes: expected},
-				Status:     konfidence.VectorDataStatus{DeployerReports: reports},
-			}
-		}
-
 		It("is immediately ready when no deployers are expected", func() {
 			cr := makeVectorData("vd-no-dep", nil, nil)
 			_, c := newReconciler(cr)
@@ -265,6 +265,39 @@ var _ = Describe("VectorData internals", func() {
 			Expect(cond.Message).To(ContainSubstring("db.example.com"))
 			Expect(cond.Message).To(ContainSubstring("app.example.com"))
 			Expect(cond.Message).To(ContainSubstring("cdn.example.com"))
+		})
+	})
+
+	Describe("aggregateVectorDataReady — patch idempotency", func() {
+		It("does not patch when called a second time with unchanged state", func() {
+			cr := makeVectorData("vd-idempotent",
+				[]konfidence.ArtifactType{"app.example.com"},
+				map[string]konfidence.DeployerReadinessStatus{
+					"app.example.com": {Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now()},
+				},
+			)
+			_, c := newReconciler(cr)
+			ctx := context.Background()
+
+			ready, err := aggregateVectorDataReady(c, ctx, cr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ready).To(BeTrue())
+
+			cond1 := meta.FindStatusCondition(cr.Status.Conditions, konfidence.VectorDataReadyCondition)
+			Expect(cond1).NotTo(BeNil())
+
+			// Second call with identical state: the DeepEqual guard must suppress the patch.
+			// If the guard incorrectly fired, LastTransitionTime would drift because
+			// meta.SetStatusCondition only preserves LastTransitionTime when Status is unchanged —
+			// passing metav1.Now() on every call would then cause a spurious write each reconcile.
+			ready2, err := aggregateVectorDataReady(c, ctx, cr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ready2).To(BeTrue())
+
+			cond2 := meta.FindStatusCondition(cr.Status.Conditions, konfidence.VectorDataReadyCondition)
+			Expect(cond2).NotTo(BeNil())
+			Expect(cond2.LastTransitionTime).To(Equal(cond1.LastTransitionTime))
+			Expect(cond2.Reason).To(Equal(cond1.Reason))
 		})
 	})
 
