@@ -37,7 +37,7 @@ Check: on a clean machine, `mise install` followed by `task build` succeeds.
 
 - TC-10: `Taskfile.yml` at the repository root is the only entry point for build, test, lint, generate, and dev.
 - TC-11: The tasks `build`, `test`, `lint`, `generate`, and `dev` exist at the root and cover every end.
-- TC-12: Each end has its own namespace: `core:`, `bridge:`, `cli:`, and `web:`.
+- TC-12: Each end has its own namespace: `controlplane:`, `bridge:`, `cli:`, and `web:`. The bridge namespace covers the adapters.
 - TC-13: Each namespace builds and tests its end without building another end (D-159).
 
 Check: `task --list` shows every task of TC-11 and TC-12.
