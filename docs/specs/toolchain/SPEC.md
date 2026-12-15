@@ -46,7 +46,7 @@ Check: `task bridge:build` succeeds in a tree without the core's sources.
 ## The cmd directory holds only command wiring
 
 - TC-20: Every binary uses Cobra.
-- TC-21: Each command lives in a file of its own under `cmd/<binary>/`.
+- TC-21: Each command lives in a file of its own under `cmd/<binary>/cmd/`, nested as the layout spec says (D-194).
 - TC-22: A command file defines the command, reads flags and configuration, and calls one function outside `cmd/`.
 - TC-23: `cmd/` holds no business logic, no database access, and no protocol handlers.
 

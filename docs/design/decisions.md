@@ -2323,3 +2323,69 @@ The scanner reads Git (D-146), and the notifier sends webhooks, chat, and e-mail
 The keyring decrypts credentials and serves public keys (D-152).
 If Q-264 creates a component for gate signals, its name is `observer`.
 D-191 answers Q-265 and Q-287.
+
+## D-192 orders every command as noun, then verb
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Every binary orders a command as noun, then verb, such as `kden promotion approve`.
+- Rejected: Verb, then noun, as in `kubectl`.
+- Replaces: none
+
+## D-193 limits kden to user operations
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: `kden` runs user operations and never changes configuration. Configuration changes go through the Terraform provider. `kden` shows configuration read-only, such as rings, landscape groups, and grants.
+- Rejected: Commands in `kden` that create or edit configuration.
+- Replaces: none
+
+## D-194 nests command files as the Cobra user guide suggests
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: A binary module keeps `main.go` at its root and its commands under `cmd/`. A command with subcommands is a package of its own, and each command has a file of its own.
+- Rejected: Flat files in `package main`, which the layout spec allowed before.
+- Replaces: none
+
+A parent command adds only its immediate subcommands, as the Cobra user guide shows.
+The layout spec follows from version 0.2.0 on.
+
+## D-195 runs schema migrations as a separate job
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: `konfidence migrate` changes the database schema as a job of its own, before the core starts. The core never migrates on start.
+- Rejected: Migrations at the start of the core under a database lock.
+- Replaces: none
+
+Replicas that start together and wait on one lock can deadlock a scale-up.
+
+## D-196 lets a bridge enrol on start or through a command
+
+- Date: 2026-12-15
+- Stage: 5
+- Decision: `konfidence-bridge run` enrols on its first start. `konfidence-bridge enrol` enrols without a network path, for fully offline landscapes.
+- Rejected: Only one of the two ways.
+- Replaces: none
+
+Phase 5 of the build plan fixes how an offline enrolment travels.
+
+## D-197 puts offline transfers into kden on both sides
+
+- Date: 2026-12-15
+- Stage: 6
+- Decision: `kden` exports and imports offline archives and attestations, on the control plane and on the landscape. A subcommand or a flag targets a landscape.
+- Rejected: Offline commands in the bridge binary.
+- Replaces: none
+
+`kden` serves R-042 on the landscape.
+Q-288 asks how `kden` reaches a bridge, and Q-289 asks for the form of the landscape target.
+
+## D-198 gives the signer a command for its keys
+
+- Date: 2026-12-15
+- Stage: 9
+- Decision: `konfidence signer keys init` creates the signing keys of an installation.
+- Rejected: Keys only from Vault or a KMS.
+- Replaces: none

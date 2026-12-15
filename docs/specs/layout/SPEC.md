@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -86,7 +86,10 @@ folder      = <the path of the module's folder, relative to the repository root>
 - A component, the bridge, an adapter, and `kden` MUST follow the layout "package with supporting packages" of `go.dev/doc/modules/layout`.
 - Its root package MUST carry the name of its folder, such as `package builder`.
 - Every other package of such a module MUST live under its `internal/`.
-- A binary module MUST hold `package main` and one file per Cobra command (TC-21).
+- A binary module MUST keep only `main.go` at its root, in `package main` (D-194).
+- Its commands MUST live under `cmd/`, nested as the Cobra user guide suggests.
+- A command with subcommands MUST be a package of its own. Each command MUST have a file of its own.
+- A parent command MUST add only its immediate subcommands.
 - A binary module MUST NOT hold business logic, database access, or protocol handlers (TC-23).
 
 ## 7. Imports follow the arrows of section 3
@@ -125,7 +128,7 @@ folder      = <the path of the module's folder, relative to the repository root>
 | a module path against section 5 | `task lint:layout` |
 | a `pkg` folder, or an unknown top-level folder with Go code | `task lint:layout` |
 | a package under `internal/` without `SPEC.md` | `task lint:layout` |
-| a binary module with a package other than `main` | `task lint:layout` |
+| a binary module with more than `main.go` at its root | `task lint:layout` |
 
 CI runs `task lint` on every change, so a violation fails the change.
 
@@ -139,16 +142,16 @@ CI runs `task lint` on every change, so a violation fails the change.
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.1.0 does not cover these cases
+## 11. Version 0.2.0 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.
 - The Protobuf packages under `proto/konfidence/`. Phase 5 of the build plan fixes them.
 - The component for gate signals, which Q-264 decides.
 
-## Appendix A. Example: the builder
+## Appendix A. Example: the builder and kden
 
-The repository holds no code yet, so the example shows the folder of one component.
+The repository holds no code yet, so the example shows the folders of one component and one binary.
 
 ```text
 controlplane/builder/
@@ -158,4 +161,17 @@ controlplane/builder/
   internal/
     render/           renders a chart with standard Helm (D-143)
     pull/             pulls images by digest (D-122, D-123)
+```
+
+```text
+cmd/kden/
+  go.mod              module git.konfidence.cloud/cmd/kden
+  main.go             package main: calls cmd.Execute
+  cmd/
+    root.go           adds login, logout, promotion, and the other nouns
+    login.go
+    promotion/
+      promotion.go    adds approve, get, list, reject, and start
+      approve.go
+      list.go
 ```

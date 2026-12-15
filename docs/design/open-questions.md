@@ -54,6 +54,8 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 |----|----------|-----------|
 | Q-264 | Which component reads the Prometheus signals that gates use: the promotion engine, or a worker (D-065, D-147)? | pick |
 | Q-286 | Which libraries and concepts get a SPEC.md first (D-188)? | list |
+| Q-288 | How does `kden` reach the bridge of a landscape: a local port, a Unix socket, or the Kubernetes API (D-197)? | pick |
+| Q-289 | Does `kden` target a landscape through a `landscape` subcommand or a `--landscape` flag (D-197)? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.

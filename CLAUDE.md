@@ -21,4 +21,4 @@ The full rules are in [`docs/specs/layout/SPEC.md`](docs/specs/layout/SPEC.md). 
 - Components never import each other. They talk only through the API of the core.
 - Only `controlplane/core` imports a Postgres driver.
 - Shared Go code lives only in `internal/` or `api/`. No module has a `pkg` folder.
-- A binary in `cmd/` holds only Cobra wiring, one file per command.
+- A binary in `cmd/` holds only Cobra wiring: `main.go`, then one package per command group under `cmd/`, one file per command.
