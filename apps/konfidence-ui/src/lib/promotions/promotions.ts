@@ -42,7 +42,7 @@ const statusLabel = (promotion: Promotion): string =>
   promotion.status === "InProgress" ? "In progress" : (promotion.status ?? "Unknown");
 
 const statusTone = (promotion: Promotion): string => {
-  switch (String(promotion.status)) {
+  switch (promotion.status) {
     case "Waiting": {
       return "queued";
     }
@@ -53,8 +53,11 @@ const statusTone = (promotion: Promotion): string => {
       return "promoting";
     }
     case "Blocked":
-    case "Failed": {
+    case "Rejected": {
       return "error";
+    }
+    case "Superseded": {
+      return "neutral";
     }
     case "Succeeded": {
       return "healthy";
@@ -105,7 +108,9 @@ const toPromotionGroup = (
       (right.sequence ?? -Infinity) - (left.sequence ?? -Infinity) ||
       left.id.localeCompare(right.id),
   );
-  const waiting = ordered.filter((promotion) => promotion.status === "Waiting");
+  const waiting = ordered.filter(
+    (promotion) => promotion.status === "Waiting" && promotion.override?.type !== "Reject",
+  );
   return {
     config,
     latestWaiting: waiting[0],

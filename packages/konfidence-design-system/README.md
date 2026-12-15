@@ -126,6 +126,10 @@ available values; added, removed, and partial changes have no arrow.
 <StatusBadge status="deploying">Deploying</StatusBadge>
 ```
 
+Use `StatusBadge status="neutral"` for informational terminal states such as a
+promotion superseded by a newer one; it uses shared surface and text tokens
+instead of implying an error or warning.
+
 ### Multiline text fields
 
 `Textarea` accepts `bind:value` and forwards native attributes and events, including
