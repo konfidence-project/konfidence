@@ -2024,6 +2024,7 @@ The drafts are exports from Figma, and the pitch uses them.
 Command files under `cmd/` hold no business logic, and each command has a file of its own.
 `docs/specs/toolchain/spec.md` holds the requirements and their checks.
 The path `docs/specs` is a proposal, and the folder per topic follows the design owner.
+D-188 renames the file to `SPEC.md` and fixes its format.
 
 ## D-165 serves the UI and the public API through connect-go
 
@@ -2267,3 +2268,18 @@ Q-285 asks which process starts an adapter.
 - Decision: The generated TypeScript code forms the package `kden-api` under `platforms/`.
 - Rejected: none discussed
 - Replaces: none
+
+## D-188 requires a SPEC.md for every core library and every generic concept
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Every core library and every generic concept has a `SPEC.md` next to its code. The format follows `platform/go/jobs/SPEC.md` of the Juratherm ERP.
+- Rejected: Specs only in `docs/specs`, apart from the code.
+- Replaces: none
+
+A spec uses the key words of RFC 2119, numbered sections, and tables for fields, errors, and outcomes.
+It ends with conformance tests, safe changes, open cases, and a real example.
+`docs/specs/TEMPLATE.md` holds the skeleton.
+A specification for the whole repository, such as the toolchain, stays in `docs/specs/<topic>/SPEC.md`.
+The short form of each spec goes into the `CLAUDE.md` of its directory.
+Q-286 asks which concepts need a spec first.

@@ -47,7 +47,7 @@ Exit check: the repository runner builds every binary from a clean clone.
 ## Phase 3 settles local development and tooling
 
 - [x] Pick the repository runner and the toolchain manager (D-164).
-- [ ] Answer the open questions of `docs/specs/toolchain/spec.md`.
+- [x] Answer the open questions of `docs/specs/toolchain/SPEC.md` (D-166 to D-173).
 - [ ] Add lint, test, and generate targets for each end.
 - [ ] Start a local Postgres in Docker Compose with one command (D-168).
 - [x] Pick the local cluster for the real engine adapters: kind (D-168).

@@ -64,6 +64,7 @@ D-165 to D-173 answered Q-272, Q-280, Q-282, and Q-283 on 2026-12-15.
 |----|----------|-----------|
 | Q-284 | Which strict layout does every Go module follow, and how do components call each other in one process (D-174)? | prose |
 | Q-285 | Does the bridge start each adapter as a child process, or does another process start it (D-184)? | pick |
+| Q-286 | Which libraries and concepts get a SPEC.md first (D-188)? | list |
 
 ## Stage 5 has no open question
 
