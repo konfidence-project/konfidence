@@ -46,7 +46,8 @@ Exit check: the repository runner builds every binary from a clean clone.
 
 ## Phase 3 settles local development and tooling
 
-- [ ] Pick the repository runner and the toolchain manager.
+- [x] Pick the repository runner and the toolchain manager (D-164).
+- [ ] Answer the open questions of `docs/specs/toolchain/spec.md`.
 - [ ] Add lint, test, and generate targets for each end.
 - [ ] Start a local Postgres for the control plane with one command.
 - [ ] Start a local cluster for the bridge with one command.

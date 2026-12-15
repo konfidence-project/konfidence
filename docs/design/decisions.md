@@ -2011,3 +2011,15 @@ Q-272 asks which handler answers the HTTP calls of the UI.
 The design owner kept the films and the pitch outside.
 The path `docs/design` and the place of the drafts are proposals.
 The drafts are exports from Figma, and the pitch uses them.
+
+## D-164 fixes the toolchain and the place of specs
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The toolchain is mise, Cobra, Ginkgo, Task, Air, Vite, and buf. A spec lives in `docs/specs/<topic>/spec.md`.
+- Rejected: The runner and the toolchain manager of v1, Make and Hermit.
+- Replaces: none
+
+Command files under `cmd/` hold no business logic, and each command has a file of its own.
+`docs/specs/toolchain/spec.md` holds the requirements and their checks.
+The path `docs/specs` is a proposal, and the folder per topic follows the design owner.
