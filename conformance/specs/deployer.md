@@ -215,12 +215,11 @@ For each `ArtifactDeployment`, the deployer MUST [0042]:
 The target MUST [0043] have a `Ready=True` condition and its `spec.artifactType` MUST [0044] match exactly. 
 If no such target exists, the deployer MUST [0045] write a `Stalled=True` condition with reason `NoReadyDeploymentTarget`. 
 3. Use the target's parameters to connect to the target runtime.
-The deployer MAY [0046] cache the credentials or reuse connections across different reconciliations, including across targets that refer to the same runtime infrastructure.  
-4. Apply the resources described by `ArtifactDeployment.spec.component` to the target runtime. 
+The deployer MAY [0046] cache the credentials or reuse connections across different reconciliations, including across targets in the same landscape that refer to the same runtime infrastructure.
+4. Apply the resources described by `ArtifactDeployment.spec.component` to the target runtime.
 The deployer MAY [0047] create intermediate resources (including custom resources on the control plane) to track or identify the runtime resources managed by the `ArtifactDeployment`.
 If runtime resources corresponding to an `ArtifactDeployment` already exist, the deployer MAY [0048] adopt and manage them instead of creating duplicate resources.
 Before adoption, it MUST [0049] establish that the resources correspond to that exact `ArtifactDeployment` and are safe for it to manage.
-
 5. Publish deployment results in `ArtifactDeployment.status.deploymentResults` as specified in section 4.
 
 The deployer MAY [0050] record events on an `ArtifactDeployment` to help users understand the deployment process. 
@@ -348,13 +347,13 @@ An artifact MAY produce no deployment results at all.
 
 ### 4.3 Immutability
 
-The complete deployment result set MUST NOT change after the first time the `ArtifactDeployment` reports `Ready=True`.
+The complete deployment result set SHOULD NOT change after the first time the `ArtifactDeployment` reports `Ready=True`.
 Results are compared as a set identified by `(name, type)`.
 Changing a result's `spec`, adding or removing a result, or replacing an empty set with a nonempty one changes that set.
 Changing only the order of results does not change the set.
 
 If the deployer encounters a situation where it reported `Ready=True` and detects that a deployment result is no longer intact, it MUST try to re-establish the exact runtime resources that caused that deployment result. 
-If that is not possible, the deployer must report `Stalled=True` with reason `DeploymentResultChanged`.
+If that is not possible, the deployer MUST update `ArtifactDeployment.status.deploymentResults` with the new results. 
 This causes the entire vector to be unhealthy, because Konfidence can no longer ensure consistent behavior within that vector. 
 
 ## 5. VectorData
@@ -369,6 +368,8 @@ metadata:
   name: dev-stable-features-44d8v8p5s8ls7
   namespace: kden-l-dev
 spec:
+  artifactTypes:
+    - kustomize.konfidence.cloud
   deploymentResults:
     github.com/konfidence-project/example-app/candidates: [ ... ]
   features:
@@ -409,12 +410,10 @@ If the deployer discovers that provisioned data is unavailable, does not match t
 
 ### 5.4 Status
 
-[//]: # (TODO: https://github.com/konfidence-project/konfidence/issues/395)
-
 The deployer MUST report a separate readiness contribution for each artifact type it supports in `VectorData.spec.artifactTypes`.
-Each contribution MUST identify both the artifact type and the deployer.
-
-The exact representation of status reporting remain open in [konfidence#395](https://github.com/konfidence-project/konfidence/issues/395).
+For each supported artifact type, it MUST write only its own entry in `VectorData.status.deployerReports`, keyed by that artifact type.
+The deployer MUST patch only its own report entries so that concurrent deployers do not overwrite each other's status.
+Deployers MUST NOT write to status fields other than `VectorData.status.deployerReports`.
 
 ### 5.5 Deletion
 
