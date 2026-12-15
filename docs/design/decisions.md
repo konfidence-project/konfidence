@@ -2158,6 +2158,7 @@ Q-284 asks for the strict layout of a module.
 - Replaces: none
 
 Go tools resolve the domain only if it serves `go-import` meta tags.
+D-185 drops the `konfidence/` path segment.
 
 ## D-176 names the CLI binary kden
 
@@ -2204,4 +2205,65 @@ In production, each subcommand runs as a deployment of its own.
 - Stage: 4
 - Decision: The Helm charts live in this repository. The generated TypeScript code lives under `platforms/`.
 - Rejected: A repository of its own for the charts.
+- Replaces: none
+
+## D-181 follows the standard Go module layout
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Every module follows the layout of `go.dev/doc/modules/layout`. Commands live in `cmd/`, private packages in `internal/`, and no module has a `pkg/` folder.
+- Rejected: A layout of our own with extra rules for exported names.
+- Replaces: none
+
+D-181 answers Q-284 in part.
+
+## D-182 builds a component registry of our own
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Konfidence builds its own registry for components, their dependencies, and their lifecycle. The design follows the module manager of Loki.
+- Rejected: The packages `modules` and `services` of `grafana/dskit`.
+- Replaces: none
+
+## D-183 lets one process run a list of components
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The subcommand that starts components takes a list of names, or `all`.
+- Rejected: One component or all components per process.
+- Replaces: none
+
+## D-184 runs each engine adapter as a binary of its own
+
+- Date: 2026-12-15
+- Stage: 6
+- Decision: Each engine adapter is a binary of its own inside the bridge image. The bridge talks to it through gRPC over a Unix socket.
+- Rejected: Adapters compiled into the bridge binary.
+- Replaces: none
+
+The fake adapter of D-160 and the adapters of D-153 follow this rule.
+Q-285 asks which process starts an adapter.
+
+## D-185 drops the project segment from module paths
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: A module path is `git.konfidence.cloud/` followed by the module's directory, without a `konfidence/` segment.
+- Rejected: `git.konfidence.cloud/konfidence/` as prefix.
+- Replaces: none
+
+## D-186 gives every process a fourth port for operations
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Every process listens on an operations port for health checks and metrics.
+- Rejected: Health checks and metrics on the API ports.
+- Replaces: none
+
+## D-187 names the generated TypeScript package kden-api
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: The generated TypeScript code forms the package `kden-api` under `platforms/`.
+- Rejected: none discussed
 - Replaces: none
