@@ -12,8 +12,11 @@ Each requirement has an ID and a check that decides whether it holds.
 | Task | Runs every build, test, lint, generate, and dev command. |
 | Cobra | Parses the command line of every binary. |
 | Ginkgo with Gomega | Runs every Go test. |
+| Vitest | Runs every UI test. |
+| golangci-lint | Lints Go code and enforces the import rules of `cmd/`. |
 | Air | Rebuilds and restarts the core and the bridge on a change. |
 | Vite | Builds and serves the UI in `platforms/web` (D-161). |
+| pnpm | Installs the packages of the UI. |
 | buf | Lints the protobuf schema and generates Go and TypeScript code. |
 
 Phase 2 of the build plan fixes the directory layout.
@@ -44,7 +47,7 @@ Check: `task bridge:build` succeeds in a tree without the core's sources.
 - TC-22: A command file defines the command, reads flags and configuration, and calls one function outside `cmd/`.
 - TC-23: `cmd/` holds no business logic, no database access, and no protocol handlers.
 
-Check: a lint rule rejects imports of database, gRPC server, and domain packages under `cmd/` (Q-277).
+Check: golangci-lint rejects imports of database, gRPC server, and domain packages under `cmd/` (D-166).
 
 ## Ginkgo runs every Go test
 
@@ -66,6 +69,8 @@ Check: a change to a Go file of the core restarts the core, and the bridge keeps
 
 - TC-50: The UI builds with Vite and React and renders in the browser only (D-161).
 - TC-51: The Vite dev server forwards API calls to the core.
+- TC-52: pnpm installs the packages of the UI from a committed lockfile.
+- TC-53: Every UI test uses Vitest, and `task web:test` runs them.
 
 Check: `task web:build` produces static files, and `task dev` serves the UI with live API calls.
 
@@ -73,19 +78,15 @@ Check: `task web:build` produces static files, and `task dev` serves the UI with
 
 - TC-60: `buf.yaml` uses config version v2 and lints every protobuf file.
 - TC-61: `buf.gen.yaml` generates Go messages, connect-go handlers, and TypeScript types for the UI (D-162, D-165).
-- TC-62: Every code generator runs at a pinned version. Q-278 decides where the generators run.
+- TC-62: Every code generator runs locally at the version that mise pins. No build calls the Buf Schema Registry.
 - TC-63: `task lint` runs `buf breaking` against the branch `v2` (D-128).
 - TC-64: connect-go serves the UI and every public API service (D-165). Q-280 decides the bridge API and the internal API.
+- TC-65: The repository commits generated code.
 
 Check: `task generate` followed by `git diff --exit-code` passes on a clean tree.
 
-## Open questions decide the rest of the toolchain
+## One open question decides the local services
 
 | ID | Question |
 |----|----------|
-| Q-274 | Does the UI use pnpm or npm? |
-| Q-275 | Ginkgo runs Go only. Which tool tests the UI? |
-| Q-276 | Does the repository commit generated code, or does every build generate it? |
-| Q-277 | Does golangci-lint enforce the import rule of TC-23? |
-| Q-278 | Do buf plugins run locally through mise, or remotely on the Buf Schema Registry? |
 | Q-279 | Which tool starts the local Postgres and the local cluster for `task dev`? |

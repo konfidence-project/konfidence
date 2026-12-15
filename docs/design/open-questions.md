@@ -170,16 +170,13 @@ Q-090 stays open for the final tool and the list of views.
 A developer journey draft exists since 2026-12-11 on the page "Developer journey · redesign 2026-12".
 It follows one change to a running application, and `drafts/developer-journey.png` holds a copy.
 
-## The toolchain spec asks how the tools fit together
+## The toolchain spec asks how local services start
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-274 | Does the UI use pnpm or npm? | pick |
-| Q-275 | Ginkgo runs Go only. Which tool tests the UI? | pick |
-| Q-276 | Does the repository commit generated code, or does every build generate it? | pick |
-| Q-277 | Does golangci-lint enforce the import rule of TC-23 in the toolchain spec? | yes/no |
-| Q-278 | Do buf plugins run locally through mise, or remotely on the Buf Schema Registry? | pick |
 | Q-279 | Which tool starts the local Postgres and the local cluster for `task dev`? | pick |
+
+D-166 answered Q-274 to Q-278 on 2026-12-15.
 
 ## Fourteen October decisions changed on 2026-12-10
 

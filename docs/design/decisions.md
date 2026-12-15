@@ -2035,3 +2035,13 @@ The path `docs/specs` is a proposal, and the folder per topic follows the design
 D-162 still holds, because the CLI, CI systems, and the Terraform provider call the same handlers through gRPC.
 Q-280 asks which library serves the bridge API and the internal API of the core.
 D-165 answers Q-272.
+
+## D-166 completes the toolchain
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: pnpm installs the UI packages, and Vitest tests the UI. The repository commits generated code. golangci-lint enforces the import rule of `cmd/`. buf plugins run locally.
+- Rejected: npm. Generated code that every build creates again. Plugins that run remotely on the Buf Schema Registry.
+- Replaces: none
+
+D-166 answers Q-274, Q-275, Q-276, Q-277, and Q-278.
