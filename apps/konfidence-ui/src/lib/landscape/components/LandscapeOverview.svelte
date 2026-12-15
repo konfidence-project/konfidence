@@ -14,9 +14,11 @@
     import LandscapeFlow from "#lib/landscape/components/LandscapeFlow.svelte";
     import PromotionDetails from "#lib/landscape/components/PromotionDetails.svelte";
     import StageDetails from "#lib/landscape/components/StageDetails.svelte";
+    import StageDetailsControls from "#lib/landscape/components/StageDetailsControls.svelte";
     import { buildLandscapeGraph } from "#lib/landscape/landscapeGraph.ts";
     import { PROMOTION_PARAM } from "#lib/landscape/params.ts";
     import { useStageOverlay } from "#lib/landscape/stageOverlay.svelte.ts";
+    import { StageView, stageViewKey } from "#lib/landscape/stage-view.svelte.ts";
     import { panelDimensions } from "#lib/shell/panelDimensions.svelte.ts";
     import { createDesktopPanelViewport } from "#lib/shell/panelPresentation.svelte.ts";
     import { projectLandscapeUrl } from "#lib/projects/url.ts";
@@ -62,6 +64,10 @@
         stages: () => stages,
     });
     const selectedStage = $derived(overlay.selected);
+    const stageView = new StageView(
+        () => overlay.selected && stageViewKey(projectId, overlay.selected),
+        () => overlay.selected,
+    );
 
     const graph = $derived(buildLandscapeGraph(landscapes, stages, promotionConfigs));
     const selectedPromotionId = $derived(
@@ -286,6 +292,12 @@
 </section>
 
 {#snippet promotionFooter()}{#if selectedCandidate}<PromotionActions promotion={selectedCandidate} fallbackFocus={decisionFocus} />{/if}{/snippet}
+{#snippet stageToolbar()}
+    {#if selectedStage}
+        <!-- The negative margin lets the tab underline cover the toolbar divider. -->
+        <StageDetailsControls class="-mb-px pt-4" stage={selectedStage} view={stageView} />
+    {/if}
+{/snippet}
 <SidePanel
     open={panelOpen}
     title={selectedStage?.name ?? selectedCandidate?.id ?? "Details"}
@@ -297,10 +309,11 @@
     focusKey={panelFocusKey}
     bind:closeFocusElement={panelCloseFocus}
     footer={selectedCandidate && canChangePromotion(selectedCandidate) ? promotionFooter : undefined}
+    toolbar={stageView.version ? stageToolbar : undefined}
 >
     <div bind:this={feedbackTarget} class="contents"></div>
     {#if selectedStage}
-        <StageDetails {projectId} stage={selectedStage} status="ready" onRetry={() => undefined} />
+        <StageDetails {projectId} stage={selectedStage} view={stageView} status="ready" onRetry={() => undefined} />
     {:else if selectedCandidate && selectedPromotionConfig}
         <PromotionDetails {projectId} promotion={selectedCandidate} {landscapes}
             configError={promotionConfigsError} onRefreshConfig={onRefreshPromotionConfigs} />

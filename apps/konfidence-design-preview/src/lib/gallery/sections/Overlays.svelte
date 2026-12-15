@@ -7,12 +7,13 @@
 
     let panelOpen = $state(false);
     let footerOpen = $state(false);
+    let toolbarOpen = $state(false);
 </script>
 
 <Section
     id="overlays"
     title={name}
-    subtitle="Right-anchored details drawer with optional footer."
+    subtitle="Right-anchored details drawer with optional toolbar and footer."
 >
     <div class="stack flex flex-col gap-5">
         <Sample
@@ -53,6 +54,25 @@
             </SidePanel>
         </Sample>
 
+        <Sample
+            title="SidePanel — with toolbar"
+            previewHeight={480}
+            description="Toolbar snippet stays below the header while the content scrolls."
+        >
+            <Button variant="secondary" onclick={() => (toolbarOpen = true)}>Open with toolbar</Button>
+            <SidePanel bind:open={toolbarOpen} title="Stage dev-eu10">
+                {#snippet toolbar()}
+                    <p class="paragraph my-3 text-compact text-content-secondary">
+                        Fixed controls, such as a version selector or tabs, go here.
+                    </p>
+                {/snippet}
+                {#each { length: 12 }, index (index)}
+                    <p class="paragraph mb-3 text-compact leading-[1.5] text-content-secondary">
+                        Scrolling content line {index + 1}.
+                    </p>
+                {/each}
+            </SidePanel>
+        </Sample>
     </div>
 </Section>
 

@@ -6,6 +6,7 @@ export {
   Breadcrumbs,
   Button,
   ChangeList,
+  createTabs,
   EmptyState,
   ExpandableGroup,
   IconButton,
@@ -28,6 +29,8 @@ export {
   TableCell,
   TableHeaderCell,
   TableRow,
+  TabPanel,
+  Tabs,
   TopBar,
   TogglePill,
 } from "../components/index.js";
@@ -40,4 +43,6 @@ export type {
   StagePhaseItem,
   StagePhaseSize,
   StagePhaseState,
+  TabItem,
+  TabsState,
 } from "../components/index.js";

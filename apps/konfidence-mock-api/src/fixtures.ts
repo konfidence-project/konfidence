@@ -34,10 +34,12 @@ interface ScenarioFixture {
 }
 
 const VECTOR_REPOSITORY = "https://bp.common.repositories.cloud.sap/konfidence";
-const REPOSITORY = `${VECTOR_REPOSITORY}/delivery-vector`;
-const VECTOR_COMPONENT = "github.com/konfidence-project/example-app/vector";
+const VECTOR_COMPONENT = "delivery-vector";
 const PAYMENTS_API_COMPONENT = "github.com/konfidence-project/example-app/payments-api";
 const PAYMENTS_UI_COMPONENT = "github.com/konfidence-project/example-app/payments-ui";
+const PAYMENTS_WORKER_COMPONENT = "github.com/konfidence-project/example-app/payments-worker";
+// The active vector of dev-eu10; payments-worker has stayed on this version since.
+const WORKER_VERSION = "2026.9.23-110000000Z";
 
 const VECTOR_DEPLOYMENT_IDS = {
   development: "dev-us30-20260929-201426000Z",
@@ -96,26 +98,27 @@ const vectorDeployments: VectorDeployment[] = rows.map((row) => ({
   vector: {
     componentName: VECTOR_COMPONENT,
     componentVersion: row.version,
-    repository: REPOSITORY,
+    repository: VECTOR_REPOSITORY,
   },
 }));
+
+// Same composition the UI applies to VectorDeployment.vector, so both refs resolve one content entry.
+const vectorRef = (version: string): string =>
+  `${VECTOR_REPOSITORY}//${VECTOR_COMPONENT}:${version}`;
 
 const stageVersion = (
   stageId: string,
   stageGeneration: number,
   status: StageVersion["status"],
   version: string,
-): StageVersion => {
-  const id = `${stageId}-v${stageGeneration}`;
-
-  return {
-    id,
-    stageGeneration,
-    status,
-    vector: `${VECTOR_REPOSITORY}//delivery-vector:${version}`,
-    vectorDeploymentId: status === "PendingDeployment" ? null : id,
-  };
-};
+  vectorDeploymentId = `${stageId}-v${stageGeneration}`,
+): StageVersion => ({
+  id: `${stageId}-v${stageGeneration}`,
+  stageGeneration,
+  status,
+  vector: vectorRef(version),
+  vectorDeploymentId: status === "PendingDeployment" ? null : vectorDeploymentId,
+});
 
 const stage = (
   id: string,
@@ -125,8 +128,21 @@ const stage = (
 ): Stage => ({ id, landscapeId, name, ...versions });
 
 const sandboxVersion = stageVersion("sandbox", 2, "Ready", "2026.9.17-101500000Z");
-const devVersion = stageVersion("dev-us30", 5, "Ready", "2026.9.29-201426000Z");
-const testVersion = stageVersion("test-eu20", 4, "Ready", "2026.9.24-151030000Z");
+// The list-page vector deployments back these stage versions, so their artifact deployments show up for both.
+const devVersion = stageVersion(
+  "dev-us30",
+  5,
+  "Ready",
+  "2026.9.29-201426000Z",
+  VECTOR_DEPLOYMENT_IDS.development,
+);
+const testVersion = stageVersion(
+  "test-eu20",
+  4,
+  "Ready",
+  "2026.9.24-151030000Z",
+  VECTOR_DEPLOYMENT_IDS.test,
+);
 const prodVersion = stageVersion("prod-eu30", 3, "Ready", "2026.9.18-094500000Z");
 
 const stages: Stage[] = [
@@ -221,7 +237,7 @@ const stageVersionDeployments: VectorDeployment[] = stages.flatMap((entry) =>
       vector: {
         componentName: VECTOR_COMPONENT,
         componentVersion: versionFromVector(version.vector),
-        repository: REPOSITORY,
+        repository: VECTOR_REPOSITORY,
       },
     })),
 );
@@ -238,12 +254,13 @@ const vectorContents: VectorContent[] = [
     components: [
       { componentName: PAYMENTS_API_COMPONENT, version: rows[0].version },
       { componentName: PAYMENTS_UI_COMPONENT, version: rows[0].version },
+      { componentName: PAYMENTS_WORKER_COMPONENT, version: WORKER_VERSION },
     ],
     config: {
       authored: { db: { host: "mysql-prod.internal", port: 5432 }, replicaCount: 5 },
       features: { "dark-mode": true, "new-checkout-flow": true },
     },
-    ref: `${VECTOR_REPOSITORY}//test-vector:${rows[0].version}`,
+    ref: vectorRef(rows[0].version),
   },
   {
     components: [
@@ -254,7 +271,7 @@ const vectorContents: VectorContent[] = [
       authored: { db: { host: "mysql-test.internal", port: 5432 }, replicaCount: 3 },
       features: { "dark-mode": false, "legacy-payment-provider": true },
     },
-    ref: `${VECTOR_REPOSITORY}//test-vector:${rows[1].version}`,
+    ref: vectorRef(rows[1].version),
   },
   {
     components: [
@@ -265,7 +282,18 @@ const vectorContents: VectorContent[] = [
       authored: { db: { host: "mysql-prod.internal", port: 5432 }, replicaCount: 3 },
       features: { "dark-mode": false, "legacy-payment-provider": true },
     },
-    ref: `${VECTOR_REPOSITORY}//test-vector:${rows[2].version}`,
+    ref: vectorRef(rows[2].version),
+  },
+  {
+    components: [
+      { componentName: PAYMENTS_API_COMPONENT, version: WORKER_VERSION },
+      { componentName: PAYMENTS_WORKER_COMPONENT, version: WORKER_VERSION },
+    ],
+    config: {
+      authored: { db: { host: "mysql-dev.internal", port: 5432 }, replicaCount: 2 },
+      features: { "dark-mode": true },
+    },
+    ref: vectorRef(WORKER_VERSION),
   },
 ];
 
@@ -289,7 +317,7 @@ const artifactContents: ArtifactContent[] = [
 const component = (componentName: string, componentVersion: string) => ({
   componentName,
   componentVersion,
-  repository: REPOSITORY,
+  repository: "",
 });
 
 const artifactDeployments: ArtifactDeployment[] = [
@@ -333,6 +361,39 @@ const artifactDeployments: ArtifactDeployment[] = [
     status: "Ready",
     vectorDeploymentIds: [VECTOR_DEPLOYMENT_IDS.test],
   },
+  {
+    artifact: component(PAYMENTS_UI_COMPONENT, "2026.9.24-151030000Z"),
+    id: "test-eu20-20260924-151030000Z-payments-ui",
+    landscapeId: "test",
+    stageIds: ["test-eu20"],
+    status: "Ready",
+    vectorDeploymentIds: [VECTOR_DEPLOYMENT_IDS.test],
+  },
+  {
+    artifact: component(PAYMENTS_API_COMPONENT, "2026.9.29-201426000Z"),
+    id: "dev-eu10-v6-payments-api",
+    landscapeId: "development",
+    stageIds: ["dev-eu10"],
+    status: "ArtifactFetched",
+    vectorDeploymentIds: ["dev-eu10-v6"],
+  },
+  {
+    artifact: component(PAYMENTS_API_COMPONENT, WORKER_VERSION),
+    id: "dev-eu10-v5-payments-api",
+    landscapeId: "development",
+    stageIds: ["dev-eu10"],
+    status: "Ready",
+    vectorDeploymentIds: ["dev-eu10-v5"],
+  },
+  // Unchanged between dev-eu10's active and target vectors, so both vector deployments reuse it.
+  {
+    artifact: component(PAYMENTS_WORKER_COMPONENT, WORKER_VERSION),
+    id: "dev-eu10-payments-worker",
+    landscapeId: "development",
+    stageIds: ["dev-eu10"],
+    status: "Ready",
+    vectorDeploymentIds: ["dev-eu10-v5", "dev-eu10-v6"],
+  },
 ];
 
 const vectorPromotionConfigs: VectorPromotionConfig[] = [
@@ -361,7 +422,7 @@ const vectorPromotionConfigs: VectorPromotionConfig[] = [
         source: { kind: "Stage", landscape: "development", name: "dev-us30" },
         status: "Waiting",
         target: { kind: "Stage", landscape: "test", name: "test-eu20" },
-        vector: `${VECTOR_REPOSITORY}//delivery-vector:2026.9.29-201426000Z`,
+        vector: vectorRef("2026.9.29-201426000Z"),
       },
       {
         gates: [
@@ -386,7 +447,7 @@ const vectorPromotionConfigs: VectorPromotionConfig[] = [
         source: { kind: "Stage", landscape: "development", name: "dev-us30" },
         status: "Succeeded",
         target: { kind: "Stage", landscape: "test", name: "test-eu20" },
-        vector: `${VECTOR_REPOSITORY}//delivery-vector:2026.9.24-151030000Z`,
+        vector: vectorRef("2026.9.24-151030000Z"),
       },
     ],
     source: { kind: "Stage", landscape: "development", name: "dev-us30" },
@@ -402,7 +463,7 @@ const vectorPromotionConfigs: VectorPromotionConfig[] = [
         source: { kind: "Stage", landscape: "test", name: "test-eu20" },
         status: "Ready",
         target: { kind: "Stage", landscape: "production", name: "prod-eu30" },
-        vector: `${VECTOR_REPOSITORY}//delivery-vector:2026.9.18-094500000Z`,
+        vector: vectorRef("2026.9.18-094500000Z"),
       },
     ],
     source: { kind: "Stage", landscape: "test", name: "test-eu20" },
@@ -418,6 +479,7 @@ const populatedProject: ProjectFixture = {
   resolvableVectorDeployments,
   roles: ["admin", "dev"],
   stages,
+  // Explicit contents first; every other referenced vector gets generic payments-api/ui components.
   vectorContents: [
     ...vectorContents,
     ...[
@@ -431,16 +493,19 @@ const populatedProject: ProjectFixture = {
           config.promotions.map(({ vector }) => vector),
         ),
       ]),
-    ].map((ref) => {
-      const version = ref.slice(ref.lastIndexOf(":") + 1);
-      const example =
-        vectorContents.find((content) => content.ref.endsWith(`:${version}`)) ?? vectorContents[0];
-      return {
-        components: example.components.map(({ componentName }) => ({ componentName, version })),
-        config: example.config,
-        ref,
-      };
-    }),
+    ]
+      .filter((ref) => !vectorContents.some((content) => content.ref === ref))
+      .map((ref) => {
+        const version = versionFromVector(ref);
+        return {
+          components: [
+            { componentName: PAYMENTS_API_COMPONENT, version },
+            { componentName: PAYMENTS_UI_COMPONENT, version },
+          ],
+          config: vectorContents[0].config,
+          ref,
+        };
+      }),
   ],
   vectorDeployments,
   vectorPromotionConfigs,

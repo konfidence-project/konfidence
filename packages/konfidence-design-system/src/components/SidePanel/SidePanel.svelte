@@ -11,6 +11,7 @@
         title: string;
         children: Snippet;
         footer?: Snippet;
+        toolbar?: Snippet;
         onClose?: () => void;
         fullPageHref?: string;
         width?: number;
@@ -29,6 +30,7 @@
         title,
         children,
         footer,
+        toolbar,
         onClose,
         fullPageHref,
         width = $bindable(DEFAULT_WIDTH),
@@ -53,6 +55,7 @@
     {focusKey}
     bind:closeFocusElement
     {footer}
+    {toolbar}
 >
     {#snippet resizer()}
         <PanelResizer

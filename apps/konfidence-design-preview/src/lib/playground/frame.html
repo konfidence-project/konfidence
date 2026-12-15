@@ -97,12 +97,14 @@
           }
           const empty = URL.createObjectURL(new Blob(["export {};"], { type: "text/javascript" }));
           moduleURLs.push(empty);
+          // Side-effect-only imports of compiled examples; the runtime already covers them.
           for (const name of [
             "svelte/internal/disclose-version",
             // The bundled components already initialize Svelte's DOM operations.
             "svelte/internal/init-operations",
             "svelte/internal/flags/legacy",
             "svelte/internal/flags/async",
+            "svelte/internal/init-operations",
             "@ui5/webcomponents/dist/Icon.js",
             "@ui5/webcomponents-icons/dist/AllIcons.js",
           ])

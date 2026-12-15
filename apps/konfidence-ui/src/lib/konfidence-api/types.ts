@@ -9,6 +9,8 @@ type VectorDeployment = components["schemas"]["VectorDeployment"];
 type ArtifactDeployment = components["schemas"]["ArtifactDeployment"];
 type VectorPromotionConfig = components["schemas"]["VectorPromotionConfig"];
 type VectorDiff = components["schemas"]["VectorDiff"];
+type VectorContent = components["schemas"]["VectorContent"];
+type VectorComponent = components["schemas"]["VectorComponent"];
 
 export type {
   ArtifactDeployment,
@@ -17,6 +19,8 @@ export type {
   Project,
   Stage,
   StageVersion,
+  VectorComponent,
+  VectorContent,
   VectorDeployment,
   VectorPromotionConfig,
   VectorDiff,

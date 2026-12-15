@@ -1,12 +1,15 @@
 <script lang="ts">
+    import { vectorRef } from "#lib/konfidence-api/vector-content.ts";
+    import ArtifactsList from "#lib/vector-artifacts/ArtifactsList.svelte";
     import type { VectorDeploymentRow } from "./deployments.js";
     import VectorDeploymentFields from "./VectorDeploymentFields.svelte";
 
     interface Props {
+        projectId: string;
         row: VectorDeploymentRow;
     }
 
-    let { row }: Props = $props();
+    let { projectId, row }: Props = $props();
 </script>
 
 <div class="flex flex-col gap-5">
@@ -21,7 +24,7 @@
         <p class="m-0 flex flex-col gap-0.5 text-compact text-content-primary">
             <span class="[overflow-wrap:anywhere]">{row.landscape}</span>
             {#if row.landscape !== row.landscapeId}
-                <span class="font-[family-name:var(--font-mono)] [overflow-wrap:anywhere] text-[color:var(--text-tertiary)]">{row.landscapeId}</span>
+                <span class="font-mono [overflow-wrap:anywhere] text-[color:var(--text-tertiary)]">{row.landscapeId}</span>
             {/if}
         </p>
     </section>
@@ -36,8 +39,18 @@
         <p class="m-0 flex flex-col gap-0.5 text-compact text-content-primary">
             <span class="[overflow-wrap:anywhere]">{row.stageName}</span>
             {#if row.stageName !== row.stageId}
-                <span class="font-[family-name:var(--font-mono)] [overflow-wrap:anywhere] text-[color:var(--text-tertiary)]">{row.stageId}</span>
+                <span class="font-mono [overflow-wrap:anywhere] text-[color:var(--text-tertiary)]">{row.stageId}</span>
             {/if}
         </p>
     </section>
+
+    <ArtifactsList
+        {projectId}
+        landscapeId={row.landscapeId}
+        vectorRef={vectorRef(row.raw.vector)}
+        vectorDeploymentId={row.id}
+        deployments={row.relatedArtifactDeployments}
+    >
+        {#snippet context()}<span class="font-mono">{row.id}</span>{/snippet}
+    </ArtifactsList>
 </div>

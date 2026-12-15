@@ -6,6 +6,9 @@ import { createMockServer } from "../src/server.js";
 
 type Stage = components["schemas"]["Stage"];
 type StageVersion = components["schemas"]["StageVersion"];
+type ArtifactDeployment = components["schemas"]["ArtifactDeployment"];
+type VectorContent = components["schemas"]["VectorContent"];
+type VectorDeployment = components["schemas"]["VectorDeployment"];
 
 const SESSION = "kden-session=mock-session";
 const scenario = (name: string): string => `${SESSION}; konfidence_mock_scenario=${name}`;
@@ -255,8 +258,9 @@ test("serves a single vector deployment keyed by its list-page fixture id", asyn
     stageId: "dev-us30",
     status: "DeploymentReady",
     vector: {
-      componentName: "github.com/konfidence-project/example-app/vector",
+      componentName: "delivery-vector",
       componentVersion: "2026.9.29-201426000Z",
+      repository: "https://bp.common.repositories.cloud.sap/konfidence",
     },
   });
 });
@@ -272,8 +276,9 @@ test("serves a single vector deployment keyed by the stage version id the UI req
     stageId: "dev-eu10",
     status: "DeployingVector",
     vector: {
-      componentName: "github.com/konfidence-project/example-app/vector",
+      componentName: "delivery-vector",
       componentVersion: "2026.9.29-201426000Z",
+      repository: "https://bp.common.repositories.cloud.sap/konfidence",
     },
   });
 });
@@ -320,6 +325,170 @@ test("filters artifact deployments by vector deployment", async () => {
       { id: "dev-us30-20260929-201426000Z-payments-ui" },
     ],
   });
+});
+
+const vectorContent = async (ref: string): Promise<VectorContent> => {
+  const response = await get(
+    `/api/v1/projects/payments-platform/vectors/content?refs=${encodeURIComponent(ref)}`,
+  );
+  expect(response.status, ref).toBe(200);
+  const body = (await response.json()) as { data: VectorContent[] };
+  const [content] = body.data;
+  return content!;
+};
+
+const vectorDeployment = async (
+  landscapeId: string,
+  vectorDeploymentId: string,
+): Promise<VectorDeployment> => {
+  const response = await get(
+    `/api/v1/projects/payments-platform/landscapes/${landscapeId}/vectorDeployments/${vectorDeploymentId}`,
+  );
+  expect(response.status, vectorDeploymentId).toBe(200);
+  return (await response.json()) as VectorDeployment;
+};
+
+const artifactDeploymentsOf = async (vectorDeploymentId: string): Promise<ArtifactDeployment[]> => {
+  const response = await get(
+    `/api/v1/projects/payments-platform/artifactDeployments?vectorDeploymentId=${vectorDeploymentId}`,
+  );
+  const body = (await response.json()) as { data: ArtifactDeployment[] };
+  return body.data;
+};
+
+const composedRef = ({ vector }: VectorDeployment): string =>
+  `${vector.repository}//${vector.componentName}:${vector.componentVersion}`;
+
+const componentsOf = async (ref: string): Promise<string[]> => {
+  const { components } = await vectorContent(ref);
+  return components.map(({ componentName, version }) => `${componentName}:${version}`);
+};
+
+const adminStage = async (stageId: string): Promise<Stage> => {
+  const stages = await adminStages();
+  const stage = stages.find(({ id }) => id === stageId);
+  expect(stage, stageId).toBeDefined();
+  return stage!;
+};
+
+test("accepts a single occurrence of an array query parameter", async () => {
+  const ref =
+    "https://bp.common.repositories.cloud.sap/konfidence//delivery-vector:2026.9.29-201426000Z";
+  await expect(vectorContent(ref)).resolves.toMatchObject({ ref });
+});
+
+test("serves vector content for every stage version and vector deployment ref", async () => {
+  const stages = await adminStages();
+  const versions = stages.flatMap((stage) =>
+    [stage.targetStageVersion, stage.activeStageVersion]
+      .filter((version): version is StageVersion => version !== undefined)
+      .map((version) => ({ landscapeId: stage.landscapeId, version })),
+  );
+  const list = await get("/api/v1/projects/payments-platform/vectorDeployments");
+  const { data: listed } = (await list.json()) as { data: VectorDeployment[] };
+
+  await Promise.all([
+    ...versions.map(async ({ landscapeId, version }) => {
+      await expect(vectorContent(version.vector)).resolves.toMatchObject({ ref: version.vector });
+      if (version.vectorDeploymentId !== null) {
+        const deployment = await vectorDeployment(landscapeId, version.vectorDeploymentId);
+        expect(composedRef(deployment)).toBe(version.vector);
+      }
+    }),
+    ...listed.map(async (deployment) => {
+      const ref = composedRef(deployment);
+      await expect(vectorContent(ref)).resolves.toMatchObject({ ref });
+    }),
+  ]);
+});
+
+test("links stage versions to the artifact deployments of their vector deployments", async () => {
+  const stages = await adminStages();
+  const byId = Object.fromEntries(stages.map((stage) => [stage.id, stage]));
+
+  // The list-page vector deployments are the ones the matching stage versions point at.
+  expect(byId["dev-us30"]?.targetStageVersion?.vectorDeploymentId).toBe(
+    "dev-us30-20260929-201426000Z",
+  );
+  expect(byId["test-eu20"]?.targetStageVersion?.vectorDeploymentId).toBe(
+    "test-eu20-20260924-151030000Z",
+  );
+  const [target, active] = await Promise.all([
+    artifactDeploymentsOf("dev-eu10-v6"),
+    artifactDeploymentsOf("dev-eu10-v5"),
+  ]);
+  expect(target).not.toHaveLength(0);
+  expect(active).not.toHaveLength(0);
+});
+
+test("gives the target and active versions of dev-eu10 different artifacts", async () => {
+  const stage = await adminStage("dev-eu10");
+  await expect(componentsOf(stage.targetStageVersion!.vector)).resolves.toEqual([
+    "github.com/konfidence-project/example-app/payments-api:2026.9.29-201426000Z",
+    "github.com/konfidence-project/example-app/payments-ui:2026.9.29-201426000Z",
+    "github.com/konfidence-project/example-app/payments-worker:2026.9.23-110000000Z",
+  ]);
+  await expect(componentsOf(stage.activeStageVersion!.vector)).resolves.toEqual([
+    "github.com/konfidence-project/example-app/payments-api:2026.9.23-110000000Z",
+    "github.com/konfidence-project/example-app/payments-worker:2026.9.23-110000000Z",
+  ]);
+});
+
+test("serves the content of a pending stage version that has no vector deployment", async () => {
+  const stage = await adminStage("dev-canary");
+  expect(stage.targetStageVersion?.vectorDeploymentId).toBeNull();
+  await expect(componentsOf(stage.targetStageVersion!.vector)).resolves.toEqual([
+    "github.com/konfidence-project/example-app/payments-api:2026.9.29-201426000Z",
+    "github.com/konfidence-project/example-app/payments-ui:2026.9.29-201426000Z",
+    "github.com/konfidence-project/example-app/payments-worker:2026.9.23-110000000Z",
+  ]);
+});
+
+test("includes a vector artifact that has no deployment", async () => {
+  const deployments = await artifactDeploymentsOf("dev-us30-20260929-201426000Z");
+  expect(deployments.map(({ artifact }) => artifact.componentName)).not.toContain(
+    "github.com/konfidence-project/example-app/payments-worker",
+  );
+  await expect(
+    componentsOf(
+      "https://bp.common.repositories.cloud.sap/konfidence//delivery-vector:2026.9.29-201426000Z",
+    ),
+  ).resolves.toContain(
+    "github.com/konfidence-project/example-app/payments-worker:2026.9.23-110000000Z",
+  );
+});
+
+test("deploys one vector artifact several times", async () => {
+  const deployments = await artifactDeploymentsOf("test-eu20-20260924-151030000Z");
+  const paymentsApi = deployments.filter(
+    ({ artifact }) =>
+      artifact.componentName === "github.com/konfidence-project/example-app/payments-api" &&
+      artifact.componentVersion === "2026.9.24-151030000Z",
+  );
+  expect(paymentsApi.map(({ status }) => status)).toEqual([
+    "ArtifactDeployed",
+    "AppHealthy",
+    "Ready",
+  ]);
+});
+
+test("shares one artifact deployment between the vector deployments of dev-eu10", async () => {
+  const target = await artifactDeploymentsOf("dev-eu10-v6");
+  const active = await artifactDeploymentsOf("dev-eu10-v5");
+  const shared = target.filter(({ id }) => active.some((deployment) => deployment.id === id));
+  expect(shared).toMatchObject([
+    {
+      artifact: { componentName: "github.com/konfidence-project/example-app/payments-worker" },
+      vectorDeploymentIds: ["dev-eu10-v5", "dev-eu10-v6"],
+    },
+  ]);
+});
+
+test("serves artifact deployments with an empty repository like the real API", async () => {
+  const response = await get("/api/v1/projects/payments-platform/artifactDeployments");
+  const { data } = (await response.json()) as { data: ArtifactDeployment[] };
+  expect(data.length).toBeGreaterThan(0);
+  expect(data.every(({ artifact }) => artifact.repository === "")).toBe(true);
 });
 
 test("revokes approval for an existing vector promotion", async () => {

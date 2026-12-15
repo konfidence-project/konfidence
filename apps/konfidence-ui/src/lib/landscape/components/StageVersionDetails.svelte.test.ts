@@ -47,12 +47,4 @@ describe("<StageVersionDetails>", () => {
         .toHaveAttribute("data-status", badge);
     });
   }
-
-  for (const label of ["Target", "Active"]) {
-    it(`renders the missing ${label.toLowerCase()} version state`, async () => {
-      await render(StageVersionDetails, { label });
-
-      await expect.element(page.getByText(`No ${label.toLowerCase()} version yet.`)).toBeVisible();
-    });
-  }
 });

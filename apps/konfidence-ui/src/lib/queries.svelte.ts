@@ -7,6 +7,7 @@ import type {
   Landscape,
   Project,
   Stage,
+  VectorContent,
   VectorDeployment,
   VectorDiff,
   VectorPromotionConfig,
@@ -16,6 +17,8 @@ import type { StageReference } from "#lib/konfidence-api/stages.ts";
 import type { VectorDeploymentReference } from "#lib/konfidence-api/vector-deployments.ts";
 import { getVectorDiff } from "#lib/konfidence-api/vector-diff.ts";
 import type { VectorDiffReference } from "#lib/konfidence-api/vector-diff.ts";
+import { getVectorContent } from "#lib/konfidence-api/vector-content.ts";
+import type { VectorContentReference } from "#lib/konfidence-api/vector-content.ts";
 
 interface ProjectScope {
   [key: string]: string | undefined;
@@ -48,6 +51,7 @@ const VECTOR_DEPLOYMENTS_UNAVAILABLE = "Vector deployments are currently unavail
 const VECTOR_DEPLOYMENT_UNAVAILABLE = "Vector deployment is currently unavailable.";
 const ARTIFACT_DEPLOYMENTS_UNAVAILABLE = "Artifact deployments are currently unavailable.";
 const VECTOR_PROMOTION_CONFIGS_UNAVAILABLE = "Vector promotion configs are currently unavailable.";
+const VECTOR_CONTENT_UNAVAILABLE = "Vector content is currently unavailable.";
 
 const useProjects = createQuery<QueryError, string, readonly Project[]>(
   (email) => [AUTHENTICATED_QUERY_ROOT, "projects", email],
@@ -194,6 +198,23 @@ const useVectorDiff = createQuery<QueryError, VectorDiffReference, Readonly<Vect
   { staleTime: Infinity },
 );
 
+const useVectorContent = createQuery<QueryError, VectorContentReference, Readonly<VectorContent>>(
+  ({ projectId, ref }) => [AUTHENTICATED_QUERY_ROOT, "projects", projectId, "vectorContent", ref],
+  async (reference, signal) => {
+    try {
+      const result = await getVectorContent(reference, signal);
+      if ("error" in result) {
+        return fail<QueryError>({ message: VECTOR_CONTENT_UNAVAILABLE, status: result.status });
+      }
+      return succeed<Readonly<VectorContent>>(result.data);
+    } catch {
+      return fail<QueryError>({ message: VECTOR_CONTENT_UNAVAILABLE });
+    }
+  },
+  // Vector content behind a ref is immutable.
+  { staleTime: Infinity },
+);
+
 const useVectorDeployments = createQuery<QueryError, LandscapeFilter, readonly VectorDeployment[]>(
   (param) => [
     AUTHENTICATED_QUERY_ROOT,
@@ -299,6 +320,7 @@ const useArtifactDeployments = createQuery<
 export {
   promotionConfigsKey,
   useVectorDiff,
+  useVectorContent,
   AUTHENTICATED_QUERY_ROOT,
   useArtifactDeployments,
   useLandscapes,
