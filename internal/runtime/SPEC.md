@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-182, D-183, D-186, D-209 to D-215, D-218
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-182, D-183, D-186, D-209 to D-215, D-218, D-221
 **Implementation plan:** `docs/design/build-plan.md`, phase 1
 
 The runtime starts the components of one control-plane process, connects them to the core, and stops them.
@@ -25,6 +25,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | API port | The public, the bridge, or the internal port of the core (D-179). |
 | Operations port | The port of every process for liveness, readiness, and metrics (D-186). |
 | Core transport | The `connect.Transport` that a component uses for every call to the core. |
+| Request-path component | A component that answers synchronous calls of the core, such as the issuer (D-221). |
 | Drain | The steps between SIGTERM and the exit of a process. |
 
 ## 3. A component reaches the core through one transport
@@ -94,20 +95,24 @@ type Servers struct {
 | operations | 9090 | `/livez`, `/readyz`, `/metrics` (D-215) | cluster only |
 
 - A process that runs `core` MUST open all three API ports (D-179).
-- A process without `core` MUST NOT open an API port.
+- A process without `core` MUST NOT open the public or the bridge port.
+- A process that runs a request-path component MUST open the internal port for it (D-221).
 - Every process MUST open the operations port (D-186).
-- Only the core MAY register handlers on `Servers`.
+- Only the core MAY register handlers on `Servers.Public` and `Servers.Bridge`.
+- A request-path component MAY register handlers on `Servers.Internal`, for its own service only.
 - `connecthttp.Mount` MUST serve each server, so each API port speaks Connect, gRPC, and gRPC-Web (D-170).
 
-## 6. A component never listens for work
+## 6. A component listens only for the core
 
 - A component other than the core MUST reach the core only through `Env.Core`.
-- A component MUST NOT open a port for calls from the core or from another component (D-117).
+- A component MUST NOT accept a call from any caller but the core (D-117).
+- Only a request-path component MAY accept calls, and only on the internal port (D-221).
+- A component that needs a synchronous answer from another component MUST ask the core.
 - A component with asynchronous work MUST receive its jobs through a stream that it opens to the core (D-209).
 - A component MUST subscribe only to its own queue. No generic worker exists (D-218).
 - The job hand-off spec states the stream, the queue, and the retry rules.
 
-## 7. The core transport is in-process or TLS
+## 7. Every transport is in-process or TLS
 
 | The process runs `core` | `Env.Core` is |
 | --- | --- |
@@ -116,6 +121,7 @@ type Servers struct {
 
 - In-process calls MUST pass the same server interceptors as network calls. connect-go v2.1.0 does so through `Server.Call`.
 - In-process calls MUST NOT share message memory. The default `ProtoCopy` of `connectinprocess` deep-copies every message.
+- The core MUST reach a request-path component the same way: in-process in one process, otherwise through `<component>.address` with TLS.
 - A component MUST NOT detect which transport it holds.
 - In single-binary mode the signer runs beside the core (D-177). D-079 and D-127 then do not hold.
 
@@ -123,6 +129,7 @@ type Servers struct {
 
 - Each API port MUST serve TLS when its section names a certificate and a key.
 - Each client of the core MUST present a client certificate when its section names one.
+- The internal port of a request-path component MUST require a client certificate of the core.
 - A process MUST reload every certificate and key through `certwatcher` from `sigs.k8s.io/controller-runtime` (D-213).
 - A client MUST wrap `CertWatcher.GetCertificate` as `tls.Config.GetClientCertificate`.
 - A port without TLS MUST say so in the configuration with `tls: disabled`, and the process MUST log a warning.
@@ -198,6 +205,7 @@ builder:
 | --- | --- |
 | `run all` answers a public call and reports ready | start, call the public port, read `/readyz` |
 | `run builder` without a core opens no API port | start, dial 8443 to 8445, expect refusal |
+| the issuer refuses a caller without the certificate of the core | start `run issuer`, call 8445 with another certificate, expect refusal |
 | a failed component stops the process | a component that fails after start, expect exit 1 |
 | SIGTERM ends a held sync call and exits within 30 s | hold a sync call, send SIGTERM, time the exit |
 | a typo in the configuration stops the start | unknown key, expect exit 1 and the key in the log |
@@ -214,7 +222,7 @@ builder:
 | Change a default port | no | Set the old port in Helm first, then change the default. |
 | Rename a component | no | Register both names for one release, then drop the old one. |
 
-## 15. Version 0.1.0 does not cover these cases
+## 15. Version 0.2.0 does not cover these cases
 
 - How a component proves its identity to the core. Protocol design (phase 5) decides it.
 - The stream, the queue kinds, and the retry rules of jobs. The job hand-off spec decides them (D-209).

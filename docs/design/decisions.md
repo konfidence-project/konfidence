@@ -2632,3 +2632,16 @@ Every change gets its own job instead. The core serializes the steps of one prom
 A job without an ack returns to the queue. A discarded promoter job raises an alert.
 The transition and the ack are two steps, never one transaction. A lost ack reruns the step, which finds the transition stored and acks.
 D-220 answers Q-303.
+
+## D-221 lets the core call request-path components on an internal port
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: A component that answers synchronous requests serves its own internal port. Only the core calls it, and the port requires the client certificate of the core. The issuer is the first such component.
+- Rejected: A stream from the component to every core replica, and login endpoints on the issuer itself.
+- Replaces: none
+
+Login needs a signed token while `kden` waits, so a queue does not fit.
+Secret operations for workers follow the same pattern later. A worker asks the core, and the core calls the component (D-117).
+The core stays the only front door (D-111). It checks tokens with public keys and calls the issuer only to sign or to check a login secret.
+D-221 answers Q-304.
