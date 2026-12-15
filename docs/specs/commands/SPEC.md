@@ -1,6 +1,6 @@
 # Command tree specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-201
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-202
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
@@ -133,7 +133,7 @@ func NewCommand(deps Deps) *cobra.Command
 | a command without `Short` | the tree test of the binary |
 | a data verb without `--output` | the tree test of the binary |
 | `init()` or a package-level variable under `cmd/` | golangci-lint |
-| a `kden` call that changes configuration | Q-290 decides the check |
+| an import of a configuration client in `kden` | golangci-lint import rules (D-202) |
 
 The tree test of each binary builds the tree through `NewCommand` and walks every command.
 

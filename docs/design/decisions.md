@@ -2421,3 +2421,15 @@ D-200 answers Q-288.
 - Replaces: none
 
 A test then builds a fresh command tree without shared state.
+
+## D-202 keeps configuration changes in protobuf services of their own
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Every RPC that changes configuration lives in a protobuf service of its own. A lint rule keeps the generated clients of those services out of `kden`.
+- Rejected: Services that mix user operations with configuration changes.
+- Replaces: none
+
+The Terraform provider calls the configuration services (D-193).
+Phase 5 of the build plan splits the public API along this line.
+D-202 answers Q-290.
