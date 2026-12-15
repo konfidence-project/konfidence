@@ -2098,3 +2098,16 @@ Version 2 registers services on a `connect.Server`, and `connecthttp.Mount` serv
 Components still call the internal API through gRPC, as D-162 requires.
 The public port serves the UI, the CLI, CI systems, and the Terraform provider (D-165).
 Q-280 asks which port the bridge calls.
+
+## D-171 adds REST paths to the public API through Vanguard
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Vanguard serves REST paths on the public port, from `google.api.http` annotations in the schema. Connect paths stay for the generated clients.
+- Rejected: Connect paths as the only public URLs.
+- Replaces: none
+
+Vanguard runs inside the core and needs no generated gateway code.
+Its README calls it alpha, and its newest release is v0.6.0 from 2026-12-03.
+Q-283 asks where the annotation files come from.
+D-171 answers Q-282.

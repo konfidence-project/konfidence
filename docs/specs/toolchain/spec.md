@@ -20,6 +20,7 @@ Each requirement has an ID and a check that decides whether it holds.
 | Vite | Builds and serves the UI in `platforms/web` (D-161). |
 | pnpm | Installs the packages of the UI. |
 | buf | Lints the protobuf schema and generates Go and TypeScript code. |
+| Vanguard | Serves REST paths on the public port (D-171). |
 
 Phase 2 of the build plan fixes the directory layout.
 This spec names a path only where a decision already fixed it.
@@ -84,6 +85,7 @@ Check: `task web:build` produces static files, and `task dev` serves the UI with
 - TC-63: `task lint` runs `buf breaking` against the branch `v2` (D-128).
 - TC-64: connect-go v2 serves every API. The internal API and the public API listen on two distinct ports (D-170).
 - TC-65: The repository commits generated code.
+- TC-66: Every method of the public API carries a `google.api.http` annotation, and Vanguard serves it as REST (D-171).
 
 Check: `task generate` followed by `git diff --exit-code` passes on a clean tree.
 
