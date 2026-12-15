@@ -3,6 +3,54 @@ import { signIn } from "../../../../../../e2e/helpers.ts";
 import { configs } from "./fixtures.ts";
 import { API, PATH } from "./helpers.ts";
 
+for (const next of ["approve", "dialog"] as const) {
+  test(`retains a delayed failure when another promotion opens ${next}`, async ({ page }) => {
+    const first = Promise.withResolvers<void>();
+    await page.route(API, (route) => route.fulfill({ json: { data: configs } }));
+    await page.route("**/vectorPromotions/a-waiting/approve", async (route) => {
+      await first.promise;
+      return route.fulfill({ status: 403 });
+    });
+    await page.route("**/vectorPromotions/a-older-waiting/approve", (route) =>
+      route.fulfill({ status: 204 }),
+    );
+    await signIn(page, PATH, PATH);
+    await page.getByRole("button", { name: "Promotion configuration a-flow" }).click();
+    await page
+      .locator('[data-row-id="a-waiting"]')
+      .getByRole("button", { exact: true, name: "Approve" })
+      .click();
+    await page
+      .locator('[data-row-id="a-older-waiting"]')
+      .getByRole("button", { exact: true, name: next === "approve" ? "Approve" : "Reject" })
+      .click();
+    await (next === "dialog"
+      ? page
+          .getByRole("dialog", { name: "Reject promotion" })
+          .getByLabel("Reason", { exact: true })
+          .fill("Draft for B")
+      : expect(page.locator("[data-promotion-feedback]")).toContainText(
+          "Promotion a-older-waiting approved.",
+        ));
+    first.resolve();
+    await expect(page.locator("[data-promotion-feedback]")).toContainText(
+      "Promotion a-waiting: You do not have access",
+    );
+    await expect(page.locator("[data-promotion-feedback]")).toBeVisible();
+    if (next === "dialog") {
+      const dialog = page.getByRole("dialog", { name: "Reject promotion" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByLabel("Reason", { exact: true })).toHaveValue("Draft for B");
+      await expect(dialog.getByRole("alert")).toHaveCount(0);
+    } else {
+      await page.getByRole("button", { name: "Dismiss promotion message" }).click();
+      await expect(page.locator("[data-promotion-feedback]")).toContainText(
+        "Promotion a-older-waiting approved.",
+      );
+    }
+  });
+}
+
 for (const outcome of ["lost", "500"] as const) {
   test(`blocks an edited rejection until reconciliation after a ${outcome} response`, async ({
     page,

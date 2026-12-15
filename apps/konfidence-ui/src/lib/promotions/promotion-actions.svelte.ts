@@ -56,7 +56,7 @@ type PromotionQuery = Pick<
   "data" | "loading" | "error" | "reload"
 >;
 type Notice =
-  | { message: string; error: true }
+  | { message: string; error: true; reference: PromotionActionReference }
   | {
       message: string;
       error: false;
@@ -77,8 +77,10 @@ interface PromotionDecision {
 const createPromotionActions = (projectId: () => string, query: PromotionQuery) => {
   const mutations = usePromotionMutations();
   let notice = $state<Notice>();
+  let errors = $state<Notice[]>([]);
   let dialog = $state<PromotionDecision>();
   let revision = 0;
+  let lifetime = 0;
   let active = true;
   const reference = (promotion: Promotion) => ({
     projectId: projectId(),
@@ -88,8 +90,9 @@ const createPromotionActions = (projectId: () => string, query: PromotionQuery) 
   $effect(() => {
     projectId();
     return () => {
-      revision += 1;
+      lifetime += 1;
       notice = undefined;
+      errors = [];
       dialog = undefined;
     };
   });
@@ -118,19 +121,26 @@ const createPromotionActions = (projectId: () => string, query: PromotionQuery) 
       return;
     }
     const target = reference(promotion);
+    // A new intent supersedes this promotion's previous failure, not failures
+    // from independent promotions that may still be running.
+    errors = errors.filter((error) => error.reference.vectorPromotionId !== promotion.id);
     const run = ++revision;
-    const decision = dialog?.open ? dialog : undefined;
+    const pageLifetime = lifetime;
+    const decision = dialog?.open && dialog.promotion.id === promotion.id ? dialog : undefined;
     notice = undefined;
     if (decision) {
       decision.error = undefined;
     }
     const result = await mutations.execute(target, request);
-    if (!active || run !== revision || target.projectId !== projectId() || !result) {
+    if (!active || pageLifetime !== lifetime || target.projectId !== projectId() || !result) {
       return;
     }
     if (result.success) {
-      if (dialog) {
-        dialog.open = false;
+      if (decision && dialog === decision) {
+        decision.open = false;
+      }
+      if (run !== revision) {
+        return;
       }
       const messages = {
         approve: `Promotion ${promotion.id} approved.`,
@@ -146,10 +156,10 @@ const createPromotionActions = (projectId: () => string, query: PromotionQuery) 
       };
     } else {
       const message = `Promotion ${promotion.id}: ${actionErrorMessage(result.status, request)}`;
-      if (decision && dialog === decision) {
+      if (decision?.open && dialog === decision) {
         decision.error = message;
       } else {
-        notice = { error: true, message };
+        errors.push({ error: true, message, reference: target });
       }
     }
   };
@@ -177,11 +187,15 @@ const createPromotionActions = (projectId: () => string, query: PromotionQuery) 
       return dialog;
     },
     dismissNotice: () => {
-      notice = undefined;
+      if (errors.length) {
+        errors.shift();
+      } else {
+        notice = undefined;
+      }
     },
     execute,
     get notice() {
-      return notice;
+      return errors[0] ?? notice;
     },
     openDecision(promotion: Promotion, action: PromotionDecision["action"], trigger?: HTMLElement) {
       if (!canExecutePromotionAction(promotion, action) || mutations.busy(reference(promotion))) {
