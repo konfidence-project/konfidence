@@ -170,14 +170,11 @@ Q-090 stays open for the final tool and the list of views.
 A developer journey draft exists since 2026-12-11 on the page "Developer journey · redesign 2026-12".
 It follows one change to a running application, and `drafts/developer-journey.png` holds a copy.
 
-## The toolchain spec asks for a local cluster without Docker
-
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-281 | Which local cluster without Docker tests the Flux and Argo CD adapters (D-167)? | pick |
+## The toolchain spec has no open question
 
 D-166 answered Q-274 to Q-278 on 2026-12-15.
 D-167 answered Q-279 on 2026-12-15.
+D-168 replaced D-167 and answered Q-281 on 2026-12-15.
 
 ## Fourteen October decisions changed on 2026-12-10
 

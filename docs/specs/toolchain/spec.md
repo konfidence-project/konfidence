@@ -8,15 +8,15 @@ Each requirement has an ID and a check that decides whether it holds.
 
 | Tool | Job |
 |------|-----|
-| mise | Installs and pins every other tool. That covers Go and Node too. |
+| mise | Installs and pins every other tool. That covers Go and Node too, but not Docker. |
 | Task | Runs every build, test, lint, generate, and dev command. |
 | Cobra | Parses the command line of every binary. |
 | Ginkgo with Gomega | Runs every Go test. |
 | Vitest | Runs every UI test. |
 | golangci-lint | Lints Go code and enforces the import rules of `cmd/`. |
 | Air | Rebuilds and restarts the core and the bridge on a change. |
-| process-compose | Supervises every long-running local service. |
-| port-tamer | Gives each checkout its own TCP ports. |
+| Docker Compose | Runs the local Postgres. |
+| kind | Runs the local cluster for the Flux and Argo CD adapters. |
 | Vite | Builds and serves the UI in `platforms/web` (D-161). |
 | pnpm | Installs the packages of the UI. |
 | buf | Lints the protobuf schema and generates Go and TypeScript code. |
@@ -26,7 +26,7 @@ This spec names a path only where a decision already fixed it.
 
 ## The tool manager mise pins every tool
 
-- TC-01: `mise.toml` at the repository root lists every tool with an exact version. PostgreSQL is the one exception (TC-73).
+- TC-01: `mise.toml` at the repository root lists every tool with an exact version. Docker is the one exception (TC-70).
 - TC-02: No task calls a tool that `mise.toml` does not pin.
 - TC-03: A new tool version is at least 7 days old, like the Dependabot cooldown of v1.
 
@@ -62,7 +62,7 @@ Check: `task test` reports every suite, and the repository holds no Go test with
 ## Air reloads the Go ends during development
 
 - TC-40: The core and the bridge each have their own Air configuration.
-- TC-41: `task dev` starts process-compose. It runs Postgres, the core and the bridge under Air, and the UI under Vite.
+- TC-41: `task dev` starts Postgres, then the core and the bridge under Air, and the UI under Vite.
 - TC-42: The bridge under `task dev` runs the fake engine adapter (D-160).
 
 Check: a change to a Go file of the core restarts the core, and the bridge keeps running.
@@ -87,19 +87,13 @@ Check: `task web:build` produces static files, and `task dev` serves the UI with
 
 Check: `task generate` followed by `git diff --exit-code` passes on a clean tree.
 
-## Local services run as native processes per checkout
+## Docker runs Postgres and the local cluster
 
-- TC-70: Development and tests need no container runtime (D-167).
-- TC-71: `process-compose.yaml` at the repository root defines every long-running local service.
-- TC-72: Each checkout keeps its ports and its runtime state in `.dev/`, and git ignores `.dev/`.
-- TC-73: The system package manager installs the PostgreSQL 18 server, as in pgx. mise pins every other tool.
-- TC-74: port-tamer assigns the ports of a checkout once and keeps them.
+- TC-70: The machine provides Docker. mise does not install it (D-168).
+- TC-71: `compose.yaml` at the repository root runs Postgres from an image pinned by digest.
+- TC-72: Each checkout runs its own Postgres with its own host port, so worktrees run side by side.
+- TC-73: kind runs the local cluster for the Flux and Argo CD adapters (D-168).
+- TC-74: `task dev` starts no cluster while the bridge runs the fake engine adapter (D-160).
 
 Check: two worktrees run `task dev` at the same time, and each reaches only its own Postgres.
-Check: `task test` passes on a machine without Docker.
-
-## One open question decides the local cluster
-
-| ID | Question |
-|----|----------|
-| Q-281 | Which local cluster without Docker tests the Flux and Argo CD adapters? |
+Check: one task creates a kind cluster, and one task deletes it again.

@@ -2059,3 +2059,16 @@ In pgx, the system package manager installs PostgreSQL, and mise installs everyt
 kind and k3d need Docker, so Q-281 asks for another local cluster.
 PostgreSQL 18 matches pgx and is a proposal.
 D-167 answers Q-279.
+D-168 replaces D-167.
+
+## D-168 runs Postgres in Docker Compose and the local cluster in kind
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Docker Compose runs the local Postgres. kind runs the local cluster for the engine adapters.
+- Rejected: A native Postgres under process-compose, as in pgx (D-167).
+- Replaces: D-167
+
+kind needs Docker anyway, so a native Postgres saves no dependency.
+Each checkout still runs its own Postgres, so worktrees run side by side.
+D-168 answers Q-281.
