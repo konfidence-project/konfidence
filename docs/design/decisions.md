@@ -2072,3 +2072,15 @@ D-168 replaces D-167.
 kind needs Docker anyway, so a native Postgres saves no dependency.
 Each checkout still runs its own Postgres, so worktrees run side by side.
 D-168 answers Q-281.
+
+## D-169 keeps the internal API on grpc-go
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: grpc-go serves the internal API between the core and its components, without HTTP. Connect stays on the public side for its generated clients and its HTTP transport.
+- Rejected: connect-go for the internal API. The design owner rates its handler stack poorly.
+- Replaces: none
+
+D-165 still holds for the UI and the public API.
+The design owner dislikes the URLs of the Connect protocol, so Q-282 asks how public URLs look.
+Q-280 now asks only about the bridge API.
