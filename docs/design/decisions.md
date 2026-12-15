@@ -2244,6 +2244,7 @@ D-181 answers Q-284 in part.
 
 The fake adapter of D-160 and the adapters of D-153 follow this rule.
 Q-285 asks which process starts an adapter.
+D-190 answers Q-285.
 
 ## D-185 drops the project segment from module paths
 
@@ -2283,3 +2284,27 @@ It ends with conformance tests, safe changes, open cases, and a real example.
 A specification for the whole repository, such as the toolchain, stays in `docs/specs/<topic>/SPEC.md`.
 The short form of each spec goes into the `CLAUDE.md` of its directory.
 Q-286 asks which concepts need a spec first.
+
+## D-189 fixes the top-level layout of the repository
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The repository has these top-level folders: `proto/`, `api/`, `internal/`, `controlplane/`, `bridge/`, `adapters/`, `kden/`, `cmd/`, `platforms/`, `helm/`, and `docs/`. All shared Go code forms one module in `internal/`.
+- Rejected: One module per shared package. Protobuf files inside `api/`.
+- Replaces: none
+
+`controlplane/` holds one module per component (D-174).
+`cmd/` holds one module per binary. An adapter binary is named `konfidence-adapter-<engine>`.
+Go lets only modules under `git.konfidence.cloud/` import the `internal/` module.
+The design owner finds the component names weak, so Q-287 asks for new ones.
+D-189 answers Q-284 for the layout. The runtime spec settles the transports.
+
+## D-190 lets the bridge start its adapters as child processes
+
+- Date: 2026-12-15
+- Stage: 6
+- Decision: The bridge starts each adapter as a child process. It owns the Unix socket and restarts a failed adapter.
+- Rejected: A supervisor apart from the bridge.
+- Replaces: none
+
+An adapter lives and dies with its bridge.
