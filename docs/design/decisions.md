@@ -2471,3 +2471,14 @@ The toolchain spec states the rules as TC-33 to TC-38.
 
 `tools/` becomes the twelfth top-level folder of the layout spec.
 `tools/lint/SPEC.md` states each analyzer and its rules (D-188).
+
+## D-207 lets golangci-lint check the layout too
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The analyzer `kdenlayout` checks folders, module paths, `go.work`, and SPEC.md presence. `.golangci.yml` stays the one lint configuration (D-205).
+- Rejected: A separate layout tool behind `task lint:layout`, which needs a second configuration.
+- Replaces: none
+
+`kdenlayout` runs its whole-repository checks once, on the package `git.konfidence.cloud/tools/lint`.
+`.custom-gcl.yml` remains, because `golangci-lint custom` reads it to build the linter binary.
