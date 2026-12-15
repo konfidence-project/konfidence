@@ -1,6 +1,6 @@
 # Lint analyzer specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-188, D-201, D-203, D-205, D-206, D-207
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-188, D-201, D-203, D-205, D-206, D-208
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 The module `tools/lint` holds the analyzers that turn spec rules into golangci-lint findings.
@@ -50,11 +50,6 @@ A rule without a row MUST NOT get a check.
 | --- | --- |
 | layout §7: imports follow the module arrows | `depguard`, one rule per module |
 | layout §7: only `controlplane/core` imports a Postgres driver or `database/sql` | `depguard` |
-| layout §4: Go code sits only in the twelve top-level folders | analyzer `kdenlayout` |
-| layout §5: a module path is the domain plus its folder | analyzer `kdenlayout` |
-| layout §6: no `pkg` folder, and a binary module root holds only `main.go` | analyzer `kdenlayout` |
-| layout §8: a package under `internal/` has a `SPEC.md` | analyzer `kdenlayout` |
-| layout §9: `go.work` lists every module | analyzer `kdenlayout` |
 | commands §4: a command name is one lowercase word | analyzer `kdencommand` |
 | commands §10: constructor names and one constructor per file | analyzer `kdencommand` |
 | commands §10: a parent adds only its immediate subcommands | analyzer `kdencommand` |
@@ -112,7 +107,6 @@ package lint
 func init() {
 	register.Plugin("kdencommand", command.New)
 	register.Plugin("kdensuite", suite.New)
-	register.Plugin("kdenlayout", layout.New)
 }
 ```
 
@@ -121,8 +115,7 @@ tools/lint/
 ├── go.mod          module git.konfidence.cloud/tools/lint
 ├── plugin.go       registers every analyzer
 ├── command/        analyzer kdencommand
-├── suite/          analyzer kdensuite
-└── layout/         analyzer kdenlayout
+└── suite/          analyzer kdensuite
 ```
 
 - Each analyzer MUST live in a package of its own, named after its subject.
@@ -161,33 +154,15 @@ It decides noun or verb from the constructor: a constructor that calls `AddComma
 - The analyzer MUST run only on test files.
 - The analyzer MUST NOT read test descriptions. TC-33 to TC-36 and TC-38 stay with the reviewer.
 
-## 11. kdenlayout checks where code lives
-
-The analyzer runs on every package. It finds the repository root as the folder that holds `go.work`.
-
-| Finding | Rule | Runs on |
-| --- | --- | --- |
-| `layout §4: Go code sits in a known top-level folder` | The first folder of the package is one of the twelve. | every package |
-| `layout §5: a module path is the domain plus its folder` | The package path equals `git.konfidence.cloud/` plus its folder. | every package |
-| `layout §6: no module has a pkg folder` | No folder of the package path is named `pkg`. | every package |
-| `layout §6: a binary module root holds only main.go` | A package `cmd/<binary>` has the one Go file `main.go`. | binary roots |
-| `layout §8: shared code needs a SPEC.md` | The folder of a package under `internal/` holds `SPEC.md`. | `internal/` packages |
-| `layout §9: go.work lists every module` | Every `go.mod` below the root appears in a `use` line of `go.work`. | `git.konfidence.cloud/tools/lint` |
-| `layout §4: Go code sits in a known top-level folder` | No `go.mod` sits outside the twelve folders. | `git.konfidence.cloud/tools/lint` |
-
-- The analyzer MUST run each whole-repository check on one package only, so a finding appears once.
-- The analyzer MUST skip `testdata/` folders and folders that start with `.` or `_`, as the Go tool does.
-- The analyzer MAY read the file system, but only below the repository root.
-
-## 12. Conformance is tested against example packages
+## 11. Conformance is tested against example packages
 
 - Each analyzer MUST have a Ginkgo suite that runs `analysistest.Run` with `GinkgoT()` on packages under `testdata/`.
 - A testdata package MUST look like a real command or a real test package, such as `kden promotion approve`.
-- Each finding of sections 9 to 11 MUST have one testdata case that triggers it and one that passes.
+- Each finding of sections 9 and 10 MUST have one testdata case that triggers it and one that passes.
 - A test description MUST state what an engineer gets, such as "a noun with RunE fails the lint".
 - `task lint` MUST pass on the repository itself before an analyzer change merges.
 
-## 13. A check changes safely in these steps
+## 12. A check changes safely in these steps
 
 | Change | Safe in one commit | How |
 | --- | --- | --- |
@@ -197,9 +172,9 @@ The analyzer runs on every package. It finds the repository root as the folder t
 | Drop a check | yes | Drop the row of section 4 and the config entry in one commit. |
 | Rename an analyzer | yes | Change `register.Plugin`, the config, and section 4 together. |
 
-## 14. Version 0.2.0 does not cover these cases
+## 13. Version 0.3.0 does not cover these cases
 
-- Stale `kdenlayout` findings. golangci-lint may cache a finding until a Go file of the package changes. TODO(kden-maintainer): verify, and clear the cache in `task lint` if so. CI starts with an empty cache.
+- Folders, module paths, `go.work`, and SPEC.md presence. Reviewers check them (D-208).
 - The proto package of the configuration services. Section 4 names the `depguard` rule for D-202, but the package path is open.
 - A check of test descriptions against TC-35, such as rejecting Go identifiers in `It` texts.
 - TC-22: a verb calls one function outside `cmd/`. A reviewer checks it.

@@ -2482,3 +2482,13 @@ The toolchain spec states the rules as TC-33 to TC-38.
 
 `kdenlayout` runs its whole-repository checks once, on the package `git.konfidence.cloud/tools/lint`.
 `.custom-gcl.yml` remains, because `golangci-lint custom` reads it to build the linter binary.
+
+## D-208 checks imports by lint and leaves the rest of the layout to review
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: golangci-lint checks only the import rules of the layout spec. Reviewers check folders, module paths, `go.work`, and SPEC.md presence.
+- Rejected: The analyzer `kdenlayout` of D-207, which guards rules that cost nothing when broken.
+- Replaces: D-207
+
+The import rules stay in lint, because a wrong import breaks the separation of components and keys (D-117, D-127).
