@@ -2124,3 +2124,15 @@ D-171 answers Q-282.
 Bridge traffic needs load balancing of its own, because the core holds sync calls open (D-038).
 The bridge still dials out on port 443 of its landscape (D-015).
 D-172 answers Q-280.
+
+## D-173 pins the Google annotations from the Buf Schema Registry
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: `buf.yaml` depends on `buf.build/googleapis/googleapis`. `buf.lock` pins the commit and the digest of that module.
+- Rejected: Copies of the annotation files in the repository.
+- Replaces: none
+
+Code generators still run locally (D-166).
+A new commit of the module lands only through a reviewed change of `buf.lock`.
+D-173 answers Q-283.

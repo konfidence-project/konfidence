@@ -54,11 +54,11 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 |----|----------|-----------|
 | Q-264 | Which component reads the Prometheus signals that gates use: the promotion engine, or a worker (D-065, D-147)? | pick |
 | Q-265 | Are the intermediate that decrypts credentials and the internal KMS service of D-152 one component? | yes/no |
-| Q-283 | Does the repository copy the `google.api` annotation files, or does `buf.lock` pin them from the Buf Schema Registry (D-171, TC-62)? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
 Stage 4 therefore sizes the store without a typical image size.
+D-165 to D-173 answered Q-272, Q-280, Q-282, and Q-283 on 2026-12-15.
 
 ## Stage 5 has no open question
 
