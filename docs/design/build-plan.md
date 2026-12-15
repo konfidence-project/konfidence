@@ -1,0 +1,84 @@
+# Build plan for the v2 branch
+
+This plan tracks how the v2 branch of `konfidence-project/konfidence` grows from an empty tree to the first transactions.
+It is for the engineers who build v2.
+Each phase settles one question, records its results in `decisions.md`, and ends with a check that ran.
+
+## The v2 branch starts from four files
+
+The branch `v2` starts at commit `5df2f027`, which removed the v1 tree.
+It keeps `LICENSE`, `LICENSES/Apache-2.0.txt`, `REUSE.toml`, and `.github/CODEOWNERS`.
+The v1 tree stays on `main` at `bf49a0a7`.
+The local worktree is `konfidence-v2/`, next to `konfidence/`.
+
+## Six phases run in order
+
+| Phase | Question | Status |
+|-------|----------|--------|
+| 1 | Which deployables exist, and what does each own? | active |
+| 2 | How do the directories, modules, binaries, and commands look? | open |
+| 3 | Which tools build, test, and run each end on its own? | open |
+| 4 | What does the mock bridge simulate? | open |
+| 5 | Which messages cross each boundary? | open |
+| 6 | Do the first interactions and transactions work end to end? | open |
+
+Status values: open, active, done.
+A phase ends when its exit check ran and passed.
+
+## Phase 1 settles the system structure
+
+- [x] List every deployable: control plane modes (D-070), bridge, UI (D-161), and CLI (D-158).
+- [ ] Name the data, keys, and jobs each deployable owns (D-058, D-079, D-117).
+- [ ] Draw every boundary between deployables. Mark the caller and the direction of each.
+- [ ] Decide which code the control plane and the bridge share.
+
+Exit check: the design owner signs off one table of deployables and one boundary diagram.
+
+## Phase 2 settles the directory and command structure
+
+- [ ] Decide the number of Go modules and where each lives.
+- [ ] Decide the binaries and the command tree of each binary.
+- [ ] Decide where protobuf files and generated code live. The UI lives in `platforms/web` (D-161).
+- [ ] Rewrite `.github/CODEOWNERS` for the new paths.
+- [ ] Commit a skeleton whose binaries build and print their version.
+
+Exit check: the repository runner builds every binary from a clean clone.
+
+## Phase 3 settles local development and tooling
+
+- [ ] Pick the repository runner and the toolchain manager.
+- [ ] Add lint, test, and generate targets for each end.
+- [ ] Start a local Postgres for the control plane with one command.
+- [ ] Start a local cluster for the bridge with one command.
+- [ ] Add CI that builds and tests each end in its own job.
+
+Exit check: CI passes on `v2`, and each end builds without the other end's code.
+
+## Phase 4 plans the mock bridge
+
+- [x] Decide the form of the mock: a fake engine adapter in the real bridge (D-160).
+- [ ] Decide which outcomes the fake adapter produces first.
+- [ ] Decide how many landscapes one mock process runs, up to the scale target of R-015.
+- [ ] Decide how a test injects faults, such as a lost bundle, a refusal, or a redacted attestation.
+
+Exit check: the design owner signs off the mock's behaviour list.
+The mock gets built in phase 6, once the protocol of phase 5 exists.
+
+## Phase 5 designs the protocol
+
+- [ ] Define the bridge API: enrolment, sync, attestation, and download.
+- [ ] Define the internal API of the core for job hand-off (D-117).
+- [ ] Define the outside API for the UI, the CLI, and CI (D-162).
+- [ ] Pick the handler for the HTTP calls of the UI (Q-272).
+- [ ] Settle compatibility rules and breaking-change checks (D-128).
+
+Exit check: the protobuf files lint, and the breaking-change check runs in CI.
+
+## Phase 6 runs the first interactions and transactions
+
+- [ ] A mock bridge enrols and pins keys with the core (D-001).
+- [ ] The core commits a job in the transaction that causes it (D-041).
+- [ ] A worker takes the job and writes the result back (D-117).
+- [ ] A mock bridge sends an attestation, and the core stores it (D-112).
+
+Exit check: one end-to-end test runs these steps against a local Postgres in CI.

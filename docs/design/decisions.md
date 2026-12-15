@@ -1,0 +1,2013 @@
+# Decision log for the Konfidence redesign
+
+This file records every settled design decision.
+It is for engineers who take part in the design discussions.
+If another file in this folder disagrees with this log, this log wins.
+
+## Every entry uses the same six fields
+
+| Field | Content |
+|-------|---------|
+| ID | `D-<NNN>`, assigned in order |
+| Date | ISO date of the decision |
+| Stage | Stage number from `README.md` |
+| Decision | One sentence that states what holds from now on |
+| Rejected | The alternatives and the reason each one lost |
+| Replaces | ID of the decision this entry replaces, or `none` |
+
+IDs of the form `D-<AREA>-<NN>` refer to the October 2026 design.
+That log lives in the fork `nirnanaaa/konfidence` at `docs/design/decisions.md`.
+
+## D-001 keeps trust on first use for landscape connections
+
+- Date: 2026-12-10
+- Stage: 5
+- Decision: A landscape and the control plane pin each other's keys on first contact, and the keys rotate automatically.
+- Rejected: SPIFFE for landscape connections. It costs too much to operate.
+- Replaces: none
+
+D-001 carries over October decisions D-TRUST-01 and D-TRUST-03.
+
+## D-002 keeps offline landscapes in scope
+
+- Date: 2026-12-10
+- Stage: 0
+- Decision: Konfidence delivers to landscapes with and without a network path to the control plane.
+- Rejected: none discussed
+- Replaces: none
+
+D-002 answers Q-004.
+It carries over the offline part of October decision D-PROD-05.
+
+## D-003 makes Helm the only package format
+
+- Date: 2026-12-10
+- Stage: 0
+- Decision: Konfidence deploys Helm charts only. Kustomize and plain manifests have no support at first.
+- Rejected: none discussed
+- Replaces: none
+
+D-003 carries over October decision D-BUN-01 as far as the package format goes.
+
+## D-004 limits Konfidence to Kubernetes
+
+- Date: 2026-12-10
+- Stage: 0
+- Decision: Konfidence targets Kubernetes clusters and no other platform.
+- Rejected: none discussed
+- Replaces: none
+
+## D-005 keeps the Vault integration for registry credentials
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: Konfidence offers a Vault integration. The control plane reads registry pull and push credentials from it.
+- Rejected: Dropping Vault because application secrets stay on the landscape. Deployments still need registry credentials.
+- Replaces: none
+
+The push credential belongs to a user's OCI registry that receives the built bundles.
+D-005 narrows Q-007 and leaves Q-010 open.
+
+## D-006 makes a user's OCI registry an opt-in bundle destination
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: Konfidence stores built bundles in its own blob store by default. A project can opt in to its own OCI registry as a destination.
+- Rejected: Refusing user registries. Some users need the bundles in a registry they control.
+- Replaces: none
+
+D-007 replaces D-006.
+
+## D-007 gives each project exactly one bundle store
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: One store holds a project's bundles: the built-in store, an admin-provided store, or the project's own OCI registry.
+- Rejected: A project registry as a second copy next to the internal store. A project registry holds the only copy.
+- Replaces: D-006
+
+D-007 answers Q-021 and Q-024.
+It conflicts with October decision D-XFER-02.
+
+## D-008 keeps custom resources on the landscape
+
+- Date: 2026-12-10
+- Stage: 0
+- Decision: R-007 covers the control plane only. The landscape keeps its custom resources, because the landscape operator needs local control.
+- Rejected: Removing custom resources on the landscape as well.
+- Replaces: none
+
+D-008 answers Q-002 and keeps October decision D-LAND-02.
+
+## D-009 lets the bridge run Helm directly
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: The bridge installs and upgrades charts with Helm itself. Flux leaves the design.
+- Rejected: Flux as the deployment engine, which is October decision D-LAND-01.
+- Replaces: none
+
+D-009 answers Q-030.
+D-061 replaces D-009.
+October decisions D-LAND-03, D-LAND-04, D-XFER-06, and D-PROMO-05 name Flux objects and need a new form.
+
+## D-010 makes the redesign a clean break
+
+- Date: 2026-12-10
+- Stage: 0
+- Decision: The redesign has no migration path from Konfidence 0.1.0 alpha.
+- Rejected: none discussed
+- Replaces: none
+
+D-010 answers Q-031.
+
+## D-011 makes Git the source of releases and the API the source of promotions
+
+- Date: 2026-12-10
+- Stage: 3
+- Decision: A Git change produces a bundle. A promotion starts through the API, through the CLI, or automatically after a build.
+- Rejected: Promotion through a Git commit.
+- Replaces: none
+
+A newer release supersedes a promotion that still runs.
+D-011 answers Q-016.
+
+## D-012 gives Konfidence its own OIDC token issuer
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: Konfidence issues workload identity tokens that follow the OIDC standard. Every project has its own issuer and signing key.
+- Rejected: A SPIFFE runtime. It costs too much to operate.
+- Replaces: none
+
+Konfidence generates the issuer settings, or the project customises them.
+D-012 answers Q-006 and Q-009.
+
+## D-013 lets the control plane run without a Vault integration
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: Konfidence runs without Vault and then keeps credentials in a built-in store. "Vault" covers HashiCorp Vault and OpenBao.
+- Rejected: Vault as a hard dependency.
+- Replaces: none
+
+D-013 answers Q-010 and Q-032.
+It replaces the Kubernetes Secret of October decision D-SRC-03.
+
+## D-014 keeps one Postgres database and drops the Kubernetes API dependency
+
+- Date: 2026-12-10
+- Stage: 4
+- Decision: All projects share one Postgres database. The control plane does not depend on the Kubernetes API and handles high availability itself.
+- Rejected: A database per project. High availability through Kubernetes leases.
+- Replaces: none
+
+D-014 answers Q-042, Q-056, and Q-057.
+It keeps October decision D-TOPO-04 and replaces D-TOPO-07.
+
+## D-015 limits landscape traffic to outbound HTTP on port 443
+
+- Date: 2026-12-10
+- Stage: 5
+- Decision: The bridge always dials out on port 443 and speaks only gRPC or HTTP. The control plane never connects into a landscape.
+- Rejected: none discussed
+- Replaces: none
+
+The intent links every file.
+The bridge downloads each file as a resumable stream with a speed limit.
+Landscapes sit behind proxies, TLS inspection, and port limits.
+D-015 answers Q-061 and Q-063, and it keeps October decision D-PROD-05.
+
+## D-016 models environments as named landscape groups
+
+- Date: 2026-12-10
+- Stage: 1
+- Decision: A landscape group is a named label selector. Groups such as dev, test, or prod stand in for an environment entity.
+- Rejected: Environments as an entity of their own.
+- Replaces: none
+
+D-016 answers Q-037 and Q-038.
+
+## D-017 lets one application run several times on one landscape
+
+- Date: 2026-12-10
+- Stage: 1
+- Decision: One application can run more than once on the same landscape, and on every landscape.
+- Rejected: One copy per application and landscape.
+- Replaces: none
+
+D-017 answers Q-040.
+
+## D-018 scans Git every 3 min
+
+- Date: 2026-12-10
+- Stage: 3
+- Decision: Konfidence scans a repository every 3 min unless a webhook arrives first. The Git host does not matter.
+- Rejected: `github.com` as the only host, which is October decision D-SRC-02.
+- Replaces: none
+
+D-018 answers Q-049 and Q-052, and it keeps October decision D-SRC-05.
+
+## D-019 keeps application configuration in Konfidence
+
+- Date: 2026-12-10
+- Stage: 3
+- Decision: Users set repositories, paths, and values files in Konfidence. The repository holds application code only, for now.
+- Rejected: Konfidence configuration in the user's repository. That option stays open for later.
+- Replaces: none
+
+One application draws from several repositories.
+One repository holds several applications.
+D-019 answers Q-048, Q-053, and Q-092.
+
+## D-020 runs the bridge with more than one replica
+
+- Date: 2026-12-10
+- Stage: 5
+- Decision: A landscape runs more than one bridge replica.
+- Rejected: The single replica of October decision D-TOPO-01.
+- Replaces: none
+
+D-020 answers Q-066.
+
+## D-021 moves offline deliveries on a USB drive
+
+- Date: 2026-12-10
+- Stage: 5
+- Decision: The landscape operator carries files on a USB drive at a time of their choice. An offline attestation has the same content as an online one.
+- Rejected: none discussed
+- Replaces: none
+
+D-021 answers Q-064 and keeps October decision D-XFER-05.
+
+## D-022 transfers charts and container images
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: Konfidence transfers charts and container images to a landscape.
+- Rejected: Charts only. An offline landscape cannot use a chart without its images.
+- Replaces: none
+
+A first version may transfer charts only.
+D-022 answers Q-067 and keeps October decision D-XFER-04.
+
+## D-023 reports every action on the landscape as a gate result
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: The landscape operator can refuse, delay, or override a deployment. The attestation carries each such action as a gate result.
+- Rejected: none discussed
+- Replaces: none
+
+Drift handling is configurable.
+The attestation always reports drift and adjusts the gates.
+D-023 answers Q-068 and Q-070.
+
+## D-024 keeps application secrets on the landscape
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: Application secrets stay on the landscape and bind to local stores.
+- Rejected: none discussed
+- Replaces: none
+
+D-024 answers Q-071 and keeps October decision D-POL-03.
+Q-116 holds the open point from Q-015.
+
+## D-025 accepts OIDC tokens and API tokens from machine callers
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: CI systems call Konfidence with short-lived OIDC tokens or with API tokens.
+- Rejected: OIDC tokens only, which is October decision D-API-04.
+- Replaces: none
+
+D-025 answers Q-046.
+
+## D-026 supports rotating keys and operator-provided keys for landscapes
+
+- Date: 2026-12-10
+- Stage: 5
+- Decision: A landscape with internet access rotates its key often. Any other landscape uses a key that its operator provides and uploads.
+- Rejected: none discussed
+- Replaces: none
+
+The customer certificate authority stays.
+The common name of a client certificate can register a landscape automatically.
+D-026 answers Q-012 and Q-062, and it keeps October decision D-TRUST-04.
+
+## D-027 supports single sign-on and built-in users
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: Konfidence supports SAML and OIDC for single sign-on. Without single sign-on, Konfidence manages users, groups, and roles itself.
+- Rejected: Single sign-on as the only mode.
+- Replaces: none
+
+With single sign-on, group membership comes from the identity provider.
+Users customise roles in the UI.
+D-027 answers Q-043 and Q-044.
+
+## D-028 leaves bridge upgrades to the landscape operator
+
+- Date: 2026-12-10
+- Stage: 5
+- Decision: Konfidence does not upgrade bridges. An operator can deploy the bridge as a Konfidence application.
+- Rejected: A bridge that updates itself.
+- Replaces: none
+
+D-028 answers Q-065.
+
+## D-029 ends the design work in a pitch
+
+- Date: 2026-12-10
+- Stage: 10
+- Decision: The design work ends in a pitch for the rough product. Development continues if the pitch finds agreement.
+- Rejected: A memo.
+- Replaces: none
+
+D-029 answers Q-026 in part.
+The pitch goes to a technical audience, and its form is open.
+
+## D-030 removes the vector runtime completely
+
+- Date: 2026-12-10
+- Stage: 0
+- Decision: Konfidence contains no part of the vector runtime.
+- Rejected: none discussed
+- Replaces: none
+
+D-030 keeps October decision D-PROD-02.
+D-031 rules on the three runtime contracts of D-PROD-03.
+
+## D-031 drops the three runtime contracts
+
+- Date: 2026-12-10
+- Stage: 0
+- Decision: Konfidence owns no contract that integrates the vector runtime.
+- Rejected: Builders, gates, and signed statements as general extension points for other tools.
+- Replaces: none
+
+D-031 answers part L of Q-001 and drops October decision D-PROD-03.
+Gate results stay in the attestation (D-023).
+D-037 rules on signed statements, and D-044 rules on gate writes.
+
+## D-032 identifies a release by the hash over its build inputs
+
+- Date: 2026-12-10
+- Stage: 3
+- Decision: A release is the hash over its build inputs, and a counter per application is its human label.
+- Rejected: The commit hash as release identity. It misses configuration that D-019 keeps outside the repository.
+- Replaces: none
+
+Decisions D-032 to D-044 rule on the last October blocks of Q-001.
+The design owner accepted these recommendations in bulk on 2026-12-10.
+The build inputs are the commits, the dependency digests, and the configuration that affects deployment.
+A configuration change in Konfidence creates a new release without a commit.
+A pinned version in R-009 is a release.
+D-032 answers part A of Q-001 and Q-050.
+It keeps October decisions D-REL-01, D-REL-02, and D-REL-03.
+
+## D-033 packages a bundle as a signed OCM component version
+
+- Date: 2026-12-10
+- Stage: 3
+- Decision: A bundle is a signed OCM component version, and no landscape reads Git.
+- Rejected: Plain OCI artifacts with a separate signature. OCM already defines the archive format for offline transport.
+- Replaces: none
+
+The bundle holds Helm charts with their dependencies.
+Every landscape receives bundles from its first deployment on.
+Nobody has measured the cost of the OCM dependency yet.
+D-033 answers part B of Q-001 and keeps October decisions D-BUN-01 and D-BUN-02.
+D-109 replaces D-033.
+
+## D-034 lets only the control plane read Git
+
+- Date: 2026-12-10
+- Stage: 3
+- Decision: Only the control plane reads Git, and SSH access needs pinned host keys.
+- Rejected: none discussed
+- Replaces: none
+
+No Git credential reaches a landscape or a bundle.
+Q-112 asks whether build workers also run on infrastructure of a project.
+D-034 answers part C of Q-001 and keeps October decisions D-SRC-01 and D-SRC-04.
+
+## D-035 uses capabilities as the only compatibility mechanism
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: Capabilities are the only compatibility mechanism between bundles and bridges.
+- Rejected: A version handshake between bridge and control plane, which October already removed.
+- Replaces: none
+
+The bridge lists its capabilities in every attestation.
+A bundle declares the capabilities it requires.
+The bridge API only grows within one major version.
+Operators upgrade bridges themselves (D-028), so old bridges stay in the fleet.
+D-035 answers part D of Q-001 and keeps October decisions D-BUN-03 and D-API-02.
+
+## D-036 gives each running copy one desired slot
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: Each running copy of an application has one desired slot on its landscape. The intent is the signed list of all slots of one landscape.
+- Rejected: One slot per application and landscape, because D-017 allows several copies. A queue of deployment commands per landscape, because it grows with the release rate of R-016.
+- Replaces: none
+
+October calls the intent a delivery.
+A promotion writes a slot with one compare-and-set on the promotion sequence.
+That comparison is the only rule for superseding (D-011).
+Removal is a slot that points at nothing.
+A slot that is missing from an intent never deletes anything.
+An offline landscape receives only the newest content of each slot.
+Rollback promotes an older release under a new sequence.
+Q-100 asks for the name of a running copy.
+D-036 answers part E of Q-001 and Q-117.
+It keeps October decisions D-BUN-04 and D-PROMO-04, and it changes the slot key of D-PROMO-06.
+
+## D-037 makes the signed attestation the only report of a bridge
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: The signed attestation is the only report a bridge sends. Two counters that only rise stop replays.
+- Rejected: A counter per bridge replica. The control plane could not order two attestations of one landscape.
+- Replaces: none
+
+October calls the attestation a statement.
+The control plane numbers the intents.
+The bridge rejects an intent at or below the last number it applied.
+The bridge numbers its attestations, and the highest number counts.
+One bridge replica at a time writes attestations (D-020).
+A rotated key continues the attestation counter (D-026).
+The attestation carries every gate result (D-023).
+The signature proves the landscape's identity without help from the TLS session (D-015).
+After a database restore, the intent counter restarts above the highest number any bridge reports.
+Stage 5 defines how replicas choose the writer and how a new key takes over.
+D-037 answers part F of Q-001.
+It keeps October decisions D-ATT-01, D-ATT-02, D-ATT-04, and D-TRUST-05.
+
+## D-038 gives the bridge three calls
+
+- Date: 2026-12-10
+- Stage: 5
+- Decision: The bridge uses three calls: enrol, sync, and fetch file. Files are content-addressed and resume by offset.
+- Rejected: A permanent stream per landscape, which October already retired.
+- Replaces: none
+
+Sync takes an attestation and returns the signed intent.
+The control plane can hold a sync call until the intent changes.
+The hold time is a setting, and a hold time of zero turns sync into polling.
+The intent names each file by digest, so the bridge can verify a file from any source.
+Q-114 asks whether the download link points at the control plane or at the store.
+D-038 answers part G of Q-001 and Q-120.
+It keeps October decisions D-XFER-03 and D-API-05.
+It keeps D-XFER-01 except for the download source.
+
+## D-039 rolls a promotion out in ordered waves
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: A promotion carries ordered waves. A wave is a landscape selector with gates, a failure threshold, and a timeout.
+- Rejected: none discussed
+- Replaces: none
+
+A promotion copies its waves when it starts.
+A target is one running copy on one landscape in one wave.
+The status of a target derives from its slot and the newest attestation.
+A wave can select a landscape group (D-016).
+One wave can hold every landscape of a project (R-017).
+Waves are the only unit of concurrency.
+Q-076 asks what happens after a failed wave.
+D-039 answers part H of Q-001 and keeps October decisions D-PROMO-02 and D-PROMO-03.
+
+## D-040 joins projects and landscapes through grants
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: Projects and landscapes are independent. A grant joins one project to one landscape, and the landscape admin approves it on the landscape.
+- Rejected: A landscape that belongs to one project. A cluster that serves two projects would then need two bridges.
+- Replaces: none
+
+The project requests the grant.
+Until the approval, the bridge stores the project's slots and reports that it waits.
+The bridge deploys for each project through an account with a restricted role.
+That role excludes Konfidence resource types and the verbs `bind`, `escalate`, and `impersonate`.
+Cluster-wide resources always need the admin's approval.
+Landscape policies select by label, and two matching policies are an error.
+Release and policy version together identify what runs.
+The bridge recreates a deleted bundle unless the drift setting says otherwise (D-023).
+The bridge CLI calls an admin endpoint that checks Kubernetes permissions.
+Q-119 asks when namespaces per project arrive.
+Q-099 asks whether a grant can cross organisations.
+D-040 answers Q-101 and part `I` of Q-001.
+It keeps October decisions D-TEN-01, D-TEN-02, D-TEN-03, D-POL-04, D-POL-06, and D-LAND-06.
+It changes D-LAND-05, which always recreated a deleted bundle.
+
+## D-041 runs one binary as API, worker, or signer
+
+- Date: 2026-12-10
+- Stage: 4
+- Decision: One binary runs as API, worker, or signer. Only the signer holds the signing key.
+- Rejected: none discussed
+- Replaces: none
+
+API replicas hold no state, and any replica answers any bridge.
+Every job commits in the transaction that causes it.
+One intent job per landscape merges the changes that arrive together.
+The signer hashes every file again before it signs.
+The controller part of October decision D-TOPO-05 left with D-014.
+Stage 4 checks queue throughput and signing throughput against R-015.
+D-041 answers part J of Q-001.
+It keeps October decisions D-TOPO-03 and D-TRUST-06, and the rest of D-TOPO-05.
+D-058 replaces D-041.
+
+## D-042 serves one protobuf schema through Connect
+
+- Date: 2026-12-10
+- Stage: 4
+- Decision: One protobuf schema serves bridges, the browser, and every other client through Connect.
+- Rejected: none discussed
+- Replaces: none
+
+Bridges speak gRPC.
+The UI, the CLI, CI systems, and the Terraform provider speak HTTP with JSON (R-024).
+D-042 answers part K of Q-001 and keeps October decision D-API-01.
+
+## D-043 separates dispatched, attested, and live state in the UI
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: The UI separates dispatched, attested, and live state.
+- Rejected: A UI plug-in system, at first.
+- Replaces: none
+
+The UI never shows an offline landscape as plainly healthy.
+Every attested value shows the time of its attestation.
+Links into other tools come only from URL templates on the landscape.
+D-043 answers part M of Q-001 and keeps October decisions D-UI-02 and D-UI-03.
+
+## D-044 writes every gate state through one call
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: One API call writes every gate state.
+- Rejected: A plug-in contract for gate types, which D-031 dropped.
+- Replaces: none
+
+Four writers exist: approval, external caller, audited override, and reject.
+A rejected gate ends the promotion.
+Gate types are a built-in set, and no other tool adds one.
+Q-074 picks the gate types of the first release.
+D-044 answers part N of Q-001 and keeps the write path of October decision D-PROMO-01.
+It does not adopt ADR-0039 by reference, which D-PROMO-01 did.
+D-051 replaces D-044.
+
+## D-045 starts with hub and spoke
+
+- Date: 2026-12-10
+- Stage: 0
+- Decision: The first release has one control plane and no chained control planes. The design keeps a tree of control planes possible.
+- Rejected: A tree from the start. No usage pattern justifies it yet.
+- Replaces: none
+
+Large installations can need a tree later.
+D-045 answers Q-094 and narrows R-008.
+
+## D-046 lets a gate judge one release
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: A gate judges one release.
+- Rejected: Evidence that attaches to changes across several releases. That idea belongs to a different product.
+- Replaces: none
+
+Konfidence takes one part of that discussion over: the fast lane of R-035.
+D-046 answers Q-123.
+
+## D-047 separates organisations with a hard wall
+
+- Date: 2026-12-10
+- Stage: 1
+- Decision: One installation holds several organisations, and no access crosses an organisation.
+- Rejected: Exactly one organisation per installation. A database per organisation, because D-014 keeps one database.
+- Replaces: none
+
+The organisation is the top-level entity.
+Every project and every landscape belongs to exactly one organisation.
+Every database query carries the organisation as a filter.
+Inside an organisation, roles limit what a user can do.
+Each organisation configures its own single sign-on (D-027).
+D-047 answers Q-036 and Q-099.
+
+## D-048 makes a landscape available to projects
+
+- Date: 2026-12-10
+- Stage: 1
+- Decision: A landscape belongs to an organisation and becomes available to projects. A project uses a landscape and is never a deployment target.
+- Rejected: A project that owns its landscapes.
+- Replaces: none
+
+Many projects can share one landscape.
+The grant of D-040 makes a landscape available to one project.
+R-015 and R-032 together put about 200 projects on one landscape.
+One landscape then holds 2000 to 10 000 slots.
+Stage 6 sizes the intent of D-036 for that number.
+D-048 answers Q-122.
+
+## D-049 names one running copy an application instance
+
+- Date: 2026-12-10
+- Stage: 1
+- Decision: One running copy of an application on a landscape is an application instance.
+- Rejected: none discussed
+- Replaces: none
+
+The name is provisional.
+D-036 to D-040 call it a running copy.
+D-049 answers Q-100.
+
+## D-050 gives a landscape group six settings
+
+- Date: 2026-12-10
+- Stage: 1
+- Decision: A landscape group carries a selector, maintenance windows, a rollout cadence, owners, reviewers, and approval settings.
+- Rejected: A production marker. Each setting takes its name from the behaviour it controls.
+- Replaces: none
+
+Landscapes have maintenance windows and freeze periods.
+A logged-in landscape operator configures them.
+D-050 answers Q-102 and Q-078, and it extends D-016.
+
+## D-051 opens the set of gates to attached applications
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: A gate is a named condition with a payload. Any authorised caller sets it through one API call.
+- Rejected: A closed set of built-in gate types, which D-044 chose.
+- Replaces: D-044
+
+The model follows readiness gates in Kubernetes: an attached application adds its own condition.
+Three gate types ship with Konfidence: manual approval, soak time, and application health.
+A manual approval records who approved.
+Two classes exist: central gates before dispatch, and landscape gates in the attestation.
+Each gate states its effect on failure: it fails the change, or it only warns.
+A rejected gate still ends the promotion.
+D-051 reverses one rejection of D-031, because gates are an extension point again.
+A verification outside Konfidence reports through such a gate, which settles Q-124.
+Q-128 asks what "3PA support" means for approvals.
+D-051 answers Q-020, Q-074, and Q-118.
+
+## D-052 builds login into a separate identity service
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: Konfidence implements login itself, in an identity service that runs as its own component.
+- Rejected: An embedded identity broker.
+- Replaces: none
+
+An admin can give the identity service its own database access.
+The identity service owns the trust.
+Q-129 asks which keys that covers.
+Q-130 asks how its database access fits D-058.
+The first release has no SCIM.
+D-052 answers Q-103 and Q-106.
+
+## D-053 gives only the control plane a workload identity
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: Only the control plane presents a workload identity to external systems. The bridge proves its identity to the control plane with mutual TLS.
+- Rejected: A workload identity for the bridge. The bridge is one component with one peer.
+- Replaces: none
+
+A project can customise every issuer setting: URL, subject format, extra claims, and signing key.
+A proxy that inspects TLS ends mutual TLS, and D-015 expects such proxies.
+Q-135 asks what proves the bridge's identity on such a path.
+D-053 answers Q-008 and Q-104, and it extends D-012.
+D-071 replaces D-053.
+
+## D-054 reads only registry credentials from Vault
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: The control plane reads registry credentials from Vault and no other credential.
+- Rejected: none discussed
+- Replaces: none
+
+Git credentials stay in the built-in credential store (D-013).
+D-054 answers Q-007 and narrows D-005.
+
+## D-055 starts automatic promotion from a build event
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: A finished build emits an event. An asynchronous process reads it and lists every target that qualifies for automatic promotion.
+- Rejected: none discussed
+- Replaces: none
+
+Automatic promotion can start at any stage of a rollout.
+It starts once the stage before it meets its requirements.
+A test stage can depend on a dev stage, for example.
+A landscape must allow automatic promotion.
+More controls can follow.
+D-055 answers Q-107 and extends D-011.
+
+## D-056 lets the fast lane skip signing and packaging
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: The fast lane skips the bundle signature and the OCM packaging. It ends at the next wave, or at a landscape that does not support it.
+- Rejected: none discussed
+- Replaces: none
+
+A landscape states whether it supports the fast lane.
+Stage 6 defines how files reach a landscape without a package.
+R-035 has no figure for "quickly" yet.
+D-056 answers Q-125, Q-126, and Q-127.
+D-109 removes the OCM packaging, so the fast lane skips only the signature.
+
+## D-057 turns three rollout behaviours into settings
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: Three behaviours are settings: superseding, the reaction to a failed wave, and the retention of older releases.
+- Rejected: One fixed behaviour for each.
+- Replaces: none
+
+A superseded promotion stops at once or finishes its wave.
+After a failed wave, Konfidence rolls back, pauses, or stops for a human.
+Stage 7 defines where each setting lives.
+D-057 answers Q-076, Q-108, and Q-113.
+
+## D-058 puts a stateless core in front of the database
+
+- Date: 2026-12-10
+- Stage: 4
+- Decision: A stateless core is the only component with database access. Every other component reaches data through one service that the core exposes.
+- Rejected: Database access from workers, which D-041 allowed.
+- Replaces: D-041
+
+The core serves internal gRPC APIs.
+The APIs are extensible, and a team can develop each component in isolation.
+The promotion engine is a worker that scales out and runs a finite state machine.
+Build workers run only inside the installation.
+Stage 4 restates the job rules and the signer of D-041 for this layout.
+Q-134 asks whether the components ship as separate services or as modes of one binary.
+D-058 answers Q-112, and it answers Q-073 in part.
+Stage 7 writes the rollout walkthrough from the decisions.
+
+## D-059 accepts a control-plane outage that stops promotions
+
+- Date: 2026-12-10
+- Stage: 4
+- Decision: A control-plane outage can stop new promotions, as long as the control plane recovers afterwards.
+- Rejected: Availability figures that Konfidence sets for every installation.
+- Replaces: none
+
+After an outage, the control plane reads Git again and reconciles.
+Running applications do not depend on the control plane.
+Each installation sets its own availability figures.
+D-059 answers Q-058 and Q-111.
+
+## D-060 picks the download source by store type
+
+- Date: 2026-12-10
+- Stage: 5
+- Decision: A store that offers signed links serves files directly. For any other store, the bridge downloads through the API.
+- Rejected: One fixed download path for every store.
+- Replaces: none
+
+An S3 store is the example for signed links.
+D-060 answers Q-114 and completes D-038.
+
+## D-061 applies bundles through Flux or Argo CD
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: Flux or Argo CD applies a bundle on the landscape. The intent names the engines that an application tolerates.
+- Rejected: Helm inside the bridge, which D-009 chose.
+- Replaces: D-009
+
+A product manager sets the tolerated engines.
+October decision D-LAND-01 returns in part, because Flux is one of two engines.
+Q-136 asks who installs the engine.
+Q-137 confirms the reading of "tolerates".
+D-061 answers Q-121 and meets R-034.
+
+## D-062 references secrets and never delivers a secret value
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: Konfidence references application secrets by name and never delivers a secret value.
+- Rejected: none discussed
+- Replaces: none
+
+A secret inside a user's chart is the user's business.
+D-062 answers Q-116 and completes D-024.
+
+## D-063 gives the landscape operator authority over outgoing data
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: In a sovereign setup, the landscape operator holds the authority over all data that leaves the landscape.
+- Rejected: none discussed
+- Replaces: none
+
+The source rules out any flow of information back, internal project names included.
+The source doubts that a landscape operator needs any view of projects.
+Q-132 asks which direction that rule covers.
+Q-115 still asks who sets drift handling.
+D-063 answers Q-115 in part and strengthens R-028.
+
+## D-064 orders rollouts across applications from the first release
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: The first release builds a graph across applications and orders rollouts by it.
+- Rejected: Ordering across applications in a later release, which October decision D-LAND-03 chose.
+- Replaces: none
+
+Q-139 asks what an edge in that graph means.
+D-064 answers Q-077.
+
+## D-065 starts monitoring with Prometheus
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: Prometheus is the first monitoring system, and it is a must.
+- Rejected: none discussed
+- Replaces: none
+
+The source expects both directions: export of rollout data, and signals as gates.
+Application names in exported data can leak project data.
+Q-131 parks that point.
+D-065 answers Q-019 and Q-075.
+
+## D-066 gives landscape operators a minimal UI
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: Landscape operators get a minimal UI, and deep links lead into it.
+- Rejected: A CLI as the only tool for landscape operators.
+- Replaces: none
+
+R-036 to R-038 state what an operator does there.
+An operator who enrols a landscape in the UI starts the enrolment.
+Stage 5 defines how a bridge binds to that enrolment.
+D-066 answers Q-084 and Q-011.
+
+## D-067 stops project names and landscape data at the landscape border
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: In a sovereign setup, no project name reaches the landscape. No landscape data reaches the control plane without the operator's consent.
+- Rejected: A rule for one direction only.
+- Replaces: none
+
+The landscape holds an opaque identifier for each project.
+The operator UI of D-066 and every bundle follow the same rule.
+Application names still reach the landscape, because the landscape runs the applications.
+D-067 answers Q-132 and sharpens D-063.
+
+## D-068 approves a grant on the landscape
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: The landscape operator approves a grant on the landscape. The configuration of the landscape can approve grants automatically.
+- Rejected: Approval in the central UI.
+- Replaces: none
+
+D-068 answers Q-133 and confirms D-040.
+
+## D-069 lets the identity service keep its own database
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: The identity service reaches data through the core. An admin can give it a database of its own instead.
+- Rejected: A separate identity database in every installation.
+- Replaces: none
+
+The separate database is the one exception to D-058.
+D-069 answers Q-130.
+
+## D-070 ships every component as a mode of one binary
+
+- Date: 2026-12-10
+- Stage: 4
+- Decision: The core and the components around it are modes of one binary.
+- Rejected: A separate service per component.
+- Replaces: none
+
+D-070 answers Q-134 and keeps the one-binary part of D-041.
+
+## D-071 gives the bridge a signed token where mutual TLS fails
+
+- Date: 2026-12-10
+- Stage: 5
+- Decision: The bridge proves its identity with mutual TLS. Behind a proxy that inspects TLS, it presents a short-lived signed token instead.
+- Rejected: Mutual TLS as the only proof. A proxy that inspects TLS ends it.
+- Replaces: D-053
+
+The token follows the style of a JWT-SVID: subject, audience, and expiry.
+Only the control plane presents a workload identity to external systems, as D-053 said.
+A project can still customise every issuer setting.
+Q-142 asks who signs the token of the bridge.
+D-071 answers Q-135.
+
+## D-072 leaves the engine to the landscape operator
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: The landscape operator installs Flux or Argo CD. An application lists the engines it tolerates, and the landscape provides one of them.
+- Rejected: An engine that Konfidence installs.
+- Replaces: none
+
+A landscape without a tolerated engine lacks a capability (D-035).
+Konfidence then holds the application back on that landscape.
+D-072 answers Q-136 and Q-137, and it completes D-061.
+
+## D-073 lets the landscape operator override drift handling
+
+- Date: 2026-12-10
+- Stage: 6
+- Decision: The project and the landscape operator both set drift handling. The setting of the landscape operator wins.
+- Rejected: One party as the only owner of the setting.
+- Replaces: none
+
+D-073 answers Q-115 and completes D-023.
+
+## D-074 resolves a rollout as a graph of landscapes
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: A rollout is a graph of landscapes. Konfidence resolves it breadth-first, and each level is one landscape group.
+- Rejected: A flat list of waves as the basic model.
+- Replaces: none
+
+One level of the graph is one wave of D-039.
+Gates, failure threshold, and timeout apply per level.
+Q-143 asks who draws the edges, and Q-144 asks whether the graph is a tree.
+D-074 answers Q-138 and restates D-039.
+
+## D-075 reads an edge between applications as "deploy after"
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: An edge between two applications means that one deploys after the other.
+- Rejected: An edge that states a minimum version.
+- Replaces: none
+
+Q-145 asks what the later application waits for.
+D-075 answers Q-139 and completes D-064.
+
+## D-076 supports several approvers and a second factor
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: A manual approval can require several approvers, and it can require a second factor.
+- Rejected: none discussed
+- Replaces: none
+
+"3PA" stands for third-party approval.
+D-076 answers Q-128 and completes D-051.
+
+## D-077 ranks the four value sources
+
+- Date: 2026-12-10
+- Stage: 3
+- Decision: Values win in this order: landscape policy, UI, separate repository, application repository.
+- Rejected: none discussed
+- Replaces: none
+
+The landscape policy wins over every other source.
+D-077 answers Q-109 and keeps October decision D-POL-02.
+
+## D-078 places landscape groups in the organisation
+
+- Date: 2026-12-10
+- Stage: 1
+- Decision: A landscape group belongs to the organisation.
+- Rejected: A landscape group per project.
+- Replaces: none
+
+A project reaches only the landscapes of a group that a grant covers.
+D-078 answers Q-141.
+
+## D-079 gives each key an owner
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: The identity service owns login secrets, tokens, issuer keys, and the registry of landscape keys. The signer owns the intent key and the bundle key.
+- Rejected: Signing keys inside the identity service. That service parses input from outside.
+- Replaces: none
+
+A security review proposed the owners on 2026-12-10.
+The worker that uses a Git or registry credential decrypts it, and the core stores ciphertext only.
+Three rules hold for every key.
+A signing key never shares a process with a component that parses input from outside.
+Every purpose and every tenant scope has its own key.
+The component that stores a secret cannot decrypt it.
+`stages/02-tenancy-and-identity.md` lists every owner.
+D-079 answers Q-129 and restates the signer of D-041.
+
+## D-080 keeps every key usable without a KMS
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: Every key works from the built-in store. An installation can plug in a KMS or an HSM, ideally through workload identity.
+- Rejected: A KMS or an HSM as a requirement.
+- Replaces: none
+
+An issuer key cannot sit behind the workload identity that it signs.
+Stage 4 defines that bootstrap.
+D-080 answers Q-147 and extends D-013.
+
+## D-081 scopes the signing keys to the organisation
+
+- Date: 2026-12-10
+- Stage: 2
+- Decision: Each organisation has its own intent key and its own bundle key.
+- Rejected: One key per installation, because a leak would cross the organisation wall. One key per landscape, because it adds keys and no wall.
+- Replaces: none
+
+The source stated no preference, so the design chose this scope.
+A landscape belongs to one organisation, so a bridge pins exactly one intent key.
+D-081 answers Q-146.
+
+## D-082 hands a build worker its credentials when a build starts
+
+- Date: 2026-12-10
+- Stage: 3
+- Decision: A build worker receives its credentials when a build starts, from the service that owns them.
+- Rejected: Credentials that a build worker stores.
+- Replaces: none
+
+D-082 answers Q-149.
+
+## D-083 puts the organisation switch in the user menu and settings at the bottom
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: The user menu behind the avatar is the only place to switch the organisation. The sidebar starts with the "Deliver" group. One "Settings" entry with a gear icon sits fixed at the bottom of the sidebar.
+- Rejected: An organisation switcher in the top bar. A "Configure" group with several sidebar entries.
+- Replaces: none
+
+## D-084 builds the UI drafts on the tokens of the Figma file, not on its October screens
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: The drafts use the tokens and base components of the Figma file "Konfidence control plane – screens". The October screens in that file are no reference, because the redesign needs denser screens. New drafts live on the page "Drafts · redesign 2026-12".
+- Rejected: Extending the October screens.
+- Replaces: none
+
+D-084 answers Q-093.
+
+## D-085 gives the landscape operator a UI of their own
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: The operator UI is a separate UI. "Offline transfers", "Enrolments", and "Grants" live there and leave the main navigation.
+- Rejected: An "Operate" group in the main navigation.
+- Replaces: none
+
+D-085 answers Q-150 and extends D-066.
+
+## D-086 lets a person with both roles switch between the two UIs
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: A person with both roles switches between the main UI and the operator UI from the user menu.
+- Rejected: Reaching the operator UI by deep link only.
+- Replaces: none
+
+D-086 answers Q-151.
+
+## D-087 puts landscape group settings behind a cog icon on the groups page
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: A user edits the settings of a landscape group on the "Landscape groups" page. A cog icon opens them.
+- Rejected: Landscape group settings inside the global "Settings" entry.
+- Replaces: none
+
+D-087 answers Q-153.
+
+## D-088 limits the rollout page to what runs now, what waits, and what needs the user
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: The rollout page shows landscape groups by name in three lists: now, queued, and done. It never shows a level number. A slide-over for one group holds its gates and the approval action. The page lists only the landscapes that need attention.
+- Rejected: A page with a summary strip, level columns, a gates table, a timeline, and a table of all targets.
+- Replaces: none
+
+D-088 answers Q-152.
+The level of D-074 stays an internal term of the promotion engine.
+
+## D-089 makes the rollout graph a directed acyclic graph
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: A node of the rollout graph can wait for several others. The graph stays directed and acyclic.
+- Rejected: A tree with one predecessor per node.
+- Replaces: none
+
+D-089 answers Q-144.
+For D-074, breadth-first now means that a node enters after all its predecessors finish.
+
+## D-090 opens a group only after its predecessors have attested
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: A group receives a release only after every predecessor has attested it. An offline group waits for its ring like any other group.
+- Rejected: Offline or sovereign groups that run beside the main order.
+- Replaces: none
+
+D-091 makes the wait for an attestation a setting.
+
+## D-091 lets the user decide whether a rollout waits for feedback from a group
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: The user sets whether a group requires feedback. With feedback required, the successor waits for the attestation. Without it, Konfidence makes the release available to the operator and proceeds after the other gates hold. Required approvals still apply.
+- Rejected: A fixed rule that a silent group ends the graph.
+- Replaces: none
+
+D-091 answers Q-154 and narrows D-090: the wait for an attestation applies where the user requires feedback.
+
+## D-092 attaches feedback and approvals to edges and to landscapes
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: The "feedback required" setting of D-091 lives on an edge of the rollout graph and on a landscape. An edge and a landscape can each require approval by a special interest group.
+- Rejected: One setting on the landscape group only.
+- Replaces: none
+
+D-092 answers the first part of Q-155.
+Q-156 asks who the special interest groups are.
+
+## D-093 shows single landscapes below five and one clickable group above
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: A group with fewer than five landscapes shows each landscape as its own node. A larger group shows as one clickable node, and a slide-over lists its landscapes.
+- Rejected: Always groups. Always single landscapes.
+- Replaces: none
+
+D-093 answers Q-143.
+A node of the rollout graph is a landscape or a landscape group.
+
+## D-094 takes special interest groups from the users of the organisation
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: A special interest group is a group of users inside the organisation. The identity service holds it.
+- Rejected: Outside parties as approvers.
+- Replaces: none
+
+D-094 answers Q-156.
+
+## D-095 turns "feedback required" off by default and lets the stricter setting win
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: "Feedback required" is off by default. Where the edge and the landscape differ, the stricter setting wins.
+- Rejected: "Feedback required" on by default.
+- Replaces: none
+
+With the default, a new edge does not wait for the attestation of the group before it (D-090).
+
+## D-096 layers approvals: the edge releases the group, the landscape adds its own
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: An approval on an edge targets the group behind that edge. After it, a landscape can require an additional approval of its own.
+- Rejected: One approval that covers the group and each of its landscapes.
+- Replaces: none
+
+The two approvals do not conflict, because they protect different things.
+
+## D-097 reads "deploy after" as "after the ring completed with the accepted outcome"
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: The rings are the vertices of the rollout graph. "Deploy after" means that the successor starts after the ring before it completed with the accepted outcome.
+- Rejected: A wait for the health of the other application on each single landscape.
+- Replaces: none
+
+D-097 answers Q-145 and gives the edge of D-075 the same meaning as an edge of the rollout graph.
+A ring is a vertex of D-093: one landscape or one landscape group.
+Q-157 asks what makes an outcome accepted.
+
+## D-098 lets the person who draws the graph set both approvals
+
+- Date: 2026-12-10
+- Stage: 7
+- Decision: The person who draws the rollout graph sets both approvals. One sits on an edge, the other on a landscape.
+- Rejected: A separate owner for the approval on a landscape.
+- Replaces: none
+
+D-098 answers the approval part of Q-155.
+The authority of the landscape operator on the landscape stays as D-068 and D-073 state it.
+
+## D-099 names a vertex of the rollout graph a ring
+
+- Date: 2026-12-10
+- Stage: 1
+- Decision: A vertex of the rollout graph is a ring. The term replaces "wave".
+- Rejected: "Wave", "level", and "stage" as names for the same thing.
+- Replaces: none
+
+D-099 answers one part of Q-140.
+Q-158 asks whether "ring" also replaces "landscape group".
+
+## D-100 makes the ring graph the landing page of an application
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: The landing page of an application shows its rollout graph. At one glance, the user reads what runs, what waits, and what needs them.
+- Rejected: A list of releases or of landscapes as the first view of an application.
+- Replaces: none
+
+The draft is `drafts/application.png`.
+
+
+## D-101 gives every settings surface a page of its own
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: Settings never open in a tab or a slide-over. Each object with settings has a full page with nested navigation: sections on the left, controls on the right.
+- Rejected: A "Settings" tab inside the application page, and a slide-over for landscape group settings.
+- Replaces: none
+
+D-101 covers the application, the organisation, the project, and the landscape group.
+The cog of D-087 stays and opens the settings page of the group.
+
+## D-102 puts breadcrumbs on every page
+
+- Date: 2026-12-10
+- Stage: 8
+- Decision: Every page shows breadcrumbs from its root to itself. Each crumb except the last is a link.
+- Rejected: An eyebrow line above the title as the only location hint.
+- Replaces: none
+
+## D-103 moves the rollout graph editor into the application settings
+
+- Date: 2026-12-11
+- Stage: 8
+- Decision: A user configures the rollout graph in the application settings, in the section "Rings". The application page keeps the tabs "Overview" and "Releases" and shows the graph without edit controls.
+- Rejected: A "Rings" tab on the application page that holds the graph editor.
+- Replaces: none
+
+D-103 applies D-101 to the rollout graph.
+The drafts keep the edge and ring panels beside the graph inside that section (Q-167).
+
+## D-104 names the approvers of a rule by a role in Konfidence
+
+- Date: 2026-12-11
+- Stage: 7
+- Decision: An approval rule on an edge or a landscape names a role and a count. A user holds a role on the organisation, on a project, or on an application.
+- Rejected: A special interest group as an entity of its own. A group that only the identity provider holds. The owners of the object as approvers.
+- Replaces: D-094
+
+D-104 changes the wording of D-092: read "role" where it says "special interest group".
+Q-168 to Q-171 ask which roles exist and how far a grant reaches.
+
+## D-105 calls the people who approve "approvers"
+
+- Date: 2026-12-11
+- Stage: 8
+- Decision: The UI says "approvers" for the people that a rule requires, as in "Approvers: Security, 2 of 3". The term "special interest group" leaves the UI.
+- Rejected: "Approver group", "team", and "reviewers".
+- Replaces: none
+
+A page of a role lists the rules that name it and the approvals that wait for it.
+
+## D-106 shows the deployed state in the CLI as a tree
+
+- Date: 2026-12-11
+- Stage: 8
+- Decision: The CLI shows the deployed state of an application as a tree.
+- Rejected: Flat tables of rings and of landscapes that need attention.
+- Replaces: none
+
+The developer journey draft roots the tree in the first ring and follows the rollout graph.
+A landscape that needs attention hangs under its ring.
+Q-182 asks whether the tree follows the rollout graph.
+
+## D-107 lets a developer start a promotion and roll back
+
+- Date: 2026-12-11
+- Stage: 2
+- Decision: A developer can start a promotion and can roll back.
+- Rejected: A developer who only reads in Konfidence.
+- Replaces: none
+
+D-107 answers Q-183 and extends R-041.
+A rollback is a promotion of an older release (D-036).
+Q-184 asks whether a rollback passes the rings and approvals of a promotion.
+
+## D-108 gives each landscape a registry that keeps the newest releases
+
+- Date: 2026-12-14
+- Stage: 6
+- Decision: Each landscape runs a local registry. It keeps the most recent N releases of each application, and N is a setting.
+- Rejected: none discussed
+- Replaces: none
+
+The design owner called this registry a clear choice on 2026-12-14.
+The registry can be the place where the engine picks up a bundle (Q-174).
+Q-191 asks who runs the registry.
+Q-192 asks who sets N and what N counts.
+
+## D-109 packages a bundle as plain OCI artifacts with a signed release manifest
+
+- Date: 2026-12-14
+- Stage: 3
+- Decision: A bundle is a set of plain OCI artifacts. A signed release manifest lists every chart and image of the release by digest.
+- Rejected: OCM as the bundle format. Its library is unstable, and the design uses none of its extras.
+- Replaces: D-033
+
+The design owner called D-033 a technical choice on 2026-12-14 (Q-200).
+One release holds one component, and only Helm charts and container images (Q-201).
+No landscape reads Git, as D-033 already ruled.
+An offline delivery carries the same artifacts as an OCI image layout (D-021).
+The OCM library calls itself work in progress, and its signing packages carry alpha versions.
+Flux and Argo CD read plain OCI artifacts and no OCM component version.
+The same blobs can produce an OCM component version later, if a consumer asks for one.
+October decisions D-BUN-01 and D-BUN-02 no longer hold where they name OCM.
+D-109 answers Q-200 and Q-201, and it retires Q-199.
+
+## D-110 lets the engine verify the bundle signature
+
+- Date: 2026-12-14
+- Stage: 6
+- Decision: The engine verifies the signature of a chart before it applies the chart. The bridge verifies the release manifest.
+- Rejected: The bridge as the only verifier.
+- Replaces: none
+
+Each chart carries its own signature, in a format that the engine reads.
+Flux verifies cosign and notation signatures on an OCI artifact.
+Argo CD verifies neither of them.
+Its documentation of 2026-12-14 covers only the PGP provenance file of a Helm chart.
+Q-203 asks what holds on a landscape with Argo CD.
+Q-204 asks for the signature format, and Q-205 asks who gives the engine the public key.
+D-110 answers Q-202.
+
+## D-111 puts the API into the core
+
+- Date: 2026-12-14
+- Stage: 4
+- Decision: The core serves the API to clients and bridges. The API is no mode of its own.
+- Rejected: An API mode of its own in front of the core.
+- Replaces: none
+
+The core serves two APIs: the outside API of D-042 and the internal gRPC API of D-058.
+The core parses input from outside, and it holds the only database access.
+For a store without signed links, the bytes of a bundle pass the core (D-060).
+Q-210 asks whether that holds.
+D-111 answers Q-172.
+
+## D-112 fixes the format of an attestation and leaves the carrier open
+
+- Date: 2026-12-14
+- Stage: 6
+- Decision: An attestation is one message in protobuf binary encoding, signed with the private key of its landscape. Any carrier may bring it to the control plane: a unary gRPC call, or a file from an offline landscape.
+- Rejected: A format or a return path of its own for offline landscapes.
+- Replaces: none
+
+The control plane trusts the signature and the counters of D-037, and it trusts no carrier.
+Sync is the unary call of an online bridge (D-038).
+D-021 gave an offline attestation the same content, and D-112 gives it the same format.
+A landscape operator gets the attestation with a command-line client (R-042).
+The design owner stated on 2026-12-14 that the signature does not cover the encoded message.
+It covers a digest over the chart digests, the values digests, and the image digests.
+That statement answers Q-212.
+Q-216 to Q-219 ask what else the signed input holds and how the digests combine.
+The design owner also stated that the signature must prove the gate results.
+Landscape gates travel in the attestation (D-023, D-051).
+Q-220 and Q-221 ask which gates that covers and how much of each result.
+D-112 answers Q-175.
+
+## D-113 lets the operator read the stored attestation through the Kubernetes API
+
+- Date: 2026-12-14
+- Stage: 6
+- Decision: The bridge stores its newest attestation on the landscape. The client of R-042 reads it through the Kubernetes API.
+- Rejected: A fresh attestation that the bridge signs on request. An endpoint of the bridge for the client.
+- Replaces: none
+
+The design owner chose the stored attestation on one condition: the bridge writes attestations anyway.
+D-037 meets that condition, because the attestation is the only report of a bridge.
+The operator can add information and redact information before the attestation leaves the landscape (R-043).
+A redaction must leave the signature valid, which bears on Q-217 and Q-218.
+The etcd documentation of 2026-12-14 gives 1.5 MiB as the default limit of one request.
+A landscape holds 2000 to 10 000 slots (D-048).
+D-113 answers Q-211 and Q-213.
+
+## D-114 makes the signer check proof before it signs an intent
+
+- Date: 2026-12-14
+- Stage: 9
+- Decision: The signer signs an intent only with proof of the promotion behind each changed slot.
+- Rejected: A signer that signs whatever the core asks.
+- Replaces: none
+
+R-045 puts a compromised control plane in scope.
+Without the check, a compromised core gets valid intents, and the separate key only stops theft.
+D-079 keeps a signing key out of every process that parses input from outside.
+A proof comes from outside, so Q-233 asks how both rules hold.
+Q-231 asks what counts as proof from a person, and Q-232 asks about changes to rollout rules.
+The fast lane skips the bundle signature (D-056), so the check of D-114 guards it alone.
+D-114 answers Q-227.
+
+## D-115 lets the landscape refuse a downgrade
+
+- Date: 2026-12-14
+- Stage: 9
+- Decision: An intent that moves a slot to an older release needs an approval on the landscape.
+- Rejected: A downgrade that the control plane decides alone.
+- Replaces: none
+
+A release keeps its valid signature for good, so the signature cannot stop a downgrade.
+D-107 lets a developer roll back, and that rollback now waits for the landscape.
+D-068 lets the configuration of a landscape approve a grant automatically.
+Q-234 asks for the same rule here, and Q-235 asks whether a removal needs the approval too.
+D-115 answers Q-230.
+
+## D-116 keeps an append-only Merkle log on the control plane
+
+- Date: 2026-12-14
+- Stage: 9
+- Decision: The control plane keeps an append-only Merkle log of intents, approvals, and central gate results.
+- Rejected: No log, which leaves a rewrite of history without a trace.
+- Replaces: none
+
+The log shows a rewrite of history, and it prevents none.
+D-014 keeps all state in one Postgres, and that includes the log.
+Central gate results get their proof through the log, which bears on Q-220.
+Q-236 asks whether each sync returns the signed checkpoint of the log to the bridge.
+D-116 answers Q-229.
+
+## D-117 passes every hand-off between components through the core
+
+- Date: 2026-12-14
+- Stage: 4
+- Decision: Every service that brokers data or work between components is part of the core. No component calls another component.
+- Rejected: Direct calls between components.
+- Replaces: none
+
+D-058 ruled this for data, and D-117 extends it to work.
+The core commits a job in the transaction that causes it, as D-041 already ruled.
+A component holds a call to the core open, takes a job, and writes the result back.
+That mechanism is a proposal of the design, and the design owner decided only the place of the broker.
+Bundle bytes are no hand-off: a build worker writes to the store, and a bridge reads from it (D-060).
+While the core is down, no component gets work, which D-059 accepts.
+D-117 answers Q-251.
+
+## D-118 lets a ring hold landscape groups and single landscapes
+
+- Date: 2026-12-15
+- Stage: 1
+- Decision: A ring holds one or more landscape groups, single landscapes, or both. "Ring" does not replace "landscape group".
+- Rejected: "Ring" as a new name for a landscape group.
+- Replaces: none
+
+D-099 named the vertex of the rollout graph, and D-118 says what it holds.
+D-074 read one level of the graph as one landscape group, and D-118 widens that.
+D-118 answers Q-158.
+
+## D-119 models a region as a ring
+
+- Date: 2026-12-15
+- Stage: 1
+- Decision: A region is a ring. Konfidence has no region entity of its own.
+- Rejected: A region as a label on a landscape. A region as a landscape group.
+- Replaces: none
+
+The draft `drafts/application-grafana-regions.png` already shows one ring per region.
+D-119 answers Q-241.
+
+## D-120 lets the identity service sign the identity token of a bridge
+
+- Date: 2026-12-15
+- Stage: 2
+- Decision: The identity service signs the identity token of a bridge.
+- Rejected: A token that the bridge signs with its enrolled key, which a security review recommended.
+- Replaces: none
+
+The identity service owns the key that signs these tokens (D-079).
+Q-254 asks how the request of a bridge reaches the identity service.
+D-120 answers Q-142.
+
+## D-121 lets a project bring its issuer key or keep it in its own KMS
+
+- Date: 2026-12-15
+- Stage: 2
+- Decision: A project can upload its own issuer key, or keep the key in a KMS of the project.
+- Rejected: Either way as the only option.
+- Replaces: none
+
+D-012 lets a project customise its issuer, and D-080 lets an installation plug in a KMS.
+D-121 answers Q-148.
+
+## D-122 takes the images of a release from the rendered chart
+
+- Date: 2026-12-15
+- Stage: 3
+- Decision: The build renders the chart and parses every image from the result. A release also pins images that only a test hook uses.
+- Rejected: A list of images that the user keeps.
+- Replaces: none
+
+The sample of 2026-12-14 found four images this way, and one of them runs only in a test hook.
+The rendered result depends on values, which leads to Q-255.
+D-122 answers Q-207 and Q-239.
+
+## D-123 fails the build when it cannot pull an image
+
+- Date: 2026-12-15
+- Stage: 3
+- Decision: The build fails if it cannot pull an image. An image that disappears later fails on the landscape as in plain Kubernetes, with `ImagePullBackOff`.
+- Rejected: A promotion that waits for a lost image.
+- Replaces: none
+
+Pods that run keep running, and a new pod on a node without the image cannot start.
+An offline landscape gets its images in the archive (D-021), so a later loss only matters before the export.
+A first version of D-123 said that Konfidence keeps no copy, which the answer did not say.
+D-154 lets images travel through the store, and the design corrected D-123 on 2026-12-15.
+D-123 answers Q-208.
+
+## D-124 ranks the levels that set values
+
+- Date: 2026-12-15
+- Stage: 3
+- Decision: A later level wins over an earlier one: project, application, ring, landscape group, landscape.
+- Rejected: none discussed
+- Replaces: none
+
+The design owner gave this order on 2026-12-15, from the weakest level to the strongest.
+Projects get values of their own, which no earlier entry named.
+D-077 ranks the sources of values, and D-124 ranks the levels inside Konfidence.
+The design owner placed `values.yaml` above every level, and D-077 places the application repository last.
+Q-256 asks which order holds, and where the landscape policy falls.
+D-124 answers Q-242 except for that point.
+
+## D-125 lets the bridge fill placeholders, including built-in ones
+
+- Date: 2026-12-15
+- Stage: 3
+- Decision: The bridge fills each placeholder from values that the intent carries and signs. Users define placeholders, and the landscape fills a set of built-in ones. A ring can set any value, also one without a placeholder. A placeholder without a value fails the change at once.
+- Rejected: A control plane that fills placeholders before it signs the intent.
+- Replaces: none
+
+Built-in placeholders keep landscape data on the landscape, as D-067 demands.
+The design owner asked for "fail fast": Konfidence refuses the change before any ring starts.
+A built-in placeholder that a landscape cannot fill fails on that landscape.
+Q-257 asks which built-in placeholders exist, and Q-245 asks for the syntax.
+D-125 answers Q-243, Q-244, Q-246, and Q-248.
+
+## D-126 applies a change of ring values to new releases only
+
+- Date: 2026-12-15
+- Stage: 3
+- Decision: A change to the values of a ring applies to new releases only. A running release keeps its values.
+- Rejected: A change that alters the release that runs.
+- Replaces: none
+
+D-032 already makes a configuration change in Konfidence a new release.
+D-126 answers Q-247.
+
+## D-127 ranks the five threats and limits the damage of a compromised control plane
+
+- Date: 2026-12-15
+- Stage: 9
+- Decision: The threats rank in this order: stolen Git credential, compromised bridge, tampered offline medium, hostile project, compromised control plane. A compromised control plane can do everything that its grants allow. The design limits that damage by keeping signing out of the core.
+- Rejected: A design that claims to stop a compromised control plane.
+- Replaces: none
+
+The design owner gave the order and the realistic limit on 2026-12-15.
+D-079 keeps the signing keys in the signer, and D-127 makes that the main defence.
+D-127 answers Q-086 and Q-087.
+
+## D-128 keeps the control plane and a bridge compatible across three versions
+
+- Date: 2026-12-15
+- Stage: 9
+- Decision: The control plane and a bridge work together while they are at most three minor versions apart.
+- Rejected: none discussed
+- Replaces: none
+
+D-028 leaves bridge upgrades to the landscape operator, so the gap grows without a push from Konfidence.
+D-128 answers Q-088 and Q-259.
+
+## D-129 takes a statement of the identity service as proof from a person
+
+- Date: 2026-12-15
+- Stage: 9
+- Decision: Proof from a person is a statement that the identity service signs.
+- Rejected: A signature from a key that the person holds, because the user experience suffers.
+- Replaces: none
+
+The signer needs the public key of the identity service to check such a statement, which bears on Q-253.
+D-129 answers Q-231.
+
+## D-130 treats a change to a rollout rule like a promotion
+
+- Date: 2026-12-15
+- Stage: 9
+- Decision: A change to a rollout rule needs the same proof as a promotion. The change starts no rollout and applies from the next rollout on.
+- Rejected: A change that takes effect in a running rollout.
+- Replaces: none
+
+The same answer settles Q-160 for the rollout graph, by the reading of the design.
+D-130 answers Q-232 and Q-160.
+
+## D-131 lets a landscape approve a downgrade automatically and treats a removal like a downgrade
+
+- Date: 2026-12-15
+- Stage: 9
+- Decision: The configuration of a landscape can approve a downgrade automatically, as it can approve a grant. The removal of an application instance needs the same approval as a downgrade.
+- Rejected: A downgrade that always waits for a person.
+- Replaces: none
+
+D-131 extends D-115 and follows D-068.
+D-131 answers Q-234 and Q-235.
+
+## D-132 lets the bridge check the log checkpoint on every sync
+
+- Date: 2026-12-15
+- Stage: 9
+- Decision: Each sync returns the signed checkpoint of the Merkle log. The bridge checks it against the checkpoint that it kept.
+- Rejected: A checkpoint that only auditors read.
+- Replaces: none
+
+A rewrite of history then shows on the next sync of any bridge (D-116).
+The sample of 2026-12-14 already returns the checkpoint on each sync.
+D-132 answers Q-236.
+
+## D-133 ships all five DORA metrics per application and per project
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: Konfidence shows all five DORA metrics. The view per application comes first, and the view per project follows.
+- Rejected: A subset of the metrics in the first release.
+- Replaces: none
+
+D-133 answers Q-082.
+
+## D-134 builds the rollout, promotion, application, and settings screens first
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: The first screens cover rollouts, promotions, applications, and settings.
+- Rejected: none discussed
+- Replaces: none
+
+The drafts in `drafts/` already cover these screens in a first version.
+D-134 answers Q-085.
+
+## D-135 shows project and application names to an operator outside a sovereign setup
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: The UI shows the names of projects and applications to an operator outside a sovereign setup.
+- Rejected: Hidden names in every setup.
+- Replaces: none
+
+D-067 still hides the names in a sovereign setup.
+D-135 answers Q-162.
+
+## D-136 gives a release no page of its own
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: A release has no page of its own. The application page and the rollout page show the release.
+- Rejected: A release page apart from its rollout.
+- Replaces: none
+
+The design owner asked for a tight integration on 2026-12-15.
+D-136 answers Q-163.
+
+## D-137 gives settings their own navigation with a page for each ring and each edge
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: A settings page replaces the main sidebar, and the user returns through the back button and the breadcrumbs. The second factor belongs to the role, set once. Each ring and each edge gets a settings page of its own. The settings navigation lists it as a sub item.
+- Rejected: Panels beside the graph, which the drafts showed for rings and edges.
+- Replaces: none
+
+The drafts `app-settings-rings-edge.png` and `app-settings-rings-ring.png` need that change.
+D-137 answers Q-165, Q-166, and Q-167.
+
+## D-138 names the CLI kden and shows the state by intent
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: The CLI has the name `kden`, and a person logs in with `kden login`. Its view of the deployed state depends on what the user asks. Its tree follows the rollout graph.
+- Rejected: One fixed view of the deployed state.
+- Replaces: none
+
+A ring with two predecessors appears twice in the tree, as the developer journey draft shows.
+The developer journey draft still names the CLI `konfidence`.
+D-142 fixes how `kden login` proves the person.
+D-138 answers Q-178, Q-179, and Q-182.
+
+## D-139 reaches developers in chat and by e-mail through the webhook mechanism
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: Konfidence sends developers the state in chat and by e-mail. Both use the same mechanism as outgoing webhooks.
+- Rejected: A channel of its own for each kind of message.
+- Replaces: none
+
+Q-173 asks which component sends webhooks, and so it also decides who sends these messages.
+D-139 answers Q-180.
+
+## D-140 shows the full diff that a landscape policy makes to the values
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: The control plane shows exactly which values a landscape policy changed.
+- Rejected: A view that shows only that the values differ.
+- Replaces: none
+
+The values draft shows that values differ but not how, and it needs that change.
+D-063 and D-067 give the operator authority over data in a sovereign setup, so Q-260 asks.
+D-140 answers Q-249.
+
+## D-141 marks a placeholder with ${{ }} and fills it in the build worker too
+
+- Date: 2026-12-15
+- Stage: 3
+- Decision: A placeholder has the form `${{ name }}`. The build worker fills placeholders before it renders the chart, so an image reference may contain a placeholder.
+- Rejected: Helm syntax `{{ }}` for placeholders, because charts already use it in their values.
+- Replaces: none
+
+The build worker needs the filled image references to pin each image by digest (D-122).
+The bridge still fills the placeholders on the landscape from the signed values (D-125).
+The release manifest then lists every image that any value level can produce (D-109).
+Q-255 asks how often the worker renders, and Q-262 asks about built-in placeholders in an image.
+D-141 answers Q-245 and one part of Q-255.
+D-143 replaces the part on the build worker and on image references.
+
+## D-142 logs a person in to kden through the browser with PKCE
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: `kden login` opens the browser and runs the authorisation code flow with PKCE against the identity service.
+- Rejected: A device code flow.
+- Replaces: none
+
+Machine callers keep OIDC tokens and API tokens (D-025).
+The flow needs a browser on the machine that runs `kden`.
+D-142 answers Q-261.
+
+## D-143 keeps placeholders out of image references
+
+- Date: 2026-12-15
+- Stage: 3
+- Decision: An image reference takes no placeholder. The build worker renders the chart with standard Helm and pins the images it finds. Every landscape of a release gets the same images.
+- Rejected: Placeholders in image references, which D-141 allowed. The design owner called them overengineering.
+- Replaces: D-141, for image references
+
+The source of an image stays the same, and only its destination differs.
+The landscape registry of D-108 is that destination.
+The build worker renders once, so Q-255 and Q-262 no longer apply.
+A value level can still override an image value such as a tag, which leads to Q-263.
+D-143 retires Q-255 and Q-262.
+
+## D-144 passes values as plain Helm values and drops placeholders
+
+- Date: 2026-12-15
+- Stage: 3
+- Decision: Each value level sets plain Helm values. The control plane merges the levels for each landscape and signs the result in the intent. The bridge hands the values to Flux or Argo CD without a layer of its own.
+- Rejected: Placeholders that the bridge fills, which D-125 and D-141 chose. Built-in placeholders.
+- Replaces: D-125 and D-141, except that a ring can still set any value
+
+The intent already exists once per landscape (D-036), so values per landscape cost no extra build.
+A value that combines parts works only where the chart builds it from separate values.
+Otherwise the user sets the whole value on the level that needs it.
+The landscape policy stays the override of the operator (D-077).
+D-144 retires Q-257 and changes R-046.
+
+## D-145 treats an image value on a ring or a landscape as user error
+
+- Date: 2026-12-15
+- Stage: 3
+- Decision: A value level that changes an image value, such as a tag, makes a user error. Konfidence does not check for it.
+- Rejected: A check in the build. A check on the bridge against the release manifest.
+- Replaces: none
+
+Such an image has no pinned digest and no pull check at build time (D-122, D-123).
+The landscape then runs an image that the release manifest does not list.
+D-145 answers Q-263.
+
+## D-146 splits Git scans and webhooks across the core and the workers
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: A worker scans Git. The core receives webhooks from Git hosts through the API. A worker sends outgoing webhooks.
+- Rejected: One component for all three jobs.
+- Replaces: none
+
+The design owner named no specific worker for outgoing webhooks.
+Chat and e-mail use the same mechanism (D-139), and the webhook secrets belong to the sender (D-079).
+D-146 answers Q-173.
+
+## D-147 lets each component export its own metrics
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Each component exports its own metrics to Prometheus. The core exports the rollout data, because it holds the data.
+- Rejected: One component that exports for all others.
+- Replaces: none
+
+Q-264 asks which component reads the signals that gates use.
+D-147 answers Q-176 in part.
+
+## D-148 stores bundles in S3 and serves every file through a signed link
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The store of a project is an S3-compatible object store. Every download uses a signed link, so the core never streams bundle bytes.
+- Rejected: A project registry as store. Downloads through the API.
+- Replaces: D-060, and the store choice of D-007
+
+D-007 still gives each project one store.
+D-148 answers Q-185, Q-197, and Q-210.
+
+## D-149 keeps a fixed count of releases and shares blobs across the projects of an organisation
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The store keeps the bundles of a fixed count of recent releases. That count sets how far a rollback reaches. All projects of an organisation share blobs, because each blob has a content digest.
+- Rejected: Retention while deployed. Retention for an audit period. Deduplication only inside one project.
+- Replaces: none
+
+The organisation wall of D-047 still separates blobs of different organisations.
+Q-192 asks who sets the count.
+D-149 answers Q-188 and Q-189.
+
+## D-150 lets the delivery of a release recover after an outage
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: No outage needs to leave delivery running. After an outage of the API, the database, or the store, delivery recovers.
+- Rejected: Delivery that keeps running through each outage.
+- Replaces: none
+
+D-059 already accepts an outage that stops promotions.
+D-150 answers Q-190.
+
+## D-151 uses plain gRPC for internal calls on a port of their own
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Components talk to the core with plain gRPC, on a port apart from the public API. The public API keeps Connect.
+- Rejected: Plain gRPC for every client.
+- Replaces: none
+
+D-042 still holds for the UI, the CLI, CI systems, the Terraform provider, and bridges.
+D-151 answers Q-250.
+
+## D-152 hands out credentials and public keys through internal services
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: An intermediate service decrypts a Git or registry credential and hands it to the build worker. The signer gets the public keys for a proof from the core, the identity service, or an internal KMS service.
+- Rejected: A build worker that decrypts credentials itself.
+- Replaces: none
+
+A compromised core that supplies public keys can forge a proof.
+D-127 accepts that risk, because it ranks a compromised control plane last.
+Q-265 asks whether the intermediate and the internal KMS service are one component.
+D-152 answers Q-252 and Q-253.
+
+## D-153 lets the bridge hand a bundle to the engine through its custom resources
+
+- Date: 2026-12-15
+- Stage: 6
+- Decision: The bridge writes the custom resources of Flux or Argo CD. Integration code in Go exists for each engine.
+- Rejected: A file drop that the engine watches.
+- Replaces: none
+
+The engine pulls the bundle from the landscape registry (D-108).
+D-153 answers Q-174.
+
+## D-154 carries images through the store into the landscape registry
+
+- Date: 2026-12-15
+- Stage: 6
+- Decision: Images that the build detects travel by value through the store. The landscape registry receives them, and Konfidence rewrites image references to it. An application can instead use standard OCI images from their source, without a copy.
+- Rejected: Images that always come from their source registry.
+- Replaces: none
+
+The option per application lowers the operating effort for companies with a standard OCI setup.
+The bridge ships the landscape registry, or the operator provides it, by setup configuration.
+Q-206 and Q-209 still ask about credentials and limits for pulls from a source registry.
+D-154 answers Q-187, Q-191, and Q-198.
+
+## D-155 puts values in the intent and limits the one minute of R-018 to the intent
+
+- Date: 2026-12-15
+- Stage: 6
+- Decision: The values of a landscape travel in the intent, because the bundle is the same for every landscape. The 1 min of R-018 covers the intent only. A bridge fetches no bundle before the promotion reaches its ring. An offline archive is complete in itself.
+- Rejected: Values inside the bundle. A fetch before the ring opens. An archive that holds only what the landscape lacks.
+- Replaces: none
+
+D-144 already merges the values per landscape in the control plane.
+D-155 answers Q-193, Q-194, Q-195, and Q-196.
+
+## D-156 leaves verification on Argo CD landscapes to the bridge
+
+- Date: 2026-12-15
+- Stage: 6
+- Decision: On a landscape with Argo CD, only the bridge verifies the bundle.
+- Rejected: PGP provenance for each chart.
+- Replaces: none
+
+Flux landscapes keep the second check by the engine (D-110).
+D-156 answers Q-203.
+
+## D-157 fixes the mission statement of Konfidence
+
+- Date: 2026-12-15
+- Stage: 10
+- Decision: The mission statement reads as the text below, word for word.
+- Rejected: A promise of proof of what runs. The landscape operator controls the bridge and can redact its report (R-043). A promise of full control. The landscape operator can refuse a deployment (R-019).
+- Replaces: none
+
+```text
+Our mission is to let organisations deliver software to every cluster they depend on, whoever operates it and wherever it runs.
+```
+
+The pitch opens with this statement (D-029).
+
+## D-158 ships the CLI as a binary of its own
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The CLI ships as its own binary, apart from the binary of the control plane.
+- Rejected: The CLI as a mode of the control-plane binary.
+- Replaces: none
+
+D-070 still covers the modes of the control plane.
+
+## D-159 keeps the core and the bridge in one repository
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The core and the bridge live in `konfidence-project/konfidence`, on the branch `v2`.
+- Rejected: A repository of its own for the bridge.
+- Replaces: none
+
+Each end still builds without the other (build plan, phase 3).
+The design owner discusses shared code separately.
+
+## D-160 builds the mock bridge as a fake engine adapter
+
+- Date: 2026-12-15
+- Stage: 6
+- Decision: The mock bridge is the bridge with a fake engine adapter. The adapter takes a deployment and produces one of several outcomes.
+- Rejected: A separate program that only speaks the protocol.
+- Replaces: none
+
+The fake adapter sits next to the adapters for Flux and Argo CD (D-153).
+At first, the adapter only produces outcomes.
+
+## D-161 builds the UI with Vite and React, without server rendering
+
+- Date: 2026-12-15
+- Stage: 8
+- Decision: The UI lives in `platforms/web`. It uses Vite and React and renders in the browser only, with the current React rendering settings.
+- Rejected: Server-side rendering.
+- Replaces: none
+
+The October design picked Svelte, and D-161 replaces that choice.
+D-161 answers Q-083.
+Q-273 asks what the current rendering settings include.
+
+## D-162 lets only the UI speak HTTP
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The UI speaks HTTP with types that buf generates from the protobuf schema. Every other client and component speaks gRPC.
+- Rejected: HTTP with JSON for the CLI, CI systems, and the Terraform provider, which D-042 allowed.
+- Replaces: D-042
+
+One protobuf schema still serves every client.
+R-024 still holds, and CI systems and the Terraform provider call the API through gRPC.
+Q-272 asks which handler answers the HTTP calls of the UI.
+
+## D-163 moves the design files into the v2 branch
+
+- Date: 2026-12-15
+- Stage: 10
+- Decision: The design files move into `docs/design` on the branch `v2`. The pitch, the films, and the UI drafts stay outside the repository for now.
+- Rejected: none discussed
+- Replaces: none
+
+The design owner kept the films and the pitch outside.
+The path `docs/design` and the place of the drafts are proposals.
+The drafts are exports from Figma, and the pitch uses them.

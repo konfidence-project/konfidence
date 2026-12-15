@@ -1,0 +1,33 @@
+# Sample of the Konfidence bridge protocol: a control plane and a bridge
+# play one deploy of the Grafana chart. Not product code.
+
+chart_version := "15.0.0"
+chart_sha256 := "6c7555a09bdc366e56265f2a49c152b2cf2d180c707d88827865a36b7155dd55"
+
+default: demo
+
+# Generate Go code from the schema.
+gen:
+    buf lint
+    buf generate
+
+tidy:
+    go mod tidy
+
+# Pull the pinned Grafana chart and check its digest.
+fetch:
+    helm pull oci://ghcr.io/grafana-community/helm-charts/grafana --version {{chart_version}} -d testdata/grafana
+    echo "{{chart_sha256}}  testdata/grafana/grafana-{{chart_version}}.tgz" | shasum -a 256 -c
+
+vet:
+    go vet ./...
+
+lint:
+    golangci-lint run ./...
+
+test:
+    go run github.com/onsi/ginkgo/v2/ginkgo -r
+
+# Play one deploy and print every message that crosses the wire.
+demo:
+    go run ./cmd/pingpong

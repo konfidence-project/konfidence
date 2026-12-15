@@ -1,0 +1,264 @@
+syntax = "proto3";
+
+package konfidence.deploy.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// The three calls of a bridge (D-038). Enrol is left out of this sketch.
+service BridgeService {
+  rpc Sync(SyncRequest) returns (SyncResponse);
+  rpc FetchFile(FetchFileRequest) returns (stream FetchFileResponse);
+}
+
+// ---------------------------------------------------------------- shared
+
+// Envelope has the shape of a DSSE envelope.
+// A signature covers PAE(payload_type, payload).
+// A verifier checks the bytes it received and then parses them.
+message Envelope {
+  bytes payload = 1;
+  string payload_type = 2;
+  repeated Signature signatures = 3;
+}
+
+message Signature {
+  bytes sig = 1;
+  // Unauthenticated hint. The signed payload names its own subject.
+  string keyid = 2;
+}
+
+// FileRef names one file by digest (D-038).
+message FileRef {
+  string digest = 1;
+  uint64 size = 2;
+  string media_type = 3;
+  FileSource source = 4;
+}
+
+enum FileSource {
+  FILE_SOURCE_UNSPECIFIED = 0;
+  FILE_SOURCE_BUNDLE_STORE = 1;
+  // The image stays in the registry of the user (Q-187, Q-208).
+  FILE_SOURCE_SOURCE_REGISTRY = 2;
+}
+
+// ---------------------------------------------------------------- build
+
+// ReleaseManifest lists every chart and image of one release (D-109).
+// The bundle key signs it.
+message ReleaseManifest {
+  string organisation_id = 1;
+  string project_id = 2;
+  string application_id = 3;
+  uint64 release_number = 4;
+  // Hash over all build inputs (D-032).
+  string build_inputs_digest = 5;
+  string commit = 6;
+  repeated Chart charts = 7;
+  repeated Image images = 8;
+  string values_digest = 9;
+  google.protobuf.Timestamp built_at = 10;
+}
+
+message Chart {
+  string name = 1;
+  string version = 2;
+  FileRef file = 3;
+  // In the format the engine reads (D-110, Q-204).
+  FileRef signature = 4;
+}
+
+message Image {
+  string repository = 1;
+  FileRef manifest = 2;
+}
+
+// ---------------------------------------------------------------- promote
+
+// Promotion is what a person or a rule asks for.
+// The key of that person signs it (Q-231).
+message Promotion {
+  string promotion_id = 1;
+  string application_id = 2;
+  string release_manifest_digest = 3;
+  string ring_id = 4;
+  // The proven rollout rule this promotion runs under (Q-232).
+  uint64 rollout_rule_version = 5;
+  string started_by = 6;
+  google.protobuf.Timestamp started_at = 7;
+}
+
+// CentralGateResult is a gate that holds before dispatch (D-051).
+message CentralGateResult {
+  string promotion_id = 1;
+  string ring_id = 2;
+  string name = 3;
+  GateOutcome outcome = 4;
+  string payload_digest = 5;
+  string set_by = 6;
+  google.protobuf.Timestamp set_at = 7;
+}
+
+// ---------------------------------------------------------------- log
+
+// LogEntry is one leaf of the Merkle log (D-116).
+message LogEntry {
+  oneof body {
+    Envelope promotion = 1;
+    Envelope central_gate_result = 2;
+    Envelope intent = 3;
+  }
+}
+
+// Checkpoint is the signed head of the log.
+message Checkpoint {
+  string log_id = 1;
+  uint64 size = 2;
+  bytes root = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// ---------------------------------------------------------------- intent
+
+// IntentHeader is the signed part of an intent (D-036).
+// The intent key signs it, after the signer checked each proof (D-114).
+message IntentHeader {
+  string landscape_id = 1;
+  // Numbered by the control plane. Only rises (D-037).
+  uint64 sequence = 2;
+  uint32 slot_count = 3;
+  // H("konfidence.root.v1\0" || slot_count || digest_1 .. digest_n)
+  bytes slots_root = 4;
+}
+
+// SlotIntent is the desired state of one slot.
+// digest = H("konfidence.leaf.v1\0" || serialized SlotIntent)
+message SlotIntent {
+  string slot_id = 1;
+  // Compare-and-set counter of the slot (D-036).
+  uint64 promotion_sequence = 2;
+  // Empty means: remove what runs here.
+  string release_manifest_digest = 3;
+  uint64 release_number = 4;
+  // Points at the proof in the log.
+  string promotion_id = 5;
+  // Every file the bridge needs, by digest (D-038).
+  // The values file is one of them.
+  repeated FileRef files = 6;
+  string values_digest = 7;
+  bool fast_lane = 8;
+}
+
+// ---------------------------------------------------------------- sync
+
+message SyncRequest {
+  // Envelope around an AttestationHeader, signed with the landscape key.
+  Envelope attestation = 1;
+  repeated Leaf leaves = 2;
+  repeated Annotation annotations = 3;
+  // The last checkpoint the bridge kept (Q-236).
+  Envelope known_checkpoint = 4;
+}
+
+message SyncResponse {
+  // Envelope around an IntentHeader.
+  Envelope intent = 1;
+  // Serialized SlotIntent per slot, in root order.
+  repeated bytes slots = 2;
+  // Envelope around a Checkpoint (Q-236).
+  Envelope checkpoint = 3;
+}
+
+message FetchFileRequest {
+  string digest = 1;
+  // Resume by offset (D-038).
+  uint64 offset = 2;
+}
+
+message FetchFileResponse {
+  oneof source {
+    bytes chunk = 1;
+    // A store with signed links serves the file itself (D-060).
+    string signed_link = 2;
+  }
+}
+
+// ---------------------------------------------------------------- attest
+
+// AttestationHeader is the signed part of an attestation (D-037, D-112).
+message AttestationHeader {
+  string landscape_id = 1;
+  // Attestation counter of the bridge. Only rises.
+  uint64 sequence = 2;
+  // Number and digest of the intent the bridge applied.
+  uint64 intent_sequence = 3;
+  bytes intent_digest = 4;
+  // Digest of the previous attestation header of this landscape.
+  bytes previous_digest = 5;
+  // Slots that do not match the intent.
+  // Explicit presence: a signed zero must differ from a missing field.
+  optional uint32 deviating_slots = 6;
+  uint32 leaf_count = 7;
+  // H("konfidence.root.v1\0" || leaf_count || digest_1 .. digest_n)
+  bytes root = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+// Leaf is one slot, disclosed or redacted (R-043).
+// digest = H("konfidence.leaf.v1\0" || salt || entry)
+message Leaf {
+  oneof content {
+    Disclosed disclosed = 1;
+    bytes redacted_digest = 2;
+  }
+}
+
+message Disclosed {
+  bytes salt = 1;
+  // Serialized SlotEntry.
+  bytes entry = 2;
+}
+
+// SlotEntry says what runs in one slot.
+message SlotEntry {
+  string slot_id = 1;
+  string release_manifest_digest = 2;
+  // Only set when what runs differs from the release manifest.
+  repeated string chart_digests = 3;
+  repeated string image_digests = 4;
+  string delivered_values_digest = 5;
+  string effective_values_digest = 6;
+  SlotStatus status = 7;
+  repeated LandscapeGateResult gates = 8;
+  google.protobuf.Timestamp observed_at = 9;
+}
+
+// LandscapeGateResult is a gate that the landscape reports (D-023, D-051).
+message LandscapeGateResult {
+  string name = 1;
+  GateOutcome outcome = 2;
+  string payload_digest = 3;
+}
+
+// Annotation is added by the operator and is not signed (R-043, Q-225).
+message Annotation {
+  string key = 1;
+  string value = 2;
+}
+
+enum SlotStatus {
+  SLOT_STATUS_UNSPECIFIED = 0;
+  SLOT_STATUS_APPLIED = 1;
+  SLOT_STATUS_FAILED = 2;
+  SLOT_STATUS_DRIFTED = 3;
+  SLOT_STATUS_REFUSED = 4;
+  SLOT_STATUS_DELAYED = 5;
+}
+
+enum GateOutcome {
+  GATE_OUTCOME_UNSPECIFIED = 0;
+  GATE_OUTCOME_PASSED = 1;
+  GATE_OUTCOME_FAILED = 2;
+  GATE_OUTCOME_WARNED = 3;
+  GATE_OUTCOME_OVERRIDDEN = 4;
+}

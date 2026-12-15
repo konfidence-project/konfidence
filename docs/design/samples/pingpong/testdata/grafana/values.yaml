@@ -1,0 +1,30 @@
+# Values of the project for Grafana, as they live in its Git repository.
+persistence:
+  enabled: true
+  size: 10Gi
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+# The admin secret stays on the landscape. Konfidence passes only its name.
+admin:
+  existingSecret: grafana-admin
+grafana.ini:
+  server:
+    root_url: https://grafana.northwind.example
+  analytics:
+    check_for_updates: false
+    reporting_enabled: false
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        url: http://prometheus-server.monitoring.svc:9090
+        isDefault: true
+sidecar:
+  dashboards:
+    enabled: true

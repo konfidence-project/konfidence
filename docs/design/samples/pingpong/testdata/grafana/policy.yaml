@@ -1,0 +1,6 @@
+# Values of the landscape policy on de-fra-dev-1. They win over the project.
+persistence:
+  storageClassName: ceph-rbd
+resources:
+  limits:
+    memory: 384Mi

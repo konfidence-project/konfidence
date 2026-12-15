@@ -1,0 +1,30 @@
+[
+  {
+    "repository": "docker.io/grafana/grafana",
+    "tag": "13.4.0-distroless",
+    "digest": "sha256:c8375d4bd9cdcf5c1fb69c501ed108a775df732778a7e1926f8570ab2b64b88c",
+    "size": 1079,
+    "mediaType": "application/vnd.docker.distribution.manifest.list.v2+json"
+  },
+  {
+    "repository": "docker.io/library/busybox",
+    "tag": "1.38.0",
+    "digest": "sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4",
+    "size": 9535,
+    "mediaType": "application/vnd.oci.image.index.v1+json"
+  },
+  {
+    "repository": "quay.io/kiwigrid/k8s-sidecar",
+    "tag": "2.14.3",
+    "digest": "sha256:52d311dcedd587421a236c4d6c621f05614c40a51386e955e0699dca97ec0880",
+    "size": 4648,
+    "mediaType": "application/vnd.oci.image.index.v1+json"
+  },
+  {
+    "repository": "docker.io/bats/bats",
+    "tag": "1.14.0",
+    "digest": "sha256:5322b877351fda0cc435de8c6116de7d0a2ec79d7c680132a0ef329a633bc66f",
+    "size": 5420,
+    "mediaType": "application/vnd.oci.image.index.v1+json"
+  }
+]
