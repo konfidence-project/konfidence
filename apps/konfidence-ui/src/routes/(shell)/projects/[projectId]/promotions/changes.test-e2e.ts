@@ -316,38 +316,86 @@ test("interacting with a portalled value on desktop does not dismiss its owning 
   await expect(page.getByTestId("side-panel")).toBeVisible();
 });
 
-test("does not invent an empty baseline or fall back to active, then recovers when a target version appears", async ({
-  page,
-}) => {
-  let hasTarget = false;
-  let diffs = 0;
-  await page.route(STAGE_API, (route) =>
-    route.fulfill({
-      json: {
-        activeStageVersion: { id: "active", stageGeneration: 1, vector: "active" },
-        id: "prod",
-        landscapeId: "production",
-        name: "prod",
-        ...(hasTarget
-          ? { targetStageVersion: { id: "target", stageGeneration: 2, vector: "desired" } }
-          : {}),
-      },
-    }),
-  );
-  await page.route(DIFF_API, (route) => {
-    diffs += 1;
-    return route.fulfill({ json: { components: [], left: "desired", right: "vector-a-waiting" } });
+for (const hasActive of [false, true]) {
+  test(`a missing target version needs no retry or invented baseline and recovers through polling (active: ${hasActive})`, async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+    await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+    let hasTarget = false;
+    let diffs = 0;
+    await page.route(STAGE_API, (route) =>
+      route.fulfill({
+        json: {
+          id: "prod",
+          landscapeId: "production",
+          name: "prod",
+          ...(hasActive
+            ? { activeStageVersion: { id: "active", stageGeneration: 1, vector: "active" } }
+            : {}),
+          ...(hasTarget
+            ? { targetStageVersion: { id: "target", stageGeneration: 2, vector: "desired" } }
+            : {}),
+        },
+      }),
+    );
+    await page.route(DIFF_API, (route) => {
+      diffs += 1;
+      return route.fulfill({
+        json: { components: [], left: "desired", right: "vector-a-waiting" },
+      });
+    });
+    await openPromotions(page, `${PATH}?promotionId=a-waiting`);
+    const changes = page.getByRole("region", { exact: true, name: "Promotion changes" });
+    await expect(changes).toContainText("No comparison baseline yet.");
+    await expect(changes).toContainText(
+      "Changes will be available once the target stage has a resolved target version.",
+    );
+    await expect(changes.getByRole("button")).toHaveCount(0);
+    await expect(changes.getByRole("alert")).toHaveCount(0);
+    expect(diffs).toBe(0);
+    await expect(changes).not.toContainText("No artifact changes.");
+    hasTarget = true;
+    await page.clock.runFor(10_000);
+    await expect(changes).toContainText("No artifact changes.");
+    await expect(changes).toContainText("No feature changes.");
+    await expect(changes).not.toContainText("No comparison baseline yet.");
+    expect(diffs).toBe(1);
   });
-  await openPromotions(page, `${PATH}?promotionId=a-waiting`);
-  const panel = page.getByTestId("side-panel");
-  await expect(panel).toContainText("no resolved target version");
-  expect(diffs).toBe(0);
-  await expect(panel).not.toContainText("No artifact changes.");
-  hasTarget = true;
-  await panel.getByRole("button", { name: "Retry comparison" }).click();
-  await expect(panel).toContainText("No artifact changes.");
-  await expect(panel).toContainText("No feature changes.");
-});
+}
+
+for (const [status, message] of [
+  [403, "You do not have access to the target stage."],
+  [404, "The target stage was not found."],
+  [503, "The comparison target could not be loaded."],
+] as const) {
+  test(`a target loading error keeps comparison retry available (${status})`, async ({ page }) => {
+    let failed = true;
+    await page.route(STAGE_API, (route) =>
+      failed
+        ? route.fulfill({ json: { error: { message: "Unavailable" } }, status })
+        : route.fulfill({
+            json: {
+              id: "prod",
+              landscapeId: "production",
+              name: "prod",
+              targetStageVersion: { id: "target", stageGeneration: 1, vector: "baseline" },
+            },
+          }),
+    );
+    await page.route(DIFF_API, (route) =>
+      route.fulfill({ json: { components: [], left: "baseline", right: "vector-a-waiting" } }),
+    );
+    await openPromotions(page, `${PATH}?promotionId=a-waiting`);
+    const changes = page.getByRole("region", { exact: true, name: "Promotion changes" });
+    await expect(changes.getByRole("alert")).toHaveText(message);
+    await expect(changes).not.toContainText("No comparison baseline yet.");
+    failed = false;
+    await changes.getByRole("button", { name: "Retry comparison" }).click();
+    await expect(changes).toContainText("No artifact changes.");
+    await expect(changes.getByRole("alert")).toHaveCount(0);
+  });
+}
 
 test("keeps information visible on content failure and retries without showing a false empty diff", async ({
   page,

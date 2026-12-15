@@ -29,8 +29,7 @@
                 <VectorChanges reference={{ projectId, left, right: promotion.vector }} />
             {/key}
         {:else}
-            <p class="m-0 text-compact text-content-secondary">Comparison currently unavailable: the target stage has no resolved target version.</p>
-            <Button onclick={stageQuery.reload}>Retry comparison</Button>
+            <p class="m-0 text-compact text-content-secondary">No comparison baseline yet. Changes will be available once the target stage has a resolved target version.</p>
         {/if}
     {/if}
 </section>
