@@ -1,0 +1,5 @@
+version: "2"
+
+# Placeholder until the real rules land; keeps task lint runnable.
+linters:
+  default: standard

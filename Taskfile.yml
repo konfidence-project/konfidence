@@ -1,0 +1,247 @@
+version: '3'
+
+# The only entry point for build, test, lint, generate, and dev (TC-10).
+# Each end has a namespace that touches only its own modules plus the shared
+# ones, so an end builds without the code of another end (TC-12, TC-13).
+
+vars:
+  # Override for a release: task build VERSION=v2.0.0
+  VERSION: dev
+  BIN: '{{.ROOT_DIR}}/bin'
+
+  SHARED_MODULES: api internal
+  CONTROLPLANE_MODULES: >-
+    controlplane/core controlplane/builder controlplane/promoter
+    controlplane/signer controlplane/issuer controlplane/notifier
+    controlplane/scanner controlplane/keyring cmd/konfidence
+  BRIDGE_MODULES: >-
+    bridge adapters/flux adapters/argocd adapters/fake cmd/konfidence-bridge
+    cmd/konfidence-adapter-flux cmd/konfidence-adapter-argocd
+    cmd/konfidence-adapter-fake
+  CLI_MODULES: kden cmd/kden
+
+  CONTROLPLANE_BINARIES: konfidence
+  BRIDGE_BINARIES: >-
+    konfidence-bridge konfidence-adapter-flux konfidence-adapter-argocd
+    konfidence-adapter-fake
+  CLI_BINARIES: kden
+
+  # Derived from the checkout path, so every worktree gets its own Postgres
+  # container, volume, and host port (TC-72).
+  CHECKOUT_ID:
+    sh: printf '%s' "{{.ROOT_DIR}}" | cksum | cut -d ' ' -f 1
+  POSTGRES_PORT:
+    sh: echo "${KONFIDENCE_POSTGRES_PORT:-$(( 20000 + {{.CHECKOUT_ID}} % 10000 ))}"
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  build:
+    desc: Build every end
+    cmds:
+      - task: go:build
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}} {{.BRIDGE_MODULES}} {{.CLI_MODULES}}'
+          BINARIES: '{{.CONTROLPLANE_BINARIES}} {{.BRIDGE_BINARIES}} {{.CLI_BINARIES}}'
+      - task: web:build
+
+  test:
+    desc: Run the tests of every end
+    cmds:
+      - task: go:test
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}} {{.BRIDGE_MODULES}} {{.CLI_MODULES}}'
+      - task: web:test
+
+  lint:
+    desc: Lint every end and the protobuf schema
+    cmds:
+      - task: proto:lint
+      - task: go:lint
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}} {{.BRIDGE_MODULES}} {{.CLI_MODULES}}'
+      - task: web:lint
+
+  generate:
+    desc: Generate Go and TypeScript code from the protobuf schema
+    cmds:
+      - task: proto:generate
+
+  dev:
+    desc: Run the control plane, the bridge, and the UI locally
+    cmds:
+      - echo 'task dev - the runtime does not exist yet' >&2
+      - exit 1
+
+  controlplane:build:
+    desc: Build the control plane
+    cmds:
+      - task: go:build
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}}'
+          BINARIES: '{{.CONTROLPLANE_BINARIES}}'
+
+  controlplane:test:
+    desc: Test the control plane
+    cmds:
+      - task: go:test
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}}'
+
+  controlplane:lint:
+    desc: Lint the control plane
+    cmds:
+      - task: proto:lint
+      - task: go:lint
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}}'
+
+  bridge:build:
+    desc: Build the bridge and the engine adapters
+    cmds:
+      - task: go:build
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.BRIDGE_MODULES}}'
+          BINARIES: '{{.BRIDGE_BINARIES}}'
+
+  bridge:test:
+    desc: Test the bridge and the engine adapters
+    cmds:
+      - task: go:test
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.BRIDGE_MODULES}}'
+
+  bridge:lint:
+    desc: Lint the bridge and the engine adapters
+    cmds:
+      - task: proto:lint
+      - task: go:lint
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.BRIDGE_MODULES}}'
+
+  cli:build:
+    desc: Build kden
+    cmds:
+      - task: go:build
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.CLI_MODULES}}'
+          BINARIES: '{{.CLI_BINARIES}}'
+
+  cli:test:
+    desc: Test kden
+    cmds:
+      - task: go:test
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.CLI_MODULES}}'
+
+  cli:lint:
+    desc: Lint kden
+    cmds:
+      - task: proto:lint
+      - task: go:lint
+        vars:
+          MODULES: '{{.SHARED_MODULES}} {{.CLI_MODULES}}'
+
+  web:build:
+    desc: Build the UI into platforms/web/dist
+    dir: platforms
+    deps: [web:install]
+    cmds:
+      - pnpm --filter web run build
+
+  web:test:
+    desc: Test the UI
+    dir: platforms
+    deps: [web:install]
+    cmds:
+      - pnpm --filter web run test
+
+  web:lint:
+    desc: Type-check the UI
+    dir: platforms
+    deps: [web:install]
+    cmds:
+      - pnpm --filter web run typecheck
+
+  web:install:
+    internal: true
+    dir: platforms
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  postgres:start:
+    desc: Start the Postgres of this checkout
+    env: &postgres-env
+      COMPOSE_PROJECT_NAME: 'konfidence-{{.CHECKOUT_ID}}'
+      KONFIDENCE_POSTGRES_PORT: '{{.POSTGRES_PORT}}'
+    cmds:
+      - docker compose up --detach --wait postgres
+      - echo "postgres listens on 127.0.0.1:{{.POSTGRES_PORT}}"
+
+  postgres:stop:
+    desc: Stop the Postgres of this checkout and keep its data
+    env: *postgres-env
+    cmds:
+      - docker compose down
+
+  go:build:
+    internal: true
+    requires:
+      vars: [MODULES, BINARIES]
+    cmds:
+      - for: {var: MODULES}
+        cmd: |
+          # api and internal hold no Go code yet, and go build warns on an
+          # empty pattern.
+          if [ -n "$(find {{.ITEM}} -name '*.go' -print -quit)" ]; then
+            cd {{.ITEM}} && go build ./...
+          fi
+      - for: {var: BINARIES}
+        cmd: >-
+          cd cmd/{{.ITEM}} &&
+          go build -trimpath -ldflags "-X main.version={{.VERSION}}"
+          -o "{{.BIN}}/{{.ITEM}}" .
+
+  go:test:
+    internal: true
+    requires:
+      vars: [MODULES]
+    cmds:
+      - >-
+        ginkgo run -r --race --randomize-all --fail-on-pending
+        --keep-going {{.MODULES}}
+
+  go:lint:
+    internal: true
+    requires:
+      vars: [MODULES]
+    cmds:
+      - for: {var: MODULES}
+        cmd: |
+          if [ -n "$(find {{.ITEM}} -name '*.go' -print -quit)" ]; then
+            cd {{.ITEM}} && golangci-lint run --config "{{.ROOT_DIR}}/.golangci.yml" ./...
+          fi
+
+  proto:lint:
+    internal: true
+    cmds:
+      - |
+        if [ -n "$(find proto -name '*.proto' -print -quit 2>/dev/null)" ]; then
+          buf lint
+        else
+          echo "proto/ holds no .proto files, nothing to lint"
+        fi
+
+  proto:generate:
+    internal: true
+    cmds:
+      # buf refuses a module without .proto files, so an empty schema
+      # generates nothing instead of failing.
+      - |
+        if [ -n "$(find proto -name '*.proto' -print -quit 2>/dev/null)" ]; then
+          buf generate
+        else
+          echo "proto/ holds no .proto files, nothing to generate"
+        fi
