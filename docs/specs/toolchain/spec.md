@@ -79,10 +79,10 @@ Check: `task web:build` produces static files, and `task dev` serves the UI with
 ## The buf CLI owns the schema and the generated code
 
 - TC-60: `buf.yaml` uses config version v2 and lints every protobuf file.
-- TC-61: `buf.gen.yaml` generates Go messages, grpc-go code, connect-go handlers, and TypeScript types for the UI (D-165, D-169).
+- TC-61: `buf.gen.yaml` generates Go messages, connect-go v2 code, and TypeScript types for the UI (D-165, D-170).
 - TC-62: Every code generator runs locally at the version that mise pins. No build calls the Buf Schema Registry.
 - TC-63: `task lint` runs `buf breaking` against the branch `v2` (D-128).
-- TC-64: connect-go serves the UI and every public API service (D-165). grpc-go serves the internal API (D-169).
+- TC-64: connect-go v2 serves every API. The internal API and the public API listen on two distinct ports (D-170).
 - TC-65: The repository commits generated code.
 
 Check: `task generate` followed by `git diff --exit-code` passes on a clean tree.

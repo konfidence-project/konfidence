@@ -2084,3 +2084,17 @@ D-168 answers Q-281.
 D-165 still holds for the UI and the public API.
 The design owner dislikes the URLs of the Connect protocol, so Q-282 asks how public URLs look.
 Q-280 now asks only about the bridge API.
+D-170 replaces D-169.
+
+## D-170 serves every API through connect-go v2 on two ports
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: connect-go v2 serves the internal API and the public API. Each API listens on a port of its own.
+- Rejected: grpc-go for the internal API (D-169). The concern about the handler stack applied to connect-go v1.
+- Replaces: D-169
+
+Version 2 registers services on a `connect.Server`, and `connecthttp.Mount` serves Connect, gRPC, and gRPC-Web.
+Components still call the internal API through gRPC, as D-162 requires.
+The public port serves the UI, the CLI, CI systems, and the Terraform provider (D-165).
+Q-280 asks which port the bridge calls.

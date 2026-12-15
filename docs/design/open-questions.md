@@ -54,8 +54,8 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 |----|----------|-----------|
 | Q-264 | Which component reads the Prometheus signals that gates use: the promotion engine, or a worker (D-065, D-147)? | pick |
 | Q-265 | Are the intermediate that decrypts credentials and the internal KMS service of D-152 one component? | yes/no |
-| Q-280 | Does the bridge API sit on the public side with Connect, or on the internal side with grpc-go (D-169)? | pick |
-| Q-282 | How do public URLs look: Connect paths, Connect paths under a prefix, or REST paths through Vanguard (D-169)? | pick |
+| Q-280 | Does the bridge call the public port or a third port of its own (D-170)? | pick |
+| Q-282 | How do public URLs look: Connect paths, Connect paths under a prefix, or REST paths through Vanguard (D-170)? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
