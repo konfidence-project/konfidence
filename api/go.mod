@@ -1,3 +1,3 @@
-module git.konfidence.cloud/api
+module konfidence.cloud/api
 
 go 1.27.5

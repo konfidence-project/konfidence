@@ -16,7 +16,7 @@ Read `docs/design/build-plan.md` first.
 
 The full rules are in [`docs/specs/layout/SPEC.md`](docs/specs/layout/SPEC.md). These are the short form.
 
-- A module path is `git.konfidence.cloud/` plus its folder. `go.work` lists every module.
+- A module path is `konfidence.cloud/` plus its folder. `go.work` lists every module.
 - A component lives in `controlplane/<name>`, with a root package and everything else under `internal/`.
 - Components never import each other. They talk only through the API of the core.
 - Only `controlplane/core` imports a Postgres driver.

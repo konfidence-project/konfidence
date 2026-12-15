@@ -9,7 +9,7 @@ managed:
       module: buf.build/googleapis/googleapis
   override:
     - file_option: go_package_prefix
-      value: git.konfidence.cloud/api
+      value: konfidence.cloud/api
 plugins:
   - local: protoc-gen-go
     out: api

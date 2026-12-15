@@ -4,7 +4,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"git.konfidence.cloud/cmd/konfidence-bridge/cmd"
+	"konfidence.cloud/cmd/konfidence-bridge/cmd"
 )
 
 var _ = Describe("konfidence-bridge version", func() {

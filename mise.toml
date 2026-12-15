@@ -18,6 +18,3 @@ kind = "0.33.0"
 # The pinned Go must build everything; a silent toolchain download would
 # bypass the pin.
 GOTOOLCHAIN = "local"
-# git.konfidence.cloud serves no go-import tags yet, so its module paths must
-# never reach the public proxy or checksum database.
-GOPRIVATE = "git.konfidence.cloud"

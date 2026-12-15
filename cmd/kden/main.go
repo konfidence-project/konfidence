@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"git.konfidence.cloud/cmd/kden/cmd"
+	"konfidence.cloud/cmd/kden/cmd"
 )
 
 // The linker sets version through -ldflags "-X main.version=...", and -X

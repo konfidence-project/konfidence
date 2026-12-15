@@ -4,7 +4,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"git.konfidence.cloud/cmd/konfidence-adapter-flux/cmd"
+	"konfidence.cloud/cmd/konfidence-adapter-flux/cmd"
 )
 
 var _ = Describe("konfidence-adapter-flux version", func() {

@@ -1,4 +1,4 @@
-module git.konfidence.cloud/cmd/konfidence-adapter-flux
+module konfidence.cloud/cmd/konfidence-adapter-flux
 
 go 1.27.5
 

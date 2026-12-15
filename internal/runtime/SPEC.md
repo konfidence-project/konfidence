@@ -5,13 +5,13 @@
 
 The runtime starts the components of one control-plane process, connects them to the core, and stops them.
 Engineers and AI agents read it before they add a component, a port, or a configuration section.
-The package `git.konfidence.cloud/internal/runtime` implements it, and `konfidence run` calls it.
+The package `konfidence.cloud/internal/runtime` implements it, and `konfidence run` calls it.
 
 ## 1. Key words follow RFC 2119
 
 Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
 
-"The implementation" means `git.konfidence.cloud/internal/runtime`. "A component" means one entry of the registry, such as `core` or `builder`.
+"The implementation" means `konfidence.cloud/internal/runtime`. "A component" means one entry of the registry, such as `core` or `builder`.
 
 ## 2. Each term has one meaning
 

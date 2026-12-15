@@ -8,7 +8,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"git.konfidence.cloud/cmd/konfidence/cmd"
+	"konfidence.cloud/cmd/konfidence/cmd"
 )
 
 func TestCommands(t *testing.T) {

@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"git.konfidence.cloud/cmd/konfidence-bridge/cmd"
+	"konfidence.cloud/cmd/konfidence-bridge/cmd"
 )
 
 // The linker sets version through -ldflags "-X main.version=...", and -X

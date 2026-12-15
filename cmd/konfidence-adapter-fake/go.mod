@@ -1,4 +1,4 @@
-module git.konfidence.cloud/cmd/konfidence-adapter-fake
+module konfidence.cloud/cmd/konfidence-adapter-fake
 
 go 1.27.5
 

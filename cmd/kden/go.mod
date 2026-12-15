@@ -1,4 +1,4 @@
-module git.konfidence.cloud/cmd/kden
+module konfidence.cloud/cmd/kden
 
 go 1.27.5
 

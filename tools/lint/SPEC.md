@@ -11,7 +11,7 @@ It also maps every structural rule of the other specs to the check that enforces
 
 Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
 
-"The implementation" means `git.konfidence.cloud/tools/lint`. "The config" means the root `.golangci.yml`.
+"The implementation" means `konfidence.cloud/tools/lint`. "The config" means the root `.golangci.yml`.
 
 ## 2. Each term has one meaning
 
@@ -90,7 +90,7 @@ A rule without a row MUST NOT get a check.
 ```yaml
 version: v2.15.0
 plugins:
-  - module: git.konfidence.cloud/tools/lint
+  - module: konfidence.cloud/tools/lint
     path: ./tools/lint
 ```
 
@@ -114,7 +114,7 @@ func init() {
 
 ```text
 tools/lint/
-├── go.mod          module git.konfidence.cloud/tools/lint
+├── go.mod          module konfidence.cloud/tools/lint
 ├── plugin.go       registers every analyzer
 ├── command/        analyzer kdencommand
 └── suite/          analyzer kdensuite

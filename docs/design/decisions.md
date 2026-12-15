@@ -2570,3 +2570,17 @@ D-214 answers Q-298.
 - Replaces: none
 
 D-215 answers Q-299.
+
+## D-216 names every module under konfidence.cloud
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: A module path is `konfidence.cloud/` plus its folder. Every page of the documentation site carries the tag `<meta name="go-import" content="konfidence.cloud git https://github.com/konfidence-project/konfidence">`.
+- Rejected: `git.konfidence.cloud` without go-import tags (D-175), and `replace` lines in every `go.mod`.
+- Replaces: D-175
+
+The repository `konfidence-docs` builds the site with VitePress and publishes it on GitHub Pages under `konfidence.cloud`.
+Pages ignores the query `?go-get=1`, so `404.html` carries the tag too.
+The go command reads go-import tags from a response with any status code, as `cmd/go/internal/vcs/vcs.go` of Go 1.27.5 shows.
+The tag claims every path under `konfidence.cloud` for this repository. Go rejects two tags whose prefixes match the same path.
+`go mod tidy` resolves a sibling module only once its commit exists on GitHub. D-216 answers Q-300.

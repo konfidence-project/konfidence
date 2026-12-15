@@ -4,7 +4,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"git.konfidence.cloud/cmd/konfidence-adapter-argocd/cmd"
+	"konfidence.cloud/cmd/konfidence-adapter-argocd/cmd"
 )
 
 var _ = Describe("konfidence-adapter-argocd version", func() {

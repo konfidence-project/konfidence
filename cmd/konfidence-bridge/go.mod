@@ -1,4 +1,4 @@
-module git.konfidence.cloud/cmd/konfidence-bridge
+module konfidence.cloud/cmd/konfidence-bridge
 
 go 1.27.5
 

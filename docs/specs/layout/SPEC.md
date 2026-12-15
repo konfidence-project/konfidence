@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -44,12 +44,12 @@ No arrow points back up, and no arrow joins two boxes on the same level.
 | Folder | Holds | Modules |
 | --- | --- | --- |
 | `proto/` | Protobuf files under `konfidence/<api>/v1/` | none |
-| `api/` | Generated Go code only (TC-65) | `git.konfidence.cloud/api` |
-| `internal/` | Shared Go code: runtime, attestation, telemetry | `git.konfidence.cloud/internal` |
+| `api/` | Generated Go code only (TC-65) | `konfidence.cloud/api` |
+| `internal/` | Shared Go code: runtime, attestation, telemetry | `konfidence.cloud/internal` |
 | `controlplane/` | One folder per component | one per component |
-| `bridge/` | The bridge | `git.konfidence.cloud/bridge` |
+| `bridge/` | The bridge | `konfidence.cloud/bridge` |
 | `adapters/` | One folder per engine: `flux`, `argocd`, `fake` | one per adapter |
-| `kden/` | The logic of the CLI | `git.konfidence.cloud/kden` |
+| `kden/` | The logic of the CLI | `konfidence.cloud/kden` |
 | `cmd/` | One folder per binary | one per binary |
 | `platforms/` | `web/` for the UI and `kden-api/` for the generated TypeScript (D-187) | none |
 | `helm/` | The Helm charts (D-180) | none |
@@ -63,11 +63,11 @@ No arrow points back up, and no arrow joins two boxes on the same level.
 ## 5. A module path is the domain plus the folder
 
 ```abnf
-module-path = "git.konfidence.cloud/" folder
+module-path = "konfidence.cloud/" folder
 folder      = <the path of the module's folder, relative to the repository root>
 ```
 
-- A module path MUST follow this grammar (D-175, D-185).
+- A module path MUST follow this grammar (D-185, D-216).
 - A component folder MUST be `controlplane/<component name>`.
 - An adapter binary MUST be named `konfidence-adapter-<engine>` (D-189).
 
@@ -140,7 +140,7 @@ Reviewers check the other rules of this spec (D-208).
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.5.0 does not cover these cases
+## 11. Version 0.6.0 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.
@@ -153,7 +153,7 @@ The repository holds no code yet, so the example shows the folders of one compon
 
 ```text
 controlplane/builder/
-  go.mod              module git.konfidence.cloud/controlplane/builder
+  go.mod              module konfidence.cloud/controlplane/builder
   builder.go          package builder: the entry point that the registry calls
   builder_suite_test.go
   internal/
@@ -163,7 +163,7 @@ controlplane/builder/
 
 ```text
 cmd/kden/
-  go.mod              module git.konfidence.cloud/cmd/kden
+  go.mod              module konfidence.cloud/cmd/kden
   main.go             package main: calls cmd.Execute
   cmd/
     root.go           adds login, logout, promotion, and the other nouns

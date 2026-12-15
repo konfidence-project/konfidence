@@ -1,4 +1,4 @@
-module git.konfidence.cloud/cmd/konfidence-adapter-argocd
+module konfidence.cloud/cmd/konfidence-adapter-argocd
 
 go 1.27.5
 
