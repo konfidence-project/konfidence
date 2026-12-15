@@ -1,0 +1,91 @@
+import { expect, test } from "@playwright/test";
+import { signIn } from "../../../../../../e2e/helpers.ts";
+import { configs } from "./fixtures.ts";
+import { API, PATH } from "./helpers.ts";
+
+for (const outcome of ["lost", "500"] as const) {
+  test(`blocks an edited rejection until reconciliation after a ${outcome} response`, async ({
+    page,
+  }) => {
+    const current = structuredClone(configs);
+    const refresh = Promise.withResolvers<void>();
+    let posts = 0;
+    let gets = 0;
+    await page.route(API, async (route) => {
+      gets += 1;
+      if (posts) {
+        await refresh.promise;
+      }
+      return route.fulfill({ json: { data: current } });
+    });
+    await page.route("**/vectorPromotions/a-waiting/reject", (route) => {
+      posts += 1;
+      current[1].promotions[1].override = {
+        reason: "Original reason",
+        setAt: "2026-12-04T09:00:00Z",
+        setBy: "operator",
+        type: "Reject",
+      };
+      return outcome === "lost" ? route.abort("failed") : route.fulfill({ status: 500 });
+    });
+    const path = `${PATH}?promotionId=a-waiting`;
+    await signIn(page, path, path);
+    await page
+      .getByTestId("side-panel")
+      .getByRole("button", { exact: true, name: "Reject" })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Reject promotion" });
+    const reason = dialog.getByLabel("Reason", { exact: true });
+    await reason.fill("Original reason");
+    const confirm = dialog.getByRole("button", { exact: true, name: "Reject promotion" });
+    await confirm.click();
+    await expect(dialog.getByRole("alert")).toContainText("The outcome is unknown");
+    await expect.poll(() => gets).toBe(2);
+    await reason.fill("Edited reason");
+    await expect(confirm).toBeDisabled();
+    expect(posts).toBe(1);
+    refresh.resolve();
+    await expect(dialog).toContainText("This action is no longer available");
+    await expect(confirm).toBeDisabled();
+    await dialog.getByRole("button", { exact: true, name: "Cancel" }).click();
+    await expect(page.getByRole("region", { name: "Operator decision" })).toContainText(
+      "Original reason",
+    );
+    expect(posts).toBe(1);
+  });
+}
+
+test("keeps an unknown decision locked when its refresh fails and permits refreshing from the dialog", async ({
+  page,
+}) => {
+  const current = structuredClone(configs);
+  let posts = 0;
+  let recovered = false;
+  await page.route(API, (route) =>
+    route.fulfill(posts && !recovered ? { status: 503 } : { json: { data: current } }),
+  );
+  await page.route("**/vectorPromotions/a-waiting/reject", (route) => {
+    posts += 1;
+    current[1].promotions[1].override = {
+      reason: "Original reason",
+      setAt: "2026-12-04T09:00:00Z",
+      setBy: "operator",
+      type: "Reject",
+    };
+    return route.abort("failed");
+  });
+  const path = `${PATH}?promotionId=a-waiting`;
+  await signIn(page, path, path);
+  await page.getByTestId("side-panel").getByRole("button", { exact: true, name: "Reject" }).click();
+  const dialog = page.getByRole("dialog", { name: "Reject promotion" });
+  await dialog.getByLabel("Reason", { exact: true }).fill("Original reason");
+  const confirm = dialog.getByRole("button", { exact: true, name: "Reject promotion" });
+  await confirm.click();
+  await expect(dialog.getByRole("alert").filter({ hasText: "The refresh failed" })).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  recovered = true;
+  await dialog.getByRole("button", { exact: true, name: "Refresh promotions" }).click();
+  await expect(dialog).toContainText("This action is no longer available");
+  await expect(confirm).toBeDisabled();
+  expect(posts).toBe(1);
+});

@@ -35,4 +35,5 @@
         </Menu>
     </div>
     {#if busy}<span role="status" class="text-meta text-content-secondary">Updating promotion…</span>{/if}
+    {#if actions.refreshFailed(promotion)}<Button variant="secondary" onclick={actions.refresh}>Refresh promotions</Button>{/if}
 </div>

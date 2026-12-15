@@ -1,5 +1,8 @@
-import { createContext, onDestroy, untrack } from "svelte";
-import type { PromotionActionRequest } from "#lib/konfidence-api/promotion-actions.ts";
+import { createContext, onDestroy } from "svelte";
+import type {
+  PromotionActionReference,
+  PromotionActionRequest,
+} from "#lib/konfidence-api/promotion-actions.ts";
 import type { useVectorPromotionConfigs } from "#lib/queries.svelte.ts";
 import type { Promotion } from "./promotions.ts";
 import { canExecutePromotionAction, promotionReasonError } from "./promotions.ts";
@@ -59,6 +62,7 @@ type Notice =
       error: false;
       refreshPending: boolean;
       refreshWarning?: string;
+      reference: PromotionActionReference;
     };
 interface PromotionDecision {
   action: "reject" | "bypassGates";
@@ -82,25 +86,19 @@ const createPromotionActions = (projectId: () => string, query: PromotionQuery) 
   });
 
   $effect(() => {
-    const id = projectId();
+    projectId();
     return () => {
       revision += 1;
       notice = undefined;
       dialog = undefined;
-      mutations.finishRefresh(id);
     };
   });
   $effect(() => {
-    const id = projectId();
-    if (!query.loading) {
-      untrack(() => mutations.finishRefresh(id));
-      if (notice && !notice.error && notice.refreshPending) {
-        notice.refreshPending = false;
-        if (query.error) {
-          notice.refreshWarning =
-            "The decision was accepted, but its refresh failed. The displayed promotion data may be out of date.";
-        }
-      }
+    if (notice && !notice.error) {
+      notice.refreshPending = mutations.busy(notice.reference);
+      notice.refreshWarning = mutations.refreshFailed(notice.reference)
+        ? "The decision was accepted, but its refresh failed. The displayed promotion data may be out of date. Refresh promotions before making another decision."
+        : undefined;
     }
   });
   onDestroy(() => {
@@ -140,7 +138,12 @@ const createPromotionActions = (projectId: () => string, query: PromotionQuery) 
         reject: `Rejection recorded for promotion ${promotion.id}.`,
         "revoke-approval": `Approval revoked for promotion ${promotion.id}.`,
       };
-      notice = { error: false, message: messages[request.action], refreshPending: true };
+      notice = {
+        error: false,
+        message: messages[request.action],
+        reference: target,
+        refreshPending: true,
+      };
     } else {
       const message = `Promotion ${promotion.id}: ${actionErrorMessage(result.status, request)}`;
       if (decision && dialog === decision) {
@@ -200,6 +203,7 @@ const createPromotionActions = (projectId: () => string, query: PromotionQuery) 
       };
     },
     refresh: query.reload,
+    refreshFailed: (promotion: Promotion) => mutations.refreshFailed(reference(promotion)),
     submitting: (promotion: Promotion) => mutations.submitting(reference(promotion)),
   };
 };

@@ -283,7 +283,7 @@ test("retains a page-level refresh warning after the panel closes and a later re
   failed = false;
   await page.getByRole("button", { exact: true, name: "Refresh promotions" }).click();
   await expect.poll(() => gets).toBe(3);
-  await expect(warning).toBeVisible();
+  await expect(warning).toHaveCount(0);
   await page.getByRole("button", { name: "Dismiss promotion message" }).click();
   await expect(warning).toHaveCount(0);
 });

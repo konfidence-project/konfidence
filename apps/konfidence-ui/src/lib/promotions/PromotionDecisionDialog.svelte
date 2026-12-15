@@ -57,6 +57,10 @@
                     <p id={`${id}-hint`} class="m-0 text-meta text-content-secondary">Required. Maximum 1024 UTF-8 bytes.</p>
                     {#if reason && error}<p id={`${id}-error`} role="alert" class="m-0 text-compact text-status-error-fg">{error}</p>{/if}
                     {#if decision.error}<p role="alert" class="m-0 text-compact text-status-error-fg">{decision.error}</p>{/if}
+                    {#if actions.refreshFailed(decision.promotion)}
+                        <p role="alert" class="m-0 text-compact text-status-warning-fg">The refresh failed. Refresh promotions before making another decision.</p>
+                        <Button variant="secondary" onclick={actions.refresh}>Refresh promotions</Button>
+                    {/if}
                     {#if !actions.canConfirm}<p role="status" class="m-0 text-compact text-content-secondary">This action is no longer available for this promotion.</p>{/if}
                     <div class="flex flex-wrap justify-end gap-2">
                         <Button variant="secondary" disabled={submitting} onclick={actions.closeDecision}>Cancel</Button>

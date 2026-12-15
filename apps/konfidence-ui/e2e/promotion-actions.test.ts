@@ -6,6 +6,49 @@ import {
 } from "../src/routes/(shell)/projects/[projectId]/promotions/fixtures.ts";
 import { API, PATH } from "../src/routes/(shell)/projects/[projectId]/promotions/helpers.ts";
 
+test("keeps the reconciliation lock across navigation after the POST has returned", async ({
+  page,
+}) => {
+  const candidate = promotion("candidate", 1, {
+    source: { kind: "Stage", landscape: "development", name: "dev-us30" },
+    target: { kind: "Stage", landscape: "test", name: "test-eu20" },
+  });
+  const config = {
+    id: "flow",
+    promotions: [candidate],
+    source: candidate.source,
+    target: candidate.target,
+  };
+  const refresh = Promise.withResolvers<void>();
+  let posts = 0;
+  let gets = 0;
+  await page.route(API, async (route) => {
+    gets += 1;
+    if (posts) {
+      await refresh.promise;
+    }
+    return route.fulfill({ json: { data: [config] } });
+  });
+  await page.route("**/vectorPromotions/candidate/approve", (route) => {
+    posts += 1;
+    return route.fulfill({ status: 204 });
+  });
+  const path = `${PATH}?promotionId=candidate`;
+  await signIn(page, path, path);
+  const panel = page.getByTestId("side-panel");
+  await panel.getByRole("button", { exact: true, name: "Approve" }).click();
+  await expect.poll(() => gets).toBe(2);
+  await page.getByTestId("nav-landscape").click();
+  await page
+    .getByLabel("View promotion details from dev-us30 to test-eu20", { exact: true })
+    .press("Enter");
+  await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeDisabled();
+  expect(posts).toBe(1);
+  candidate.gates = [{ state: "Satisfied", type: "explicit-approval.konfidence.cloud" }];
+  refresh.resolve();
+  await expect(panel.getByRole("button", { exact: true, name: "Revoke approval" })).toBeEnabled();
+});
+
 test("shares an in-flight request across page navigation and suppresses its old page feedback", async ({
   page,
 }) => {

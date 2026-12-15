@@ -1,12 +1,13 @@
 import { createContext, onDestroy } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
-import { invalidateQueries, queryInfos } from "svelte-tiny-query";
+import { invalidateQueries } from "svelte-tiny-query";
 import { executePromotionAction } from "#lib/konfidence-api/promotion-actions.ts";
 import type {
   PromotionActionReference,
   PromotionActionRequest,
 } from "#lib/konfidence-api/promotion-actions.ts";
-import { promotionConfigsKey } from "#lib/queries.svelte.ts";
+import { promotionConfigsKey, useVectorPromotionConfigs } from "#lib/queries.svelte.ts";
+import { HTTP_NOT_FOUND } from "#lib/http-status.ts";
 
 interface Operation {
   reference: PromotionActionReference;
@@ -19,14 +20,54 @@ const operationKey = (reference: PromotionActionReference): string =>
 
 const createPromotionMutations = () => {
   const operations = new SvelteMap<string, Operation>();
+  const projects = new Map<
+    string,
+    { query: ReturnType<typeof useVectorPromotionConfigs>; cleanup: () => void; enable: () => void }
+  >();
   let active = true;
 
-  const finishRefresh = (projectId: string): void => {
-    for (const [key, operation] of operations) {
-      if (operation.reference.projectId === projectId && operation.phase === "refreshing") {
-        operations.delete(key);
+  const release = (key: string, operation: Operation): void => {
+    operations.delete(key);
+    // Dispose outside the observing effect, unless another operation has claimed
+    // the same project in the meantime. Idle projects need no shell query.
+    queueMicrotask(() => {
+      const { projectId } = operation.reference;
+      if ([...operations.values()].some((item) => item.reference.projectId === projectId)) {
+        return;
       }
+      projects.get(projectId)?.cleanup();
+      projects.delete(projectId);
+    });
+  };
+
+  const observeProject = (projectId: string): void => {
+    if (projects.has(projectId)) {
+      return;
     }
+    // Keep the query alive with the shell, not the originating page. Invalidation
+    // starts a new GET synchronously and discards any pre-mutation response.
+    const cleanup = $effect.root(() => {
+      let enabled = $state(false);
+      const query = useVectorPromotionConfigs(() => ({ projectId }), { enabled: () => enabled });
+      $effect(() => {
+        if (!query.enabled || query.loading || query.error) {
+          return;
+        }
+        for (const [key, operation] of operations) {
+          if (operation.reference.projectId === projectId && operation.phase === "refreshing") {
+            release(key, operation);
+          }
+        }
+      });
+      projects.set(projectId, {
+        cleanup: () => undefined,
+        enable: () => {
+          enabled = true;
+        },
+        query,
+      });
+    });
+    projects.get(projectId)!.cleanup = cleanup;
   };
 
   onDestroy(() => {
@@ -35,6 +76,10 @@ const createPromotionMutations = () => {
       operation.controller.abort();
     }
     operations.clear();
+    for (const project of projects.values()) {
+      project.cleanup();
+    }
+    projects.clear();
   });
 
   return {
@@ -51,27 +96,24 @@ const createPromotionMutations = () => {
         reference,
       };
       operations.set(key, operation);
+      observeProject(reference.projectId);
       const result = await executePromotionAction(reference, request, operation.controller.signal);
       if (!active) {
         return;
       }
       const queryKey = promotionConfigsKey(reference.projectId);
-      if (
-        result.success &&
-        queryInfos.activeQueries.some(
-          (candidate) => JSON.stringify(candidate) === JSON.stringify(queryKey),
-        )
-      ) {
+      if (result.success || result.status === undefined || result.status >= HTTP_NOT_FOUND) {
         operations.set(key, { ...operation, phase: "refreshing" });
-      } else {
-        operations.delete(key);
-      }
-      if (result.success || result.status === undefined || result.status >= 404) {
+        projects.get(reference.projectId)!.enable();
         invalidateQueries(queryKey, { exact: true });
+      } else {
+        release(key, operation);
       }
       return result;
     },
-    finishRefresh,
+    refreshFailed: (reference: PromotionActionReference): boolean =>
+      operations.get(operationKey(reference))?.phase === "refreshing" &&
+      !!projects.get(reference.projectId)?.query.error,
     submitting: (reference: PromotionActionReference): boolean =>
       operations.get(operationKey(reference))?.phase === "submitting",
   };

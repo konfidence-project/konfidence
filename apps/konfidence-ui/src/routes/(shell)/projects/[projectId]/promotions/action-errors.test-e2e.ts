@@ -32,15 +32,25 @@ for (const scenario of [
       .getByRole("button", { exact: true, name: "Approve" });
     await approve.click();
     await expect(page.getByRole("alert").filter({ hasText: scenario.message })).toBeVisible();
-    await expect(approve).toBeEnabled();
+    if (scenario.status < 404) {
+      await expect(approve).toBeEnabled();
+    }
     expect(requests).toBe(scenario.attempts);
     if (scenario.status >= 404) {
       await expect(
         page.getByRole("alert").filter({ hasText: "Could not refresh promotions" }),
       ).toBeVisible();
-      await expect(approve).toBeEnabled();
+      await expect(approve).toBeDisabled();
     }
     recover = true;
+    if (scenario.status >= 404) {
+      await page
+        .getByRole("alert")
+        .filter({ hasText: "Could not refresh promotions" })
+        .getByRole("button", { name: "Retry" })
+        .click();
+      await expect(approve).toBeEnabled();
+    }
     await approve.click();
     await expect(
       page.getByRole("status").filter({ hasText: "Promotion a-waiting approved." }),
@@ -82,10 +92,12 @@ test("keeps the reason after a failed decision and permits correcting and resubm
   await expect(page.getByRole("status").filter({ hasText: "Rejection recorded" })).toBeVisible();
 });
 
-test("keeps an accepted decision successful and unlocks after its refresh fails", async ({
+test("keeps an accepted decision locked after a failed refresh until a successful data match", async ({
   page,
 }) => {
   let accepted = false;
+  let recovered = false;
+  const current = structuredClone(configs);
   let finishRefresh = () => {};
   const refresh = new Promise<void>((resolve) => {
     finishRefresh = resolve;
@@ -95,7 +107,9 @@ test("keeps an accepted decision successful and unlocks after its refresh fails"
       return route.fulfill({ json: { data: configs } });
     }
     await refresh;
-    return route.fulfill({ body: "Unavailable", status: 503 });
+    return route.fulfill(
+      recovered ? { json: { data: current } } : { body: "Unavailable", status: 503 },
+    );
   });
   await page.route("**/vectorPromotions/a-waiting/approve", (route) => {
     accepted = true;
@@ -115,7 +129,18 @@ test("keeps an accepted decision successful and unlocks after its refresh fails"
     page.getByRole("alert").filter({ hasText: "Could not refresh promotions" }),
   ).toBeVisible();
   await expect(success).toBeVisible();
-  await expect(approve).toBeEnabled();
+  await expect(approve).toBeDisabled();
+  recovered = true;
+  current[1].promotions[1].gates = [
+    { state: "Satisfied", type: "explicit-approval.konfidence.cloud" },
+  ];
+  await page
+    .locator("[data-promotion-feedback]")
+    .getByRole("button", { name: "Refresh promotions" })
+    .click();
+  await expect(
+    page.getByTestId("side-panel").getByRole("button", { exact: true, name: "Revoke approval" }),
+  ).toBeEnabled();
 });
 
 test("does not replay a lost response and reconciles a recorded rejection", async ({ page }) => {
