@@ -1,0 +1,23 @@
+version: v2
+# Every plugin runs locally at the version mise.toml pins (TC-62).
+managed:
+  enabled: true
+  disable:
+    # The Google annotations keep their own go_package, so generated code
+    # imports them from genproto instead of expecting them under api/.
+    - file_option: go_package
+      module: buf.build/googleapis/googleapis
+  override:
+    - file_option: go_package_prefix
+      value: git.konfidence.cloud/api
+plugins:
+  - local: protoc-gen-go
+    out: api
+    opt: paths=source_relative
+  - local: protoc-gen-connect-go
+    out: api
+    opt: paths=source_relative
+  - local: protoc-gen-es
+    out: platforms/kden-api/src
+    opt: target=ts
+    include_imports: true
