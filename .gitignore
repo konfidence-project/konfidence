@@ -1,0 +1,14 @@
+# Build output
+/bin/
+/platforms/web/dist/
+*.test
+*.coverprofile
+*.out
+
+# Dependencies
+node_modules/
+
+# Tool state
+.task/
+/tmp/
+.env.local
