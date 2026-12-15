@@ -95,6 +95,7 @@ func (l *artifactManifestDownloadLimiter) acquire(ctx context.Context) (func(), 
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordeployments/finalizers,verbs=update
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=artifactdeployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordata,verbs=get;list;watch;create;delete
+// +kubebuilder:rbac:groups=konfidence.cloud,resources=vectordata/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch
 
@@ -219,6 +220,14 @@ func (r *VectorDeploymentReconciler) Reconcile(ctx context.Context, req ctrl.Req
 
 	// Create (or re-use) the VectorData CR carrying the resolved authored configuration and aggregated
 	// DeploymentResults. This step is a singleton action per vector.
+	//
+	// ORDERING INVARIANT: handleVectorData is only called after handleArtifactDeployments returns
+	// allDeploymentsReady=true. That function fully populates
+	// vectorDeployment.Status.ResultingArtifactDeployments before returning true, so
+	// collectArtifactTypes always snapshots the complete set of ArtifactTypes. VectorData.Spec
+	// is immutable once created, so a partial snapshot would be permanent and unrecoverable
+	// without deleting the VectorData.
+	//
 	// The runtime-specific implementor (e.g. the in-tree Kubernetes adapter in `internal/vectordata`)
 	// watches VectorData and materializes it on the target runtime (e.g. as a ConfigMap).
 	resolvedVector, err = r.ensureVectorDataConfigResolved(ctx, vectorDeployment, *vectorRef, resolvedVector)
@@ -443,6 +452,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		// recompute the unsalted (colliding) name and orphan this deployment.
 		resultingArtifactDeployments[artifactRef.Component] = konfidence.LocalArtifactDeploymentReference{
 			Name:           artifactDeployment.Name,
+			ArtifactType:   artifactManifest.Type,
 			CollisionCount: prev.CollisionCount,
 		}
 
