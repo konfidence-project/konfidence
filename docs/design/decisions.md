@@ -2617,3 +2617,18 @@ The term "worker" now means only the build worker of earlier entries, which D-19
 - Replaces: none
 
 The design owner expects sync to serve the promoter better than events. Q-303 asks what drives it.
+
+## D-220 drives the promoter through its queue and an explicit ack
+
+- Date: 2026-12-15
+- Stage: 7
+- Decision: The core inserts a promoter job in the same transaction as every change to a promotion. A timer inserts a scheduled job. The promoter acks each job explicitly after the core stored its transition.
+- Rejected: A loop that re-reads every open promotion, and unique jobs per promotion.
+- Replaces: none
+
+River v0.51.2 must count running jobs for uniqueness, and by default completed ones too, as `insert_opts.go` states.
+A unique job per promotion would therefore drop a change that arrives during a running step.
+Every change gets its own job instead. The core serializes the steps of one promotion with a row lock. A step must be safe to run twice.
+A job without an ack returns to the queue. A discarded promoter job raises an alert.
+The transition and the ack are two steps, never one transaction. A lost ack reruns the step, which finds the transition stored and acks.
+D-220 answers Q-303.
