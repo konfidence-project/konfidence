@@ -63,6 +63,8 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-297 | Does the core terminate TLS on its ports, or does an ingress or mesh do it? | pick |
 | Q-298 | Does one configuration file serve every component, with a section for each? | yes/no |
 | Q-299 | Which paths does the operations port serve for liveness, readiness, and metrics? | list |
+| Q-300 | How does `go mod tidy` resolve a sibling module once one module imports another: `replace` lines, or go-import tags on the domain? | pick |
+| Q-301 | Does TC-13 mean each end builds alone from the full repository, or from a tree without the other ends? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
