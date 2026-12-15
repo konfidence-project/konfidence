@@ -3,7 +3,6 @@ package v1alpha1
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	descv2 "ocm.software/open-component-model/bindings/go/descriptor/v2"
 )
 
 const (
@@ -90,7 +89,7 @@ type OCMComponent struct {
 	// +kubebuilder:validation:Schemaless
 	// +kubebuilder:pruning:PreserveUnknownFields
 	// +optional
-	Descriptor descv2.Descriptor `json:"descriptor,omitempty"`
+	Descriptor runtime.RawExtension `json:"descriptor,omitempty"`
 }
 
 // ArtifactDeploymentStatus defines the observed state of ArtifactDeployment.

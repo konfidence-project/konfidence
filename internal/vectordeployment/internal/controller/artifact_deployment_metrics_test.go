@@ -114,7 +114,7 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 		)
 		Expect(err).NotTo(HaveOccurred())
 
-		existing, err := (&VectorDeploymentReconciler{}).
+		existing := (&VectorDeploymentReconciler{}).
 			constructArtifactDeployment(
 				artifact.Reference,
 				artifact.Manifest,
@@ -124,7 +124,6 @@ var _ = Describe("ArtifactDeployment metrics", func() {
 				nil,
 				"test",
 			)
-		Expect(err).NotTo(HaveOccurred())
 
 		r := newReconciler(existing)
 

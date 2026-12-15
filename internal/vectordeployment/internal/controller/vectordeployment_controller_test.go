@@ -229,8 +229,10 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			g.Expect(artifactDeploymentList.Items).To(gomega.HaveLen(1))
 			g.Expect(artifactDeploymentList.Items[0].Name).To(gomega.HavePrefix(artifactPrefix))
 			artifactDeployment := &artifactDeploymentList.Items[0]
-			g.Expect(artifactDeployment.Spec.Component.Descriptor.Component.Resources).To(gomega.HaveLen(4))
-			labels := artifactDeployment.Spec.Component.Descriptor.Component.Resources[0].Labels
+			desc, err := konfidence.DescriptorFromComponent(artifactDeployment.Spec.Component)
+			g.Expect(err).NotTo(gomega.HaveOccurred())
+			g.Expect(desc.Component.Resources).To(gomega.HaveLen(4))
+			labels := desc.Component.Resources[0].Labels
 			g.Expect(labels).To(gomega.HaveLen(2))
 			g.Expect(labels[0].Name).To(gomega.Equal("route"))
 			g.Expect(string(labels[0].Value)).To(gomega.MatchJSON(`"/widget"`))

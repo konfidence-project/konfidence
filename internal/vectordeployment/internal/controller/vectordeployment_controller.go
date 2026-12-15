@@ -15,7 +15,6 @@ import (
 	"github.com/konfidence-project/konfidence/pkg/collection"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
 	"github.com/konfidence-project/konfidence/pkg/observability"
-	ocmdescriptor "github.com/konfidence-project/konfidence/pkg/ocm/descriptor"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/semaphore"
 	corev1 "k8s.io/api/core/v1"
@@ -479,11 +478,8 @@ func (r *VectorDeploymentReconciler) resolveOrCreateArtifactDeployment(
 		}
 
 		log.Info("ArtifactDeployment not found, create new one", "name", deploymentName)
-		artifactDeployment, err = r.constructArtifactDeployment(artifactRef, artifactManifest, vectorDeployment, deploymentName,
+		artifactDeployment = r.constructArtifactDeployment(artifactRef, artifactManifest, vectorDeployment, deploymentName,
 			deploymentHash, uid, landscapeName)
-		if err != nil {
-			return nil, false, fmt.Errorf("failed to construct ArtifactDeployment %s: %w", deploymentName, err)
-		}
 		if err := r.Create(ctx, artifactDeployment); err != nil {
 			r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
 			return nil, false, fmt.Errorf("failed to create ArtifactDeployment resource %s: %w", deploymentName, err)
@@ -609,14 +605,9 @@ func (r *VectorDeploymentReconciler) constructArtifactDeployment(
 	deploymentHash string,
 	uid *string,
 	landscapeName string,
-) (*konfidence.ArtifactDeployment, error) {
+) *konfidence.ArtifactDeployment {
 	// map task manifests from domain.TaskManifest to konfidence.TaskManifest
 	taskManifests := mapTaskManifestsToLandscape(artifactManifest.Tasks)
-
-	descriptor, err := ocmdescriptor.FromRaw(artifactManifest.DescriptorJSON)
-	if err != nil {
-		return nil, fmt.Errorf("failed to unmarshal descriptor for component %q: %w", ref.Component, err)
-	}
 
 	ann := map[string]string{
 		pkgctrl.ArtifactComponentAnnotation: ref.Component,
@@ -643,10 +634,10 @@ func (r *VectorDeploymentReconciler) constructArtifactDeployment(
 				Name:       ref.Component,
 				Version:    ref.Version,
 				Repository: runtime.RawExtension{Raw: artifactManifest.Repository},
-				Descriptor: descriptor,
+				Descriptor: runtime.RawExtension{Raw: artifactManifest.DescriptorJSON},
 			},
 		},
-	}, nil
+	}
 }
 
 // resolveVector returns the vector data needed by the reconcile flow. Artifact references can be reconstructed from
