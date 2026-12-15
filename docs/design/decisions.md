@@ -2584,3 +2584,14 @@ Pages ignores the query `?go-get=1`, so `404.html` carries the tag too.
 The go command reads go-import tags from a response with any status code, as `cmd/go/internal/vcs/vcs.go` of Go 1.27.5 shows.
 The tag claims every path under `konfidence.cloud` for this repository. Go rejects two tags whose prefixes match the same path.
 `go mod tidy` resolves a sibling module only once its commit exists on GitHub. D-216 answers Q-300.
+
+## D-217 builds each end alone inside the full repository
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Each Taskfile namespace builds and tests its end from a full checkout, without building another end. No end builds from a tree that lacks the other ends.
+- Rejected: An end that builds from a partial tree, which needs `GOWORK=off` and `replace` lines.
+- Replaces: none
+
+The bootstrap showed that `task bridge:build` fails without `controlplane/`, because `go.work` lists its modules.
+D-217 answers Q-301.

@@ -56,7 +56,6 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-286 | Which libraries and concepts get a SPEC.md first (D-188)? | list |
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
-| Q-301 | Does TC-13 mean each end builds alone from the full repository, or from a tree without the other ends? | pick |
 | Q-302 | Does the gateway in front of the bridge port pass TLS through, or end it and lose the key pinning of D-001? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
@@ -68,7 +67,7 @@ D-191 answered Q-265 and Q-287 on 2026-12-15.
 D-199 and D-200 answered Q-288 and Q-289 on 2026-12-15.
 D-202 answered Q-290 on 2026-12-15.
 The design owner deferred Q-291 and Q-292 on 2026-12-15.
-D-216 answered Q-300 on 2026-12-15.
+D-216 and D-217 answered Q-300 and Q-301 on 2026-12-15.
 D-209 to D-215 answered Q-293 to Q-299 on 2026-12-15.
 
 ## Stage 5 has no open question
