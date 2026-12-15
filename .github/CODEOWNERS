@@ -1,13 +1,45 @@
-# CI changes require review by project maintainers. Enable required code-owner
-# reviews in the repository ruleset; CODEOWNERS alone does not enforce approval.
-# The team must have explicit write access to this repository.
+# Changes to these paths require review by project maintainers. Enable required
+# code-owner reviews in the repository ruleset; CODEOWNERS alone does not enforce
+# approval. The team must have explicit write access to this repository.
+# The paths follow docs/specs/layout/SPEC.md. Later lines win over earlier ones.
+
+# CI, build, and toolchain
 /.github/ @konfidence-project/kden-maintainer
-/Makefile @konfidence-project/kden-maintainer
-/hack/ @konfidence-project/kden-maintainer
-/scripts/ @konfidence-project/kden-maintainer
-/bin/ @konfidence-project/kden-maintainer
-/package.json @konfidence-project/kden-maintainer
-/pnpm-lock.yaml @konfidence-project/kden-maintainer
+/Taskfile.yml @konfidence-project/kden-maintainer
+/mise.toml @konfidence-project/kden-maintainer
+/compose.yaml @konfidence-project/kden-maintainer
+**/.golangci.yml @konfidence-project/kden-maintainer
+**/.air.toml @konfidence-project/kden-maintainer
+
+# Dependencies and modules
+/go.work @konfidence-project/kden-maintainer
+/go.work.sum @konfidence-project/kden-maintainer
 **/go.mod @konfidence-project/kden-maintainer
 **/go.sum @konfidence-project/kden-maintainer
-/.goreleaser* @konfidence-project/kden-maintainer
+**/package.json @konfidence-project/kden-maintainer
+**/pnpm-lock.yaml @konfidence-project/kden-maintainer
+/platforms/pnpm-workspace.yaml @konfidence-project/kden-maintainer
+/buf.yaml @konfidence-project/kden-maintainer
+/buf.lock @konfidence-project/kden-maintainer
+/buf.gen.yaml @konfidence-project/kden-maintainer
+
+# Contracts and shared code
+/proto/ @konfidence-project/kden-maintainer
+/api/ @konfidence-project/kden-maintainer
+/internal/ @konfidence-project/kden-maintainer
+
+# Components that hold keys or credentials
+/controlplane/signer/ @konfidence-project/kden-maintainer
+/controlplane/keyring/ @konfidence-project/kden-maintainer
+/controlplane/issuer/ @konfidence-project/kden-maintainer
+
+# Deployment and licensing
+/helm/ @konfidence-project/kden-maintainer
+/REUSE.toml @konfidence-project/kden-maintainer
+/LICENSES/ @konfidence-project/kden-maintainer
+
+# Design log, specs, and agent instructions
+/docs/design/decisions.md @konfidence-project/kden-maintainer
+/docs/specs/ @konfidence-project/kden-maintainer
+**/SPEC.md @konfidence-project/kden-maintainer
+**/CLAUDE.md @konfidence-project/kden-maintainer
