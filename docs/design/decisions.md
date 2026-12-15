@@ -2607,3 +2607,13 @@ D-217 answers Q-301.
 D-218 narrows D-209: "worker" there means any component that takes jobs, never a process that runs every kind.
 The queues stay in the core. Only the core touches the database (D-058), and every hand-off passes through it (D-117).
 The term "worker" now means only the build worker of earlier entries, which D-191 named the builder.
+
+## D-219 designs the promoter as a state machine with a spec of its own
+
+- Date: 2026-12-15
+- Stage: 7
+- Decision: The promoter is a state machine over promotions. It gets a spec of its own, designed from the ground up like the runtime. Konfidence has no event bus.
+- Rejected: An event bus between components, for now. Eventing is a concept of its own.
+- Replaces: none
+
+The design owner expects sync to serve the promoter better than events. Q-303 asks what drives it.
