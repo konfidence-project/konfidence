@@ -2433,3 +2433,21 @@ A test then builds a fresh command tree without shared state.
 The Terraform provider calls the configuration services (D-193).
 Phase 5 of the build plan splits the public API along this line.
 D-202 answers Q-290.
+
+## D-203 checks structure with golangci-lint, never with tests
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: No test checks the structure of code, such as a command tree. golangci-lint checks every structural rule of the specs.
+- Rejected: Tree tests that walk the commands of a binary.
+- Replaces: none
+
+## D-204 keeps every test on the business outcome
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: Every test checks an outcome of what Konfidence builds. A human understands each test without reading the code.
+- Rejected: Tests of internals, of wiring, or of call counts.
+- Replaces: none
+
+The toolchain spec states the rules as TC-33 to TC-38.

@@ -23,6 +23,14 @@ The full rules are in [`docs/specs/layout/SPEC.md`](docs/specs/layout/SPEC.md). 
 - Shared Go code lives only in `internal/` or `api/`. No module has a `pkg` folder.
 - A binary in `cmd/` holds only Cobra wiring: `main.go`, then one package per command group under `cmd/`, one file per command.
 
+## Every test states a business outcome
+
+The full rules are TC-33 to TC-38 in [`docs/specs/toolchain/SPEC.md`](docs/specs/toolchain/SPEC.md).
+
+- Test outcomes for a user, an operator, or a calling system. Never test internals or call counts.
+- Write descriptions a human understands without the code, in the terms of the glossary.
+- Never test structure. golangci-lint checks it.
+
 ## The commands spec decides every command
 
 The full rules are in [`docs/specs/commands/SPEC.md`](docs/specs/commands/SPEC.md). These are the short form.

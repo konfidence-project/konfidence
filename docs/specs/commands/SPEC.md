@@ -1,6 +1,6 @@
 # Command tree specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-202
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
@@ -124,18 +124,18 @@ func NewCommand(deps Deps) *cobra.Command
 - A verb MUST set `RunE`, read its flags, and call one function outside `cmd/` (TC-22).
 - A noun MUST NOT set `RunE`.
 
-## 11. Conformance is tested on the built tree
+## 11. Conformance is checked by golangci-lint
 
 | Violation | Fails in |
 | --- | --- |
-| a command name against section 4 | the tree test of the binary |
-| a verb without `RunE`, a noun with `RunE` | the tree test of the binary |
-| a command without `Short` | the tree test of the binary |
-| a data verb without `--output` | the tree test of the binary |
+| a command name against section 4 | golangci-lint |
+| a verb without `RunE`, a noun with `RunE` | golangci-lint |
+| a command without `Short` | golangci-lint |
+| a data verb without `--output` | golangci-lint |
 | `init()` or a package-level variable under `cmd/` | golangci-lint |
 | an import of a configuration client in `kden` | golangci-lint import rules (D-202) |
 
-The tree test of each binary builds the tree through `NewCommand` and walks every command.
+No test checks the structure of a command tree (D-203).
 
 ## 12. A command changes safely in these steps
 
@@ -146,7 +146,7 @@ The tree test of each binary builds the tree through `NewCommand` and walks ever
 | remove a flag | no | mark it deprecated for one minor version |
 | change JSON or YAML output | only additions | add fields, and never rename or remove one |
 
-## 13. Version 0.1.0 does not cover these cases
+## 13. Version 0.2.0 does not cover these cases
 
 - The flags of each verb beyond those named in section 8.
 - Exit codes beyond zero and non-zero.

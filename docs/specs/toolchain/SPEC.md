@@ -60,6 +60,19 @@ Check: golangci-lint rejects imports of database, gRPC server, and domain packag
 
 Check: `task test` reports every suite, and the repository holds no Go test without Ginkgo.
 
+## Every test states a business outcome
+
+These rules hold for Go tests and UI tests alike (D-204).
+
+- TC-33: A test checks an outcome that a user, an operator, or a calling system cares about.
+- TC-34: A human understands every test description without reading the code.
+- TC-35: A description uses the terms of the glossary, never a function, type, or field name.
+- TC-36: A test asserts what the boundary shows: output, exit code, API response, stored state, or a sent message.
+- TC-37: No test checks structure, wiring, or call counts. golangci-lint checks structure (D-203).
+- TC-38: Test data looks like real use, such as `checkout-api` going from 1.4.1 to 1.4.2.
+
+Check: a reviewer reads only the descriptions of a suite and can state what the product does.
+
 ## Air reloads the Go ends during development
 
 - TC-40: The core and the bridge each have their own Air configuration.
