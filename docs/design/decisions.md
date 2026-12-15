@@ -2595,3 +2595,15 @@ The tag claims every path under `konfidence.cloud` for this repository. Go rejec
 
 The bootstrap showed that `task bridge:build` fails without `controlplane/`, because `go.work` lists its modules.
 D-217 answers Q-301.
+
+## D-218 keeps one queue per component and no generic worker
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: No generic worker exists. The builder alone bundles. Each component takes its asynchronous work from its own queue in the core. It subscribes to no other queue.
+- Rejected: A worker that runs jobs of every kind. It would mix privileges, such as signing keys beside chart parsing (D-079).
+- Replaces: none
+
+D-218 narrows D-209: "worker" there means any component that takes jobs, never a process that runs every kind.
+The queues stay in the core. Only the core touches the database (D-058), and every hand-off passes through it (D-117).
+The term "worker" now means only the build worker of earlier entries, which D-191 named the builder.

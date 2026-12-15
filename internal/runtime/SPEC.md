@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-182, D-183, D-186, D-209 to D-215
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-182, D-183, D-186, D-209 to D-215, D-218
 **Implementation plan:** `docs/design/build-plan.md`, phase 1
 
 The runtime starts the components of one control-plane process, connects them to the core, and stops them.
@@ -103,7 +103,8 @@ type Servers struct {
 
 - A component other than the core MUST reach the core only through `Env.Core`.
 - A component MUST NOT open a port for calls from the core or from another component (D-117).
-- A worker MUST receive its jobs through a stream that it opens to the core (D-209).
+- A component with asynchronous work MUST receive its jobs through a stream that it opens to the core (D-209).
+- A component MUST subscribe only to its own queue. No generic worker exists (D-218).
 - The job hand-off spec states the stream, the queue, and the retry rules.
 
 ## 7. The core transport is in-process or TLS
@@ -185,7 +186,7 @@ builder:
 | 5 | The process exits with 0 after a signal, or with 1 after a failure. |
 
 - The drain MUST end within 30 s from step 1 (D-211). After 30 s the process MUST exit with 1.
-- A worker MUST hand an unfinished job back to the queue in step 4. The job hand-off spec states how.
+- A component MUST hand an unfinished job back to its queue in step 4. The job hand-off spec states how.
 - The Helm chart MUST set `terminationGracePeriodSeconds` above 30, so Kubernetes never kills a drain.
 
 ## 13. Conformance is tested through the binary and the registry
