@@ -70,7 +70,8 @@ The mock gets built in phase 6, once the protocol of phase 5 exists.
 - [ ] Define the bridge API: enrolment, sync, attestation, and download.
 - [ ] Define the internal API of the core for job hand-off (D-117).
 - [ ] Define the outside API for the UI, the CLI, and CI (D-162).
-- [ ] Pick the handler for the HTTP calls of the UI (Q-272).
+- [x] Pick the handler for the HTTP calls of the UI (D-165).
+- [ ] Pick the library for the bridge API and the internal API (Q-280).
 - [ ] Settle compatibility rules and breaking-change checks (D-128).
 
 Exit check: the protobuf files lint, and the breaking-change check runs in CI.

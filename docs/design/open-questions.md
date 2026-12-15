@@ -54,7 +54,7 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 |----|----------|-----------|
 | Q-264 | Which component reads the Prometheus signals that gates use: the promotion engine, or a worker (D-065, D-147)? | pick |
 | Q-265 | Are the intermediate that decrypts credentials and the internal KMS service of D-152 one component? | yes/no |
-| Q-272 | Which handler answers the HTTP calls of the UI: connect-go next to grpc-go, grpc-gateway, or a gRPC-Web proxy (D-162)? | pick |
+| Q-280 | Does connect-go or grpc-go serve the bridge API and the internal API of the core (D-165)? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.

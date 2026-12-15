@@ -2023,3 +2023,15 @@ The drafts are exports from Figma, and the pitch uses them.
 Command files under `cmd/` hold no business logic, and each command has a file of its own.
 `docs/specs/toolchain/spec.md` holds the requirements and their checks.
 The path `docs/specs` is a proposal, and the folder per topic follows the design owner.
+
+## D-165 serves the UI and the public API through connect-go
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: connect-go serves the UI and every public API service. The handlers answer the Connect protocol from the UI and gRPC from every other client.
+- Rejected: grpc-gateway and a gRPC-Web proxy in front of grpc-go.
+- Replaces: none
+
+D-162 still holds, because the CLI, CI systems, and the Terraform provider call the same handlers through gRPC.
+Q-280 asks which library serves the bridge API and the internal API of the core.
+D-165 answers Q-272.
