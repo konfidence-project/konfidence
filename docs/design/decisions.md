@@ -2308,3 +2308,18 @@ D-189 answers Q-284 for the layout. The runtime spec settles the transports.
 - Replaces: none
 
 An adapter lives and dies with its bridge.
+
+## D-191 names the control-plane components
+
+- Date: 2026-12-15
+- Stage: 4
+- Decision: The components are `core`, `builder`, `promoter`, `signer`, `issuer`, `notifier`, `scanner`, and `keyring`. One lowercase word names a component everywhere: folder, `run` argument, Helm values, metrics, and glossary.
+- Rejected: Names with suffixes such as worker, engine, or service.
+- Replaces: none
+
+The builder was the build worker, and the promoter was the promotion engine.
+The issuer was the identity service.
+The scanner reads Git (D-146), and the notifier sends webhooks, chat, and e-mail (D-139).
+The keyring decrypts credentials and serves public keys (D-152).
+If Q-264 creates a component for gate signals, its name is `observer`.
+D-191 answers Q-265 and Q-287.

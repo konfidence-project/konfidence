@@ -97,11 +97,18 @@ Entries before D-099 say "wave" or "stage" for a ring.
 |------|------------|--------|---------|
 | Control plane | The central part of an installation. | D-014 | D, R, Q, F |
 | Core | The stateless component that alone reaches the database. It serves the API to clients and bridges, and it passes data and work between components. | D-058, D-111, D-117 | D, Q |
-| Identity service | The component that handles login and owns the trust. | D-052 | D, Q |
-| Promotion engine | The component that walks the rollout graph, checks gates, and writes slots. | D-058 | D, Q |
-| Build worker | The component that reads sources and builds a release. | D-058, D-082 | D, Q |
+| Component | A unit of the control plane with its own Go module. A process runs a list of components (D-183). | D-174, D-183, D-191 | D |
+| Issuer | The component that handles login and owns the trust. | D-052, D-191 | D, Q |
+| Promoter | The component that walks the rollout graph, checks gates, and writes slots. | D-058, D-191 | D, Q |
+| Builder | The component that reads sources and builds a release. | D-058, D-082, D-191 | D, Q |
 | Signer | The component that alone holds the intent key and the bundle key. | D-041, D-079 | D, Q |
-| Mode | The role that one process of the Konfidence binary takes when it starts. Each component above is a mode. | D-070 | D, Q |
+| Notifier | The component that sends webhooks, chat messages, and e-mail. | D-139, D-146, D-191 | D |
+| Scanner | The component that reads Git. | D-146, D-191 | D |
+| Keyring | The component that decrypts credentials and serves public keys. | D-152, D-191 | D |
+| Single-binary mode | One process that runs every component, started with `run all`. | D-177, D-183 | D |
+
+Entries before D-191 say identity service, promotion engine, and build worker.
+Entries before D-174 say mode for a component.
 
 ## Values differ per level
 

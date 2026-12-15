@@ -16,7 +16,7 @@ The local worktree is `konfidence-v2/`, next to `konfidence/`.
 | Phase | Question | Status |
 |-------|----------|--------|
 | 1 | Which deployables exist, and what does each own? | active |
-| 2 | How do the directories, modules, binaries, and commands look? | open |
+| 2 | How do the directories, modules, binaries, and commands look? | active |
 | 3 | Which tools build, test, and run each end on its own? | open |
 | 4 | What does the mock bridge simulate? | open |
 | 5 | Which messages cross each boundary? | open |
@@ -36,9 +36,10 @@ Exit check: the design owner signs off one table of deployables and one boundary
 
 ## Phase 2 settles the directory and command structure
 
-- [ ] Decide the number of Go modules and where each lives.
-- [ ] Decide the binaries and the command tree of each binary.
-- [ ] Decide where protobuf files and generated code live. The UI lives in `platforms/web` (D-161).
+- [x] Decide the number of Go modules and where each lives (`docs/specs/layout/SPEC.md`).
+- [x] Decide the binaries (D-176, D-184, D-189).
+- [ ] Decide the command tree of each binary.
+- [x] Decide where protobuf files and generated code live (D-180, D-187, D-189).
 - [ ] Rewrite `.github/CODEOWNERS` for the new paths.
 - [ ] Commit a skeleton whose binaries build and print their version.
 
