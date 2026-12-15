@@ -446,11 +446,11 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			CollisionCount: prev.CollisionCount,
 		}
 
-		// state management for VectorDeployedCondition
-		if meta.IsStatusConditionTrue(artifactDeployment.Status.Conditions, konfidence.DeploymentResultCreatedCondition) {
-			if len(artifactDeployment.Status.DeploymentResults) > 0 {
-				deploymentResults[artifactRef.Component] = artifactDeployment.Status.DeploymentResults
-			}
+		// The deployer owns its results and withdraws them itself (deployer spec section 4), so they are copied
+		// whatever the conditions say. Gating on Ready would drop them on every Ready flap. Consumers such as
+		// routing would then lose them while the workload still runs.
+		if len(artifactDeployment.Status.DeploymentResults) > 0 {
+			deploymentResults[artifactRef.Component] = artifactDeployment.Status.DeploymentResults
 		}
 		if !meta.IsStatusConditionTrue(artifactDeployment.Status.Conditions, konfidence.ArtifactDeploymentReadyCondition) {
 			allReady = false

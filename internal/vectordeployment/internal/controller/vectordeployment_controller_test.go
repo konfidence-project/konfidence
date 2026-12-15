@@ -247,20 +247,6 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			}
 
 			meta.SetStatusCondition(&artifactDeployment.Status.Conditions, metav1.Condition{
-				Type:               konfidence.ArtifactDeployedCondition,
-				Reason:             konfidence.ArtifactDeployedCondition,
-				Status:             metav1.ConditionTrue,
-				ObservedGeneration: artifactDeployment.Generation,
-				LastTransitionTime: metav1.Now(),
-			})
-			meta.SetStatusCondition(&artifactDeployment.Status.Conditions, metav1.Condition{
-				Type:               konfidence.DeploymentResultCreatedCondition,
-				Reason:             konfidence.DeploymentResultCreatedCondition,
-				Status:             metav1.ConditionTrue,
-				ObservedGeneration: artifactDeployment.Generation,
-				LastTransitionTime: metav1.Now(),
-			})
-			meta.SetStatusCondition(&artifactDeployment.Status.Conditions, metav1.Condition{
 				Type:               konfidence.ArtifactDeploymentReadyCondition,
 				Reason:             konfidence.ArtifactDeploymentReadyCondition,
 				Status:             metav1.ConditionTrue,
