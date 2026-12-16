@@ -45,14 +45,16 @@ var _ = Describe("Task orchestration internals", func() {
 		staleView := map[string]konfidence.TaskExecution{}
 		succeeded := map[string]bool{}
 
-		_, err := r.processTaskLayer(ctx, vectorMigration, layer, staleView, succeeded)
+		artifactTypes := map[string]konfidence.ArtifactType{"task-0": konfidence.MustArtifactType("image.example.com")}
+		_, err := r.processTaskLayer(ctx, vectorMigration, layer, artifactTypes, staleView, succeeded)
 		Expect(err).NotTo(HaveOccurred())
 
-		_, err = r.processTaskLayer(ctx, vectorMigration, layer, staleView, succeeded)
+		_, err = r.processTaskLayer(ctx, vectorMigration, layer, artifactTypes, staleView, succeeded)
 		Expect(err).NotTo(HaveOccurred())
 
 		var taskExecutions konfidence.TaskExecutionList
 		Expect(c.List(ctx, &taskExecutions)).To(Succeed())
 		Expect(taskExecutions.Items).To(HaveLen(1))
+		Expect(taskExecutions.Items[0].Spec.ArtifactType).To(Equal(artifactTypes["task-0"]))
 	})
 })

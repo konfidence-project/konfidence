@@ -27,10 +27,14 @@ const (
 
 // TaskExecutionSpec defines the desired state of TaskExecution
 type TaskExecutionSpec struct {
-	Name      string               `json:"name"`
-	Type      string               `json:"type"`
-	DependsOn []string             `json:"dependsOn,omitempty"`
-	Spec      runtime.RawExtension `json:"spec"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+
+	// ArtifactType identifies the type of the ArtifactDeployment that supplied this task.
+	// +optional
+	ArtifactType ArtifactType         `json:"artifactType,omitempty"`
+	DependsOn    []string             `json:"dependsOn,omitempty"`
+	Spec         runtime.RawExtension `json:"spec"`
 }
 
 // TaskExecutionStatus defines the observed state of TaskExecution.

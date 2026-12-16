@@ -107,7 +107,7 @@ func (r *TaskOrchestrationReconciler) reconcileVectorMigration(ctx context.Conte
 	}
 
 	// get all tasks
-	tasks, err := r.getArtifactDeploymentsAndTasks(ctx, vectorDeployment, vectorMigration)
+	tasks, artifactTypesByTaskName, err := r.getArtifactDeploymentsAndTasks(ctx, vectorDeployment, vectorMigration)
 	if err != nil {
 		return fmt.Errorf("unable to fetch artifactDeployments and tasks: %w", err)
 	}
@@ -165,7 +165,7 @@ func (r *TaskOrchestrationReconciler) reconcileVectorMigration(ctx context.Conte
 	// process all layers
 	layerStatus := make([]int, len(layers))
 	for idx, layer := range layers {
-		status, err := r.processTaskLayer(ctx, vectorMigration, layer, mappedTasks.taskExecutionsByName, mappedTasks.successfulTaskExecutionsByName)
+		status, err := r.processTaskLayer(ctx, vectorMigration, layer, artifactTypesByTaskName, mappedTasks.taskExecutionsByName, mappedTasks.successfulTaskExecutionsByName)
 		if err != nil {
 			return fmt.Errorf("failed to process tasks: %w", err)
 		}
@@ -323,14 +323,14 @@ func (r *TaskOrchestrationReconciler) getArtifactDeploymentsAndTasks(
 	ctx context.Context,
 	vectorDeployment *konfidence.VectorDeployment,
 	vectorMigration *konfidence.VectorMigration,
-) ([]konfidence.TaskManifest, error) {
+) ([]konfidence.TaskManifest, map[string]konfidence.ArtifactType, error) {
 	artifactDeployments := make(map[string]konfidence.ArtifactDeployment)
 	numberOfTasks := 0
 	for _, deploymentReference := range vectorDeployment.Status.ResultingArtifactDeployments {
 		// get artifactDeployment
 		artifactDeployment, err := r.getArtifactDeployment(ctx, vectorMigration, deploymentReference.Name)
 		if err != nil {
-			return nil, fmt.Errorf("unable to fetch artifactDeployment: %w", err)
+			return nil, nil, fmt.Errorf("unable to fetch artifactDeployment: %w", err)
 		}
 
 		artifactDeployments[deploymentReference.Name] = *artifactDeployment
@@ -338,16 +338,20 @@ func (r *TaskOrchestrationReconciler) getArtifactDeploymentsAndTasks(
 	}
 
 	if numberOfTasks == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	// get all task manifests from deployments
 	tasks := make([]konfidence.TaskManifest, 0, numberOfTasks)
+	artifactTypesByTaskName := make(map[string]konfidence.ArtifactType, numberOfTasks)
 	for _, artifactDeployment := range artifactDeployments {
 		tasks = append(tasks, artifactDeployment.Spec.TaskManifests...)
+		for _, task := range artifactDeployment.Spec.TaskManifests {
+			artifactTypesByTaskName[task.Name] = artifactDeployment.Spec.ArtifactType
+		}
 	}
 
-	return tasks, nil
+	return tasks, artifactTypesByTaskName, nil
 }
 
 func (r *TaskOrchestrationReconciler) mapTasks(ctx context.Context, req ctrl.Request) (*MapTasksResult, error) {
@@ -381,6 +385,7 @@ func (r *TaskOrchestrationReconciler) processTaskLayer(
 	ctx context.Context,
 	vectorMigration *konfidence.VectorMigration,
 	layer []konfidence.TaskManifest,
+	artifactTypesByTaskName map[string]konfidence.ArtifactType,
 	taskExecutionsByName map[string]konfidence.TaskExecution,
 	successfulTaskExecutionsByName map[string]bool,
 ) (int, error) {
@@ -391,7 +396,7 @@ func (r *TaskOrchestrationReconciler) processTaskLayer(
 		if _, ok := taskExecutionsByName[task.Name]; !ok {
 			// create taskExecution if it does not exist and all dependencies have already been successfully processed
 			if allTaskDependenciesSucceeded(task, successfulTaskExecutionsByName) {
-				taskExecution, err := r.constructTaskExecution(vectorMigration, task, vectorMigration.Namespace)
+				taskExecution, err := r.constructTaskExecution(vectorMigration, task, artifactTypesByTaskName[task.Name], vectorMigration.Namespace)
 				if err != nil {
 					return status, fmt.Errorf("unable to construct taskExecution from template: %w", err)
 				}
@@ -486,6 +491,7 @@ func (r *TaskOrchestrationReconciler) constructStageVersionUsage(vectorMigration
 func (r *TaskOrchestrationReconciler) constructTaskExecution(
 	vectorMigration *konfidence.VectorMigration,
 	taskManifest konfidence.TaskManifest,
+	artifactType konfidence.ArtifactType,
 	namespace string,
 ) (*konfidence.TaskExecution, error) {
 	taskExecution := &konfidence.TaskExecution{
@@ -493,7 +499,13 @@ func (r *TaskOrchestrationReconciler) constructTaskExecution(
 			Name:      taskManifest.Name + "-" + string(vectorMigration.UID),
 			Namespace: namespace,
 		},
-		Spec: konfidence.TaskExecutionSpec(taskManifest),
+		Spec: konfidence.TaskExecutionSpec{
+			Name:         taskManifest.Name,
+			Type:         taskManifest.Type,
+			ArtifactType: artifactType,
+			DependsOn:    taskManifest.DependsOn,
+			Spec:         taskManifest.Spec,
+		},
 	}
 
 	// set vectorMigration as controller
