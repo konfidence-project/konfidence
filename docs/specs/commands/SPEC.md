@@ -1,6 +1,6 @@
 # Command tree specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
@@ -80,7 +80,7 @@ verb       = 1*( LOWER / DIGIT )
 
 | Command | Action | Decision |
 | --- | --- | --- |
-| `serve --socket <path>` | Serve the adapter API on a Unix socket. | D-184, D-190 |
+| `run --config <file>` | Watch `Slot` resources and serve health and metrics. The leader of the bridge starts it. | D-333, D-340, D-346 |
 | `version` | Print the version. | none |
 
 ## 8. kden runs user operations and shows project configuration
@@ -156,12 +156,11 @@ No test checks the structure of a command tree (D-203).
 | remove a flag | no | mark it deprecated for one minor version |
 | change JSON or YAML output | only additions | add fields, and never rename or remove one |
 
-## 13. Version 0.4.0 does not cover these cases
+## 13. Version 0.5.0 does not cover these cases
 
 - The flags of each verb beyond those named in section 8.
 - Exit codes beyond zero and non-zero.
-- How an offline enrolment travels (D-196). Phase 5 of the build plan fixes it.
-- The configuration of `konfidence-bridge` and of the adapters. The runtime spec covers the configuration file of `konfidence`.
+- How an offline enrolment travels and how the bridge is configured. The bridge spec covers both (D-357).
 
 ## Appendix A. Example: one promotion from CI and from a person
 

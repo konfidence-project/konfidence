@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, and D-305–D-307.
+**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, and D-333.
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -131,7 +131,7 @@ The core shares one database across its packages:
 | a module under `tools/` | nothing | everything |
 
 - Components talk only through the API of the core (D-117), never through imports.
-- The bridge talks to an adapter only through gRPC over a Unix socket (D-184).
+- The bridge talks to an adapter only through custom resources (D-333).
 - Only `controlplane/core` MAY import a Postgres driver (D-058).
 - A `_test.go` file follows the same rules.
 
@@ -163,7 +163,7 @@ Reviewers check the other rules of this spec (D-208).
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.10.0 does not cover these cases
+## 11. Version 0.11.0 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.
