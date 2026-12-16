@@ -1,6 +1,6 @@
 # Command tree specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333, D-430
+**Version:** 0.6.1 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333, D-430, D-446
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
@@ -143,7 +143,7 @@ func newApproveCommand(d deps.Deps) *cobra.Command // a leaf in the same package
 | a command without `Short` | golangci-lint |
 | a data verb without `--output` | golangci-lint |
 | `init()` or a package-level variable under `cmd/` | golangci-lint |
-| a call of an RPC that changes configuration in `kden` | open: Q-458 (D-430) |
+| a call of an RPC that changes configuration in `kden` | review (D-446) |
 
 No test checks the structure of a command tree (D-203).
 
@@ -156,7 +156,7 @@ No test checks the structure of a command tree (D-203).
 | remove a flag | no | mark it deprecated for one minor version |
 | change JSON or YAML output | only additions | add fields, and never rename or remove one |
 
-## 13. Version 0.6.0 does not cover these cases
+## 13. Version 0.6.1 does not cover these cases
 
 - The flags of each verb beyond those named in section 8.
 - Exit codes beyond zero and non-zero.

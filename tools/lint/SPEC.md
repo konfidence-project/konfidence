@@ -1,6 +1,6 @@
 # Lint analyzer specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-188, D-201, D-203, D-205, D-206, D-208, D-236, D-275, D-430
+**Version:** 0.6.1 · **Status:** draft · **Decisions:** D-188, D-201, D-203, D-205, D-206, D-208, D-236, D-275, D-430, D-446
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 The module `tools/lint` holds the analyzers that turn spec rules into golangci-lint findings.
@@ -174,10 +174,10 @@ It decides noun or verb from the constructor: a constructor that calls `AddComma
 | Drop a check | yes | Drop the row of section 4 and the config entry in one commit. |
 | Rename an analyzer | yes | Change `register.Plugin`, the config, and section 4 together. |
 
-## 13. Version 0.6.0 does not cover these cases
+## 13. Version 0.6.1 does not cover these cases
 
 - Folders, module paths, `go.work`, and SPEC.md presence. Reviewers check them (D-208).
-- A check that keeps `kden` from calling an RPC that changes configuration. D-430 replaced D-202, and Q-458 asks for the check.
+- A check that keeps `kden` from calling an RPC that changes configuration. Review keeps that rule (D-446).
 - A check of test descriptions against TC-35, such as rejecting Go identifiers in `It` texts.
 - TC-22: a verb calls one function outside `cmd/`. A reviewer checks it.
 - Generated code. The config excludes it, and section 4 has no row for it.
