@@ -3438,3 +3438,118 @@ D-293 answers Q-362.
 
 D-286 allows nesting, so no rule checks the depth of a package.
 D-294 answers Q-363.
+
+## D-295 puts the transaction code into its own package of the core
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The package `controlplane/core/internal/db` holds the pool, the transactions, and their spec.
+- Rejected: Transaction code inside each capability package.
+- Replaces: none
+
+The package serves every capability, so it is the one exception to D-285.
+D-295 answers Q-374.
+
+## D-296 passes a transaction as a typed parameter
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A write function takes a `db.Tx`, which only an open transaction satisfies. A read function takes a `db.Reader`, which the pool and a transaction both satisfy.
+- Rejected: A transaction in the context.
+- Replaces: none
+
+The compiler then refuses a write outside a transaction.
+D-296 answers Q-365.
+
+## D-297 lets only the outermost caller open a transaction
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Only a Connect handler, a call of the broker, or a schedule opens a transaction. An exported function never opens one.
+- Rejected: Transactions that any exported function opens.
+- Replaces: none
+
+D-297 answers Q-366.
+
+## D-298 runs transactions in Read Committed and retries serializable ones
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A transaction runs in Read Committed by default. A caller MAY ask for Serializable. The opener then retries a serialization failure or a deadlock up to three times.
+- Rejected: Serializable for every transaction.
+- Replaces: none
+
+A retried function runs again from the start, so it causes no effect outside the database.
+D-298 answers Q-368.
+
+## D-299 runs reads on the pool
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A read runs on the pool without a transaction. Several reads that must agree run in one read-only Repeatable Read transaction.
+- Rejected: A transaction for every read.
+- Replaces: none
+
+D-299 answers Q-369.
+
+## D-300 forbids calls to other components inside a transaction
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Code inside a transaction never calls another component. The opener marks the context, and the client of the runtime refuses a call with that mark.
+- Rejected: A rule that only review checks.
+- Replaces: none
+
+Work that calls out goes into a job in the same transaction (D-041).
+D-300 answers Q-370.
+
+## D-301 limits statements and transactions in time
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Every connection of the core sets `statement_timeout` to 5 s, `idle_in_transaction_session_timeout` to 10 s, and `transaction_timeout` to 30 s.
+- Rejected: No limits on the server side.
+- Replaces: none
+
+D-301 answers Q-371.
+
+## D-302 gives every table four base columns
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Every table has `id uuid` from `uuidv7()`, `created_at`, and `updated_at`. A table whose rows change also has `version bigint` for optimistic locking.
+- Rejected: Soft delete and `created_by` as base columns.
+- Replaces: none
+
+D-302 answers Q-372.
+
+## D-303 isolates database tests by a cloned database per suite
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each test suite gets its own database, cloned from a template that holds every migration.
+- Rejected: A transaction per test that rolls back.
+- Replaces: none
+
+Code that opens its own transactions and concurrent claims of the broker then run as in production.
+D-303 answers Q-373.
+
+## D-304 applies migrations with goose
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: goose applies the SQL migrations of the core, embedded in the binary.
+- Rejected: tern and Atlas.
+- Replaces: none
+
+D-304 answers Q-356.
+
+## D-305 splits a large capability into flat siblings
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A capability that grows large splits into sibling capabilities. It nests only parts that must stay private to it, under `<capability>/internal/`.
+- Rejected: Nesting for size alone.
+- Replaces: none
+
+D-305 answers Q-364.
