@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 A job is work that the core hands to one component, such as building a release.
@@ -318,6 +318,7 @@ message CompleteResponse {}
 - The core MUST serve `JobService` on its internal port only.
 - `Claim` MUST answer at once when a job waits, and MUST answer empty after the claim wait.
 - `Claim` MUST return only kinds that the request names, and at most `capacity` leases.
+- `Claim` MUST refuse a queue that the component of the caller does not own. The core reads that component from the identity of the call (D-277).
 - A subscriber MUST send one `Heartbeat` for all its leases each time a third of the lease time passes.
 - `Heartbeat` MUST NOT extend a lease past its deadline.
 - `Heartbeat` MUST extend a lease whose token matches and whose job is still leased, even after its expiry (D-271).
@@ -497,6 +498,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | a worker deploy hands back its build without using an attempt | release a job, expect it first and attempt 0 | both |
 | a build that fails 10 times shows among dead jobs, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease | both |
 | a rolling deploy never hands a new kind of work to an old builder | claim without the kind, expect no lease of it | both |
+| a builder cannot take the signing jobs of the issuer | claim the queue of the issuer as the builder, expect `permission_denied` | both |
 | a hung build fails its attempt at its deadline | timeout 1 s, sleep 2 s, expect a fail with the deadline message | both |
 | a failed release creation starts no build | enqueue, roll back, expect an empty queue | broker |
 | three core replicas expire sessions once per period | run three brokers for one period, expect one job | broker |
@@ -521,11 +523,10 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.3.0 does not cover these cases
+## 17. Version 0.4.0 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
-- How the core learns the component of a caller, and who issues its certificate (Q-338).
 - Server-side limits on `Claim`, on `ListJobs`, and on waiting jobs per organisation.
 - A lost `Claim` answer, which costs the jobs an attempt.
 - A job that every drain releases again. It never dies and never raises an alarm.

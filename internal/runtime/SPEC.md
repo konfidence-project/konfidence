@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-273
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-273, D-276, D-277
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -170,7 +170,10 @@ type Servers struct {
 - The internal port MUST serve the certificate under `identity`, and MUST require a client certificate from `identity.ca`.
 - Every internal client MUST present the certificate under `identity`.
 - The identity certificate MUST allow both server and client use.
-- A request-path component MUST accept only the certificate of the core.
+- The Helm chart issues identity certificates through cert-manager by default (D-276).
+- The identity certificate MUST name each component of its process in a URI SAN `spiffe://konfidence/component/<name>`.
+- A client of the core MUST refuse a server certificate that does not name `core`.
+- A request-path component MUST accept only a certificate that names `core`.
 - The public and the bridge port MUST serve their own certificates, because outside clients trust another CA (D-232).
 - A process MUST reload every certificate and key through `certwatcher` from `sigs.k8s.io/controller-runtime` (D-213).
 - A client MUST wrap `CertWatcher.GetCertificate` as `tls.Config.GetClientCertificate`.
@@ -179,6 +182,16 @@ type Servers struct {
 - A process without an identity certificate MUST say so with `identity: disabled` (D-237).
 - With `identity: disabled`, the internal port MUST bind to a loopback address, or the process MUST refuse to start.
 - The process MUST log a warning for each disabled certificate.
+
+The core authorizes each internal call by the component of its caller (D-277):
+
+- The core MUST read the components of a network caller from the URI SANs of its peer certificate.
+- The runtime MUST put the component of an in-process caller into the context of the call.
+- With `identity: disabled`, a client MUST send its component in the header `Konfidence-Component`.
+- The core MUST read that header only under `identity: disabled`, and MUST ignore it otherwise.
+- The core MUST check every internal call against the access table in `controlplane/core/internal/access`.
+- The core MUST answer `permission_denied` to a call that the table does not allow for any component of the caller.
+- Only code review changes the access table. No configuration key extends it.
 - The operations port MAY run without TLS. It serves no data of a project.
 
 ## 11. One YAML file configures every process
@@ -289,6 +302,7 @@ builder:
 | `run builder` starts without the database variable | unset `KONFIDENCE_DATABASE_URL`, start, expect ready |
 | a process without an identity refuses to listen beyond loopback | `identity: disabled`, internal port on `:8445`, expect exit 1 |
 | a public port without TLS refuses to listen beyond loopback | `tls: disabled`, public port on `:8443`, expect exit 1 |
+| the core refuses a builder that calls a procedure of the issuer | call `core` with a builder certificate on a procedure outside its table, expect `permission_denied` |
 | the issuer refuses a caller without the certificate of the core | start `run issuer`, call 8445 with another certificate, expect refusal |
 | the core refuses an upstream for an issuer in its own process | `run core issuer` with `core.upstreams.issuer`, expect exit 1 |
 | a failed component stops the process | a component that fails after start, expect exit 1 |
@@ -310,9 +324,9 @@ builder:
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.5.0 does not cover these cases
+## 18. Version 0.6.0 does not cover these cases
 
-- How a certificate names its component, who issues it, and who authorizes calls (Q-338).
+- The values and templates of the Helm chart. Its own spec decides them.
 - Reloading the CA bundle. `certwatcher` reloads only a certificate and its key.
 - Whether the gateway passes TLS through on the bridge port (Q-302).
 - The runtime of `konfidence-bridge` and of the adapters.

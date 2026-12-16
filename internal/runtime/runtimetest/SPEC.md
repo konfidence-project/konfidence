@@ -1,6 +1,6 @@
 # Runtimetest specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274, D-277
 **Implementation plan:** `docs/design/build-plan.md`: phases 2 and 6
 
 The package `konfidence.cloud/internal/runtime/runtimetest` runs one component against an in-process fake core.
@@ -65,6 +65,7 @@ func (c *Core) Jobs() *Jobs
 - `Server` MUST already serve the fake job queue. A test MUST NOT register its own `JobService`.
 - A test MUST register fake services with the generated `Register<Service>Handler(c.Server(), svc)`.
 - `Env` MUST set `Name`, and MUST build `Core` with `connectinprocess.New` on `Server`.
+- Every call through `Env.Core` MUST carry `name` as the caller, as the runtime does in process (D-277).
 - The in-process transport MUST keep its default `ProtoCopy`, as in the runtime (runtime section 9).
 - `Env` MUST give a logger that writes to `tb.Output()` and carries the attribute `component`.
 - `Env` MUST give a meter that drops every value.
@@ -125,6 +126,7 @@ func (j *Jobs) Retry(id string)             // as RetryJob does for a dead job
 - `Retry` MUST fail the test for a job that is not dead.
 - `Jobs` MUST allow calls from many goroutines. A test reads states with Gomega `Eventually`.
 - The fake job queue MUST NOT run schedules. A test enqueues the draft of a schedule itself.
+- The fake job queue MUST refuse a claim on a queue that the caller does not own.
 - The fake job queue MUST NOT check scopes or rights. Broker tests cover them.
 
 ## 7. Tests reach runtimetest through GinkgoTB
@@ -151,12 +153,13 @@ A fake job queue that differs from the broker lets a component test pass on code
 | Change a default of section 5 | yes | Run every component test once. |
 | Remove a method | no | Change the tests of every component first. |
 
-## 10. Version 0.2.0 does not cover these cases
+## 10. Version 0.3.0 does not cover these cases
 
 - The client interceptors of the runtime. Runtimetest MUST apply them once the runtime spec names them (D-225).
 - Tests of the configuration file. They start `konfidence run` or `runtime.Run`, as the runtime spec states.
 - Metric assertions. The meter of runtimetest drops every value.
-- Certificates and the identity of callers (Q-338).
+- Certificates. Runtime tests cover them through the binary.
+- The access table of the core. Fake services of a test grant every call.
 - `BackgroundJobService`, schedules, scopes, and rights. Broker tests in the core cover them.
 
 ## Appendix A. Example: a builder test
