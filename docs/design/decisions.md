@@ -2645,3 +2645,118 @@ Login needs a signed token while `kden` waits, so a queue does not fit.
 Secret operations for workers follow the same pattern later. A worker asks the core, and the core calls the component (D-117).
 The core stays the only front door (D-111). It checks tokens with public keys and calls the issuer only to sign or to check a login secret.
 D-221 answers Q-304.
+
+## D-222 wires each component with plain constructors
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The root package of a component wires its `internal/` packages through plain constructors. No container exists.
+- Rejected: `uber-go/fx`, `google/wire`, and `samber/do`.
+- Replaces: none
+
+The function `New` of the root package is the only code that knows the runtime.
+Every package below it takes interfaces that the consumer declares.
+D-222 answers Q-305.
+
+## D-223 gives each component a typed configuration with defaults
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A component registers a configuration struct with its defaults through `runtime.Define`. The runtime decodes and checks every section before it calls `New`.
+- Rejected: A raw section that `New` decodes itself.
+- Replaces: none
+
+A struct MAY implement `Validate() error`, and the runtime calls it after the strict decode.
+The registry carries every struct, so `konfidence config validate` and `config defaults` need no start.
+D-223 answers Q-306.
+
+## D-224 drops dependencies between components from the registry
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A component declares no dependencies. The runtime builds every server first, then starts the core, then the other components.
+- Rejected: `DependsOn` with a cycle check, after the module manager of Loki (D-182).
+- Replaces: none
+
+Across processes a dependency means nothing, and inside one process it always meant "core first".
+D-224 answers Q-308.
+
+## D-225 hands each component a client with the interceptors of the runtime
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The runtime hands a component a `*connect.Client` that carries the interceptors of the runtime. Code below `New` depends only on the generated client interfaces.
+- Rejected: A bare `connect.Transport`, which lets a component skip the interceptors.
+- Replaces: none
+
+protoc-gen-connect-go v2.1.0 generates `<Service>Client` as an interface, and `New<Service>Client` takes a `*connect.Client`.
+Tests replace the core through `runtimetest` or pass a fake of the generated interface.
+D-225 answers Q-309.
+
+## D-226 gives the core, request-path components, and workers an environment type each
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `runtime.Define`, `DefineRequestPath`, and `DefineCore` hand out `Env`, `RequestPathEnv`, and `CoreEnv`. Only `CoreEnv` can dial another component.
+- Rejected: One environment type with fields that only some components fill.
+- Replaces: none
+
+The compiler then enforces D-117 and D-221: a worker cannot reach the issuer.
+D-226 answers Q-310.
+
+## D-227 runs a request-path component alone or in every core replica
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A request-path component runs in a process of its own, or beside the core in every core replica. The runtime rejects other placements.
+- Rejected: A request-path component beside one core replica that other replicas dial.
+- Replaces: none
+
+A placement beside one replica gives one replica a local call and the others a network call.
+D-227 answers Q-311.
+
+## D-228 ships the runtime as one package plus a test harness
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The runtime is the package `internal/runtime`. The package `internal/runtime/runtimetest` runs a component against a fake core in the same process. Each has a SPEC.md.
+- Rejected: Subpackages for configuration, TLS, and transports.
+- Replaces: none
+
+D-228 answers Q-312.
+
+## D-229 hands each component a logger and an OpenTelemetry meter
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The environment carries a `*slog.Logger` and an OpenTelemetry `metric.Meter`, both scoped to the component. The runtime owns the meter provider.
+- Rejected: A Prometheus registerer, and metrics only after the telemetry spec.
+- Replaces: none
+
+The design owner expects OpenTelemetry to replace the Prometheus client.
+Q-317 asks how the metrics leave the process.
+D-229 answers Q-313.
+
+## D-230 parses the configuration with go.yaml.in/yaml/v4
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The runtime parses the configuration with `go.yaml.in/yaml/v4`.
+- Rejected: `go.yaml.in/yaml/v3`, `sigs.k8s.io/yaml`, and `goccy/go-yaml`.
+- Replaces: none
+
+v4.0.0 appeared on 2026-11-04. Its `Node.Load` takes `WithKnownFields`, so one section decodes strictly after the expansion.
+`Node.Decode` of v3 has no strict mode.
+D-230 answers Q-314.
+
+## D-231 expands and checks only the sections a process runs
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A process expands and checks the runtime sections and the sections of its own components. `konfidence config validate` checks every section.
+- Rejected: A check of every section at each start.
+- Replaces: none
+
+A builder pod never needs `KONFIDENCE_DATABASE_URL`, so a check of the core section would stop it.
+`config validate` reaches the checks of every component through the registry (D-223).
+D-231 answers Q-315.
