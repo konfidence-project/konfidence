@@ -2965,3 +2965,61 @@ D-248 answers Q-324.
 Each call balances on its own, so a gateway spreads workers over the replicas.
 The protocol follows the activity tasks of Temporal and AWS SWF.
 D-249 answers Q-335.
+
+## D-250 lets internal/ hold any code that a second module uses
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `internal/` holds code that more than one module uses, even when only one end uses it.
+- Rejected: A ban on code of one end in `internal/`. The runtime and the jobs serve only the control plane, yet every component imports them.
+- Replaces: none
+
+Layout spec 0.7.0 held the ban in section 8. Version 0.8.0 drops it.
+D-250 answers Q-332.
+
+## D-251 names the four job priorities
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The priorities are Interactive (1), Rollout (2), Normal (3), and Background (4). Priority 1 runs first.
+- Rejected: Bare numbers.
+- Replaces: none
+
+Interactive means a person waits. Rollout means a promotion in flight waits. Background covers expiry, sweeps, and cleanup.
+D-251 answers Q-333.
+
+## D-252 scopes every job and checks the right that starts its work
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each job carries its organisation, project, and application, or none for work of the whole installation. A user sees and retries a job only with the right that starts its work, on that scope.
+- Rejected: Jobs visible to every user of an organisation.
+- Replaces: none
+
+The UI shows jobs per application this way (D-244).
+The rights model of D-104 names the rights. A retry needs the same right as the first start, such as starting a build.
+D-252 answers Q-334.
+
+## D-253 fixes the defaults of leases, claims, and retention
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A lease lasts 30 s, and a heartbeat comes each third of it. A claim waits 20 s, and a replica rechecks each second.
+- Rejected: none
+- Replaces: none
+
+The sweep runs every 5 s. Completed jobs stay 24 h, and dead jobs stay 14 d.
+A worker gets 20 s of its drain for running handlers, and an error message holds at most 2 KiB.
+D-253 answers Q-336.
+
+## D-254 lets every core replica enqueue periodic jobs without a leader
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The catalog declares periodic schedules. Every core replica tries to enqueue each schedule. A unique index on the kind and the start of the period admits one job per period.
+- Rejected: A leader among the core replicas. Rejected too: a scheduler in the owning component, which may run zero or many replicas.
+- Replaces: none
+
+The clock of the database sets the start of a period. The clocks of the replicas do not matter.
+A schedule skips a period while its last job still waits or runs. A stopped worker never piles up jobs.
+D-254 answers Q-337.
