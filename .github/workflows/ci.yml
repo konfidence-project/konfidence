@@ -60,16 +60,26 @@ jobs:
           restore-keys: |
             go-${{ runner.os }}-${{ matrix.end }}-${{ matrix.step }}-${{ hashFiles('**/go.sum', 'go.work.sum') }}-
             go-${{ runner.os }}-${{ matrix.end }}-${{ matrix.step }}-
-      # buf breaking compares the schema with the target branch (TC-63,
-      # TC-69). The checkout is shallow, so fetch that branch as well.
+      # buf breaking compares the schema with the target branch, or on a
+      # push with the commit before it (TC-63, TC-69). The checkout is
+      # shallow, so fetch that ref as well.
       - if: matrix.step == 'lint'
-        name: Fetch the target branch for buf breaking
+        name: Fetch the base for buf breaking
         env:
-          TARGET: ${{ github.base_ref || github.event.merge_group.base_ref || github.ref_name }}
+          TARGET: ${{ github.base_ref || github.event.merge_group.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          target="${TARGET#refs/heads/}"
-          git fetch --no-tags --depth=1 origin "$target:refs/remotes/origin/$target"
-          echo "BUF_AGAINST_REF=origin/$target" >> "$GITHUB_ENV"
+          if [ -n "$TARGET" ]; then
+            target="${TARGET#refs/heads/}"
+            git fetch --no-tags --depth=1 origin "$target:refs/remotes/origin/$target"
+            echo "BUF_AGAINST_REF=origin/$target" >> "$GITHUB_ENV"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+            echo "BUF_AGAINST_REF=$BEFORE" >> "$GITHUB_ENV"
+          else
+            # A new branch has no commit before it (TC-69a).
+            echo "BUF_AGAINST_REF=HEAD" >> "$GITHUB_ENV"
+          fi
       - run: task "$END:$STEP"
         env:
           END: ${{ matrix.end }}

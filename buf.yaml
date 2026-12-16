@@ -10,3 +10,6 @@ lint:
 breaking:
   use:
     - FILE
+  # Packages such as v1alpha1 may still change freely; they turn stable when
+  # they ship (D-261, TC-69b).
+  ignore_unstable_packages: true
