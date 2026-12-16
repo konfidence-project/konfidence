@@ -257,7 +257,8 @@ tasks:
         else
           echo "proto/ holds no .proto files, nothing to lint"
         fi
-      # TC-63. CI fetches the branch v2 and sets BUF_AGAINST_REF=origin/v2.
+      # TC-63, TC-68. CI sets BUF_AGAINST_REF to the target branch or, on a
+      # push, to the commit before it (TC-69).
       - |
         ref="${BUF_AGAINST_REF:-v2}"
         if ! git rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
@@ -274,6 +275,8 @@ tasks:
 
   proto:generate:
     internal: true
+    # protoc-gen-es comes from the pnpm workspace (TC-04).
+    deps: [web:install]
     cmds:
       # buf refuses a module without .proto files, so an empty schema
       # generates nothing instead of failing.

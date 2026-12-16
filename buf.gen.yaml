@@ -1,5 +1,6 @@
 version: v2
-# Every plugin runs locally at the version mise.toml pins (TC-62).
+# Every plugin runs locally at a pinned version (TC-62). mise pins the Go
+# plugins; the pnpm lockfile pins protoc-gen-es and its dependencies (TC-04).
 managed:
   enabled: true
   disable:
@@ -17,7 +18,7 @@ plugins:
   - local: protoc-gen-connect-go
     out: api
     opt: paths=source_relative
-  - local: protoc-gen-es
+  - local: platforms/kden-api/node_modules/.bin/protoc-gen-es
     out: platforms/kden-api/src
     opt: target=ts
     include_imports: true
