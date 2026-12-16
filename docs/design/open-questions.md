@@ -57,16 +57,8 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
 | Q-302 | Does the gateway in front of the bridge port pass TLS through, or end it and lose the key pinning of D-001? | pick |
-| Q-322 | Does one spec in `internal/jobs` cover the stream, the broker in the core, and the client library? | yes or no |
 | Q-323 | Does the core push a job down an idle stream on its own replica, and snooze it when none is idle? | yes or no |
 | Q-324 | Does an ack travel only on the stream that delivered the job, so a lost stream reruns the job? | yes or no |
-| Q-325 | Does a component end a job with ack, fail, give up, or release? | yes or no |
-| Q-326 | Do job arguments carry only IDs, as Protobuf binary, so a component reads details from the core? | yes or no |
-| Q-327 | Which timeout, attempt limit, and backoff does each job kind get by default? | numbers |
-| Q-328 | Where does a discarded job surface: a metric and an alert only, or also in the UI list of work that waits for a person? | pick |
-| Q-329 | Do the UI and `kden` show queued and running jobs of an application? | yes or no |
-| Q-330 | Does any job kind still merge changes, as D-041 did for intents per landscape? | yes or no |
-| Q-331 | Does the queue share work fairly between organisations now, or first in, first out until a test shows starvation? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -83,6 +75,7 @@ D-209 to D-215 answered Q-293 to Q-299 on 2026-12-15.
 D-222 to D-231 answered Q-305, Q-306, and Q-308 to Q-315 on 2026-12-16.
 D-232 and D-233 answered Q-307, Q-316, and Q-317 on 2026-12-16.
 D-234 to D-237 answered Q-318 to Q-321 on 2026-12-16.
+D-239 to D-246 answered Q-322 and Q-325 to Q-331 on 2026-12-16.
 
 ## Stage 5 has no open question
 

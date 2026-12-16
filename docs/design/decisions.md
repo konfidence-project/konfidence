@@ -2832,3 +2832,99 @@ D-236 answers Q-320.
 
 The process logs a warning for each disabled certificate, as for `tls: disabled`.
 D-237 answers Q-321.
+
+## D-238 lets a component own several queues
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A component MAY own several queues, such as one for expiry and one for processing. Each queue belongs to exactly one component.
+- Rejected: Exactly one queue per component.
+- Replaces: D-218, in part
+
+D-218 still holds: no generic worker exists, and no component takes work from the queue of another.
+A queue is the unit of concurrency, so a slow sweep never blocks the main work of a component.
+
+## D-239 keeps the job hand-off in one spec under internal/jobs
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `internal/jobs/SPEC.md` covers the stream, the broker in the core, the client library, and the catalog of job kinds.
+- Rejected: One spec for each side.
+- Replaces: none
+
+D-239 answers Q-322.
+
+## D-240 ends every job with ack, fail, give up, or release
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A component acks a job after the core stored its result. It fails a job to retry it, gives up to discard it, and releases it on drain.
+- Rejected: A job that ends when the handler returns, before the result is stored.
+- Replaces: none
+
+A release adds no attempt. River v0.51.2 documents `JobSnooze(0)` for this case.
+D-240 answers Q-325.
+
+## D-241 passes only IDs in job arguments
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Job arguments carry only IDs, as Protobuf binary. A component reads the data it needs through the API of the core.
+- Rejected: Arguments that copy the data a job works on.
+- Replaces: none
+
+D-241 answers Q-326.
+
+## D-242 sets a timeout, an attempt limit, and a backoff per job kind
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each job kind declares its timeout and its attempt limit. Builds default to 15 min, and promoter and notifier steps to 30 s. Every kind defaults to 10 attempts with the backoff of River.
+- Rejected: One timeout for every kind.
+- Replaces: none
+
+The design owner accepted these numbers for now. A load test may change them.
+D-242 answers Q-327.
+
+## D-243 treats discarded jobs as a dead-letter queue from day one
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The core keeps discarded jobs as a dead-letter queue, and its public API lists, shows, and retries them. The UI shows them on a page for background jobs.
+- Rejected: Only a metric and an alert.
+- Replaces: none
+
+Each discarded job also raises a metric and an alert.
+D-243 answers Q-328.
+
+## D-244 shows queued and running jobs in the UI only
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The UI shows queued and running jobs per application. `kden` shows no jobs.
+- Rejected: Job commands in `kden`, which would clutter it.
+- Replaces: none
+
+D-244 answers Q-329.
+
+## D-245 lets no job kind merge changes
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: No job kind merges the changes that arrive together. Each job reads the latest state, so a duplicate job does no harm.
+- Rejected: One merged job per landscape, as D-041 proposed for intents.
+- Replaces: none
+
+D-245 answers Q-330.
+
+## D-246 gives every job a priority from four named constants
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Every job has a priority from four named constants. Each kind declares a default, and the code that enqueues a job MAY override it.
+- Rejected: First in, first out without priorities.
+- Replaces: none
+
+River v0.51.2 accepts the priorities 1 to 4 and always fetches a higher priority first.
+Low priorities can starve under constant load, as `insert_opts.go` warns.
+D-246 answers Q-331.
