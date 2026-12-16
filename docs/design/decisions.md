@@ -3033,3 +3033,14 @@ D-254 answers Q-337.
 - Replaces: none
 
 TC-39 of the toolchain spec holds the rule. Jobs spec 0.2.1 and runtimetest 0.1.0 dropped six cases under it.
+
+## D-256 reports CI through one gate check
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: CI ends with the job `CI Gate`, which calls the gate workflow of the organisation. The ruleset requires only its check.
+- Rejected: A required check per job, which breaks each time the matrix changes.
+- Replaces: none
+
+The ruleset `pr-status-checks` of the default branch already requires `CI Gate / CI Gate` and merges through a merge queue.
+CI therefore runs on `merge_group` too. TC-15 to TC-18 of the toolchain spec hold the rules.

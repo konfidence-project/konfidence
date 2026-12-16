@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-159 to D-173 (not D-163, D-167, D-169), D-194, D-203 to D-206, D-217, D-255
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217, D-255, D-256
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -61,6 +61,11 @@ engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise 
 - TC-12: Each end MUST have its own namespace: `controlplane:`, `bridge:`, `cli:`, and `web:`. The bridge namespace covers the adapters.
 - TC-13: Each namespace MUST build and test its end from the full repository, without building another end (D-159, D-217).
 - TC-14: No end needs to build from a tree that lacks the other ends, because `go.work` lists every module (D-217).
+- TC-15: CI MUST run `lint`, `build`, and `test` of each end in a job of its own, plus `task reuse` and the workflow audit.
+- TC-16: CI MUST end with the job `CI Gate`. It calls the gate workflow of `konfidence-project/.github` and needs every other job (D-256).
+- TC-16a: The ruleset of the default branch requires the check `CI Gate / CI Gate`. No other check is required.
+- TC-17: CI MUST run on pull requests, in the merge queue, and on pushes to `v2`.
+- TC-18: CI MUST pin every action and every reusable workflow by commit, with its tag in a comment.
 
 ## 7. The cmd directory holds only command wiring
 
@@ -117,7 +122,7 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-66: Every method of the public API MUST carry a `google.api.http` annotation, and Vanguard serves it as REST (D-171).
 - TC-67: `buf.lock` MUST pin `buf.build/googleapis/googleapis` by commit and digest (D-173).
 - TC-68: The base ref MUST default to the local branch `v2`. The environment variable `BUF_AGAINST_REF` overrides it.
-- TC-69: CI MUST fetch `v2` as `origin/v2` and set `BUF_AGAINST_REF=origin/v2`, because its checkout is shallow.
+- TC-69: CI MUST fetch the target branch as `origin/<branch>` and set `BUF_AGAINST_REF` to it, because its checkout is shallow.
 
 `buf breaking` fails on a base ref without `.proto` files, so the task skips the check until the base holds a schema.
 A missing base ref fails the task, so a check never passes by accident.
@@ -137,6 +142,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | TC-01, TC-02 | On a clean machine, `mise install` followed by `task build` succeeds. |
 | TC-11, TC-12 | `task --list` shows every task of TC-11 and TC-12. |
 | TC-13 | `task bridge:build` builds no module of the control plane. CI runs each namespace in a job of its own. |
+| TC-15 to TC-18 | A pull request with one failing job shows a failed `CI Gate / CI Gate`, and the merge queue holds it back. |
 | TC-23 | golangci-lint rejects database drivers, connect servers, and packages under a component's `internal/` in `cmd/` (D-166). |
 | TC-30 to TC-32 | `task test` reports every suite, and the repository holds no Go test without Ginkgo. |
 | TC-33 to TC-39a | A reviewer reads only the descriptions of a suite and can state what the product does. |
@@ -157,7 +163,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
 | Change the base ref | no | Change TC-68 first, then the task and CI together. |
 
-## 16. Version 0.2.0 does not cover these cases
+## 16. Version 0.3.0 does not cover these cases
 
 - Which paths the Vite dev server forwards to the core (TC-51). The public API is not defined yet.
 - The configuration file that `task dev` hands to `konfidence run all`. The runtime brings it.
