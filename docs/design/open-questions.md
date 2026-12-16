@@ -65,6 +65,18 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-350 | Which calls does the adapter API over the Unix socket offer (D-184)? | list |
 | Q-351 | Who copies images into the landscape registry, and does Konfidence ship that registry (D-108, D-154)? | pick |
 | Q-352 | Which parts of the bridge does version 0.1.0 of its spec leave out? | list |
+| Q-356 | Which tool applies the migrations of the core: goose, or another (D-288)? | pick |
+| Q-364 | Does a capability that grows large split into more flat capabilities, or nest packages below it (D-286, D-290)? | pick |
+| Q-365 | How does a caller hand its transaction to an exported write function: as a parameter, or in the context (D-289)? | pick |
+| Q-366 | Who opens a transaction: only the handler of a call or a job, or any exported function? | pick |
+| Q-367 | How does a package join a table of another owner: through exported Go read functions, or in its own SQL against tables the owner shares (D-287)? | pick |
+| Q-368 | Which isolation level holds by default, and does the opener retry a serialization failure? | pick |
+| Q-369 | Do reads run on the pool outside a transaction? | pick |
+| Q-370 | May code inside a transaction call another component? | pick |
+| Q-371 | Which time limits hold for one statement and for an open transaction? | pick |
+| Q-372 | Which base columns does each table carry, such as a version for optimistic locking? | list |
+| Q-373 | How do tests isolate the database: one cloned template database per suite, or one rolled-back transaction per test? | pick |
+| Q-374 | Which package holds the transaction code, and where does its spec live? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -89,6 +101,7 @@ D-276 and D-277 answered Q-338 on 2026-12-16.
 D-278 settled split mode without identities on 2026-12-16.
 D-279 to D-281 answered Q-339 to Q-341 on 2026-12-16.
 D-282 to D-284 answered Q-302, Q-264, and Q-286 on 2026-12-16.
+D-285 to D-294 answered Q-353 to Q-355 and Q-357 to Q-363 on 2026-12-16.
 
 ## Stage 5 has no open question
 

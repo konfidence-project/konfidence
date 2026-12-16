@@ -3331,3 +3331,110 @@ D-283 answers Q-264.
 - Replaces: none
 
 D-284 answers Q-286.
+
+## D-285 splits the packages of a module by capability
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each package under `internal/` of a module holds one capability, such as `release` or `landscape`. It holds the handler, the logic, and the queries of that capability.
+- Rejected: Packages by layer, such as `handler`, `service`, or `store`.
+- Replaces: none
+
+D-285 answers Q-353.
+
+## D-286 keeps packages flat where possible
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Packages sit one level below `internal/` where possible. A package MAY nest deeper when one level does not fit.
+- Rejected: A hard limit of one level.
+- Replaces: none
+
+Q-364 asks whether a large capability splits into flat capabilities or nests.
+D-286 answers Q-354.
+
+## D-287 gives each table of the core one owning package
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Exactly one package of the core writes each table. Other packages join its tables through what the owner exports. The core keeps one migration folder and one sqlc setup.
+- Rejected: A migration folder or an sqlc setup per package.
+- Replaces: none
+
+A test checks the ownership, as `tableowner` does in the Juratherm ERP.
+The transaction spec of Q-365 decides the form of the exports.
+D-287 answers Q-355.
+
+## D-288 migrates the schema in a Helm hook
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The command `konfidence migrate` applies the migrations. The Helm chart runs it as a pre-install and pre-upgrade hook.
+- Rejected: Migrations on the start of every core replica.
+- Replaces: none
+
+A core replica never starts against a schema that a migration left half done.
+D-288 answers Q-357.
+
+## D-289 lets exported write functions join the transaction of the caller
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A package exports its write functions, and each runs inside a transaction that the caller holds.
+- Rejected: Write functions that open their own transaction.
+- Replaces: none
+
+The transaction spec of Q-365 decides how a caller hands the transaction over.
+D-289 answers Q-358.
+
+## D-290 keeps each handler in its capability package
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The package of a capability implements the Connect handler of its service, such as `release.Handler`.
+- Rejected: One `api` package that calls into the capability packages.
+- Replaces: none
+
+D-290 answers Q-359.
+
+## D-291 keeps queries in the owning package with one central sqlc.yaml
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each package keeps its queries and the generated code beside them. One `sqlc.yaml` in `controlplane/core` lists every package.
+- Rejected: One package that holds every query.
+- Replaces: none
+
+D-291 answers Q-360.
+
+## D-292 picks the Go types of a component by its role
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Workers and request-path components use the Protobuf messages as their types. The core keeps its own types and converts them in its handlers.
+- Rejected: Protobuf messages as the types of the core, and own types everywhere.
+- Replaces: none
+
+The schema of the database and the API then change apart in the core.
+D-292 answers Q-361.
+
+## D-293 applies the package rules to the bridge and the adapters
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge and each adapter follow D-285 to D-290 where they apply.
+- Rejected: A layout of their own.
+- Replaces: none
+
+D-293 answers Q-362.
+
+## D-294 checks the package rules by lint and by one test
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Lint rejects packages named after a layer, and pgx outside `controlplane/core`. A test checks the owner of each table.
+- Rejected: Review alone.
+- Replaces: none
+
+D-286 allows nesting, so no rule checks the depth of a package.
+D-294 answers Q-363.
