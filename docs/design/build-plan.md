@@ -91,5 +91,6 @@ Exit check: the protobuf files lint, and the breaking-change check runs in CI.
 - [ ] The core commits a job in the transaction that causes it (D-041).
 - [ ] The builder takes the job from its queue and writes the result back (D-117, D-218).
 - [ ] A mock bridge sends an attestation, and the core stores it (D-112).
+- [ ] A person logs in e-mail first and reaches an organisation, from `platforms/web/SPEC.md` (D-386, D-408).
 
 Exit check: one end-to-end test runs these steps against a local Postgres in CI.

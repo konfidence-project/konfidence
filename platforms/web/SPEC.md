@@ -1,0 +1,186 @@
+# Web UI specification
+
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-412
+**Implementation plan:** `docs/design/build-plan.md`, phase 6
+
+The web UI is the browser client of the control plane. It covers login, organisations, and the sign-in settings in this version.
+Engineers and AI agents read this spec before they add a route, a feature, a component, or a test.
+The folder `platforms/web` implements it.
+
+## 1. Key words follow RFC 2119
+
+Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
+
+"The implementation" means `platforms/web`.
+"The API" means the public API of the core, served through connect-go on the same origin (D-165).
+
+## 2. Each term has one meaning
+
+| Term | Meaning |
+| --- | --- |
+| Route | One file under `src/routes/` that maps a URL to a page (D-402). |
+| Feature | One folder under `src/features/` that holds the screens and logic of one area, such as `login`. |
+| Organisation slug | The short name of an organisation that starts every path after login (D-402). |
+| Session | The login of a person in the browser, held in a cookie that the identity service sets. |
+| Sign-in settings | The settings page of an organisation for login methods, domains, the identity provider, and sessions. |
+| Qualified administrator | An administrator with a password and a second factor (D-397, D-410). |
+| Translation catalogue | The file that holds every string a person reads (D-407). |
+
+## 3. The browser talks only to the API, and the identity service sets the session
+
+```text
+browser (platforms/web)
+  │ Connect calls, same origin, session cookie
+  ▼
+core, public port ──► identity service: discovery, password, second factor, passkey
+  │                          │ SAML and OIDC callbacks, kden authorisation (D-408)
+  │                          ▼
+  │                   identity provider of the organisation (SAML or OIDC, D-396)
+  ▼
+other services of the core
+```
+
+The UI never holds a token. The identity service sets the session cookie, and the browser sends it with every call.
+
+## 4. The UI uses one library per concern
+
+| Concern | Library | Decision |
+| --- | --- | --- |
+| Rendering | React 19, in the browser only, with the React Compiler and Strict Mode | D-161, D-412 |
+| Build and dev server | Vite 8 | D-161 |
+| Routing | TanStack Router 1, file-based routes | D-402 |
+| API calls | connect-es 2 and connect-query 2 on TanStack Query 5 | D-162, D-165 |
+| Components | React Aria Components 1 | D-403 |
+| Styling | Tailwind 4, themed with the Figma tokens | D-084, D-404 |
+| Forms | TanStack Form 1 | D-405 |
+| Lint and format | ESLint 10 with `eslint-plugin-react-hooks` 7, and Prettier 3 | D-406 |
+| Tests | Vitest 5 and Testing Library, Playwright for flows | TC-53 |
+
+- The implementation MUST NOT add a second library for a concern in this table.
+- `pnpm-lock.yaml` MUST pin every version. pnpm resolves no release younger than 7 days (TC-03).
+- The implementation MUST call the API only through clients that buf generates into `platforms/kden-api`.
+- The implementation MUST NOT call `fetch` for the API.
+
+## 5. Routes stay thin, and features hold the logic
+
+```text
+platforms/web/
+  src/
+    main.tsx               router, query client, Connect transport, Strict Mode
+    routes/                one file per URL (D-402)
+    features/<area>/       screens, hooks, and forms of one area
+    ui/                    shared components on React Aria (D-403)
+    tokens/                Tailwind theme generated from the Figma tokens (D-404)
+    locales/en/            translation catalogue (D-407)
+  e2e/                     Playwright flows
+```
+
+- A route MUST only load its data and render the screen of one feature.
+- A feature MUST NOT import from another feature. Shared code moves to `ui/`.
+- A component in `ui/` MUST NOT call the API.
+- Every string that a person reads MUST come from the translation catalogue (D-407).
+
+## 6. Every path after login starts with the organisation
+
+| Path | Page | Decision |
+| --- | --- | --- |
+| `/login` | Login, e-mail first | D-386 |
+| `/<slug>/login` | Login of one organisation | D-388 |
+| `/<slug>/…` | Pages of one organisation | D-402 |
+| `/<slug>/settings/sign-in` | Sign-in settings | D-101, D-401 |
+| `/admin/organisations` | Organisations of the installation, for superadmins | D-393 |
+
+- Every page MUST show breadcrumbs from its root to itself (D-102).
+- The user menu MUST be the only place to switch the organisation (D-083).
+- A settings page MUST be a full page, with sections on the left and controls on the right (D-101).
+- A person without a membership MUST see a page that names no detail of the organisation (D-047).
+
+## 7. The login page asks for the e-mail address first
+
+```text
+/login ── e-mail ──► Discover(e-mail)
+                       ├─ single sign-on ──► identity service ──► provider ──► callback ──► cookie ──► return path
+                       └─ password ──► password field fades in ──► second factor ──► cookie ──► return path
+passkey ── autofill on the e-mail field ──► cookie ──► return path
+```
+
+- The page MUST show only the e-mail field first (D-386).
+- The page MUST fade in the password field when discovery answers with password.
+- The fade MUST become instant when the browser asks for reduced motion.
+- The page MUST redirect to the identity service when discovery answers with single sign-on.
+- Discovery MUST answer only from the verified domain of the address, never from a user record (D-386).
+- `/<slug>/login` MUST skip the e-mail step for an organisation with single sign-on (D-388).
+- The e-mail field MUST offer passkey autofill (D-389).
+- A password login MUST ask for the second factor before it creates a session (D-389).
+- After login, the page MUST open the return path only if it is a path on the same origin.
+- `kden login` MUST end on the same login page (D-142, D-408).
+- An answer `unauthenticated` from the API MUST open the login page with the current path as return path.
+- An organisation with single sign-on MUST send a person with a password session to its provider on entry (D-387).
+
+## 8. The sign-in settings page changes how an organisation logs in
+
+| Section | Controls | Decision |
+| --- | --- | --- |
+| Methods | Password, single sign-on, creation of users on first login | D-397, D-398 |
+| Domains | Add a domain, show its DNS TXT record, verify it | D-399 |
+| Identity provider | SAML metadata, or OIDC issuer and client | D-396 |
+| Sessions | Session limit, 12 h by default. Idle limit, off by default | D-391, D-409 |
+| Trusted issuers | OIDC issuers that machine callers may present | D-392 |
+
+- Only an administrator of the organisation MUST reach this page.
+- The page MUST refuse to turn on single sign-on without a qualified administrator (D-410).
+- The refusal MUST name the step that removes it.
+- The page MUST NOT offer SCIM in the first release (D-395).
+
+## 9. A superadmin sees organisations from the outside
+
+- A superadmin MUST create organisations on `/admin/organisations` (D-393).
+- The page MUST show the name, the administrators, the status, and the usage of each organisation, and nothing inside it.
+- A superadmin MAY send a reset link to an administrator of an organisation (D-410).
+
+## 10. The build runs the compiler, the linter, and the formatter
+
+- `vite.config.ts` MUST run `babel-plugin-react-compiler` through `@vitejs/plugin-react` (D-412).
+- `main.tsx` MUST render the app inside `StrictMode` (D-412).
+- ESLint MUST run the recommended rules of `eslint-plugin-react-hooks`, which include the React Compiler rules (D-406).
+- `task web:lint` MUST run ESLint and check the Prettier format.
+- `task web:test` MUST run Vitest, and `task web:e2e` MUST run Playwright.
+
+## 11. Conformance is tested through outcomes a person notices
+
+Each row guards an outcome that a person or the control plane notices (TC-39).
+Nobody writes a test for a component, a style, or a snapshot for its own sake (TC-39a).
+
+| Test | Outcome |
+| --- | --- |
+| E-mail of a domain with single sign-on | The browser goes to the provider of that organisation. |
+| E-mail of any other address | The password field appears. A known and an unknown address get the same answer. |
+| Wrong password or wrong second factor | The person stays logged out and sees what to correct. |
+| Login with a return path | The person lands on that path. A path on another origin is ignored. |
+| Expired session | The next action opens the login and returns to the same path afterwards. |
+| `/<slug>/login` | The person goes straight to the provider of that organisation. |
+| Single sign-on without a qualified administrator | The settings refuse and name the step that removes the refusal. |
+| A person opens an organisation without a membership | The page names no detail of that organisation. |
+| A superadmin opens an organisation | Only the name, the administrators, the status, and the usage show. |
+| `kden login` | The browser login completes, and `kden` holds a token. |
+
+- Component tests MUST run against an in-memory API, built with `createRouterTransport` of connect-es.
+- Playwright flows MUST run against `task dev`, with a local Ory Hydra as the OIDC provider (D-411).
+- No test covers a vendor identity provider or SAML (D-411).
+
+## 12. The UI changes safely in these steps
+
+| Change | Safe in one deploy | How |
+| --- | --- | --- |
+| Add a route | Yes | Add the file under `src/routes/`. |
+| Rename a path | No | Keep the old path as a redirect for one release. |
+| Add a string | Yes | Add it to the catalogue in the same change. |
+| Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
+
+## 13. Version 0.1.0 does not cover these cases
+
+- The screens for rollouts, promotions, and applications (D-134).
+- The operator UI and the switch to it (D-085, D-086).
+- SCIM (D-395).
+- German and any other language than English (D-407).
+- The library behind the translation catalogue.
