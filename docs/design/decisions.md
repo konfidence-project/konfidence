@@ -4306,3 +4306,88 @@ D-373 answers Q-401.
 A landscape operator can thus leave a slot out of the feedback of a rollout.
 The landscape policy shows each redaction rule (D-366), so the skip stays visible.
 D-374 answers Q-402.
+
+## D-375 keeps the landscape policy in a custom resource that the bridge applies
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The landscape policy is a custom resource on the landscape. The bridge applies it after it verifies an intent.
+- Rejected: A policy that the control plane merges before the signer signs.
+- Replaces: none
+
+The control plane sees the policy only through the attestation, and the policy can redact itself (D-366).
+D-375 answers Q-403 and bears on Q-256 and Q-260.
+
+## D-376 rewrites image references in the adapter once the feature exists
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The adapter rewrites image references to the landscape registry at render time. The rewrite comes with a later feature. Until then, image references stay unchanged.
+- Rejected: A registry mirror on the nodes. Image references in the values from the control plane.
+- Replaces: none
+
+Version 0.1.0 of the bridge spec leaves the rewrite out, as an exception to D-335.
+D-376 answers Q-404.
+
+## D-377 recognises a downgrade by a release number
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: Each slot carries a release number that only rises per application. A slot whose number falls below the applied one is a downgrade (D-115).
+- Rejected: A comparison of release timestamps.
+- Replaces: none
+
+D-377 answers Q-405.
+
+## D-378 uses four kinds of custom resources and puts the rest into status
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge defines four kinds in the group `konfidence.cloud`: `Slot`, `Attestation`, `SlotAttestation`, and `LandscapePolicy`. Grants live in the landscape policy. Approvals, holds, and overrides are fields of a `Slot`. The adapter reports the engine state in the status of a `Slot`. A landscape gate is a condition in that status.
+- Rejected: A kind for each grant, approval, hold, override, and gate.
+- Replaces: none
+
+Server-side apply keeps the fields of the bridge, the adapter, and the operator apart.
+D-378 answers Q-406.
+
+## D-379 keeps a verified intent as one Slot per slot
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge writes each slot of a verified intent into a `Slot` resource, with its values.
+- Rejected: One resource for the whole intent.
+- Replaces: none
+
+Values hold no secrets, because secrets stay on the landscape (D-024).
+D-379 answers Q-407.
+
+## D-380 defines the heartbeat of a bridge
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A heartbeat carries the bridge version, the number of the last applied intent, and the number of the newest keyset. The control plane marks a landscape unreachable after 3 missed heartbeats.
+- Rejected: The name of the leading pod in the heartbeat.
+- Replaces: none
+
+D-380 answers Q-408.
+
+## D-381 lets an override pass a failed landscape gate
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: An override of a landscape operator marks a failed landscape gate as passed. The attestation records who overrode it and when.
+- Rejected: An override of the release or of the values.
+- Replaces: none
+
+D-381 answers Q-409.
+
+## D-382 packs an offline archive as an OCI image layout
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: An offline archive is one tar file in the OCI image layout. It holds the keyset chain, the signed intent, and every file by digest. `kden import` hands it to the local API of the bridge.
+- Rejected: A format of its own.
+- Replaces: none
+
+The bridge pushes images from the archive into the landscape registry (D-354).
+D-382 answers Q-410.

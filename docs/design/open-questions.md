@@ -51,14 +51,6 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 |----|----------|-----------|
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
-| Q-403 | Where does the landscape policy live, and who applies it: the bridge on the landscape, or the control plane before it signs (D-077, D-366, D-368)? | pick |
-| Q-404 | Who points image references at the landscape registry: the adapter at render time, a registry mirror on the nodes, or the control plane in the values (D-154)? | pick |
-| Q-405 | How does the bridge recognise a downgrade: does each slot carry a release number that only rises per application (D-115)? | yes/no |
-| Q-406 | Which API group and which kinds do the custom resources of the bridge use (D-345, D-356)? | list |
-| Q-407 | Does the bridge keep a verified intent as one resource per slot, with the values inside (D-355)? | yes/no |
-| Q-408 | What does a heartbeat carry, and after how many missed heartbeats does the control plane mark a landscape unreachable (D-372)? | prose |
-| Q-409 | What does an override of a landscape operator change: a failed landscape gate, the release, or the values (D-023)? | pick |
-| Q-410 | Which format does an offline archive take, for example an OCI image layout in one tar file (D-021, D-197)? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -95,6 +87,7 @@ The draft of the bridge spec raised Q-392 to Q-396 on 2026-12-16.
 D-354 to D-358 answered Q-392 to Q-396 on 2026-12-16, and raised Q-400 and Q-401.
 D-372 and D-373 answered Q-400 and Q-401 on 2026-12-16.
 The analysis for the bridge spec raised Q-403 to Q-410 on 2026-12-16.
+D-375 to D-382 answered them on the same day.
 D-317 to D-323 settled the open cases of the database spec 0.1.0 on 2026-12-16.
 Two agents reviewed Q-367 first, one against the design and one against large projects such as GitLab and Shopify.
 
