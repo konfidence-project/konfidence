@@ -54,7 +54,7 @@ Exit check: the repository runner builds every binary from a clean clone.
 - [x] Start a local Postgres in Docker Compose with one command (D-168).
 - [x] Reload the control plane and the bridge under Air (TC-40).
 - [x] Pick the local cluster for the real engine adapters: kind (D-168).
-- [ ] Add CI that builds and tests each end in its own job. The workflow exists, but it has not run, because `v2` is not pushed.
+- [x] Add CI that builds and tests each end in its own job. Run 49757580501 passed every job on `v2`.
 
 Exit check: CI passes on `v2`, and each end builds alone from the full repository (D-217).
 
