@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, and D-268.
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, and D-316.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -47,6 +47,7 @@ engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise 
 | pnpm | Installs the packages of the UI. |
 | buf | Lints the protobuf schema, checks it for breaking changes, and generates Go and TypeScript code. |
 | Vanguard | Serves REST paths on the public port (D-171). |
+| sqlc | Generates the typed Go queries of the core from `controlplane/core/sqlc.yaml` (D-291). |
 
 ## 5. mise pins every tool
 
@@ -128,6 +129,7 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-63: `task lint` MUST run `buf breaking` against the base ref (D-128).
 - TC-64: connect-go v2 MUST serve every API. The public, the bridge, and the internal API each listen on a port of their own (D-170, D-172).
 - TC-65: The repository MUST commit generated code.
+- TC-65a: `task generate` MUST run sqlc for `controlplane/core/sqlc.yaml` (D-316).
 - TC-66: Every method of the public API MUST carry a `google.api.http` annotation, and Vanguard serves it as REST (D-171).
 - TC-67: `buf.lock` MUST pin `buf.build/googleapis/googleapis` by commit and digest (D-173).
 - TC-68: The base ref MUST default to the local branch `v2`. The environment variable `BUF_AGAINST_REF` overrides it.
@@ -161,7 +163,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | TC-33 to TC-39b | A reviewer reads only the descriptions of a suite and can state what the product does. |
 | TC-40 to TC-45 | A change to a Go file of the core restarts the control plane, and the bridge keeps running. |
 | TC-50 to TC-53 | `task web:build` produces static files, and `task dev` serves the UI with live API calls. |
-| TC-60 to TC-67 | `task generate` followed by `git diff --exit-code` passes on a clean tree. |
+| TC-60 to TC-67, TC-65a | `task generate` followed by `git diff --exit-code` passes on a clean tree. |
 | TC-63, TC-68 | A changed field type in a stable package fails `task lint`. The same change in `v1alpha1` passes. |
 | TC-72 | Two worktrees run `task dev` at the same time, and each reaches only its own Postgres. |
 | TC-73 | One task creates a kind cluster, and one task deletes it again. |
@@ -176,7 +178,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
 | Change the base ref | no | Change TC-68 first, then the task and CI together. |
 
-## 16. Version 0.7.0 does not cover these cases
+## 16. Version 0.8.0 does not cover these cases
 
 - Which paths the Vite dev server forwards to the core (TC-51). The public API is not defined yet.
 - The configuration file that `task dev` hands to `konfidence run all`. The runtime brings it.
