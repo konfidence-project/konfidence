@@ -57,8 +57,11 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
 | Q-302 | Does the gateway in front of the bridge port pass TLS through, or end it and lose the key pinning of D-001? | pick |
-| Q-323 | Does the core push a job down an idle stream on its own replica, and snooze it when none is idle? | yes or no |
+| Q-323 | Does the queue stay on River with one River client per stream, or move to a lease table of the core? | pick |
 | Q-324 | Does an ack travel only on the stream that delivered the job, so a lost stream reruns the job? | yes or no |
+| Q-332 | Layout §8 keeps code of one end out of `internal/`, yet the runtime and jobs serve only the control plane. Does the rule change? | yes or no |
+| Q-333 | Which four names and meanings do the job priorities get? | names |
+| Q-334 | Who may see and retry a dead job, and does each job carry its organisation and project for that check? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
