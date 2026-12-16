@@ -134,19 +134,15 @@ func (j *Jobs) Retry(id string)             // as RetryJob does for a dead job
 
 ## 8. Conformance is tested with a component of the runtimetest tests
 
-The tests of runtimetest use a small component that lives only in the tests.
+A fake job queue that differs from the broker lets a component test pass on code that fails in production.
+Each row guards one such difference (TC-39). The tests use a small component that lives only in the tests.
 
 | Outcome | Test |
 | --- | --- |
-| a handler that returns nil completes its job | enqueue, expect `Completed` and attempt 1 |
-| a handler that gives up leaves a dead job after one attempt | return `GiveUp`, expect `Dead` and attempt 1 |
-| a handler that keeps failing ends dead after its last attempt | attempts 3, always fail, expect `Dead` and three errors |
-| a retried dead job runs again | `Retry`, expect `Completed` |
-| a drained worker releases its job without using an attempt | block the handler, call `stop`, expect `Available` and attempt 0 |
-| a worker never holds more jobs than its slots | 2 slots, enqueue 5, expect at most 2 `Leased` |
-| an interactive job runs before older normal jobs | enqueue normal jobs, then an interactive one, expect it first |
-| a request-path component answers the core | `RequestPathEnv`, register a handler, call it through `Dial` |
-| a component that stops by itself fails the test | a recording `testing.TB`, expect one failure |
+| a build that cannot succeed ends among dead jobs after one attempt | return `GiveUp`, expect `Dead` and attempt 1 |
+| a build that keeps failing ends dead after its last attempt | attempts 3, always fail, expect `Dead` and three errors |
+| a worker deploy hands back its build without using an attempt | block the handler, call `stop`, expect `Available` and attempt 0 |
+| a builder never runs more builds than its configured concurrency | 2 slots, enqueue 5, expect at most 2 `Leased` |
 
 ## 9. Runtimetest changes safely in these steps
 

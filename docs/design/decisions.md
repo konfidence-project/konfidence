@@ -3023,3 +3023,13 @@ D-253 answers Q-336.
 The clock of the database sets the start of a period. The clocks of the replicas do not matter.
 A schedule skips a period while its last job still waits or runs. A stopped worker never piles up jobs.
 D-254 answers Q-337.
+
+## D-255 writes only tests whose failure someone would notice
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A spec lists only test cases whose failure a user, an operator, or a calling system would notice. Nobody implements any other case.
+- Rejected: Test tables that cover every rule of a spec.
+- Replaces: none
+
+TC-39 of the toolchain spec holds the rule. Jobs spec 0.2.1 and runtimetest 0.1.0 dropped six cases under it.

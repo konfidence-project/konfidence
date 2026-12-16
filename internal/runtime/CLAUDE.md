@@ -11,4 +11,4 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A process expands and checks only its own sections. `konfidence config validate` checks all of them.
 - Metrics go through the OpenTelemetry meter in the environment, to `/metrics` and to OTLP.
 - One failed component stops the process. A drain ends within 30 s.
-- Test the outcomes an operator checks, and test components against `runtimetest`.
+- Test only outcomes someone would notice (TC-39), and test components against `runtimetest`.

@@ -25,11 +25,12 @@ The full rules are in [`docs/specs/layout/SPEC.md`](docs/specs/layout/SPEC.md). 
 
 ## Every test states a business outcome
 
-The full rules are TC-33 to TC-38 in [`docs/specs/toolchain/SPEC.md`](docs/specs/toolchain/SPEC.md).
+The full rules are TC-33 to TC-39a in [`docs/specs/toolchain/SPEC.md`](docs/specs/toolchain/SPEC.md).
 
 - Test outcomes for a user, an operator, or a calling system. Never test internals or call counts.
 - Write descriptions a human understands without the code, in the terms of the glossary.
 - Never test structure. golangci-lint checks it.
+- A spec lists only test cases whose failure someone would notice. Nobody implements the rest (TC-39).
 
 ## The commands spec decides every command
 

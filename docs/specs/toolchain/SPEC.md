@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-159 to D-173 except D-163, D-167, and D-169, D-194, D-203 to D-206, D-217
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-159 to D-173 (not D-163, D-167, D-169), D-194, D-203 to D-206, D-217, D-255
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -87,6 +87,8 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-36: A test MUST assert what the boundary shows: output, exit code, API response, stored state, or a sent message.
 - TC-37: A test MUST NOT check structure, wiring, or call counts. golangci-lint checks structure (D-203).
 - TC-38: Test data SHOULD look like real use, such as `checkout-api` going from 1.4.1 to 1.4.2.
+- TC-39: A spec MUST list only test cases whose failure users, operators, or calling systems would notice (D-255).
+- TC-39a: Nobody implements a test case that guards no such outcome. Review removes it from the spec.
 
 ## 10. Air reloads the Go ends during development
 
@@ -137,7 +139,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | TC-13 | `task bridge:build` builds no module of the control plane. CI runs each namespace in a job of its own. |
 | TC-23 | golangci-lint rejects database drivers, connect servers, and packages under a component's `internal/` in `cmd/` (D-166). |
 | TC-30 to TC-32 | `task test` reports every suite, and the repository holds no Go test without Ginkgo. |
-| TC-33 to TC-38 | A reviewer reads only the descriptions of a suite and can state what the product does. |
+| TC-33 to TC-39a | A reviewer reads only the descriptions of a suite and can state what the product does. |
 | TC-40 to TC-45 | A change to a Go file of the core restarts the control plane, and the bridge keeps running. |
 | TC-50 to TC-53 | `task web:build` produces static files, and `task dev` serves the UI with live API calls. |
 | TC-60 to TC-67 | `task generate` followed by `git diff --exit-code` passes on a clean tree. |
@@ -155,7 +157,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
 | Change the base ref | no | Change TC-68 first, then the task and CI together. |
 
-## 16. Version 0.1.0 does not cover these cases
+## 16. Version 0.2.0 does not cover these cases
 
 - Which paths the Vite dev server forwards to the core (TC-51). The public API is not defined yet.
 - The configuration file that `task dev` hands to `konfidence run all`. The runtime brings it.

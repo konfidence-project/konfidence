@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238 to D-254
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238 to D-254
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 A job is work that the core hands to one component, such as building a release.
@@ -439,20 +439,21 @@ Another worker already holds the job, or the sweep already failed it.
 - Worker tests MUST run against the fake core of `internal/runtime/runtimetest` (D-228).
 - The fake core MUST follow sections 8 and 10.
 
+Each row guards an outcome that a person or an operator would notice (TC-39).
+
 | Outcome | Test |
 | --- | --- |
 | a core deploy does not restart a running build | lease a job, stop the replica, complete through another, expect one attempt |
-| a crashed worker's job runs again within 30 s | lease a job, stop the heartbeats, expect a second attempt |
-| a worker never holds more jobs than its slots | 2 slots, enqueue 5, expect at most 2 leased |
-| an interactive build runs before older normal builds | enqueue normal jobs, then an interactive one, expect it first |
-| a drained job keeps its place and its attempt count | release a job, expect it first and attempt 0 |
-| a job that fails 10 times shows as dead, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease |
-| an old worker never receives a kind it lacks | claim without the kind, expect no lease of it |
-| a handler past its deadline fails its attempt | timeout 1 s, sleep 2 s, expect a fail with the deadline message |
-| a repeated ack succeeds | complete twice with one token, expect two successes |
-| a rolled-back transaction leaves no job | enqueue, roll back, expect an empty queue |
-| three core replicas enqueue one periodic job per period | run three brokers for one period, expect one job |
-| a stopped worker does not pile up periodic jobs | no worker for three periods, expect one waiting job |
+| a build on a crashed builder runs again within 30 s | lease a job, stop the heartbeats, expect a second attempt |
+| a builder never runs more builds than its slots | 2 slots, enqueue 5, expect at most 2 leased |
+| a build that a person starts runs before queued background work | enqueue normal jobs, then an interactive one, expect it first |
+| a worker deploy hands back its build without using an attempt | release a job, expect it first and attempt 0 |
+| a build that fails 10 times shows among dead jobs, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease |
+| a rolling deploy never hands a new kind of work to an old builder | claim without the kind, expect no lease of it |
+| a hung build fails its attempt at its deadline | timeout 1 s, sleep 2 s, expect a fail with the deadline message |
+| a failed release creation starts no build | enqueue, roll back, expect an empty queue |
+| three core replicas expire sessions once per period | run three brokers for one period, expect one job |
+| a stopped issuer does not pile up expiry jobs | no worker for three periods, expect one waiting job |
 | a developer of another project sees none of its jobs | list as that user, expect an empty list |
 | a developer without the build right cannot retry a dead build | retry as that user, expect `not_found` |
 
@@ -470,7 +471,7 @@ Another worker already holds the job, or the sweep already failed it.
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.2.0 does not cover these cases
+## 17. Version 0.2.1 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
