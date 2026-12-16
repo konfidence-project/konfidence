@@ -37,6 +37,20 @@ describe("<StatusBadge>", () => {
     await expect.element(el).toHaveAttribute("data-status", "rolling-out");
   });
 
+  it.each(["light", "dark"])("renders an explicitly neutral tone in %s mode", async (mode) => {
+    document.documentElement.setAttribute("data-theme", "konfidence");
+    document.documentElement.classList.toggle("dark", mode === "dark");
+    try {
+      await render(StatusBadgeFixture, { label: "Superseded", status: "neutral" });
+      const badge = page.getByText("Superseded");
+      await expect.element(badge).toHaveAttribute("data-status", "neutral");
+      await expect.element(badge).toHaveClass("text-content-secondary", "bg-surface-sunken");
+    } finally {
+      document.documentElement.removeAttribute("data-theme");
+      document.documentElement.classList.remove("dark");
+    }
+  });
+
   it("renders the visible label (auditability rule)", async () => {
     await render(StatusBadgeFixture, { label: "Healthy", status: "healthy" });
     await expect.element(page.getByText("Healthy")).toBeInTheDocument();

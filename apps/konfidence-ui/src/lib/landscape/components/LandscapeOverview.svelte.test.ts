@@ -8,7 +8,7 @@ import type {
   VectorDeployment,
   VectorPromotionConfig,
 } from "#lib/konfidence-api/types.ts";
-import LandscapeOverview from "#lib/landscape/components/LandscapeOverview.svelte";
+import LandscapeOverview from "./LandscapeOverviewTestContainer.svelte";
 import type * as Queries from "#lib/queries.svelte.ts";
 
 const navigation = vi.hoisted(() => ({

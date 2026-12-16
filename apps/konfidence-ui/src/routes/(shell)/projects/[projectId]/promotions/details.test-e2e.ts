@@ -195,8 +195,8 @@ test("opens one detail context, retains repeated selection and supports close, B
   await expect(page).toHaveURL(`${PATH}?promotionId=a-waiting`);
   await expect(panel).toContainText("vector-a-waiting");
   await expect(panel).toContainText("Awaiting approval");
-  await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeDisabled();
-  await expect(panel.getByRole("button", { exact: true, name: "Reject" })).toBeDisabled();
+  await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeEnabled();
+  await expect(panel.getByRole("button", { exact: true, name: "Reject" })).toBeEnabled();
   await expect(page.getByTestId("side-panel-close")).toBeFocused();
   const length = await page.evaluate(() => history.length);
   expect(length).toBe(initialLength + 1);
@@ -359,7 +359,7 @@ test("even a latest-promotion deep link reveals its row without auto-reopening a
   await expect(page.getByTestId("side-panel")).toBeVisible();
 });
 
-test("shows actual gate states and metadata in details without fabricated gate names or actions", async ({
+test("shows actual gate states and metadata in details without fabricated gate names", async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ height: 1200, width: 1440 });
@@ -402,7 +402,7 @@ test("shows actual gate states and metadata in details without fabricated gate n
   await expect(section).toContainText("ScanFailed");
   await expect(section).toContainText("Promotion approval");
   await expect(section).not.toContainText("DECIDED HERE");
-  await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeDisabled();
+  await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeEnabled();
   await panel.screenshot({ path: testInfo.outputPath("promotion-gate-details.png") });
 });
 

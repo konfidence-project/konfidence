@@ -65,6 +65,7 @@ const componentDemos = {
   TableCell: DataBlocks,
   TableHeaderCell: DataBlocks,
   TableRow: DataBlocks,
+  Textarea: Forms,
   TogglePill: Changes,
   TopBar: Shell,
 } satisfies Record<Exclude<keyof typeof Components, "isActive">, Component<{ name?: string }>>;
@@ -86,6 +87,7 @@ const aliases: Partial<Record<keyof typeof componentDemos, string>> = {
   StageCard: "pipeline deployment",
   StagePhase: "pipeline progress",
   Table: "data sortable selectable",
+  Textarea: "forms multiline text field reason",
   TogglePill: "boolean feature toggle on off status",
 };
 

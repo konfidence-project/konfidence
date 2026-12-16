@@ -64,14 +64,20 @@ test("component anchors preserve native new-tab behavior and provide a clipboard
   await anchor.click({ modifiers: ["ControlOrMeta"] });
   const newTab = await opened;
   await newTab.bringToFront();
-  await newTab.waitForURL("**/#component-Button");
-  await newTab
+  await newTab.waitForURL("**/#component-Button", { waitUntil: "domcontentloaded" });
+  // Chromium can leave background-tab navigation pending in Playwright even after rendering.
+  // Poll the rendered heading and hash scroll without locator navigation prechecks.
+  const heading = newTab
     .locator("#component-Button")
-    .getByRole("heading", { exact: true, name: "Button" })
-    .waitFor({ state: "visible" });
-  await expect(
-    newTab.locator("#component-Button").getByRole("heading", { exact: true, name: "Button" }),
-  ).toBeInViewport();
+    .getByRole("heading", { exact: true, name: "Button" });
+  await expect.poll(() => heading.isVisible()).toBe(true);
+  await expect
+    .poll(() =>
+      newTab.evaluate(() =>
+        Math.round(document.getElementById("component-Button")!.getBoundingClientRect().top),
+      ),
+    )
+    .toBe(96);
   await newTab.close();
   await page.evaluate(() => {
     navigator.clipboard.writeText = async () => {

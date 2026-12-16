@@ -10,8 +10,8 @@
     };
     const stateIcons: Record<string, string> = { Error: "!", Satisfied: "✓" };
 
-    interface Props { gates?: readonly PromotionGate[]; }
-    let { gates }: Props = $props();
+    interface Props { gates?: readonly PromotionGate[]; approvalRequired?: boolean; }
+    let { gates, approvalRequired = true }: Props = $props();
 </script>
 
 <section aria-label="Gates" class="flex flex-col gap-3">
@@ -22,7 +22,7 @@
                 {@const tone = gateTone(gate)}
                 {@const label = gateLabel(gate)}
                 {@const stateLabel = gateStateLabel(gate)}
-                {@const pendingApproval = isPendingApproval(gate)}
+                {@const pendingApproval = approvalRequired && isPendingApproval(gate)}
                 <li class={["flex min-w-0 items-start gap-3 rounded-[var(--radius-sm)] p-3", pendingApproval && "bg-[var(--tag-amber-bg)]"]}>
                     <span aria-hidden="true" class={["flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] font-semibold", toneClasses[tone].icon]}>{stateIcons[gate.state] ?? "−"}</span>
                     <div class="flex min-w-0 grow flex-col gap-1 [overflow-wrap:anywhere]">
