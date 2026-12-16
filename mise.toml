@@ -13,7 +13,6 @@ protoc-gen-go = "1.36.12"
 "go:connectrpc.com/connect/v2/cmd/protoc-gen-connect-go" = "2.1.0"
 "npm:@bufbuild/protoc-gen-es" = "2.17.0"
 kind = "0.33.0"
-"pipx:reuse" = "6.3.0"
 
 [env]
 # The pinned Go must build everything; a silent toolchain download would

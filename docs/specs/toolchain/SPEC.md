@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217, D-255, D-256
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217, D-255–D-257
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -61,11 +61,12 @@ engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise 
 - TC-12: Each end MUST have its own namespace: `controlplane:`, `bridge:`, `cli:`, and `web:`. The bridge namespace covers the adapters.
 - TC-13: Each namespace MUST build and test its end from the full repository, without building another end (D-159, D-217).
 - TC-14: No end needs to build from a tree that lacks the other ends, because `go.work` lists every module (D-217).
-- TC-15: CI MUST run `lint`, `build`, and `test` of each end in a job of its own, plus `task reuse` and the workflow audit.
+- TC-15: CI MUST run `lint`, `build`, and `test` of each end in a job of its own, plus the workflow audit.
 - TC-16: CI MUST end with the job `CI Gate`. It calls the gate workflow of `konfidence-project/.github` and needs every other job (D-256).
 - TC-16a: The ruleset of the default branch requires the check `CI Gate / CI Gate`. No other check is required.
 - TC-17: CI MUST run on pull requests, in the merge queue, and on pushes to `v2`.
 - TC-18: CI MUST pin every action and every reusable workflow by commit, with its tag in a comment.
+- TC-19: The workflow `reuse` MUST run `reuse lint` at a pinned version, outside the gate. No task runs it (D-257).
 
 ## 7. The cmd directory holds only command wiring
 

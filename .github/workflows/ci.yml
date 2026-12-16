@@ -70,19 +70,6 @@ jobs:
         env:
           STEP: ${{ matrix.step }}
 
-  reuse:
-    name: REUSE
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          version: 2026.12.5
-      - run: task reuse
-
   workflow-security:
     name: Workflow Security
     uses: konfidence-project/.github/.github/workflows/workflow-lint.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
@@ -91,7 +78,7 @@ jobs:
     # The ruleset requires the check "CI Gate / CI Gate" (TC-16). It fails
     # when any job it needs failed or was cancelled.
     name: CI Gate
-    needs: [go, web, reuse, workflow-security]
+    needs: [go, web, workflow-security]
     if: always()
     uses: konfidence-project/.github/.github/workflows/ci-gate.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:

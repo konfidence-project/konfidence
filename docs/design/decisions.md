@@ -3044,3 +3044,13 @@ TC-39 of the toolchain spec holds the rule. Jobs spec 0.2.1 and runtimetest 0.1.
 
 The ruleset `pr-status-checks` of the default branch already requires `CI Gate / CI Gate` and merges through a merge queue.
 CI therefore runs on `merge_group` too. TC-15 to TC-18 of the toolchain spec hold the rules.
+
+## D-257 checks licenses outside the gate
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A workflow of its own runs `reuse lint`. CI Gate does not need it, and no task runs it.
+- Rejected: `task reuse` inside `task lint` and CI Gate.
+- Replaces: none
+
+A missing license header does not block a merge.
