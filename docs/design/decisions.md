@@ -911,6 +911,7 @@ D-070 answers Q-134 and keeps the one-binary part of D-041.
 - Replaces: D-053
 
 The token follows the style of a JWT-SVID: subject, audience, and expiry.
+D-282 ends bridge TLS at the gateway, so D-337 leaves the token as the only proof.
 Only the control plane presents a workload identity to external systems, as D-053 said.
 A project can still customise every issuer setting.
 Q-142 asks who signs the token of the bridge.
@@ -1893,6 +1894,7 @@ D-152 answers Q-252 and Q-253.
 - Replaces: none
 
 The engine pulls the bundle from the landscape registry (D-108).
+D-345 moves the writing of engine resources from the bridge into the adapter.
 D-153 answers Q-174.
 
 ## D-154 carries images through the store into the landscape registry
@@ -2309,6 +2311,7 @@ D-189 answers Q-284 for the layout. The runtime spec settles the transports.
 - Replaces: none
 
 An adapter lives and dies with its bridge.
+D-333 drops the Unix socket. Bridge and adapter talk through custom resources.
 
 ## D-191 names the control-plane components
 
@@ -3857,8 +3860,8 @@ D-333 answers Q-350.
 - Rejected: A registry as part of Konfidence.
 - Replaces: none
 
-The landscape operator copies images into the landscape registry (D-108).
-D-334 answers Q-351.
+Q-392 asks who pushes images into the landscape registry (D-154).
+D-334 answers Q-351 in part.
 
 ## D-335 lets version 0.1.0 of the bridge spec cover the whole bridge
 

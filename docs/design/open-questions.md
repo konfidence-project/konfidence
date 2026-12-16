@@ -52,6 +52,11 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
 | Q-389 | How does a new key of an airgapped landscape travel, how long does it live, and do its attestations travel on the USB drive (D-339)? | prose |
+| Q-392 | Who pushes images into the landscape registry: the bridge, from signed links or the offline archive, or the operator (D-154, D-334)? | pick |
+| Q-393 | Which Kubernetes object holds the newest attestation of up to 10 000 slots? etcd limits a request to 1.5 MiB (D-113). | pick |
+| Q-394 | Does a landscape operator approve grants and downgrades, and refuse, delay, or override a deployment, through custom resources or through the bridge API on localhost (D-023, D-068, D-115, D-200)? | pick |
+| Q-395 | How does the key of an offline bridge reach the control plane: does `konfidence-bridge enrol` print it for upload (D-196, D-326)? | pick |
+| Q-396 | How long does the core hold a sync call, and how often does an online bridge rotate its key (D-001, D-038)? | prose |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -84,6 +89,7 @@ D-337 to D-343 answered Q-382 to Q-388 on 2026-12-16, three of them in part.
 D-344 and D-345 answered Q-391 and part of Q-390 on 2026-12-16.
 D-346 answered Q-390 on 2026-12-16.
 The design owner asked for research on Q-389 before an answer.
+The draft of the bridge spec raised Q-392 to Q-396 on 2026-12-16.
 D-317 to D-323 settled the open cases of the database spec 0.1.0 on 2026-12-16.
 Two agents reviewed Q-367 first, one against the design and one against large projects such as GitLab and Shopify.
 
@@ -100,8 +106,6 @@ The design position for this stage comes next, as a stage note.
 | Q-205 | Who gives the engine the public bundle key: the bridge, or the landscape operator (D-072)? | pick |
 | Q-206 | Who gives a bridge the credential for a source registry: the control plane as a short-lived token, or the operator? | pick |
 | Q-209 | Which landscapes may not pull from a source registry: only offline ones, or sovereign ones too? | pick |
-| Q-214 | Is the client of R-042 the Konfidence CLI of R-024, or a tool of its own for landscape operators? | pick |
-| Q-215 | Does the same client also load a bundle archive into an offline landscape (D-021, R-037)? | yes/no |
 | Q-216 | Does the signed input of an attestation also hold the landscape ID and the two counters of D-037? | yes/no |
 | Q-217 | Does the signed input bind each digest to its slot and to the status of that slot, or is it one digest per landscape? | pick |
 | Q-218 | How do the digests combine: as a hash over a sorted list, or as an arithmetic sum? | pick |
@@ -123,6 +127,7 @@ D-110 raised Q-203 to Q-205.
 Argo CD verifies no cosign and no notation signature, which leads to Q-203.
 If the bridge hands over the key, a compromised bridge defeats the check of the engine (Q-205).
 D-112 and R-042 answered Q-175 on 2026-12-14 and raised Q-211 to Q-215.
+D-197 answered Q-214 and Q-215: `kden` serves R-042 and loads offline archives on the landscape.
 The design owner answered Q-212 on 2026-12-14: the signature covers digests and not the encoded message.
 That answer raised Q-216 to Q-219.
 The design owner asked on 2026-12-14 for signed gate results, which raised Q-220 and Q-221.
