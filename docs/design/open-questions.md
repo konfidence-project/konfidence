@@ -57,7 +57,6 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
 | Q-302 | Does the gateway in front of the bridge port pass TLS through, or end it and lose the key pinning of D-001? | pick |
-| Q-338 | Who issues the certificate that names a component, and who decides which component may call what? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -78,6 +77,7 @@ D-239 to D-246 answered Q-322 and Q-325 to Q-331 on 2026-12-16.
 D-247 to D-249 answered Q-323, Q-324, and Q-335 on 2026-12-16.
 D-250 to D-254 answered Q-332 to Q-334, Q-336, and Q-337 on 2026-12-16.
 D-258 to D-275 settled findings of the spec review on 2026-12-16.
+D-276 and D-277 answered Q-338 on 2026-12-16.
 
 ## Stage 5 has no open question
 

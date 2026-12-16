@@ -3218,3 +3218,30 @@ Q-302 decides whether a gateway may end TLS in front of the bridge port.
 - Decision: Each finding of an analyzer has one testdata case that triggers it. The repository itself shows the passing case.
 - Rejected: A passing testdata case per finding.
 - Replaces: none
+
+## D-276 issues component certificates through cert-manager by default
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The Helm chart creates a self-signed root, a CA issuer, and one certificate per component through cert-manager. The value `certManager.enabled: false` turns this off, and the chart then sets `identity: disabled`.
+- Rejected: A CA inside the core, and certificates that the operator brings.
+- Replaces: none
+
+Each certificate names its component in the URI SAN `spiffe://konfidence/component/<name>`.
+The CA of the chart bounds the trust, so the fixed trust domain needs no setting.
+Without cert-manager, D-237 binds the internal port to loopback.
+Such an installation then runs every component in one process.
+D-276 answers the first half of Q-338.
+
+## D-277 lets the core authorize internal calls through a compiled table
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The core maps each component name to the internal procedures it may call. The catalog adds the queues each component owns. Only code review changes the table.
+- Rejected: A table in the database, and a table in the configuration file.
+- Replaces: none
+
+The core reads the name of the caller from the URI SAN of the peer certificate.
+In-process calls carry the name in the context, and only the runtime sets it.
+A request-path component accepts only the name `core`.
+D-277 answers the second half of Q-338.

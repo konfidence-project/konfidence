@@ -76,7 +76,8 @@ The mock gets built in phase 6, once the protocol of phase 5 exists.
 - [x] Pick the handler for the HTTP calls of the UI (D-165).
 - [x] Pick the library for the bridge API and the internal API: connect-go v2 (D-170).
 - [ ] Settle compatibility rules and breaking-change checks (D-128).
-- [ ] Name the component in its certificate, and decide who issues it and who authorizes (Q-338).
+- [x] Name the component in its certificate, and decide who issues it and who authorizes (D-276, D-277).
+- [ ] Write the access table of the core beside the internal API (D-277).
 
 Exit check: the protobuf files lint, and the breaking-change check runs in CI.
 
