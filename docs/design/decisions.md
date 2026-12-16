@@ -4952,3 +4952,120 @@ D-434 answers Q-444 in part.
 
 The allowed permissions of a person are then the union of their bindings.
 D-435 answers Q-445.
+
+## D-436 gives service accounts roles like people
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A service account holds role bindings like a person. A claim rule maps each token of a trusted issuer to exactly one service account. The core refuses a token that matches no rule or several rules.
+- Rejected: Roles carried inside the token of the issuer.
+- Replaces: none
+
+A claim rule matches the issuer and claims such as `sub` or `repository`.
+D-436 refines D-392 and answers Q-447.
+
+## D-437 declares the permission of each RPC in the protobuf
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each RPC declares its permission and the request field that names its scope as a protobuf option. The core checks both on every request. A lint rule fails an RPC without the option.
+- Rejected: Checks written by hand in each handler.
+- Replaces: none
+
+D-437 answers Q-449.
+
+## D-438 keeps superadmin accounts apart from memberships
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A superadmin account never holds a membership in an organisation. A person who needs both uses two accounts.
+- Rejected: One account that is superadmin and member.
+- Replaces: none
+
+D-438 keeps the separation of D-393 and answers Q-450.
+
+## D-439 reads roles on every request
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: The core reads the role bindings of the caller from the database on every request. A change of a binding applies to the next request. The session carries only the identity.
+- Rejected: Roles inside the session or the token.
+- Replaces: none
+
+A short-lived cache MAY come later, once load demands it.
+D-439 answers Q-451.
+
+## D-440 refreshes identity-provider groups at login
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: The core reads the groups of a person from the identity provider at each login only. An administrator MAY end all sessions of a person at once.
+- Rejected: A periodic sync of groups without SCIM.
+- Replaces: none
+
+A removed group therefore keeps its access until the session ends, at most 12 h by default (D-391).
+D-440 answers Q-452.
+
+## D-441 lets a person grant only what they hold
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A person binds a role on a scope only when they hold all its permissions there.
+- Rejected: Any holder of `role.bind` binding any role.
+- Replaces: none
+
+D-441 answers Q-453.
+
+## D-442 shows a member only what their roles reach
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A member sees only projects where they hold a role. A member sees a landscape only when one of those projects holds a grant on it. An administrator sees everything in the organisation.
+- Rejected: A list of all projects for every member.
+- Replaces: none
+
+A member without any role sees a designed empty page that says nothing is shared with them yet.
+D-442 answers Q-454.
+
+## D-443 lets the project owner request grants
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: The Project owner requests a grant between their project and a landscape.
+- Rejected: Any member of the project.
+- Replaces: none
+
+D-443 answers Q-455.
+
+## D-444 limits overrides in the control plane to a permission with a second factor
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: The permission `gate.override` passes a failed gate in the control plane. The Administrator holds it, and a custom role MAY hold it. Every override needs a second factor and enters the audit log.
+- Rejected: An override without a second factor.
+- Replaces: none
+
+The second factor follows D-390.
+D-444 answers Q-456.
+
+## D-445 ships Kubernetes roles with the bridge chart
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: The bridge chart ships the ClusterRoles `konfidence-operator` and `konfidence-viewer` for the four custom resources of D-378.
+- Rejected: Roles that each operator writes.
+- Replaces: none
+
+Kubernetes RBAC stays the only check on the landscape.
+D-445 answers Q-457.
+
+## D-446 keeps kden read-only without a lint rule
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `kden` implements no configuration change, and no check enforces that. Any other API client MAY call the RPCs that change configuration.
+- Rejected: A lint rule against configuration RPCs in `kden`.
+- Replaces: none
+
+The rule of D-193 stays a design rule that review keeps.
+D-446 answers Q-458.
