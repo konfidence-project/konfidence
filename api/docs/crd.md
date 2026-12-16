@@ -279,8 +279,8 @@ _Appears in:_
 - [ArtifactDeploymentSpec](#artifactdeploymentspec)
 - [DeploymentTargetSpec](#deploymenttargetspec)
 - [LocalArtifactDeploymentReference](#localartifactdeploymentreference)
-- [VectorDataSpec](#vectordataspec)
 - [VectorActivationSpec](#vectoractivationspec)
+- [VectorDataSpec](#vectordataspec)
 - [VectorDeploymentStatus](#vectordeploymentstatus)
 
 
