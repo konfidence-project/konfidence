@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217, D-255–D-257
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, and D-268.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -50,9 +50,11 @@ engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise 
 
 ## 5. mise pins every tool
 
-- TC-01: `mise.toml` at the repository root MUST list every tool with an exact version. Docker is the one exception (TC-70).
+- TC-01: `mise.toml` at the repository root MUST list every tool with an exact version. Docker and `protoc-gen-es` are the exceptions.
 - TC-02: A task MUST NOT call a tool that `mise.toml` does not pin.
 - TC-03: A new tool version MUST be at least 7 days old, like the Dependabot cooldown of v1.
+- TC-04: The repository MUST commit `mise.lock`, and CI MUST install in locked mode (D-268).
+- TC-04a: The pnpm workspace MUST install `protoc-gen-es`, so `pnpm-lock.yaml` pins its dependencies.
 
 ## 6. Task runs every command
 
@@ -98,6 +100,7 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-38: Test data SHOULD look like real use, such as `checkout-api` going from 1.4.1 to 1.4.2.
 - TC-39: A spec MUST list only test cases whose failure users, operators, or calling systems would notice (D-255).
 - TC-39a: Nobody implements a test case that guards no such outcome. Review removes it from the spec.
+- TC-39b: A refusal at a tenant, component, or identity boundary counts as noticed.
 
 ## 10. Air reloads the Go ends during development
 
@@ -117,16 +120,18 @@ These rules hold for Go tests and UI tests alike (D-204).
 
 ## 12. The buf CLI owns the schema and the generated code
 
-- TC-60: `buf.yaml` MUST use config version v2 and lint every protobuf file.
+- TC-60: `buf.yaml` MUST use config version v2, lint every protobuf file, and set `ignore_unstable_packages` (D-261).
 - TC-61: `buf.gen.yaml` MUST generate Go messages, connect-go v2 code, and TypeScript types for the UI (D-165, D-170).
-- TC-62: Every code generator MUST run locally at the version that mise pins. No build runs a remote plugin.
+- TC-62: Every code generator MUST run locally at a pinned version. No build runs a remote plugin.
 - TC-63: `task lint` MUST run `buf breaking` against the base ref (D-128).
 - TC-64: connect-go v2 MUST serve every API. The public, the bridge, and the internal API each listen on a port of their own (D-170, D-172).
 - TC-65: The repository MUST commit generated code.
 - TC-66: Every method of the public API MUST carry a `google.api.http` annotation, and Vanguard serves it as REST (D-171).
 - TC-67: `buf.lock` MUST pin `buf.build/googleapis/googleapis` by commit and digest (D-173).
 - TC-68: The base ref MUST default to the local branch `v2`. The environment variable `BUF_AGAINST_REF` overrides it.
-- TC-69: CI MUST fetch the target branch as `origin/<branch>` and set `BUF_AGAINST_REF` to it, because its checkout is shallow.
+- TC-69: For a pull request or the merge queue, CI MUST compare with the target branch as `origin/<branch>`.
+- TC-69a: For a push, CI MUST compare with the commit before the push. A new branch has nothing to compare.
+- TC-69b: A package MUST start unstable, such as `v1alpha1`, and turn stable only when it ships (D-261).
 
 `buf breaking` fails on a base ref without `.proto` files, so the task skips the check until the base holds a schema.
 A missing base ref fails the task, so a check never passes by accident.
@@ -144,16 +149,17 @@ A missing base ref fails the task, so a check never passes by accident.
 | Rules | Check |
 | --- | --- |
 | TC-01, TC-02 | On a clean machine, `mise install` followed by `task build` succeeds. |
+| TC-04 | `mise install --locked` succeeds, also for only the Go tools. |
 | TC-11, TC-12 | `task --list` shows every task of TC-11 and TC-12. |
 | TC-13 | `task bridge:build` builds no module of the control plane. CI runs each namespace in a job of its own. |
 | TC-15 to TC-18 | A pull request with one failing job shows a failed `CI Gate / CI Gate`, and the merge queue holds it back. |
 | TC-23 | golangci-lint rejects database drivers, connect servers, and packages under a component's `internal/` in `cmd/` (D-166). |
 | TC-30 to TC-32 | `task test` reports every suite, and the repository holds no Go test without Ginkgo. |
-| TC-33 to TC-39a | A reviewer reads only the descriptions of a suite and can state what the product does. |
+| TC-33 to TC-39b | A reviewer reads only the descriptions of a suite and can state what the product does. |
 | TC-40 to TC-45 | A change to a Go file of the core restarts the control plane, and the bridge keeps running. |
 | TC-50 to TC-53 | `task web:build` produces static files, and `task dev` serves the UI with live API calls. |
 | TC-60 to TC-67 | `task generate` followed by `git diff --exit-code` passes on a clean tree. |
-| TC-63, TC-68 | A changed field type in a committed `.proto` file fails `task lint`. |
+| TC-63, TC-68 | A changed field type in a stable package fails `task lint`. The same change in `v1alpha1` passes. |
 | TC-72 | Two worktrees run `task dev` at the same time, and each reaches only its own Postgres. |
 | TC-73 | One task creates a kind cluster, and one task deletes it again. |
 
@@ -167,7 +173,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
 | Change the base ref | no | Change TC-68 first, then the task and CI together. |
 
-## 16. Version 0.4.0 does not cover these cases
+## 16. Version 0.5.0 does not cover these cases
 
 - Which paths the Vite dev server forwards to the core (TC-51). The public API is not defined yet.
 - The configuration file that `task dev` hands to `konfidence run all`. The runtime brings it.

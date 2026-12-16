@@ -1,6 +1,6 @@
 # Lint analyzer specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-188, D-201, D-203, D-205, D-206, D-208, D-236
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-188, D-201, D-203, D-205, D-206, D-208, D-236, D-275
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 The module `tools/lint` holds the analyzers that turn spec rules into golangci-lint findings.
@@ -160,7 +160,8 @@ It decides noun or verb from the constructor: a constructor that calls `AddComma
 
 - Each analyzer MUST have a Ginkgo suite that runs `analysistest.Run` with `GinkgoT()` on packages under `testdata/`.
 - A testdata package MUST look like a real command or a real test package, such as `kden promotion approve`.
-- Each finding of sections 9 and 10 MUST have one testdata case that triggers it and one that passes.
+- Each finding of sections 9 and 10 MUST have one testdata case that triggers it (D-275).
+- `task lint` on the repository itself shows the passing case.
 - A test description MUST state what an engineer gets, such as "a noun with RunE fails the lint".
 - `task lint` MUST pass on the repository itself before an analyzer change merges.
 
@@ -174,7 +175,7 @@ It decides noun or verb from the constructor: a constructor that calls `AddComma
 | Drop a check | yes | Drop the row of section 4 and the config entry in one commit. |
 | Rename an analyzer | yes | Change `register.Plugin`, the config, and section 4 together. |
 
-## 13. Version 0.4.0 does not cover these cases
+## 13. Version 0.5.0 does not cover these cases
 
 - Folders, module paths, `go.work`, and SPEC.md presence. Reviewers check them (D-208).
 - The proto package of the project configuration services. Section 4 names the `depguard` rule for D-202, but the package path is open.
@@ -186,13 +187,13 @@ It decides noun or verb from the constructor: a constructor that calls `AddComma
 
 ```go
 // cmd/kden/cmd/promotion/promotion.go
-func NewCommand(deps Deps) *cobra.Command {
+func NewCommand(d deps.Deps) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "promotion",
 		Short: "Start, follow, and decide promotions",
 		RunE:  func(*cobra.Command, []string) error { return nil },
 	}
-	cmd.AddCommand(newApproveCommand(deps))
+	cmd.AddCommand(newApproveCommand(d))
 	return cmd
 }
 ```

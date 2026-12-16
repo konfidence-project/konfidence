@@ -1,6 +1,6 @@
 # Command tree specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
@@ -119,10 +119,12 @@ verb       = 1*( LOWER / DIGIT )
 ## 10. Command code stays wiring only
 
 ```go
-func NewCommand(deps Deps) *cobra.Command        // the command a package stands for
-func newApproveCommand(deps Deps) *cobra.Command // a leaf in the same package
+func NewCommand(d deps.Deps) *cobra.Command        // the command a package stands for
+func newApproveCommand(d deps.Deps) *cobra.Command // a leaf in the same package
 ```
 
+- Each binary MUST define `Deps` in the package `cmd/<binary>/cmd/deps`. The root and every command package import it.
+- `Deps` holds the output streams, the configuration, and the clients that a verb hands to code outside `cmd/`.
 - The command a package stands for MUST be built by `NewCommand` (D-201).
 - A leaf command in the same package MUST be built by `new<Name>Command` in a file of its own.
 - A parent MUST call `NewCommand` of a child package, or `new<Name>Command` of a leaf in its own package.
@@ -154,7 +156,7 @@ No test checks the structure of a command tree (D-203).
 | remove a flag | no | mark it deprecated for one minor version |
 | change JSON or YAML output | only additions | add fields, and never rename or remove one |
 
-## 13. Version 0.3.0 does not cover these cases
+## 13. Version 0.4.0 does not cover these cases
 
 - The flags of each verb beyond those named in section 8.
 - Exit codes beyond zero and non-zero.
