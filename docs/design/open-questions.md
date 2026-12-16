@@ -180,7 +180,7 @@ Q-161 asks which of these entries move.
 |----|----------|-----------|
 | Q-233 | Does D-114 still hold: does the signer check the proof before it signs, or does nobody check it for now? | pick |
 | Q-240 | Does the proof behind an intent also show that the landscape belongs to the ring of the promotion (D-114)? | yes/no |
-| Q-397 | Must Konfidence sign and verify only with a FIPS 140-3 validated module, such as the Go FIPS module (D-349)? | yes/no |
+| Q-399 | Do keysets, intents, attestations, and rotation statements carry ML-DSA-65 alone, or ML-DSA-65 together with Ed25519 (D-353)? | pick |
 | Q-398 | Which events go into an audit log for SOC 2, such as key rotations, enrolments, and overrides, and where does the log live (D-349)? | prose |
 
 D-127 to D-132 answered eight questions of this stage on 2026-12-15.
@@ -188,6 +188,8 @@ The design owner answered Q-233 with "right now no one checks".
 That answer conflicts with D-114, so Q-233 now asks whether D-114 holds.
 The design owner doubts for Q-240 that the proof should carry ring membership.
 In the design so far, only the signer reads a proof, and no landscape receives it.
+D-353 answered Q-397 on 2026-12-16.
+The design owner deferred Q-398 on 2026-12-16.
 
 ## Stage 10 asks what the pitch and the diagram look like
 

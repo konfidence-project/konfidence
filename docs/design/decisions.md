@@ -4062,3 +4062,18 @@ D-351 answers Q-389 in part.
 
 D-080 keeps every key usable without a KMS, so the default needs one key only.
 D-352 answers Q-389.
+
+## D-353 takes post-quantum cryptography as a guideline instead of FIPS 140-3
+
+- Date: 2026-12-16
+- Stage: 9
+- Decision: Konfidence needs no FIPS 140-3 validated module. It prefers post-quantum algorithms where both ends belong to Konfidence. Each signed format names its algorithm, so a new algorithm needs no new format. TLS keeps the hybrid ML-KEM key exchange that Go offers by default.
+- Rejected: A FIPS 140-3 validated module as a requirement. Classic algorithms without a path to replace them.
+- Replaces: none
+
+Go 1.27 ships `crypto/mldsa` with ML-DSA from FIPS 204.
+An ML-DSA-65 signature takes 3309 bytes, and its public key takes 1952 bytes.
+Go 1.24 and later offer `X25519MLKEM768` in TLS by default.
+An engine verifies the bundle signature with its own tools, so that signature follows what the engine supports.
+Q-399 asks whether Konfidence signs with ML-DSA alone or together with a classic algorithm.
+D-353 answers Q-397.
