@@ -14,3 +14,4 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A client of the core resolves `core.address` to every replica and spreads calls round-robin.
 - One failed component stops the process. A drain stops every other component first, then the core, within 30 s.
 - Test only outcomes someone would notice (TC-39), and test components against `runtimetest`.
+- A client from `Dial` refuses a call inside a database transaction of the core (D-300).

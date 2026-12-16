@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281, D-300
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -116,6 +116,14 @@ type Servers struct {
 - Only the core MAY register handlers on `Servers.Public` and `Servers.Bridge`.
 - A request-path component MUST register only its own services on `RequestPathEnv.Internal`.
 - A generated client MUST wrap `Env.Core` or a client from `Dial`. A component MUST NOT build a transport itself.
+
+```go
+func MarkTransaction(ctx context.Context) context.Context
+func InTransaction(ctx context.Context) bool
+```
+
+- `db.InTx` of the core MUST mark its context with `MarkTransaction` (D-300).
+- A client from `Dial` MUST refuse a call with a marked context, with `failed_precondition`, before it sends anything.
 
 ## 6. A component listens only for the core
 
@@ -313,6 +321,7 @@ builder:
 | `config defaults` prints every component | run it, expect each section with its defaults |
 | `/metrics` shows a meter of a component | record a value, read `/metrics` |
 | a renewed certificate reaches new connections | replace the files, open a call, read the peer certificate |
+| a slow issuer cannot hold a database transaction of the core open | call the issuer inside `InTx`, expect `failed_precondition` and no request at the issuer |
 
 ## 17. The runtime changes safely in these steps
 
@@ -325,7 +334,7 @@ builder:
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.6.0 does not cover these cases
+## 18. Version 0.7.0 does not cover these cases
 
 - The values and templates of the Helm chart. Its own spec decides them.
 - Reloading the CA bundle. `certwatcher` reloads only a certificate and its key.
