@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, and D-316.
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, and D-412.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -39,9 +39,11 @@ engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise 
 | Cobra | Parses the command line of every binary. |
 | Ginkgo with Gomega | Runs every Go test. |
 | Vitest | Runs every UI test. |
+| Playwright | Runs the flows of the UI end to end in a browser. |
+| ESLint with Prettier | Lints and formats the UI (D-406). |
 | golangci-lint | Runs every check that `tools/lint/SPEC.md` maps to a spec rule. |
 | Air | Rebuilds and restarts the control plane and the bridge on a change. |
-| Docker Compose | Runs the local Postgres. |
+| Docker Compose | Runs the local Postgres, and Ory Hydra for login flows (D-411). |
 | kind | Runs the local cluster for the Flux and Argo CD adapters. |
 | Vite | Builds and serves the UI in `platforms/web` (D-161). |
 | pnpm | Installs the packages of the UI. |
@@ -120,6 +122,10 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-51: The Vite dev server MUST forward API calls to the core.
 - TC-52: pnpm MUST install the packages of the UI from a committed lockfile.
 - TC-53: Every UI test MUST use Vitest, and `task web:test` runs them.
+- TC-54: `task web:lint` MUST run ESLint with `eslint-plugin-react-hooks` and check the format with Prettier (D-406).
+- TC-55: `task web:e2e` MUST run the Playwright flows against `task dev`.
+- TC-56: Docker Compose MAY run Ory Hydra as the OIDC provider of the login flows (D-411).
+- TC-57: The UI MUST build with the React Compiler and render inside Strict Mode (D-412).
 
 ## 12. The buf CLI owns the schema and the generated code
 
@@ -163,6 +169,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | TC-33 to TC-39b | A reviewer reads only the descriptions of a suite and can state what the product does. |
 | TC-40 to TC-45 | A change to a Go file of the core restarts the control plane, and the bridge keeps running. |
 | TC-50 to TC-53 | `task web:build` produces static files, and `task dev` serves the UI with live API calls. |
+| TC-54 to TC-57 | A hook that breaks a React Compiler rule fails `task web:lint`. `task web:e2e` logs in through Hydra. |
 | TC-60 to TC-67, TC-65a | `task generate` followed by `git diff --exit-code` passes on a clean tree. |
 | TC-63, TC-68 | A changed field type in a stable package fails `task lint`. The same change in `v1alpha1` passes. |
 | TC-72 | Two worktrees run `task dev` at the same time, and each reaches only its own Postgres. |
@@ -178,7 +185,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
 | Change the base ref | no | Change TC-68 first, then the task and CI together. |
 
-## 16. Version 0.8.0 does not cover these cases
+## 16. Version 0.9.0 does not cover these cases
 
 - Which paths the Vite dev server forwards to the core (TC-51). The public API is not defined yet.
 - The configuration file that `task dev` hands to `konfidence run all`. The runtime brings it.
