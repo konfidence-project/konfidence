@@ -3203,6 +3203,7 @@ A public message never holds a secret.
 - Replaces: none
 
 Q-302 decides whether a gateway may end TLS in front of the bridge port.
+D-280 replaces D-273.
 
 ## D-274 runs one conformance suite against the broker and the fake
 
@@ -3232,6 +3233,7 @@ Each certificate names its component in the URI SAN `spiffe://konfidence/compone
 The CA of the chart bounds the trust, so the fixed trust domain needs no setting.
 Without cert-manager, the internal hops run without TLS, as D-278 states.
 D-276 answers the first half of Q-338.
+D-281 replaces its rejection of certificates that the operator brings.
 
 ## D-277 lets the core authorize internal calls through a compiled table
 
@@ -3257,3 +3259,42 @@ D-277 answers the second half of Q-338.
 Smaller installations run split mode without certificates.
 A peer on the network can then claim any component, so the access table guards only against mistakes.
 The core ignores the header whenever identities are on.
+
+## D-279 offers a network policy for the internal port as an option
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The chart value `networkPolicy.enabled` adds a NetworkPolicy that admits only Konfidence pods to the internal port. It defaults to off.
+- Rejected: A network policy that the chart always adds without identities.
+- Replaces: none
+
+The policy narrows who can pose as a component under D-278.
+It holds only on clusters whose network plugin enforces NetworkPolicy.
+D-279 answers Q-339.
+
+## D-280 lets a public or bridge port without TLS listen on any address
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: With `tls: disabled`, the public and the bridge port listen on the configured address.
+- Rejected: A loopback-only port without TLS.
+- Replaces: D-273
+
+A gateway in front of the port then ends TLS.
+A bridge port without TLS loses the key pinning of D-001 between the gateway and the core.
+D-280 answers Q-340.
+
+## D-281 accepts identity certificates that the operator brings
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The chart takes either a cert-manager issuer of the operator or one existing secret per component. Each certificate carries the URI SAN of D-276.
+- Rejected: cert-manager with the chart's own CA as the only source.
+- Replaces: D-276, for certificates that the operator brings
+
+The value `certManager.issuerRef` names an issuer of the operator, such as a Vault issuer.
+The values `identity.secrets.<component>` name secrets with `tls.crt`, `tls.key`, and `ca.crt`.
+The runtime reads the files and never asks who issued them.
+Every holder of a certificate with the URI SAN from that CA counts as the component.
+A CA that the operator shares with other systems must therefore restrict that SAN.
+D-281 answers Q-341.

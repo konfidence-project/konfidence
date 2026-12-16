@@ -79,6 +79,7 @@ D-250 to D-254 answered Q-332 to Q-334, Q-336, and Q-337 on 2026-12-16.
 D-258 to D-275 settled findings of the spec review on 2026-12-16.
 D-276 and D-277 answered Q-338 on 2026-12-16.
 D-278 settled split mode without identities on 2026-12-16.
+D-279 to D-281 answered Q-339 to Q-341 on 2026-12-16.
 
 ## Stage 5 has no open question
 

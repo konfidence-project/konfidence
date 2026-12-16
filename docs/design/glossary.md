@@ -4,7 +4,7 @@ This file fixes one term for each thing in the Konfidence redesign.
 It is for engineers who take part in the design discussions.
 Use these terms in every file of this folder, and change a definition only here.
 
-The glossary follows the decisions up to D-278.
+The glossary follows the decisions up to D-281.
 
 ## The last column names the files that use a term
 
@@ -112,7 +112,7 @@ Entries before D-099 say "wave" or "stage" for a ring.
 | Worker | A component that only calls the core, such as the builder. No generic worker exists. | D-218, D-226 | D, S |
 | Request-path component | A component that answers synchronous calls of the core, such as the issuer. | D-221, D-226 | D, S |
 | Environment | The value that the runtime hands to the constructor of a component. | D-226 | D, S |
-| Identity | The certificate of a pod. It names each component of the pod, serves the internal port, and goes with every internal call. | D-232, D-276, D-278 | D, S |
+| Identity | The certificate of a pod. It names each component of the pod, serves the internal port, and goes with every internal call. | D-232, D-276, D-278, D-281 | D, S |
 | Access table | The compiled list of internal procedures that each component may call on the core. | D-277 | D, S |
 | Configuration file | The YAML file of a `konfidence` process, with one section per component. | D-214, D-235 | D, S |
 | Project configuration | Projects, applications, rings, landscape groups, landscapes, grants, roles, and values. Terraform changes it. | D-193, D-235 | D, S |
