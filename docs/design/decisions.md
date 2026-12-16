@@ -3054,3 +3054,167 @@ CI therefore runs on `merge_group` too. TC-15 to TC-18 of the toolchain spec hol
 - Replaces: none
 
 A missing license header does not block a merge.
+
+## D-258 ties every call of a subscriber to its lease
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A call that a handler makes carries the lease of its job. The core checks the token and keeps the call inside the scope of the job.
+- Rejected: Bare IDs, which let a subscriber read any organisation.
+- Replaces: none
+
+A result store checks the token in its own transaction, so a stale subscriber never overwrites a newer result.
+The design owner accepted finding 2 of the spec review on 2026-12-16.
+
+## D-259 accepts components with keys beside other components
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `konfidence run` accepts any list of components, such as `run core issuer keyring`. The operator owns that choice.
+- Rejected: A placement rule that keeps the signer, the issuer, and the keyring apart.
+- Replaces: none
+
+D-079 and D-127 then do not hold for that process, as for `all` (D-177).
+
+## D-260 sends lease times as durations
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The job calls carry the lease time and the time left until the deadline as durations. A subscriber counts them on its monotonic clock from receipt.
+- Rejected: Absolute timestamps, which skewed clocks shift.
+- Replaces: none
+
+## D-261 checks breaking changes only for stable packages
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `buf breaking` ignores unstable packages, such as `v1alpha1`. New protos start unstable. A push compares with the commit before it.
+- Rejected: A check against the tip of `v2` for every package.
+- Replaces: none
+
+buf 1.76.0 skipped a changed field type in `v1alpha1` and failed the same change in `v1`, tested on 2026-12-16.
+
+## D-262 drains the subscribers before the core
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A drain cancels every component except the core at once, waits for them, then cancels the core. The runtime hands each service the drain deadline.
+- Rejected: A drain grace in the core section, which a split subscriber never reads.
+- Replaces: none
+
+Handlers run until 5 s before the deadline, then the library releases their jobs.
+The design owner accepts a drain beyond 30 s, but the default stays at 30 s (D-211).
+
+## D-263 needs PostgreSQL 18 or later
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Konfidence supports PostgreSQL 18 and later.
+- Rejected: Older versions, which lack `uuidv7()`.
+- Replaces: none
+
+## D-264 notifies only for interactive jobs
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `Enqueue` calls `pg_notify` only for a job of priority Interactive. Every other job waits for the claim recheck of 1 s.
+- Rejected: A notification in every enqueuing transaction.
+- Replaces: none
+
+PostgreSQL 18 serializes every committing transaction that notified. `async.c` takes an exclusive lock on "database 0" until after commit, at lines 905 to 922.
+
+## D-265 balances calls to the core in the client and backs off claims
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A client of the core resolves `core.address` to every replica and spreads calls round-robin. A failed or early empty claim backs off with jitter.
+- Rejected: Balancing in a Kubernetes service. It balances connections, and HTTP/2 carries every call on one connection.
+- Replaces: D-249, in part
+
+D-249 said that each call balances on its own. That holds only with this client.
+
+## D-266 names the addresses of request-path components in the core section
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The core section holds `upstreams.<component>.address` for every request-path component outside its process.
+- Rejected: `address` in the section of each request-path component, which the core may not expand (D-231).
+- Replaces: D-232, in part
+
+Only the core dials a request-path component (D-117), so the address belongs to the core.
+
+## D-267 shows only public messages of failed jobs
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Only a message that a handler marks public reaches the job API. Every other error shows a fixed text, and the subscriber logs the full error.
+- Rejected: Raw handler errors in the API.
+- Replaces: none
+
+A public message never holds a secret.
+
+## D-268 locks every tool and its dependencies
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The repository commits `mise.lock`, and CI installs in locked mode. The pnpm workspace installs `protoc-gen-es`, so its lockfile pins every dependency.
+- Rejected: `protoc-gen-es` through mise, whose npm backend resolves dependencies afresh.
+- Replaces: none
+
+## D-269 allows one schedule per job kind
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each kind has at most one schedule. A schedule skips a period only while its own last job waits or runs.
+- Rejected: Several schedules per kind, which collide on the unique index.
+- Replaces: none
+
+## D-270 shares each priority fairly between organisations
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Within one priority, the broker hands out jobs round-robin across organisations. Jobs of the whole installation count as one organisation.
+- Rejected: One global line per priority, which lets one tenant starve the rest.
+- Replaces: none
+
+## D-271 survives a database outage without failing running jobs
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A replica fails expired leases only after a full lease time with database access. A heartbeat extends a lease that expired but was never failed.
+- Rejected: A sweep that fails every lease right after maintenance.
+- Replaces: none
+
+## D-272 keeps the right that a job was enqueued with
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A job keeps its stored right for its whole life, also after the right of its kind changes.
+- Rejected: A check against the current right of the kind.
+- Replaces: none
+
+## D-273 binds a public or bridge port without TLS to loopback
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: With `tls: disabled`, the public and the bridge port bind only to a loopback address.
+- Rejected: Plain ports on any address.
+- Replaces: none
+
+Q-302 decides whether a gateway may end TLS in front of the bridge port.
+
+## D-274 runs one conformance suite against the broker and the fake
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: One suite runs the outcome table of the jobs spec against the broker and against the fake job queue.
+- Rejected: Extra tests for the fake alone.
+- Replaces: none
+
+## D-275 asks only for the failing example of each lint finding
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each finding of an analyzer has one testdata case that triggers it. The repository itself shows the passing case.
+- Rejected: A passing testdata case per finding.
+- Replaces: none
