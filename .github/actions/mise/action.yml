@@ -1,0 +1,69 @@
+name: mise
+description: Install mise from its release binary, then the tools that one job runs.
+
+# The organisation allowlist blocks jdx/mise-action (TC-18b), so this action
+# downloads the pinned binary and checks it against the release checksum
+# (TC-18a).
+
+inputs:
+  tools:
+    description: Space-separated tools from mise.toml that the job runs (TC-20b).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install mise
+      shell: bash
+      env:
+        MISE_VERSION: 2026.12.5
+        # sha256 of mise-v2026.12.5-linux-x64, from SHASUMS256.txt of the release.
+        MISE_SHA256: 144e9d71401f86e975375a1b466e8ee419f2e0c3f7a5d5d217e436545e1cc624
+      run: |
+        bin="$RUNNER_TEMP/mise-bin"
+        mkdir -p "$bin"
+        curl -fsSL --retry 3 -o "$bin/mise" \
+          "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-x64"
+        echo "${MISE_SHA256}  $bin/mise" | sha256sum --check --strict -
+        chmod +x "$bin/mise"
+        {
+          echo "$bin"
+          echo "$HOME/.local/share/mise/shims"
+        } >> "$GITHUB_PATH"
+
+    - name: Name the tool cache
+      id: key
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+        LOCK_HASH: ${{ hashFiles('mise.lock') }}
+      run: echo "key=mise-${RUNNER_OS}-${LOCK_HASH}-${TOOLS// /-}" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the tools
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.local/share/mise/installs
+        key: ${{ steps.key.outputs.key }}
+
+    - name: Install the tools
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+        # Tool downloads from GitHub releases count against the API rate limit.
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        # TOOLS splits into one argument per tool on purpose.
+        # shellcheck disable=SC2086
+        mise install --locked $TOOLS
+        mise reshim
+        # Steps outside mise need the [env] of mise.toml, such as GOTOOLCHAIN.
+        mise env --json | jq -r 'to_entries[] | select(.key != "PATH") | "\(.key)=\(.value)"' >> "$GITHUB_ENV"
+
+    # Only pushes to v2 save, as for every other cache (TC-20a).
+    - name: Save the tools
+      if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.local/share/mise/installs
+        key: ${{ steps.key.outputs.key }}
