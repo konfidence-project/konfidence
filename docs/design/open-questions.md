@@ -51,11 +51,8 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 |----|----------|-----------|
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
-| Q-392 | Who pushes images into the landscape registry: the bridge, from signed links or the offline archive, or the operator (D-154, D-334)? | pick |
-| Q-393 | Which Kubernetes object holds the newest attestation of up to 10 000 slots? etcd limits a request to 1.5 MiB (D-113). | pick |
-| Q-394 | Does a landscape operator approve grants and downgrades, and refuse, delay, or override a deployment, through custom resources or through the bridge API on localhost (D-023, D-068, D-115, D-200)? | pick |
-| Q-395 | How does the key of an offline bridge reach the control plane: does `konfidence-bridge enrol` print it for upload (D-196, D-326)? | pick |
-| Q-396 | How long does the core hold a sync call, and how often does an online bridge rotate its key (D-001, D-038)? | prose |
+| Q-400 | Is the heartbeat of an online bridge the sync call of D-038 every 60 s, or a call of its own beside a held sync (D-358)? | pick |
+| Q-401 | Does an attestation split into one small resource with root and signature, plus one resource per slot (D-355)? | yes/no |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -89,6 +86,7 @@ D-344 and D-345 answered Q-391 and part of Q-390 on 2026-12-16.
 D-346 answered Q-390 on 2026-12-16.
 D-347 to D-352 answered Q-389 after research on 2026-12-16.
 The draft of the bridge spec raised Q-392 to Q-396 on 2026-12-16.
+D-354 to D-358 answered Q-392 to Q-396 on 2026-12-16, and raised Q-400 and Q-401.
 D-317 to D-323 settled the open cases of the database spec 0.1.0 on 2026-12-16.
 Two agents reviewed Q-367 first, one against the design and one against large projects such as GitLab and Shopify.
 
@@ -100,24 +98,8 @@ The design position for this stage comes next, as a stage note.
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-192 | How many releases do the store (D-149) and the landscape registry (D-108) keep, and who sets each number? | prose |
-| Q-204 | Does the bundle signature use cosign with a plain key pair, or notation with X.509 certificates? | pick |
-| Q-205 | Who gives the engine the public bundle key: the bridge, or the landscape operator (D-072)? | pick |
-| Q-206 | Who gives a bridge the credential for a source registry: the control plane as a short-lived token, or the operator? | pick |
-| Q-209 | Which landscapes may not pull from a source registry: only offline ones, or sovereign ones too? | pick |
-| Q-216 | Does the signed input of an attestation also hold the landscape ID and the two counters of D-037? | yes/no |
-| Q-217 | Does the signed input bind each digest to its slot and to the status of that slot, or is it one digest per landscape? | pick |
-| Q-218 | How do the digests combine: as a hash over a sorted list, or as an arithmetic sum? | pick |
-| Q-219 | Does the values digest cover the values that Konfidence delivered, or the values after the landscape policy (D-077)? | pick |
-| Q-220 | Which gate results need a signature: only landscape gates in the attestation, or central gates too (D-051)? | pick |
-| Q-221 | Does the signed input cover the payload of a gate result, or only the gate name and its outcome? | pick |
-| Q-222 | What does an operator redact from an attestation (R-043)? | list |
-| Q-223 | The operator redacted the status of a slot: does the control plane treat it as no feedback (D-091), or reject it? | pick |
-| Q-224 | Is a redaction a manual step per export, or a standing rule in the landscape policy that also covers online sync? | pick |
-| Q-225 | Who vouches for information that an operator adds: nobody, or the operator with a key of their own? | pick |
-| Q-226 | What does an open format require (R-044): a published schema, or also a text form that the operator edits? | pick |
-| Q-237 | Who names the Helm release and the namespace of a slot: the signed intent, or the landscape (D-036)? | pick |
-| Q-238 | Does a sync without a change return the whole intent again, or only the slots that changed? | pick |
+| Q-218 | Do the slot digests combine as a Merkle tree, so one resource per slot carries its own proof, or as a hash over a sorted list (D-365)? | pick |
+| Q-402 | A rollout waits for feedback, and the landscape redacts a slot status: does the slot count as healthy, as failed, or until the timeout (D-091, D-366)? | pick |
 
 The architecture draft of 2026-12-11 raised Q-172 to Q-176, and D-111 answered Q-172.
 The storage discussion of 2026-12-14 raised Q-185 to Q-198.
@@ -133,6 +115,8 @@ The design owner asked on 2026-12-14 for signed gate results, which raised Q-220
 D-113 answered Q-211 and Q-213, and R-043 and R-044 raised Q-222 to Q-226.
 The sample in `samples/pingpong` raised Q-237 and Q-238 on 2026-12-14.
 Its intent names no Helm release and no namespace, and its second sync returns the whole intent again.
+D-360 to D-370 answered all questions of this stage except Q-218 on 2026-12-16.
+D-366 raised Q-402.
 
 ## Stage 7 asks how a change moves across the fleet
 
@@ -180,7 +164,6 @@ Q-161 asks which of these entries move.
 |----|----------|-----------|
 | Q-233 | Does D-114 still hold: does the signer check the proof before it signs, or does nobody check it for now? | pick |
 | Q-240 | Does the proof behind an intent also show that the landscape belongs to the ring of the promotion (D-114)? | yes/no |
-| Q-399 | Do keysets, intents, attestations, and rotation statements carry ML-DSA-65 alone, or ML-DSA-65 together with Ed25519 (D-353)? | pick |
 | Q-398 | Which events go into an audit log for SOC 2, such as key rotations, enrolments, and overrides, and where does the log live (D-349)? | prose |
 
 D-127 to D-132 answered eight questions of this stage on 2026-12-15.
@@ -189,6 +172,7 @@ That answer conflicts with D-114, so Q-233 now asks whether D-114 holds.
 The design owner doubts for Q-240 that the proof should carry ring membership.
 In the design so far, only the signer reads a proof, and no landscape receives it.
 D-353 answered Q-397 on 2026-12-16.
+D-359 answered Q-399 on 2026-12-16.
 The design owner deferred Q-398 on 2026-12-16.
 
 ## Stage 10 asks what the pitch and the diagram look like

@@ -4077,3 +4077,185 @@ Go 1.24 and later offer `X25519MLKEM768` in TLS by default.
 An engine verifies the bundle signature with its own tools, so that signature follows what the engine supports.
 Q-399 asks whether Konfidence signs with ML-DSA alone or together with a classic algorithm.
 D-353 answers Q-397.
+
+## D-354 lets the bridge push images into the landscape registry
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge pushes each image into the landscape registry. It takes the image from a signed link or from the offline archive.
+- Rejected: An operator who copies images by hand.
+- Replaces: none
+
+D-354 answers Q-392.
+
+## D-355 keeps attestations in custom resources and collects old ones
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge stores each attestation in custom resources. It deletes the oldest attestations above a threshold in its configuration. An operator cannot export a deleted attestation again.
+- Rejected: A ConfigMap with compressed chunks.
+- Replaces: none
+
+A landscape holds up to 10 000 slots (D-048), and each slot adds digests and a status.
+Digests do not compress, so one resource for a whole attestation can pass the limit of etcd.
+Q-401 asks how an attestation splits across resources.
+D-355 answers Q-393 in part.
+
+## D-356 takes the decisions of a landscape operator through custom resources
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A landscape operator grants, downgrades, refuses, delays, and overrides through custom resources. The local API of the bridge serves only import and export.
+- Rejected: Operator decisions through the local API.
+- Replaces: none
+
+D-356 answers Q-394.
+
+## D-357 prints the key of an offline bridge for upload
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `konfidence-bridge enrol` writes the Secret of the bridge (D-329). It prints the public key and its fingerprint, and the landscape operator uploads them (D-326).
+- Rejected: A key that the operator generates outside the bridge.
+- Replaces: none
+
+D-357 answers Q-395.
+
+## D-358 lets an online bridge report a heartbeat every minute
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: An online bridge reports a heartbeat at a configurable interval, by default every 60 s. It rotates its key every 30 days (D-348).
+- Rejected: A bridge that reports only when its state changes.
+- Replaces: none
+
+Q-400 asks whether the heartbeat is the sync call of D-038 or a call of its own.
+D-358 answers Q-396.
+
+## D-359 signs with ML-DSA-65 alone
+
+- Date: 2026-12-16
+- Stage: 9
+- Decision: Keysets, intents, attestations, and rotation statements carry one ML-DSA-65 signature each.
+- Rejected: A hybrid of ML-DSA-65 and Ed25519.
+- Replaces: none
+
+The bundle signature stays outside this rule, because the engine verifies it (D-353, D-361).
+D-359 answers Q-399.
+
+## D-360 keeps 10 releases in the store and 3 in the landscape registry
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: The store keeps 10 releases per application, and an administrator of the organisation sets that number. The landscape registry keeps 3 releases, set in the bridge configuration.
+- Rejected: One number for both.
+- Replaces: none
+
+D-360 answers Q-192.
+
+## D-361 signs bundles with cosign and a plain key pair
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: Konfidence signs each bundle with cosign and a plain key pair.
+- Rejected: Notation with X.509 certificates.
+- Replaces: none
+
+D-361 answers Q-204.
+
+## D-362 lets the landscape operator give the engine the bundle key
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: The landscape operator configures the public bundle key in the engine.
+- Rejected: A bridge that hands over the key, which a compromised bridge could swap.
+- Replaces: none
+
+D-362 answers Q-205.
+
+## D-363 gives the bridge no credential for a source registry
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: Every image of the store reaches the landscape from the control plane. An application with images from their source registry (D-154) brings its own pull credential on its service account.
+- Rejected: A short-lived registry token from the control plane. A registry credential in the bridge.
+- Replaces: none
+
+D-363 answers Q-206.
+
+## D-364 sets no rule for pulls from a source registry
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: Konfidence does not decide which landscapes may pull from a source registry. The network and the operator of the landscape decide.
+- Rejected: A rule per connection mode or for sovereign landscapes.
+- Replaces: none
+
+An offline landscape cannot pull, because it has no network path.
+D-364 answers Q-209.
+
+## D-365 defines the signed input of an attestation
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: The signed input holds the landscape ID and the two counters of D-037. Per slot it holds the bundle digest, the digest of the delivered values, and the status. It holds the name, the outcome, and the payload digest of each landscape gate.
+- Rejected: One digest per landscape. Values after the landscape policy. Signed central gates.
+- Replaces: none
+
+Central gates run in the control plane and need no signature of the landscape.
+Q-218 still asks how the digests combine.
+D-365 answers Q-216, Q-217, Q-219, Q-220, and Q-221.
+
+## D-366 lets the landscape policy redact what identifies the landscape
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: The landscape policy names what leaves the landscape redacted. It covers export and online sync alike. An operator MAY redact anything that reveals the inside of the landscape, such as node names, runtime state, and values. A redacted status counts as explicitly redacted. Information that an operator adds carries no signature.
+- Rejected: Redaction as a manual step per export. Rejection of a redacted status.
+- Replaces: none
+
+Q-402 asks how a rollout that waits for feedback treats a redacted status (D-091).
+D-366 answers Q-222 to Q-225.
+
+## D-367 publishes attestations as JSON and as Protobuf binary
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: An attestation has a Protobuf schema. The bridge exports it as JSON and as Protobuf binary.
+- Rejected: A schema without a text form.
+- Replaces: none
+
+D-367 answers Q-226.
+
+## D-368 names the Helm release and the namespace in the intent
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: The signed intent names the Helm release and the namespace of each slot. The landscape policy MAY override or remap both.
+- Rejected: Names that only the landscape chooses.
+- Replaces: none
+
+D-368 answers Q-237.
+
+## D-369 returns the whole intent on each sync
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: Each sync returns the whole intent, compressed.
+- Rejected: Only the slots that changed.
+- Replaces: none
+
+Images and bundles travel outside sync, through signed links, so the intent stays small.
+D-369 answers Q-238.
+
+## D-370 resolves a file digest to a fresh signed link
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: The intent names each file by digest only. The fetch call of D-038 resolves a digest to a fresh signed link of the store. A bridge whose link expires mid-download asks again and resumes at its offset.
+- Rejected: Signed links inside the intent, which expire before the bridge downloads.
+- Replaces: none
+
+An S3 signed link expires, so the intent cannot carry one (D-148).
+The lifetime of a link is a setting of the core, by default 15 minutes.
+Airgapped and offline landscapes take files from the archive and never fetch a link.
