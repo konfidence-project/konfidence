@@ -4,7 +4,7 @@ This file fixes one term for each thing in the Konfidence redesign.
 It is for engineers who take part in the design discussions.
 Use these terms in every file of this folder, and change a definition only here.
 
-The glossary follows the decisions up to D-305.
+The glossary follows the decisions up to D-316.
 
 ## The last column names the files that use a term
 
@@ -114,6 +114,10 @@ Entries before D-099 say "wave" or "stage" for a ring.
 | Environment | The value that the runtime hands to the constructor of a component. | D-226 | D, S |
 | Identity | The certificate of a pod. It names each component of the pod, serves the internal port, and goes with every internal call. | D-232, D-276, D-278, D-281 | D, S |
 | Access table | The compiled list of internal procedures that each component may call on the core. | D-277 | D, S |
+| Table owner | The one capability package of the core that writes a table. Its schema carries its name. | D-287, D-306 | D, S |
+| Export | A column that its table owner lets other packages read, listed in `exports.sql`. | D-307 | D, S |
+| Read table | A table that an owner writes only so that other packages can read it. | D-313 | D, S |
+| Ownership test | The test that runs every generated query as the role of its package and fails on a missing privilege. | D-308 | D, S |
 | Configuration file | The YAML file of a `konfidence` process, with one section per component. | D-214, D-235 | D, S |
 | Project configuration | Projects, applications, rings, landscape groups, landscapes, grants, roles, and values. Terraform changes it. | D-193, D-235 | D, S |
 | Data verb | A command verb named `list`, `get`, `diff`, or `status`. It takes `--output`. | D-236 | D, S |

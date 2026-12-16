@@ -86,6 +86,8 @@ Exit check: the protobuf files lint, and the breaking-change check runs in CI.
 ## Phase 6 runs the first interactions and transactions
 
 - [ ] A mock bridge enrols and pins keys with the core (D-001).
+- [ ] Build `controlplane/core/internal/db` and the ownership test from their spec (D-295 to D-316).
+- [ ] Add CODEOWNERS lines for `exports.sql` and for migrations by schema (D-307, D-315).
 - [ ] The core commits a job in the transaction that causes it (D-041).
 - [ ] The builder takes the job from its queue and writes the result back (D-117, D-218).
 - [ ] A mock bridge sends an attestation, and the core stores it (D-112).

@@ -3553,3 +3553,127 @@ D-304 answers Q-356.
 - Replaces: none
 
 D-305 answers Q-364.
+
+## D-306 gives each capability of the core its own PostgreSQL schema
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each capability package of the core owns the schema of its name, such as `release`. `public` holds no table of the core. Every query and migration qualifies each table with its schema.
+- Rejected: One shared schema with ownership recorded beside it.
+- Replaces: none
+
+A private part under `<capability>/internal/` uses the schema of its capability (D-305).
+A capability name MUST work as an unquoted schema name, so `user` and `group` are not allowed.
+D-306 and D-307 answer Q-367.
+
+## D-307 lets the owner export columns through GRANT statements
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: An owner lists the columns that others may read in `<capability>/exports.sql`. The file holds only `GRANT SELECT (<columns>) ON <schema>.<table> TO core_reader`. A reader joins those columns directly in its SQL.
+- Rejected: SQL views, SQL functions, a Go variable of exports, and batch reads joined in Go.
+- Replaces: none
+
+Only the ownership test applies `exports.sql`, so production needs no roles.
+Every `exports.sql` has a line in CODEOWNERS.
+Readers see table names, but only those the owner chose.
+D-307 answers Q-375.
+
+## D-308 checks exports through PostgreSQL privileges in a test
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The ownership test gives each schema a role and applies every `exports.sql`. It runs each generated query as that role with an empty `search_path`, through `EXPLAIN (GENERIC_PLAN)`.
+- Rejected: A check that walks the parse tree of each query, and roles in production.
+- Replaces: none
+
+Two reviews on PostgreSQL 18 found that a parse-tree walk misses shadowed aliases, `(r).col`, `USING`, and whole-row references.
+The privilege check refused each of them.
+It runs on the SQL that sqlc generates, so `sqlc.embed` shows every column it reads.
+D-308 is the test of D-294.
+
+## D-309 allows foreign keys across owners only to an id without cascades
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A foreign key into another schema MUST reference `id`, with `ON DELETE` and `ON UPDATE` set to `RESTRICT` or `NO ACTION`. The outermost caller deletes the rows of the reader before the row of the owner.
+- Rejected: Cascades, which let an owner delete the rows of another package.
+- Replaces: none
+
+D-309 answers Q-376.
+
+## D-310 allows CTEs, subqueries, and LATERAL over foreign tables
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A reader MAY read exported columns in CTEs, subqueries, and LATERAL joins.
+- Rejected: Joins only at the top level of a query.
+- Replaces: none
+
+The privilege check of D-308 covers every form of a query.
+D-310 answers Q-377.
+
+## D-311 locks a foreign row only through its owner
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A package locks a row of another owner only through a lock function that the owner exports. Otherwise it runs its transaction as Serializable (D-298).
+- Rejected: `FOR SHARE` or `FOR UPDATE` on foreign tables in the reader's SQL.
+- Replaces: none
+
+A slot could otherwise be assigned to a release that a concurrent transaction cancels.
+D-311 answers Q-378.
+
+## D-312 rejects SQL in tests that sqlc did not generate
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The test pool of the core installs a pgx `QueryTracer`. It fails a test on any statement that no generated query and no statement of `db` produced.
+- Rejected: Trust that all SQL comes from `queries.sql`.
+- Replaces: none
+
+The tracer sees only statements that tests run.
+D-312 answers Q-379.
+
+## D-313 lets an owner export a read table
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: An owner MAY export a read table instead of its own tables. It writes the read table in the same transaction.
+- Rejected: Exports only of the tables that the owner works on.
+- Replaces: none
+
+Readers then join the read table, and the owner changes its other tables freely.
+D-313 answers Q-380.
+
+## D-314 copies foreign enum types into each reader
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: sqlc generates a foreign enum type into each package that reads it.
+- Rejected: sqlc overrides to the Go type of the owner, which add an import from reader to owner.
+- Replaces: none
+
+D-314 answers Q-381.
+
+## D-315 names each migration after the schema it changes
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A migration file is named `NNNNN_<schema>_<what>.sql` and changes only that schema. An index belongs to the owner of its table.
+- Rejected: Migrations that change several schemas.
+- Replaces: none
+
+A reader that needs an index asks the owner for it.
+The comment on the index names the query it serves.
+
+## D-316 treats a change to an exported column as a breaking change
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A change to the name, type, nullability, or meaning of an exported column breaks its readers. The change of the owner updates them in the same pull request. `task generate` runs sqlc, and CI fails on a diff in generated code.
+- Rejected: Readers that adapt later.
+- Replaces: none
+
+A rename fails sqlc in every reader.
+`DROP NOT NULL` passes sqlc and changes the type of a reader field to `pgtype.Text`, so only the diff shows it.

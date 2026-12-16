@@ -65,7 +65,6 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-350 | Which calls does the adapter API over the Unix socket offer (D-184)? | list |
 | Q-351 | Who copies images into the landscape registry, and does Konfidence ship that registry (D-108, D-154)? | pick |
 | Q-352 | Which parts of the bridge does version 0.1.0 of its spec leave out? | list |
-| Q-367 | How does a package join data of another owner without exposing its table names (D-287)? The design owner asked for research beyond shared tables. | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -92,6 +91,8 @@ D-279 to D-281 answered Q-339 to Q-341 on 2026-12-16.
 D-282 to D-284 answered Q-302, Q-264, and Q-286 on 2026-12-16.
 D-285 to D-294 answered Q-353 to Q-355 and Q-357 to Q-363 on 2026-12-16.
 D-295 to D-305 answered Q-356, Q-364 to Q-366, and Q-368 to Q-374 on 2026-12-16.
+D-306 to D-316 answered Q-367 and Q-375 to Q-381 on 2026-12-16.
+Two agents reviewed Q-367 first, one against the design and one against large projects such as GitLab and Shopify.
 
 ## Stage 5 has no open question
 
