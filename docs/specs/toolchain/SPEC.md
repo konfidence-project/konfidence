@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, and D-268.
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, and D-268.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -140,6 +140,7 @@ A missing base ref fails the task, so a check never passes by accident.
 
 - TC-70: The machine MUST provide Docker. mise does not install it (D-168).
 - TC-71: `compose.yaml` at the repository root MUST run Postgres from an image pinned by digest.
+- TC-71a: The local Postgres MUST trust connections without a password. The repository then holds no credential for secret scanning to flag.
 - TC-72: Each checkout MUST run its own Postgres with its own host port, so worktrees run side by side.
 - TC-73: kind MUST run the local cluster for the Flux and Argo CD adapters (D-168).
 - TC-74: `task dev` MUST NOT start a cluster while the bridge runs the fake engine adapter (D-160).
@@ -173,7 +174,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
 | Change the base ref | no | Change TC-68 first, then the task and CI together. |
 
-## 16. Version 0.5.0 does not cover these cases
+## 16. Version 0.6.0 does not cover these cases
 
 - Which paths the Vite dev server forwards to the core (TC-51). The public API is not defined yet.
 - The configuration file that `task dev` hands to `konfidence run all`. The runtime brings it.
