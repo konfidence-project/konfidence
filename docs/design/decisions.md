@@ -2832,6 +2832,7 @@ D-236 answers Q-320.
 
 The process logs a warning for each disabled certificate, as for `tls: disabled`.
 D-237 answers Q-321.
+D-278 replaces D-237.
 
 ## D-238 lets a component own several queues
 
@@ -3229,8 +3230,7 @@ Q-302 decides whether a gateway may end TLS in front of the bridge port.
 
 Each certificate names its component in the URI SAN `spiffe://konfidence/component/<name>`.
 The CA of the chart bounds the trust, so the fixed trust domain needs no setting.
-Without cert-manager, D-237 binds the internal port to loopback.
-Such an installation then runs every component in one process.
+Without cert-manager, the internal hops run without TLS, as D-278 states.
 D-276 answers the first half of Q-338.
 
 ## D-277 lets the core authorize internal calls through a compiled table
@@ -3245,3 +3245,15 @@ The core reads the name of the caller from the URI SAN of the peer certificate.
 In-process calls carry the name in the context, and only the runtime sets it.
 A request-path component accepts only the name `core`.
 D-277 answers the second half of Q-338.
+
+## D-278 lets split mode run without identities
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `identity: disabled` runs every internal hop without TLS, on any address. Each client then names its component in the header `Konfidence-Component`, and the core authorizes by that header.
+- Rejected: A loopback-only internal port without identities, and turning the access table off without identities.
+- Replaces: D-237
+
+Smaller installations run split mode without certificates.
+A peer on the network can then claim any component, so the access table guards only against mistakes.
+The core ignores the header whenever identities are on.
