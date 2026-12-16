@@ -51,7 +51,6 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 |----|----------|-----------|
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
-| Q-389 | How does a new key of an airgapped landscape travel, how long does it live, and do its attestations travel on the USB drive (D-339)? | prose |
 | Q-392 | Who pushes images into the landscape registry: the bridge, from signed links or the offline archive, or the operator (D-154, D-334)? | pick |
 | Q-393 | Which Kubernetes object holds the newest attestation of up to 10 000 slots? etcd limits a request to 1.5 MiB (D-113). | pick |
 | Q-394 | Does a landscape operator approve grants and downgrades, and refuse, delay, or override a deployment, through custom resources or through the bridge API on localhost (D-023, D-068, D-115, D-200)? | pick |
@@ -88,7 +87,7 @@ D-324 to D-336 answered Q-342 to Q-352 and three questions of phase 4 on 2026-12
 D-337 to D-343 answered Q-382 to Q-388 on 2026-12-16, three of them in part.
 D-344 and D-345 answered Q-391 and part of Q-390 on 2026-12-16.
 D-346 answered Q-390 on 2026-12-16.
-The design owner asked for research on Q-389 before an answer.
+D-347 to D-352 answered Q-389 after research on 2026-12-16.
 The draft of the bridge spec raised Q-392 to Q-396 on 2026-12-16.
 D-317 to D-323 settled the open cases of the database spec 0.1.0 on 2026-12-16.
 Two agents reviewed Q-367 first, one against the design and one against large projects such as GitLab and Shopify.
@@ -181,6 +180,8 @@ Q-161 asks which of these entries move.
 |----|----------|-----------|
 | Q-233 | Does D-114 still hold: does the signer check the proof before it signs, or does nobody check it for now? | pick |
 | Q-240 | Does the proof behind an intent also show that the landscape belongs to the ring of the promotion (D-114)? | yes/no |
+| Q-397 | Must Konfidence sign and verify only with a FIPS 140-3 validated module, such as the Go FIPS module (D-349)? | yes/no |
+| Q-398 | Which events go into an audit log for SOC 2, such as key rotations, enrolments, and overrides, and where does the log live (D-349)? | prose |
 
 D-127 to D-132 answered eight questions of this stage on 2026-12-15.
 The design owner answered Q-233 with "right now no one checks".

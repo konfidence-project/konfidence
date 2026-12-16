@@ -4,7 +4,7 @@ This file fixes one term for each thing in the Konfidence redesign.
 It is for engineers who take part in the design discussions.
 Use these terms in every file of this folder, and change a definition only here.
 
-The glossary follows the decisions up to D-346.
+The glossary follows the decisions up to D-352.
 
 ## The last column names the files that use a term
 
@@ -82,6 +82,9 @@ D-036 to D-040 say "running copy" for an application instance.
 | Landscape key | The key pair of one landscape. Its private key signs each attestation. | D-079, D-112 | D |
 | Connection mode | How a landscape reaches the control plane: online, airgapped, or offline. | D-324 | D, Q |
 | Pairing screen | The screen where a landscape operator enters the key fingerprint of a new online bridge. | D-325 | D |
+| Root key | The key of the signer that signs each keyset. A bridge pins it first. | D-347, D-352 | D |
+| Keyset | A numbered, signed list of the intent key and the bundle key, each with an expiry. | D-347 | D |
+| Rotation statement | A record of a new bridge key that carries signatures of both the old key and the new key. | D-348 | D |
 
 ## A promotion moves a release across landscapes
 

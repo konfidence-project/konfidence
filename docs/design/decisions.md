@@ -3911,7 +3911,7 @@ D-338 answers Q-383.
 - Rejected: Keys that rotate with each delivery.
 - Replaces: none
 
-Q-389 asks for the mechanism, the lifetime, and the path of attestations.
+D-347 to D-352 answer Q-389: a signed chain, its own file on any carrier.
 D-339 answers Q-384 in part.
 
 ## D-340 keeps adapters as child processes of the bridge
@@ -3945,6 +3945,7 @@ D-341 answers Q-386 in part.
 - Replaces: none
 
 D-342 answers Q-387.
+D-347 makes those keys the root of the keyset chain.
 
 ## D-343 sets the connection mode in the control plane and on the bridge
 
@@ -3986,3 +3987,78 @@ D-345 answers Q-390 in part.
 - Replaces: none
 
 D-346 answers Q-390.
+
+## D-347 delivers the control-plane keys as a signed keyset chain
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A root key of the control plane signs a numbered keyset. The keyset holds the intent key and the bundle key, each with an expiry. Keyset N+1 after a root change carries signatures of root N and root N+1. The bridge walks the chain from its pinned root and checks the expiry of the newest root only. It stores the highest keyset number in its Secret and refuses a lower one.
+- Rejected: Trust that depends on the carrier. Keys fixed for the life of a landscape.
+- Replaces: none
+
+The chain follows TUF, section 5.3, and works in all three connection modes (D-324).
+An online bridge fetches it on sync. An airgapped bridge reads it from its own file on the drive, or renews through enrolment (D-351).
+An offline bridge reads it from the archive, under the root from its configuration (D-342).
+The chain needs a trusted first root: the pairing screen (D-325), an upload (D-326), or the configuration (D-342).
+Whoever controls the carrier can withhold a keyset but cannot forge one.
+A root compromised up to its threshold needs a new pin through the same first paths.
+D-347 refines D-339 and answers Q-389 in part.
+
+## D-348 rotates a bridge key through a statement signed by both keys
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A rotating bridge writes a statement with the new public key and the attestation counter at the switch. The old key and the new key both sign it. The statement travels with the attestations. The control plane walks the statements in order and accepts an old-key attestation only below the counter of the switch.
+- Rejected: An operator confirmation for each rotation. Rotation only at a delivery.
+- Replaces: none
+
+The landscape operator confirms only the first enrolment.
+A bridge rotates on its own schedule, so a long gap between deliveries leaves a chain of statements.
+D-348 answers Q-389 in part.
+
+## D-349 limits key lifetimes to the NIST recommendation
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A root key signs for 1 year, and a keyset trusts it for 3 years. An intent key and a bundle key live 180 days, and the signer ships the next one at half-life. An installation MAY raise that lifetime to 1 year. A bridge key lives 1 year and rotates after 6 months. The signer destroys a private key when its lifetime ends.
+- Rejected: Lifetimes without an upper bound.
+- Replaces: none
+
+SOC 2 and US rules apply to the customers of Konfidence.
+NIST SP 800-57 Part 1 Rev. 5, section 5.3.6, recommends at most one to three years for a private signature key.
+The same section requires destruction at the end of that period.
+D-349 answers Q-389 in part.
+
+## D-350 refuses new intents after a key expires
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A bridge without a valid key for an intent refuses the intent. It keeps reconciling the state it has already applied. The bridge takes the later of its clock and the newest signed time it has seen.
+- Rejected: A bridge that stops reconciling. A bridge that accepts intents under an expired key.
+- Replaces: none
+
+The newest signed time protects against a clock that runs backwards.
+A clock that jumps forward makes valid keys look expired until an operator fixes it.
+D-350 answers Q-389 in part.
+
+## D-351 renews a bridge key through the enrolment call
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The core offers one call for enrolment and renewal. Its request holds a Protobuf `oneof` that selects enrolment or renewal.
+- Rejected: An enrolment path for one use only. A second endpoint for renewal.
+- Replaces: none
+
+An airgapped bridge MAY renew through this call when its enrolment path is open.
+D-351 answers Q-389 in part.
+
+## D-352 lets the signer hold the root key in a KMS or in several keys
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The signer holds the root key. The key comes from a KMS through workload identity, or as several keys from the configuration or Kubernetes Secrets. A root names its keys and the threshold of signatures it needs. The default threshold is 1.
+- Rejected: A root key outside the signer.
+- Replaces: none
+
+D-080 keeps every key usable without a KMS, so the default needs one key only.
+D-352 answers Q-389.
