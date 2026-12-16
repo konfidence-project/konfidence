@@ -4391,3 +4391,35 @@ D-381 answers Q-409.
 
 The bridge pushes images from the archive into the landscape registry (D-354).
 D-382 answers Q-410.
+
+## D-383 signs the release manifest with an ML-DSA-65 key from the keyset
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: The signer signs each release manifest with an ML-DSA-65 manifest key. The keyset carries that key next to the intent key and the bundle key. The cosign bundle key signs charts only.
+- Rejected: The classic cosign key for the release manifest.
+- Replaces: none
+
+Only the bridge reads the release manifest, so both ends belong to Konfidence (D-353).
+D-383 extends the keyset of D-347 and answers Q-411.
+
+## D-384 gives an airgapped bridge its root keys through its configuration
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: An airgapped bridge takes the root keys of the control plane from its configuration, like an offline bridge (D-342).
+- Rejected: Root keys pinned on first contact, which D-326 rules out for airgapped landscapes.
+- Replaces: none
+
+D-384 answers Q-412.
+
+## D-385 records the name of an override as the operator wrote it
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: The attestation takes the name in an override as the operator wrote it. The audit log of the cluster holds the real user.
+- Rejected: An admission webhook that stamps the Kubernetes user, for now.
+- Replaces: none
+
+Q-398 brings the webhook back together with the audit log of Konfidence.
+D-385 answers Q-413.
