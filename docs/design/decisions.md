@@ -3298,3 +3298,36 @@ The runtime reads the files and never asks who issued them.
 Every holder of a certificate with the URI SAN from that CA counts as the component.
 A CA that the operator shares with other systems must therefore restrict that SAN.
 D-281 answers Q-341.
+
+## D-282 ends bridge TLS at the gateway
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The gateway of the bridge port ends the TLS of every bridge. It balances each request across the core replicas.
+- Rejected: TLS passthrough. It balances only whole connections, and one bridge connection lives for hours.
+- Replaces: none
+
+The mutual TLS of D-071 then ends at the gateway.
+D-001 holds above TLS: the bridge checks the signed intent and checkpoint against its pinned keys.
+Q-342 asks how the core proves a bridge without its client certificate.
+D-282 answers Q-302.
+
+## D-283 lets the promoter read the gate signals
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The promoter reads the Prometheus signals that gates use.
+- Rejected: A component of its own for gate signals, the `observer` of D-191.
+- Replaces: none
+
+D-283 answers Q-264.
+
+## D-284 writes the bridge spec next, then the protocol spec
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge gets the next SPEC.md. The spec of the protocol between the core and the bridge follows.
+- Rejected: The Helm chart spec first.
+- Replaces: none
+
+D-284 answers Q-286.

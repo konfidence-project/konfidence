@@ -52,11 +52,9 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-264 | Which component reads the Prometheus signals that gates use: the promotion engine, or a worker (D-065, D-147)? | pick |
-| Q-286 | Which libraries and concepts get a SPEC.md first (D-188)? | list |
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
-| Q-302 | Does the gateway in front of the bridge port pass TLS through, or end it and lose the key pinning of D-001? | pick |
+| Q-342 | How does the core prove a bridge once the gateway ends its TLS: the token of D-071 on every call, or a signature of each request with the enrolled key (D-282)? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -80,6 +78,7 @@ D-258 to D-275 settled findings of the spec review on 2026-12-16.
 D-276 and D-277 answered Q-338 on 2026-12-16.
 D-278 settled split mode without identities on 2026-12-16.
 D-279 to D-281 answered Q-339 to Q-341 on 2026-12-16.
+D-282 to D-284 answered Q-302, Q-264, and Q-286 on 2026-12-16.
 
 ## Stage 5 has no open question
 

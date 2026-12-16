@@ -70,7 +70,8 @@ The mock gets built in phase 6, once the protocol of phase 5 exists.
 
 ## Phase 5 designs the protocol
 
-- [ ] Define the bridge API: enrolment, sync, attestation, and download.
+- [ ] Write the bridge SPEC.md: keys and pins on disk, configuration, enrolment states, drain, and adapters (D-284).
+- [ ] Define the bridge API: enrolment, sync, attestation, and download, in a spec of its own (D-284).
 - [ ] Define the internal API of the core for job hand-off (D-117).
 - [ ] Define the outside API for the UI, the CLI, and CI (D-162).
 - [x] Pick the handler for the HTTP calls of the UI (D-165).
@@ -84,7 +85,6 @@ Exit check: the protobuf files lint, and the breaking-change check runs in CI.
 
 ## Phase 6 runs the first interactions and transactions
 
-- [ ] Write the bridge SPEC.md: keys and pins on disk, configuration, enrolment states, drain, and adapters.
 - [ ] A mock bridge enrols and pins keys with the core (D-001).
 - [ ] The core commits a job in the transaction that causes it (D-041).
 - [ ] The builder takes the job from its queue and writes the result back (D-117, D-218).
