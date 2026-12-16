@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-412
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The web UI is the browser client of the control plane. It covers login, organisations, and the sign-in settings in this version.
@@ -53,6 +53,7 @@ The UI never holds a token. The identity service sets the session cookie, and th
 | Components | React Aria Components 1 | D-403 |
 | Styling | Tailwind 4, themed with the Figma tokens | D-084, D-404 |
 | Forms | TanStack Form 1 | D-405 |
+| Translation catalogue | Lingui 6, compiled at build time | D-407, D-413 |
 | Lint and format | ESLint 10 with `eslint-plugin-react-hooks` 7, and Prettier 3 | D-406 |
 | Tests | Vitest 5 and Testing Library, Playwright for flows | TC-53 |
 
@@ -177,10 +178,9 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.1.0 does not cover these cases
+## 13. Version 0.2.0 does not cover these cases
 
 - The screens for rollouts, promotions, and applications (D-134).
 - The operator UI and the switch to it (D-085, D-086).
 - SCIM (D-395).
 - German and any other language than English (D-407).
-- The library behind the translation catalogue.

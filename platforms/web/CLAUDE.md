@@ -2,7 +2,7 @@
 
 The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 
-- One library per concern: TanStack Router, connect-query on TanStack Query, React Aria Components, Tailwind 4, TanStack Form.
+- One library per concern: TanStack Router, connect-query on TanStack Query, React Aria Components, Tailwind 4, TanStack Form, Lingui.
 - Call the API only through the clients that buf generates. Never call `fetch` for the API.
 - A route loads data and renders one feature. Features never import each other. Components in `ui/` never call the API.
 - Every path after login starts with the organisation slug. Settings are full pages with breadcrumbs.
