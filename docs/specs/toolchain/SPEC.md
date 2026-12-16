@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217, D-255–D-257
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217, D-255–D-257
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -67,6 +67,9 @@ engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise 
 - TC-17: CI MUST run on pull requests, in the merge queue, and on pushes to `v2`.
 - TC-18: CI MUST pin every action and every reusable workflow by commit, with its tag in a comment.
 - TC-19: The workflow `reuse` MUST run `reuse lint` at a pinned version, outside the gate. No task runs it (D-257).
+- TC-20: CI MUST cache Go modules, the Go build cache, the golangci-lint cache, and the pnpm store.
+- TC-20a: Only pushes to `v2` MUST save a cache. Pull requests and the merge queue only restore.
+- TC-20b: Each CI job MUST install only the tools its tasks run.
 
 ## 7. The cmd directory holds only command wiring
 
@@ -164,7 +167,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
 | Change the base ref | no | Change TC-68 first, then the task and CI together. |
 
-## 16. Version 0.3.0 does not cover these cases
+## 16. Version 0.4.0 does not cover these cases
 
 - Which paths the Vite dev server forwards to the core (TC-51). The public API is not defined yet.
 - The configuration file that `task dev` hands to `konfidence run all`. The runtime brings it.
