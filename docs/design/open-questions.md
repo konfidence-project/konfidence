@@ -52,7 +52,6 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
 | Q-389 | How does a new key of an airgapped landscape travel, how long does it live, and do its attestations travel on the USB drive (D-339)? | prose |
-| Q-390 | Does every bridge replica run its adapters, or only the leader (D-330, D-340)? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -83,7 +82,8 @@ D-306 to D-316 answered Q-367 and Q-375 to Q-381 on 2026-12-16.
 D-324 to D-336 answered Q-342 to Q-352 and three questions of phase 4 on 2026-12-16.
 D-337 to D-343 answered Q-382 to Q-388 on 2026-12-16, three of them in part.
 D-344 and D-345 answered Q-391 and part of Q-390 on 2026-12-16.
-The design owner has no answer to Q-389 yet.
+D-346 answered Q-390 on 2026-12-16.
+The design owner asked for research on Q-389 before an answer.
 D-317 to D-323 settled the open cases of the database spec 0.1.0 on 2026-12-16.
 Two agents reviewed Q-367 first, one against the design and one against large projects such as GitLab and Shopify.
 

@@ -3973,3 +3973,13 @@ D-344 answers Q-391.
 - Replaces: none
 
 D-345 answers Q-390 in part.
+
+## D-346 runs the adapters only in the leading bridge replica
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A bridge replica starts its adapters on taking the Lease and stops them on losing it (D-330, D-340).
+- Rejected: Adapters in every replica, which would write the same engine resources twice.
+- Replaces: none
+
+D-346 answers Q-390.
