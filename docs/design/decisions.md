@@ -4897,3 +4897,58 @@ D-429 answers Q-448.
 The `depguard` rule of D-202 then no longer keeps `kden` read-only.
 Q-458 asks which check replaces it.
 D-430 makes Q-291 obsolete.
+
+## D-431 decides access by roles and scopes alone
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A role on a scope decides every access. No condition on attributes, such as labels, takes part.
+- Rejected: Conditions on attributes in role bindings.
+- Replaces: none
+
+Landscape groups already select landscapes by attribute (D-050).
+D-431 answers Q-441.
+
+## D-432 binds roles on five scopes
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A role binding names an organisation, a project, an application, a landscape group, or a landscape. On a landscape group or a landscape, a binding carries only landscape permissions, such as approve, hold, and override.
+- Rejected: Bindings on a ring or an edge.
+- Replaces: none
+
+A binding counts for everything below its scope (D-400).
+D-432 answers Q-442.
+
+## D-433 builds roles from a fixed catalogue of permissions
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: Konfidence ships a fixed catalogue of permissions, each named `resource.verb` and declared in the protobuf. A custom role combines only permissions of that catalogue.
+- Rejected: Permissions that an organisation defines itself.
+- Replaces: none
+
+D-433 answers Q-443.
+
+## D-434 ships five built-in roles
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: Konfidence ships the roles Administrator, Project owner, Product manager, Developer, and Viewer. Approval roles, such as Security or Release manager, are custom roles of an organisation.
+- Rejected: Built-in approval roles. A built-in role for the landscape operator in the control plane.
+- Replaces: none
+
+The landscape operator decides on the landscape through Kubernetes (D-356).
+Q-459 asks which permissions each built-in role holds.
+D-434 answers Q-444 in part.
+
+## D-435 lets roles only allow
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A role only allows permissions. No role denies one.
+- Rejected: Deny rules.
+- Replaces: none
+
+The allowed permissions of a person are then the union of their bindings.
+D-435 answers Q-445.

@@ -181,11 +181,6 @@ It follows one change to a running application, and `drafts/developer-journey.pn
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-441 | Do roles and scopes alone decide access, or do conditions on attributes such as labels decide too? | choice |
-| Q-442 | Which scopes may a role binding name: organisation, project, application, landscape group, or landscape? | list |
-| Q-443 | Does Konfidence ship a fixed catalogue of permissions, and do custom roles combine only those? | yes or no |
-| Q-444 | Which built-in roles ship, and which permissions does each hold (D-400)? | table |
-| Q-445 | Can a role deny a permission, or do roles only allow? | choice |
 | Q-446 | May the person who starts a promotion also approve it, and do several approvals need different people (D-076)? | yes or no each |
 | Q-447 | Do service accounts hold roles like people, and does a claim rule map each trusted-issuer token to one service account (D-392)? | yes or no each |
 | Q-449 | Does each RPC declare its permission in the protobuf, with a lint rule that fails an RPC without one? | yes or no |
@@ -198,10 +193,36 @@ It follows one change to a running application, and `drafts/developer-journey.pn
 | Q-456 | Which role may override a failed gate in the control plane, and does it need a second factor (D-044)? | role and yes or no |
 | Q-457 | Does the bridge chart ship Kubernetes roles for the landscape operator and a viewer (D-356, D-378)? | yes or no |
 | Q-458 | Which check keeps `kden` from calling an RPC that changes configuration, now that D-430 replaced D-202? | pick |
+| Q-459 | Does the draft permission table below hold for the built-in roles (D-433, D-434)? | yes, or changes per row |
 
 The design owner opened this topic on 2026-12-16.
 D-040, D-047, D-104, D-341, D-392, D-393, and D-400 already decide parts of it.
 D-429 and D-430 answered Q-448 on 2026-12-16 and raised Q-458.
+D-431 to D-435 answered Q-441 to Q-445 on 2026-12-16, and D-434 raised Q-459.
+
+The draft for Q-459 gives each built-in role these permissions.
+"own" means the scope of the binding, and every role also reads its scope.
+The Administrator holds every permission on the organisation.
+
+| Permission | Project owner | Product manager | Developer | Viewer |
+|------------|---------------|-----------------|-----------|--------|
+| `project.edit`: settings, repositories, credentials, integrations | own | no | no | no |
+| `role.bind` inside the project (Q-453) | own | no | no | no |
+| `grant.request` (Q-455) | own | no | no | no |
+| `application.edit`: create, settings, dependencies | own | own | own | no |
+| `rollout.edit`: rollout graph, feedback required (D-416) | own | own | no | no |
+| `values.edit` | own | no | own | no |
+| `promotion.start`, `promotion.pause`, `promotion.cancel` | own | own | own | no |
+
+Only the Administrator holds these permissions:
+
+- `organisation.edit`, with sign-in settings and trusted issuers;
+- `role.edit`, `role.bind`, and `serviceaccount.edit` on the organisation;
+- `project.create`, `landscapegroup.edit`, `key.edit`, and `landscape.enrol` (D-327);
+- `gate.override` (Q-456).
+
+An approval rule names a role and a count (D-104).
+Holding that role is the permission to approve, so the catalogue has no `promotion.approve`.
 
 ## The toolchain spec has no open question
 
