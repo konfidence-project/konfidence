@@ -4591,3 +4591,75 @@ D-400 answers Q-168 to Q-171.
 - Replaces: none
 
 D-401 answers Q-161.
+
+## D-402 routes the UI with TanStack Router
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: The UI routes with TanStack Router, in file-based routes with typed URL parameters. The slug of the organisation starts every path after login.
+- Rejected: React Router.
+- Replaces: none
+
+D-402 answers Q-430.
+
+## D-403 builds UI components on React Aria Components
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: Shared UI components build on React Aria Components, styled with the tokens of the Figma file (D-084).
+- Rejected: Radix. Components without a library of primitives.
+- Replaces: none
+
+D-403 answers Q-431.
+
+## D-404 applies the Figma tokens as a Tailwind theme
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: The UI styles with Tailwind 4. The tokens of the Figma file become its theme variables.
+- Rejected: CSS variables with CSS Modules.
+- Replaces: none
+
+D-404 answers Q-432.
+
+## D-405 builds forms with TanStack Form
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: Every form of the UI uses TanStack Form.
+- Rejected: React Hook Form.
+- Replaces: none
+
+D-405 answers Q-433.
+
+## D-406 lints the UI with ESLint and formats it with Prettier
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: ESLint lints the UI, with `eslint-plugin-react-hooks` and its React Compiler rules. Prettier formats it.
+- Rejected: Biome.
+- Replaces: none
+
+`eslint-plugin-react-hooks` 7.1.1 carries the rules `purity`, `refs`, `immutability`, and `set-state-in-render`, and supports ESLint 10.
+D-406 answers Q-434.
+
+## D-407 ships the UI in English with translatable strings
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: The first release of the UI speaks English only. Every string a person reads goes through a translation catalogue from the start.
+- Rejected: English and German in the first release. Strings written into the components.
+- Replaces: none
+
+D-407 answers Q-435.
+
+## D-408 keeps the login page in the UI
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: The login page is a route of the UI. The identity service serves only the callbacks of SAML, OIDC, and `kden login`.
+- Rejected: A login page that the identity service renders.
+- Replaces: none
+
+One login page serves the browser and `kden` (D-142).
+D-408 answers Q-436.

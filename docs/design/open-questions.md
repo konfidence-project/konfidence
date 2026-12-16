@@ -22,22 +22,13 @@ An answered question leaves this file, and its ID stays retired.
 D-118 and D-119 answered Q-158 and Q-241 on 2026-12-15.
 The glossary follows the decisions up to D-126, which answered Q-140 on the same day.
 
-## Stage 2 asks how people log in and how organisations work
-
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-430 | Which router does the UI use: TanStack Router or React Router? | pick |
-| Q-431 | Which accessible primitives carry the components: React Aria Components, Radix, or none? | pick |
-| Q-432 | How does the UI apply the Figma tokens: as a Tailwind theme, or as CSS variables with CSS Modules (D-084)? | pick |
-| Q-433 | Which form library does the UI use: TanStack Form or React Hook Form? | pick |
-| Q-434 | Which tools lint and format the UI: ESLint with Prettier, or Biome? | pick |
-| Q-435 | Which languages does the UI offer in the first release: English only, or English and German? | pick |
-| Q-436 | Does the login page live in the UI, with the identity service serving only the callbacks of SAML, OIDC, and `kden login`? | yes/no |
+## Stage 2 has no open question
 
 The design owner opened the UI basics on 2026-12-16: login, organisations, single sign-on, and SCIM.
 Q-161, Q-168, Q-169, Q-170, and Q-171 bear on the same screens.
 D-386 answered Q-416 on 2026-12-16, and the question for the stack raised Q-430 to Q-436.
 D-387 to D-401 answered Q-414, Q-415, Q-417 to Q-429, Q-161, and Q-168 to Q-171 on the same day.
+D-402 to D-408 answered Q-430 to Q-436 on the same day.
 D-328 answered Q-254 on 2026-12-16.
 D-120 and D-121 answered Q-142 and Q-148 on 2026-12-15.
 D-015 lets a bridge dial out to the control plane only, and D-038 gives it three calls.
