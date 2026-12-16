@@ -1,11 +1,11 @@
 # Repository layout specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
 Engineers, reviewers, and AI agents read it before they add a module, a package, or an import.
-`task lint` checks every rule of sections 5 to 8.
+`task lint` checks the import rules of section 7. Reviewers check the rest (D-208).
 
 ## 1. Key words follow RFC 2119
 
@@ -20,7 +20,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | --- | --- |
 | Component | A unit of the control plane with a module of its own (D-174). |
 | Component name | One lowercase word that names a component everywhere (D-191). |
-| End | The control plane, the bridge, the CLI, or the UI. Each end builds without the others (D-159). |
+| End | The control plane, the bridge, the CLI, or the UI. Each end builds alone from the full repository (D-159, D-217). |
 | Adapter | A binary that hands deployments to one engine, such as Flux (D-184). |
 | Shared code | Go code that more than one module uses. It lives only in `internal/` and `api/`. |
 | Binary module | A module under `cmd/` that builds one binary. |
@@ -140,7 +140,7 @@ Reviewers check the other rules of this spec (D-208).
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.6.0 does not cover these cases
+## 11. Version 0.7.0 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.

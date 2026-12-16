@@ -1,6 +1,6 @@
 # Lint analyzer specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-188, D-201, D-203, D-205, D-206, D-208
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-188, D-201, D-203, D-205, D-206, D-208, D-236
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 The module `tools/lint` holds the analyzers that turn spec rules into golangci-lint findings.
@@ -54,15 +54,17 @@ A rule without a row MUST NOT get a check.
 | commands §10: constructor names and one constructor per file | analyzer `kdencommand` |
 | commands §10: a parent adds only its immediate subcommands | analyzer `kdencommand` |
 | commands §10: a verb sets `RunE`, a noun sets none | analyzer `kdencommand` |
-| commands §11: every command sets `Short` | analyzer `kdencommand` |
-| commands §11: a data verb of `kden` registers `--output` | analyzer `kdencommand` |
+| commands §10: every command sets `Short` | analyzer `kdencommand` |
+| commands §9: a data verb registers `--output` | analyzer `kdencommand` |
 | commands §10: a command uses no `init()` and no package-level variable | `gochecknoinits` and `gochecknoglobals`, scoped to non-test files in `cmd/*/cmd/` |
 | TC-23: `cmd/` holds no database access and no protocol handlers | `depguard`, scoped to `cmd/` |
-| D-202: `kden` imports no configuration client | `depguard`, scoped to `kden/` and `cmd/kden/` |
+| D-202: `kden` imports no project configuration client | `depguard`, scoped to `kden/` and `cmd/kden/` |
 | TC-30: Go tests use Ginkgo and Gomega | `depguard` denies other test libraries |
 | TC-31: a package with tests has one suite file | analyzer `kdensuite` |
 | TC-30: only the suite file imports `testing` | `depguard`, scoped to test files except suite files |
 
+- `main.go` MAY hold the package-level `version`, because `-ldflags -X` reaches only such a variable.
+- A Ginkgo test file MAY use `var _ = Describe(...)`, the form Ginkgo requires.
 - A check SHOULD be a built-in linter setting when one exists. An analyzer covers what no setting reaches.
 - An analyzer MUST NOT enforce a rule that a built-in setting already enforces.
 
@@ -95,8 +97,6 @@ plugins:
 ```
 
 - `.custom-gcl.yml` MUST pin the golangci-lint version that `mise.toml` pins.
-- `main.go` MAY hold the package-level `version`, because `-ldflags -X` reaches only such a variable.
-- A Ginkgo test file MAY use `var _ = Describe(...)`, the form Ginkgo requires.
 - A plugin MUST come from `path`, never from a Go proxy. The vanity domain serves no module proxy.
 - `task lint` MUST build the linter binary when `tools/lint` or `.custom-gcl.yml` changed, then run it.
 - The linter binary MUST NOT enter the repository. `.gitignore` lists it.
@@ -139,8 +139,8 @@ It decides noun or verb from the constructor: a constructor that calls `AddComma
 | `commands §10: a parent adds only its immediate subcommands` | Each `AddCommand` argument is a call to `NewCommand` of a direct child package, or to a constructor of the same package. |
 | `commands §10: a verb sets RunE` | A verb sets `RunE` and sets neither `Run` nor `PersistentRun`. |
 | `commands §10: a noun sets no RunE` | A noun sets neither `RunE` nor `Run`. |
-| `commands §11: every command sets Short` | The `cobra.Command` literal sets `Short` to a non-empty string. |
-| `commands §11: a data verb registers --output` | A `kden` verb named `list`, `get`, or `diff` registers a flag named `output`. |
+| `commands §10: every command sets Short` | The `cobra.Command` literal sets `Short` to a non-empty string. |
+| `commands §9: a data verb registers --output` | A verb named `list`, `get`, `diff`, or `status` registers a flag named `output`. |
 
 - The analyzer MUST report a constructor that it cannot read, such as one that builds the command in a helper.
 - The analyzer MUST NOT report code outside `cmd/<binary>/cmd/`.
@@ -174,10 +174,10 @@ It decides noun or verb from the constructor: a constructor that calls `AddComma
 | Drop a check | yes | Drop the row of section 4 and the config entry in one commit. |
 | Rename an analyzer | yes | Change `register.Plugin`, the config, and section 4 together. |
 
-## 13. Version 0.3.0 does not cover these cases
+## 13. Version 0.4.0 does not cover these cases
 
 - Folders, module paths, `go.work`, and SPEC.md presence. Reviewers check them (D-208).
-- The proto package of the configuration services. Section 4 names the `depguard` rule for D-202, but the package path is open.
+- The proto package of the project configuration services. Section 4 names the `depguard` rule for D-202, but the package path is open.
 - A check of test descriptions against TC-35, such as rejecting Go identifiers in `It` texts.
 - TC-22: a verb calls one function outside `cmd/`. A reviewer checks it.
 - Generated code. The config excludes it, and section 4 has no row for it.

@@ -1,6 +1,6 @@
 # Command tree specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
@@ -20,9 +20,10 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Command | One node of a Cobra tree. |
 | Noun | A command that only groups verbs, such as `promotion`. |
 | Verb | A command that runs an action, such as `approve`. |
-| Data verb | A verb of `kden` named `list`, `get`, or `diff`. It prints records and takes `--output`. |
+| Data verb | A verb named `list`, `get`, `diff`, or `status`, in any binary. It prints records and takes `--output` (D-236). |
 | User operation | An action of a person or a CI job on releases, promotions, gates, or transfers (D-193). |
-| Configuration | Projects, applications, rings, landscape groups, landscapes, grants, roles, and values. |
+| Project configuration | Projects, applications, rings, landscape groups, landscapes, grants, roles, and values (D-235). |
+| Configuration file | The YAML file of a `konfidence` process. The runtime spec defines it. |
 | Context | A named target of `kden`: a control plane or the bridge of a landscape (D-199). |
 | Control-plane context | A context that points at the public port of a control plane. |
 | Landscape context | A context that reaches a bridge through the Kubernetes API of its landscape (D-200). |
@@ -46,22 +47,24 @@ verb       = 1*( LOWER / DIGIT )
 
 - A command MUST order noun before verb (D-192).
 - A noun and a verb MUST each be one lowercase word without a hyphen.
-- A verb MAY sit at the root when no noun fits: `run`, `migrate`, `enrol`, `login`, `logout`, `serve`, `version`, and `completion`.
+- A verb MAY sit at the root when no noun fits: `run`, `enrol`, `login`, `logout`, `serve`, `version`, and `completion`.
 
 ## 5. konfidence runs the control plane
 
 | Command | Action | Decision |
 | --- | --- | --- |
 | `run <component>...` | Start the named components, or every component with `all`. | D-178, D-183 |
-| `migrate up` | Change the database schema, as a job of its own. | D-195 |
-| `migrate status` | Show the applied and the pending migrations. | D-195 |
+| `schema migrate` | Change the database schema, as a job of its own. | D-195, D-234 |
+| `schema status` | Show the applied and the pending migrations. | D-195, D-234 |
 | `signer keys init` | Create the signing keys of an installation. | D-198 |
-| `config validate <file>` | Check a configuration file. | none |
-| `config defaults` | Print the default configuration. | none |
+| `config validate` | Check the configuration file. | D-223, D-231 |
+| `config defaults` | Print every section of the configuration file with its defaults. | D-223 |
 | `version`, `completion <shell>` | Print the version, or a shell completion script. | none |
 
 - `run` MUST reject an unknown component name before it starts any component.
 - The core MUST NOT migrate the schema on start (D-195).
+- `run`, `schema migrate`, `schema status`, and `config validate` MUST read the configuration file named by `--config`.
+- `--config` MUST default to `/etc/konfidence/config.yaml`.
 
 ## 6. konfidence-bridge runs on a landscape
 
@@ -80,7 +83,7 @@ verb       = 1*( LOWER / DIGIT )
 | `serve --socket <path>` | Serve the adapter API on a Unix socket. | D-184, D-190 |
 | `version` | Print the version. | none |
 
-## 8. kden runs user operations and shows configuration
+## 8. kden runs user operations and shows project configuration
 
 | Command | Context | Action |
 | --- | --- | --- |
@@ -102,13 +105,13 @@ verb       = 1*( LOWER / DIGIT )
 | `attestation export` | landscape | Write the signed attestation to a file (R-042). |
 | `version`, `completion <shell>` | none | Print the version, or a shell completion script. |
 
-- `kden` MUST NOT change configuration. Configuration changes go through the Terraform provider (D-193).
+- `kden` MUST NOT change project configuration. Changes go through the Terraform provider (D-193).
 - A command MUST fail before any call when the current context has the wrong kind.
 - `attestation export` MUST let the operator add and redact information before it writes the file (R-043).
 
 ## 9. Every binary prints data to stdout and logs to stderr
 
-- A verb that shows data MUST accept `--output` with the values `table`, `json`, and `yaml`. The default is `table`.
+- A data verb MUST accept `--output` with the values `table`, `json`, and `yaml`. The default is `table` (D-236).
 - JSON and YAML output MUST stay stable across minor versions. A field MAY be added, never renamed or removed.
 - Logs and progress MUST go to stderr.
 - A binary MUST exit with 0 on success and with a non-zero code on failure.
@@ -125,6 +128,7 @@ func newApproveCommand(deps Deps) *cobra.Command // a leaf in the same package
 - A parent MUST call `NewCommand` of a child package, or `new<Name>Command` of a leaf in its own package.
 - A command MUST NOT use `init()` or a package-level variable.
 - A parent MUST add only its immediate subcommands (D-194).
+- Every command MUST set `Short`.
 - A verb MUST set `RunE`, read its flags, and call one function outside `cmd/` (TC-22).
 - A noun MUST NOT set `RunE`.
 
@@ -137,7 +141,7 @@ func newApproveCommand(deps Deps) *cobra.Command // a leaf in the same package
 | a command without `Short` | golangci-lint |
 | a data verb without `--output` | golangci-lint |
 | `init()` or a package-level variable under `cmd/` | golangci-lint |
-| an import of a configuration client in `kden` | golangci-lint import rules (D-202) |
+| an import of a project configuration client in `kden` | golangci-lint import rules (D-202) |
 
 No test checks the structure of a command tree (D-203).
 
@@ -150,12 +154,12 @@ No test checks the structure of a command tree (D-203).
 | remove a flag | no | mark it deprecated for one minor version |
 | change JSON or YAML output | only additions | add fields, and never rename or remove one |
 
-## 13. Version 0.2.0 does not cover these cases
+## 13. Version 0.3.0 does not cover these cases
 
 - The flags of each verb beyond those named in section 8.
 - Exit codes beyond zero and non-zero.
 - How an offline enrolment travels (D-196). Phase 5 of the build plan fixes it.
-- The configuration file and the environment variables of each binary.
+- The configuration of `konfidence-bridge` and of the adapters. The runtime spec covers the configuration file of `konfidence`.
 
 ## Appendix A. Example: one promotion from CI and from a person
 

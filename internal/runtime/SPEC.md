@@ -1,7 +1,7 @@
 # Runtime specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-183, D-186, D-209 to D-215, D-218, D-221 to D-233
-**Implementation plan:** `docs/design/build-plan.md`, phase 1
+**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-183, D-186, D-209 to D-215, D-218, D-221 to D-237
+**Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
 Engineers and AI agents read it before they add a component, a port, or a configuration key.
@@ -163,7 +163,10 @@ type Servers struct {
 - The public and the bridge port MUST serve their own certificates, because outside clients trust another CA (D-232).
 - A process MUST reload every certificate and key through `certwatcher` from `sigs.k8s.io/controller-runtime` (D-213).
 - A client MUST wrap `CertWatcher.GetCertificate` as `tls.Config.GetClientCertificate`.
-- A port without TLS MUST say so with `tls: disabled`, and the process MUST log a warning.
+- A public or a bridge port without TLS MUST say so with `tls: disabled`.
+- A process without an identity certificate MUST say so with `identity: disabled` (D-237).
+- With `identity: disabled`, the internal port MUST bind to a loopback address, or the process MUST refuse to start.
+- The process MUST log a warning for each disabled certificate.
 - The operations port MAY run without TLS. It serves no data of a project.
 
 ## 11. One YAML file configures every process
@@ -192,7 +195,8 @@ builder:
 ```
 
 - One file MUST configure every process (D-214).
-- The top-level keys MUST be `identity`, `operations`, `telemetry`, and one section per component of the registry.
+- The top-level keys MUST be `identity`, `operations`, `telemetry`, and the sections of components of the registry.
+- A component MAY have no section. It then runs with its defaults.
 - The runtime MUST own `address` and `listen` in the sections of the core and of request-path components (D-232).
 - The runtime MUST strip `address` and `listen` before it decodes a section into the struct of the component.
 - The section of a worker MUST NOT hold `address` or `listen`.
@@ -211,7 +215,7 @@ builder:
 
 ### 11.2 Two commands check the file without a start
 
-- `konfidence config validate` MUST run the expansion, the decode, and `Validate` for every section of the registry.
+- `konfidence config validate --config <file>` MUST run the expansion, the decode, and `Validate` for every section of the registry.
 - `konfidence config validate` MUST report every unset variable, not only the first.
 - `konfidence config defaults` MUST print every section of the registry with its defaults.
 
@@ -289,7 +293,7 @@ builder:
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its `address` and its own deployment. |
 
-## 18. Version 0.3.0 does not cover these cases
+## 18. Version 0.3.1 does not cover these cases
 
 - How a certificate names its component, so the issuer can tell the core apart. Protocol design (phase 5) decides it.
 - The stream, the queue kinds, and the retry rules of jobs. The job hand-off spec decides them (D-209).
