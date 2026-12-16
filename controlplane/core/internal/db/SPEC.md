@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-316
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -73,6 +73,14 @@ const (
 	Serializable
 )
 
+type Config struct {
+	URL      string // core.database.url
+	MaxConns int32  // core.database.maxConns; 0 keeps the pgxpool default (D-317)
+}
+
+// ErrStale reports an update whose version no longer matches the row (D-320).
+var ErrStale = errors.New("db: stale version")
+
 type TxOptions struct {
 	Isolation Isolation
 }
@@ -96,6 +104,7 @@ func Migrate(ctx context.Context, url string, migrations fs.FS) error
 - `InTx` and `InReadTx` MUST refuse a context that already carries the mark. A nested opener is a bug (D-297).
 - `InTx` MUST run Read Committed unless `opts` asks for Serializable (D-298).
 - For Serializable, `InTx` MUST retry `fn` up to three times on SQLSTATE `40001` or `40P01`.
+- Before retry n, `InTx` MUST wait a random time between 0 and 10 ms times 2^n (D-318).
 - A retried `fn` MUST cause no effect outside the database. Work that calls out goes into a job (D-041, D-300).
 - `InReadTx` MUST run `fn` in a read-only Repeatable Read transaction (D-299).
 - A read that needs no agreement with other reads MUST run on the pool, without a transaction.
@@ -111,8 +120,11 @@ A lock on a row of another owner MUST go through the lock function of that owner
 | `transaction_timeout` | 30 s | a whole transaction, retries not included |
 
 - `Open` MUST set these values on every connection of the pool (D-301).
-- The core MUST require PostgreSQL 18 or later. `uuidv7()` of D-302 needs it.
+- The core MUST require PostgreSQL 18 or later. `uuidv7()` of D-302 needs it (D-323).
 - `Config.URL` MUST come from `core.database.url` of the configuration file.
+- The pool MUST keep the pgxpool defaults: at most the greater of 4 and the CPU count (D-317).
+- `core.database.maxConns` MAY override that maximum.
+- The core and `konfidence migrate` MUST use one database role that owns every schema of the core (D-322).
 
 ## 7. Each capability owns one schema
 
@@ -122,7 +134,10 @@ A lock on a row of another owner MUST go through the lock function of that owner
 - `public` MUST hold no table but the version table of goose.
 - Every table reference in a query or a migration MUST name its schema.
 - Every table MUST have `id uuid PRIMARY KEY DEFAULT uuidv7()`, `created_at`, and `updated_at` (D-302).
-- A table whose rows change MUST also have `version bigint`, and an update MUST check and raise it.
+- A table whose rows change MUST also have `version bigint`.
+- An update MUST set `updated_at = now()` and `version = version + 1` in its own SQL, without a trigger (D-319).
+- An update MUST filter on the version that the caller read.
+- When that filter matches no row, the capability MUST return `db.ErrStale`. The handler answers `aborted` (D-320).
 - A query MUST pass a list of values as an array with `= ANY($n)`, not with `sqlc.slice`.
 
 ## 8. An owner exports columns, and readers join them directly
@@ -157,6 +172,7 @@ GRANT SELECT (id, organisation_id, application, created_at) ON release.release T
 - The package `core` MUST embed the migrations and hand them to `Migrate`.
 - `konfidence migrate` MUST call `Migrate`. The Helm chart runs it before install and upgrade (D-288).
 - `Migrate` MUST apply only migrations that the database lacks.
+- `Migrate` MUST hold the PostgreSQL session locker of goose while it runs (D-321).
 
 ## 11. A change to an export breaks its readers on purpose
 
@@ -203,6 +219,8 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | two operators who change the same thing at once both succeed | run two conflicting Serializable transactions, expect both committed |
 | a failed request leaves no half-written change | return an error after two writes, expect neither row |
 | a repeated upgrade does not fail on migrations | run `Migrate` twice, expect the second run to change nothing |
+| two upgrades started at once apply each migration once | run `Migrate` twice at the same time, expect both to succeed |
+| a change based on an old view does not overwrite a newer change | update with an old version, expect `db.ErrStale` and the newer row |
 
 ## 13. The schema changes safely in these steps
 
@@ -219,15 +237,12 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | Make a column nullable | no | Release the migration and the readers first. Write NULL only in a later release. |
 | Move a table to another owner | no | Create it in the new schema, write both, move the readers, then drop the old table. |
 
-## 14. Version 0.1.0 does not cover these cases
+## 14. Version 0.2.0 leaves these cases to the operator
 
-- The size of the pool, and the connection limit per replica.
-- The wait between retries of a Serializable transaction.
-- Whether a trigger or each update sets `updated_at`.
-- The Connect code for a stale `version`.
-- Two `konfidence migrate` runs at the same time.
-- Backups, restores, and major upgrades of PostgreSQL.
-- Roles and grants in production. D-308 keeps them in tests.
+- Backups and restores of the database (D-323).
+- Major upgrades of PostgreSQL. The core supports version 18 and later.
+- Keeping replicas times `maxConns` below `max_connections` of PostgreSQL (D-317).
+- Connection poolers in transaction mode. The session settings of section 6 and the lock of `Migrate` need sessions.
 
 ## Appendix A. Example: a slot list that joins releases
 
