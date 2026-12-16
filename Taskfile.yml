@@ -63,6 +63,12 @@ tasks:
         vars:
           MODULES: '{{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}} {{.BRIDGE_MODULES}} {{.CLI_MODULES}}'
       - task: web:lint
+      - task: reuse
+
+  reuse:
+    desc: Check that every file carries a license and a copyright
+    cmds:
+      - reuse lint
 
   generate:
     desc: Generate Go and TypeScript code from the protobuf schema
