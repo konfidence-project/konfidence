@@ -4873,3 +4873,27 @@ D-427 answers Q-439.
 - Replaces: none
 
 D-428 answers Q-440.
+
+## D-429 lets the UI change configuration
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: The UI changes configuration, and settings pages save their changes. No setting turns that off.
+- Rejected: A read-only UI. A setting that leaves configuration to Terraform alone.
+- Replaces: none
+
+D-193 still keeps `kden` read-only for configuration.
+The UI and the Terraform provider change configuration through the same RPCs.
+D-429 answers Q-448.
+
+## D-430 lets configuration changes share a service with user operations
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: An RPC that changes configuration MAY live in the same protobuf service as user operations.
+- Rejected: A protobuf service of its own for every configuration change.
+- Replaces: D-202
+
+The `depguard` rule of D-202 then no longer keeps `kden` read-only.
+Q-458 asks which check replaces it.
+D-430 makes Q-291 obsolete.

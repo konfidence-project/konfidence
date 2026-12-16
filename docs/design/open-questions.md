@@ -51,7 +51,6 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
@@ -63,6 +62,7 @@ D-191 answered Q-265 and Q-287 on 2026-12-15.
 D-199 and D-200 answered Q-288 and Q-289 on 2026-12-15.
 D-202 answered Q-290 on 2026-12-15.
 The design owner deferred Q-291 and Q-292 on 2026-12-15.
+D-430 made Q-291 obsolete on 2026-12-16.
 D-216 and D-217 answered Q-300 and Q-301 on 2026-12-15.
 D-220 and D-221 answered Q-303 and Q-304 on 2026-12-15.
 D-209 to D-215 answered Q-293 to Q-299 on 2026-12-15.
@@ -188,7 +188,6 @@ It follows one change to a running application, and `drafts/developer-journey.pn
 | Q-445 | Can a role deny a permission, or do roles only allow? | choice |
 | Q-446 | May the person who starts a promotion also approve it, and do several approvals need different people (D-076)? | yes or no each |
 | Q-447 | Do service accounts hold roles like people, and does a claim rule map each trusted-issuer token to one service account (D-392)? | yes or no each |
-| Q-448 | Do settings pages in the UI change configuration, given that only `kden` stays read-only (D-193, D-202)? | choice |
 | Q-449 | Does each RPC declare its permission in the protobuf, with a lint rule that fails an RPC without one? | yes or no |
 | Q-450 | May one person hold a superadmin account and a membership in an organisation (D-393)? | yes or no |
 | Q-451 | Does the core read roles from the database on every request, so a change applies at once? | yes or no |
@@ -198,9 +197,11 @@ It follows one change to a running application, and `drafts/developer-journey.pn
 | Q-455 | Which role requests a grant between a project and a landscape (D-040)? | role |
 | Q-456 | Which role may override a failed gate in the control plane, and does it need a second factor (D-044)? | role and yes or no |
 | Q-457 | Does the bridge chart ship Kubernetes roles for the landscape operator and a viewer (D-356, D-378)? | yes or no |
+| Q-458 | Which check keeps `kden` from calling an RPC that changes configuration, now that D-430 replaced D-202? | pick |
 
 The design owner opened this topic on 2026-12-16.
 D-040, D-047, D-104, D-341, D-392, D-393, and D-400 already decide parts of it.
+D-429 and D-430 answered Q-448 on 2026-12-16 and raised Q-458.
 
 ## The toolchain spec has no open question
 
