@@ -372,3 +372,6 @@ Each row guards an outcome that a landscape operator or the control plane notice
 - The rewrite of image references to the landscape registry (D-376).
 - An audit log of key events and operator decisions (Q-398).
 - The Protobuf packages and fields of the calls. The protocol spec fixes them (D-284).
+- The key and the algorithm of the release manifest in step 5 of section 11 (Q-411).
+- The root keys of an airgapped bridge in section 5 follow the recommendation of Q-412.
+- The name in an override of section 13 follows the recommendation of Q-413.
