@@ -233,6 +233,20 @@ tasks:
         else
           echo "proto/ holds no .proto files, nothing to lint"
         fi
+      # TC-63. CI fetches the branch v2 and sets BUF_AGAINST_REF=origin/v2.
+      - |
+        ref="${BUF_AGAINST_REF:-v2}"
+        if ! git rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
+          echo "buf breaking needs the git ref $ref; fetch it or set BUF_AGAINST_REF" >&2
+          exit 1
+        fi
+        # buf fails on a base without .proto files, so the first schema
+        # change has nothing to break.
+        if git ls-tree -r --name-only "$ref" -- proto | grep -q '\.proto$'; then
+          buf breaking --against ".git#ref=$ref"
+        else
+          echo "$ref holds no .proto files, nothing to compare"
+        fi
 
   proto:generate:
     internal: true
