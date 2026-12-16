@@ -32,9 +32,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Install only the Go tools. mise-action caches them per install_args.
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.12.5
+          install_args: go task ginkgo golangci-lint buf
+      - name: Find the Go caches
+        id: go-paths
+        run: |
+          {
+            echo "mod=$(go env GOMODCACHE)"
+            echo "build=$(go env GOCACHE)"
+            echo "lint=$(golangci-lint cache status | sed -n 's/^Dir: //p')"
+          } >> "$GITHUB_OUTPUT"
+      # Each job keeps its own entry, because lint, build, and the
+      # race-enabled tests compile different objects. The sha suffix makes
+      # every save a new entry, and the prefix restores the newest one.
+      - name: Restore the Go caches
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.mod }}
+            ${{ steps.go-paths.outputs.build }}
+            ${{ steps.go-paths.outputs.lint }}
+          key: go-${{ runner.os }}-${{ matrix.end }}-${{ matrix.step }}-${{ hashFiles('**/go.sum', 'go.work.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ matrix.end }}-${{ matrix.step }}-${{ hashFiles('**/go.sum', 'go.work.sum') }}-
+            go-${{ runner.os }}-${{ matrix.end }}-${{ matrix.step }}-
       # buf breaking compares the schema with the target branch (TC-63,
       # TC-69). The checkout is shallow, so fetch that branch as well.
       - if: matrix.step == 'lint'
@@ -49,6 +74,17 @@ jobs:
         env:
           END: ${{ matrix.end }}
           STEP: ${{ matrix.step }}
+      # Only pushes to v2 save. Pull requests restore from v2 and never write
+      # an entry that a later run trusts (TC-20).
+      - name: Save the Go caches
+        if: github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.mod }}
+            ${{ steps.go-paths.outputs.build }}
+            ${{ steps.go-paths.outputs.lint }}
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   web:
     name: Web / ${{ matrix.step }}
@@ -66,9 +102,28 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.12.5
+          install_args: node pnpm task
+      - name: Find the pnpm store
+        id: pnpm-paths
+        working-directory: platforms
+        run: echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      # The store depends only on the lockfile, so the three jobs share one entry.
+      - name: Restore the pnpm store
+        id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-paths.outputs.store }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('platforms/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
       - run: task "web:$STEP"
         env:
           STEP: ${{ matrix.step }}
+      - name: Save the pnpm store
+        if: github.event_name == 'push' && matrix.step == 'test' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-paths.outputs.store }}
+          key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
 
   workflow-security:
     name: Workflow Security
