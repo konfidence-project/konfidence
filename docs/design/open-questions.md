@@ -55,6 +55,16 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
 | Q-342 | How does the core prove a bridge once the gateway ends its TLS: the token of D-071 on every call, or a signature of each request with the enrolled key (D-282)? | pick |
+| Q-343 | Where do the replicas of one bridge keep the landscape key, the pins, and the counters of D-037? | pick |
+| Q-344 | Do all replicas of a bridge sync and apply, or does one leader do it through a Kubernetes Lease (D-020)? | pick |
+| Q-345 | Does the bridge reuse the configuration, telemetry, and drain rules of `internal/runtime`, or define its own? | pick |
+| Q-346 | Which landscape settings live in the bridge configuration file, and which in a custom resource that the landscape operator edits? | list |
+| Q-347 | What does a new bridge present on its first enrolment, now that a gateway ends its TLS (D-026, D-282)? | pick |
+| Q-348 | Does an administrator approve each enrolment in the control plane, or does a valid enrolment code suffice? | pick |
+| Q-349 | What does the bridge finish before it exits on SIGTERM? | list |
+| Q-350 | Which calls does the adapter API over the Unix socket offer (D-184)? | list |
+| Q-351 | Who copies images into the landscape registry, and does Konfidence ship that registry (D-108, D-154)? | pick |
+| Q-352 | Which parts of the bridge does version 0.1.0 of its spec leave out? | list |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
