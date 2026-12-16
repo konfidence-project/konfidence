@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -118,7 +118,7 @@ folder      = <the path of the module's folder, relative to the repository root>
 
 - Every package under `internal/` MUST have a `SPEC.md` before it has code (D-188).
 - A package MUST move to `internal/` only when a second module needs it.
-- `internal/` MUST NOT hold code that only one end uses.
+- `internal/` MAY hold code that only one end uses, such as the runtime (D-250).
 
 ## 9. Conformance is tested by task lint
 
@@ -140,7 +140,7 @@ Reviewers check the other rules of this spec (D-208).
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.7.0 does not cover these cases
+## 11. Version 0.8.0 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.
