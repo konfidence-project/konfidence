@@ -146,12 +146,11 @@ They also assume roles that the organisation defines (Q-168) and "yes" for Q-169
 | Q-080 | Which three questions does the first screen answer for each role? | prose |
 | Q-081 | Does the fleet view sort by application, by landscape, or by rollout? | pick |
 | Q-260 | Does the full diff of D-140 also reach the control plane in a sovereign setup, or may the operator redact it (D-063, R-043)? | pick |
-| Q-437 | Which library carries the translation catalogue of the UI: Lingui, react-i18next, or FormatJS (D-407)? | pick |
 
 D-133 to D-140 answered twelve questions of this stage on 2026-12-15.
 D-161 answered Q-083 on 2026-12-15.
 D-412 answered Q-273 on 2026-12-16.
-The web UI spec 0.1.0 raised Q-437 on 2026-12-16.
+The web UI spec 0.1.0 raised Q-437 on 2026-12-16, and D-413 answered it.
 The drafts in `drafts/` show one proposal for Q-081 and Q-161.
 The design owner asked on 2026-12-15 for a proposal for Q-161 instead of a list.
 The proposal puts roles, the second factor, single sign-on, and landscape groups on the organisation.

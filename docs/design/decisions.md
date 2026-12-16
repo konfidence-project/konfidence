@@ -4706,3 +4706,13 @@ D-411 bears on D-396.
 
 `@vitejs/plugin-react` 6.3.1 accepts `babel-plugin-react-compiler` 1.0.0 as a peer.
 D-412 answers Q-273 and completes D-161.
+
+## D-413 keeps the translation catalogue of the UI in Lingui
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: Lingui carries the translation catalogue of the UI. It compiles the catalogue at build time.
+- Rejected: react-i18next. FormatJS.
+- Replaces: none
+
+D-413 answers Q-437 and completes D-407.
