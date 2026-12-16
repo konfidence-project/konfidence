@@ -34,6 +34,7 @@ type projectHandler struct {
 	k8sClient                 client.Reader
 	log                       logr.Logger
 	verifier                  crypto.Verifier
+	ocmCache                  *pkgcontent.ContentCache
 	// ocmReaderOverride bypasses per-request credential resolution when set.
 	// Used in tests to inject a mock reader.
 	ocmReaderOverride pkgcontent.Reader
@@ -47,6 +48,7 @@ func newProjectHandler(projectRepo projectdomain.Repository,
 	k8sClient client.Reader,
 	log logr.Logger,
 	verifier crypto.Verifier,
+	ocmCache *pkgcontent.ContentCache,
 ) *projectHandler {
 	return &projectHandler{
 		projectRepo:               projectRepo,
@@ -59,26 +61,24 @@ func newProjectHandler(projectRepo projectdomain.Repository,
 		k8sClient:                 k8sClient,
 		log:                       log,
 		verifier:                  verifier,
+		ocmCache:                  ocmCache,
 	}
 }
 
 // buildOCMReaderForNamespace builds a content.Reader with credentials and
-// signature specs resolved from the VectorTemplate in the given namespace.
-// If no VectorTemplate exists or carries no credentials the reader runs unauthenticated.
+// signature specs resolved from Project.spec.ocmCryptoConfig.
+// If the project carries no credentials the reader runs unauthenticated.
 // Returns the override reader directly when one is set (tests only).
-func (h *projectHandler) buildOCMReaderForNamespace(ctx context.Context, namespace string) (pkgcontent.Reader, error) {
+func (h *projectHandler) buildOCMReaderForNamespace(ctx context.Context, projectId, namespace string) (pkgcontent.Reader, error) {
 	if h.ocmReaderOverride != nil {
 		return h.ocmReaderOverride, nil
 	}
-	vtList := &konfidence.VectorTemplateList{}
-	if err := h.k8sClient.List(ctx, vtList, client.InNamespace(namespace)); err != nil {
-		return nil, fmt.Errorf("list VectorTemplates in namespace %q: %w", namespace, err)
-	}
 
-	var ocmCryptoConfig *konfidence.OCMCryptoConfig
-	if len(vtList.Items) > 0 {
-		ocmCryptoConfig = vtList.Items[0].Spec.OCMCryptoConfig
+	project, err := h.projectRepo.Get(ctx, projectId)
+	if err != nil {
+		return nil, fmt.Errorf("get project %q: %w", projectId, err)
 	}
+	ocmCryptoConfig := project.Spec.OCMCryptoConfig
 
 	resolver, err := pkgcredentials.ResolverFromOCMCryptoConfig(ctx, h.k8sClient, namespace, ocmCryptoConfig)
 	if err != nil {
@@ -95,7 +95,8 @@ func (h *projectHandler) buildOCMReaderForNamespace(ctx context.Context, namespa
 
 	vectorSpecs := crypto.SpecsFromSignatures(ocmCryptoConfig.VectorVerificationSpecs())
 	artifactSpecs := crypto.SpecsFromSignatures(ocmCryptoConfig.ArtifactVerificationSpecs())
-	return pkgcontent.NewReader(ocmClient, h.verifier, resolver, vectorSpecs, artifactSpecs), nil
+	inner := pkgcontent.NewReader(ocmClient, h.verifier, resolver, vectorSpecs, artifactSpecs)
+	return h.ocmCache.WrapReader(inner, projectId), nil
 }
 
 func (h *projectHandler) ListProjectsV1(ctx context.Context, _ openapi.ListProjectsV1RequestObject) (openapi.ListProjectsV1ResponseObject, error) {

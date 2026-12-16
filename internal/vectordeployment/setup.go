@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-logr/logr"
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
+	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
 	"github.com/konfidence-project/konfidence/pkg/observability"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
@@ -35,7 +36,7 @@ func Domain() operator.Domain {
 			return SetupControllers(ctx, deps.Mgr, deps.Logger, Options{
 				Verifier: deps.Verifier,
 				Metrics:  deps.Metrics,
-			})
+			}, deps.ExcludedNamespaces)
 		},
 	}
 }
@@ -55,7 +56,7 @@ type Options struct {
 }
 
 // SetupControllers registers all vector deployment controllers with the given manager.
-func SetupControllers(ctx context.Context, mgr manager.Manager, logger logr.Logger, opts Options) error {
+func SetupControllers(ctx context.Context, mgr manager.Manager, logger logr.Logger, opts Options, excludedNamespaces pkgctrl.NamespaceExclusions) error {
 	if opts.Verifier == nil {
 		return fmt.Errorf("setup: Verifier is required; usually from operator.Deps.Verifier")
 	}
@@ -97,7 +98,7 @@ func SetupControllers(ctx context.Context, mgr manager.Manager, logger logr.Logg
 		},
 		MaxArtifactManifestDownloadsPerDeployment: manifestDownloadsPerDeployment,
 		MaxGlobalArtifactManifestDownloads:        globalManifestDownloads,
-	}).SetupWithManager(mgr, "vectordeployment"); err != nil {
+	}).SetupWithManager(mgr, "vectordeployment", excludedNamespaces); err != nil {
 		logger.Error(err, "unable to create controller", "controller", "VectorDeployment")
 		return err
 	}

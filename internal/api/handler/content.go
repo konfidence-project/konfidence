@@ -26,7 +26,7 @@ func (h *projectHandler) GetVectorContentV1(ctx context.Context,
 		return nil, err
 	}
 
-	ocmReader, err := h.buildOCMReaderForNamespace(ctx, namespace)
+	ocmReader, err := h.buildOCMReaderForNamespace(ctx, request.ProjectId, namespace)
 	if err != nil {
 		return nil, apierror.NewInternal(err)
 	}
@@ -67,7 +67,7 @@ func (h *projectHandler) GetArtifactContentV1(ctx context.Context,
 		return nil, err
 	}
 
-	ocmReader, err := h.buildOCMReaderForNamespace(ctx, namespace)
+	ocmReader, err := h.buildOCMReaderForNamespace(ctx, request.ProjectId, namespace)
 	if err != nil {
 		return nil, apierror.NewInternal(err)
 	}
@@ -139,7 +139,7 @@ func (h *projectHandler) GetVectorDiffV1(ctx context.Context,
 		return nil, err
 	}
 
-	ocmReader, err := h.buildOCMReaderForNamespace(ctx, namespace)
+	ocmReader, err := h.buildOCMReaderForNamespace(ctx, request.ProjectId, namespace)
 	if err != nil {
 		return nil, apierror.NewInternal(err)
 	}

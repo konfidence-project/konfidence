@@ -60,41 +60,51 @@ func NewContentCache(size int, tagTTL, maxTTL time.Duration) (*ContentCache, err
 }
 
 // WrapReader returns a Reader that checks the cache before delegating to inner.
-// If c is nil, inner is returned unchanged.
-func (c *ContentCache) WrapReader(inner Reader) Reader {
+// projectID scopes all cache keys so entries from one project are never served
+// to another. If c is nil, inner is returned unchanged.
+func (c *ContentCache) WrapReader(inner Reader, projectID string) Reader {
 	if c == nil {
 		return inner
 	}
-	return &cachingReader{cache: c, inner: inner}
+	return &cachingReader{cache: c, inner: inner, projectID: projectID}
 }
 
 type cachingReader struct {
-	cache *ContentCache
-	inner Reader
+	cache     *ContentCache
+	inner     Reader
+	projectID string
+}
+
+func (r *cachingReader) cacheKey(rawOcmRef string) string {
+	return r.projectID + "\x00" + rawOcmRef
 }
 
 func (r *cachingReader) GetVectorContent(ctx context.Context, rawOcmRef string) (VectorContent, error) {
-	return get(ctx, r.cache.vectorCache, rawOcmRef, r.cache, r.inner.GetVectorContent)
+	return get(ctx, r.cache.vectorCache, r.cacheKey(rawOcmRef), rawOcmRef, r.cache, func(ctx context.Context) (VectorContent, error) {
+		return r.inner.GetVectorContent(ctx, rawOcmRef)
+	})
 }
 
 func (r *cachingReader) GetArtifactContent(ctx context.Context, rawOcmRef string) (ArtifactContent, error) {
-	return get(ctx, r.cache.artifactCache, rawOcmRef, r.cache, r.inner.GetArtifactContent)
+	return get(ctx, r.cache.artifactCache, r.cacheKey(rawOcmRef), rawOcmRef, r.cache, func(ctx context.Context) (ArtifactContent, error) {
+		return r.inner.GetArtifactContent(ctx, rawOcmRef)
+	})
 }
 
-func get[T any](ctx context.Context, rc *refCache[T], rawOcmRef string, c *ContentCache, fetch func(context.Context, string) (T, error)) (T, error) {
-	if entry, ok := rc.lru.Get(rawOcmRef); ok && !c.isExpired(entry.expiresAt) {
+func get[T any](ctx context.Context, rc *refCache[T], cacheKey, rawOcmRef string, c *ContentCache, fetch func(context.Context) (T, error)) (T, error) {
+	if entry, ok := rc.lru.Get(cacheKey); ok && !c.isExpired(entry.expiresAt) {
 		return entry.val, nil
 	}
 
-	ch := rc.group.DoChan(rawOcmRef, func() (any, error) {
+	ch := rc.group.DoChan(cacheKey, func() (any, error) {
 		fetchCtx := context.WithoutCancel(ctx)
-		val, err := fetch(fetchCtx, rawOcmRef)
+		val, err := fetch(fetchCtx)
 		if err != nil {
 			var zero T
 			return zero, err
 		}
 		if expiresAt, shouldCache := c.cacheDecision(rawOcmRef); shouldCache {
-			rc.lru.Add(rawOcmRef, cacheEntry[T]{val: val, expiresAt: expiresAt})
+			rc.lru.Add(cacheKey, cacheEntry[T]{val: val, expiresAt: expiresAt})
 		}
 		return val, nil
 	})
@@ -141,5 +151,5 @@ func NewCachingReader(inner Reader, size int, tagTTL time.Duration) (Reader, err
 	if err != nil {
 		return nil, err
 	}
-	return cache.WrapReader(inner), nil
+	return cache.WrapReader(inner, ""), nil
 }

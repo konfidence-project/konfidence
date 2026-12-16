@@ -411,7 +411,7 @@ var _ = Describe("Caching OCM content reader", func() {
 			cache, err := NewContentCache(testCacheSize, testTagTTL, testMaxTTL)
 			Expect(err).ToNot(HaveOccurred())
 			cache.clock = func() time.Time { return now }
-			r := cache.WrapReader(mockReader).(*cachingReader)
+			r := cache.WrapReader(mockReader, "test-project").(*cachingReader)
 
 			Expect(callGet(context.Background(), ct, r, ref)).To(Succeed())
 			Expect(callCount(ct, mockReader)).To(Equal(int64(1)))
@@ -437,7 +437,7 @@ var _ = Describe("Caching OCM content reader", func() {
 		cache, err := NewContentCache(testCacheSize, testTagTTL, 0)
 		Expect(err).ToNot(HaveOccurred())
 		cache.clock = func() time.Time { return now }
-		r := cache.WrapReader(mockReader).(*cachingReader)
+		r := cache.WrapReader(mockReader, "test-project").(*cachingReader)
 
 		Expect(callGet(context.Background(), vectorContent, r, digestRef)).To(Succeed())
 		now = now.Add(100 * testTagTTL)
@@ -480,8 +480,8 @@ var _ = Describe("Caching OCM content reader", func() {
 		contentCache, err := NewContentCache(testCacheSize, testTagTTL, 0)
 		Expect(err).ToNot(HaveOccurred())
 
-		readerA := contentCache.WrapReader(mockReader)
-		readerB := contentCache.WrapReader(mockReader)
+		readerA := contentCache.WrapReader(mockReader, "project-a")
+		readerB := contentCache.WrapReader(mockReader, "project-a")
 
 		_, err = readerA.GetVectorContent(ctx, semverRef)
 		Expect(err).ToNot(HaveOccurred())
@@ -493,9 +493,52 @@ var _ = Describe("Caching OCM content reader", func() {
 		Expect(mockReader.vectorCalls.Load()).To(Equal(int64(1)))
 	})
 
+	It("does not share cache entries across different projects", func() {
+		contentCache, err := NewContentCache(testCacheSize, testTagTTL, 0)
+		Expect(err).ToNot(HaveOccurred())
+
+		readerA := contentCache.WrapReader(mockReader, "project-a")
+		readerB := contentCache.WrapReader(mockReader, "project-b")
+
+		_, err = readerA.GetVectorContent(ctx, semverRef)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(mockReader.vectorCalls.Load()).To(Equal(int64(1)))
+
+		// readerB is a different project — must not hit project-a's cache entry
+		_, err = readerB.GetVectorContent(ctx, semverRef)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(mockReader.vectorCalls.Load()).To(Equal(int64(2)))
+	})
+
+	It("collapses concurrent calls for the same ref within the same project into one inner fetch", func() {
+		mockReader.gate = make(chan struct{})
+		contentCache, err := NewContentCache(testCacheSize, testTagTTL, 0)
+		Expect(err).ToNot(HaveOccurred())
+		reader := contentCache.WrapReader(mockReader, "project-a")
+
+		const n = 5
+		var wg sync.WaitGroup
+		wg.Add(n)
+		for i := 0; i < n; i++ {
+			go func() {
+				defer wg.Done()
+				vc, err := reader.GetVectorContent(ctx, semverRef)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(vc.Components).To(Equal(testVectorContent.Components))
+			}()
+		}
+
+		Eventually(mockReader.vectorCalls.Load).Should(Equal(int64(1)))
+		Consistently(mockReader.vectorCalls.Load).Should(Equal(int64(1)))
+		close(mockReader.gate)
+		wg.Wait()
+
+		Expect(mockReader.vectorCalls.Load()).To(Equal(int64(1)))
+	})
+
 	It("WrapReader returns inner reader unchanged when ContentCache is nil", func() {
 		var c *ContentCache
-		Expect(c.WrapReader(mockReader)).To(BeIdenticalTo(Reader(mockReader)))
+		Expect(c.WrapReader(mockReader, "")).To(BeIdenticalTo(Reader(mockReader)))
 	})
 
 })

@@ -455,6 +455,7 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		// recompute the unsalted (colliding) name and orphan this deployment.
 		resultingArtifactDeployments[artifactRef.Component] = konfidence.LocalArtifactDeploymentReference{
 			Name:           artifactDeployment.Name,
+			ArtifactType:   artifactManifest.Type,
 			CollisionCount: prev.CollisionCount,
 		}
 
@@ -555,7 +556,7 @@ func mapArtifactResourcesToLandscape(resources []OCMResource) []konfidence.OCMRe
 }
 
 // SetupWithManager sets up the controller with the Manager.
-func (r *VectorDeploymentReconciler) SetupWithManager(mgr ctrl.Manager, controllerName string) error {
+func (r *VectorDeploymentReconciler) SetupWithManager(mgr ctrl.Manager, controllerName string, excludedNamespaces pkgctrl.NamespaceExclusions) error {
 	if r.manifestPollInterval < 1 {
 		r.manifestPollInterval = defaultArtifactManifestPollInterval
 	}
@@ -601,7 +602,7 @@ func (r *VectorDeploymentReconciler) SetupWithManager(mgr ctrl.Manager, controll
 		// VectorData.Status.Ready, so the lifecycle can progress to VectorReady without polling.
 		Owns(&konfidence.VectorData{}).
 		Named(controllerName).
-		Complete(r)
+		Complete(excludedNamespaces.Wrap(r))
 }
 
 func (r *VectorDeploymentReconciler) constructArtifactDeployment(
@@ -887,6 +888,9 @@ func artifactReusePolicy(allowReuse bool) string {
 // to avoid racing with background goroutines that hold adapters from earlier reconciles.
 func (r *VectorDeploymentReconciler) adapterForReconcile(ctx context.Context, vd *konfidence.VectorDeployment) (VectorOcmPort, error) {
 	if r.PerProjectAdapter == nil {
+		if r.OcmAdapter == nil {
+			return nil, fmt.Errorf("VectorDeploymentReconciler requires either PerProjectAdapter or OcmAdapter to be set")
+		}
 		return r.OcmAdapter, nil
 	}
 

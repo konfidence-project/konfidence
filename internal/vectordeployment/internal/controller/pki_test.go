@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"runtime"
 	"time"
@@ -97,6 +98,8 @@ var _ = Describe("VectorDeployment pki enabled", Ordered, Serial, func() {
 		pkiRegistryEndpoint, err = container.Endpoint(pkiCtx, "")
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 		GinkgoWriter.Printf("PKI OCI registry running at: http://%s\n", pkiRegistryEndpoint)
+		gomega.Expect(os.Setenv(pkgocm.PlainHTTPHostsEnv, pkiRegistryEndpoint)).To(gomega.Succeed())
+		DeferCleanup(func() { gomega.Expect(os.Unsetenv(pkgocm.PlainHTTPHostsEnv)).To(gomega.Succeed()) })
 
 		pkiVectorKey = pki.GenerateRSAKeyPair("pki-vector-key")
 		pkiArtifactKey = pki.GenerateRSAKeyPair("pki-artifact-key")
@@ -152,7 +155,7 @@ var _ = Describe("VectorDeployment pki enabled", Ordered, Serial, func() {
 
 		gomega.Expect(vectordeployment.SetupControllers(pkiCtx, pkiManager, ctrl.Log, vectordeployment.Options{
 			Verifier: pkiVerifier,
-		})).To(gomega.Succeed())
+		}, pkgctrl.NamespaceExclusions{})).To(gomega.Succeed())
 	})
 
 	AfterEach(func() {
@@ -260,6 +263,8 @@ var _ = Describe("VectorDeployment pki disabled", Ordered, Serial, func() {
 
 		noVerifyRegistryEndpoint, err = container.Endpoint(noVerifyCtx, "")
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		gomega.Expect(os.Setenv(pkgocm.PlainHTTPHostsEnv, noVerifyRegistryEndpoint)).To(gomega.Succeed())
+		DeferCleanup(func() { gomega.Expect(os.Unsetenv(pkgocm.PlainHTTPHostsEnv)).To(gomega.Succeed()) })
 
 		noVerifyK8sClient, err = client.New(cfg, client.Options{Scheme: noVerifyManager.GetScheme()})
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
@@ -306,7 +311,7 @@ var _ = Describe("VectorDeployment pki disabled", Ordered, Serial, func() {
 
 		gomega.Expect(vectordeployment.SetupControllers(noVerifyCtx, noVerifyManager, ctrl.Log, vectordeployment.Options{
 			Verifier: noVerifyVerifier,
-		})).To(gomega.Succeed())
+		}, pkgctrl.NamespaceExclusions{})).To(gomega.Succeed())
 	})
 
 	AfterEach(func() {
