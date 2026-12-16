@@ -142,7 +142,13 @@ func CleanupStageVersionUsage(k8sClient client.Client, stageVersionUsageName str
 	}
 }
 
-func CreateArtifactDeployment(ctx context.Context, k8sClient client.Client, name string, namespace string, taskManifest []konfidence.TaskManifest, artifactTypes ...konfidence.ArtifactType) {
+func CreateArtifactDeployment(
+	ctx context.Context,
+	k8sClient client.Client,
+	name, namespace string,
+	taskManifest []konfidence.TaskManifest,
+	artifactTypes ...konfidence.ArtifactType,
+) {
 	artifactType := konfidence.MustArtifactType("image.example.com")
 	if len(artifactTypes) > 0 {
 		artifactType = artifactTypes[0]

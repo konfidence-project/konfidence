@@ -165,7 +165,10 @@ func (r *TaskOrchestrationReconciler) reconcileVectorMigration(ctx context.Conte
 	// process all layers
 	layerStatus := make([]int, len(layers))
 	for idx, layer := range layers {
-		status, err := r.processTaskLayer(ctx, vectorMigration, layer, artifactTypesByTaskName, mappedTasks.taskExecutionsByName, mappedTasks.successfulTaskExecutionsByName)
+		status, err := r.processTaskLayer(
+			ctx, vectorMigration, layer, artifactTypesByTaskName,
+			mappedTasks.taskExecutionsByName, mappedTasks.successfulTaskExecutionsByName,
+		)
 		if err != nil {
 			return fmt.Errorf("failed to process tasks: %w", err)
 		}
