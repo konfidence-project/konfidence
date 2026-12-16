@@ -2242,6 +2242,7 @@ D-181 answers Q-284 in part.
 - Rejected: Adapters compiled into the bridge binary.
 - Replaces: none
 
+D-333 replaces D-184. Adapters now talk to the bridge through custom resources.
 The fake adapter of D-160 and the adapters of D-153 follow this rule.
 Q-285 asks which process starts an adapter.
 D-190 answers Q-285.
@@ -3740,3 +3741,141 @@ The jobs spec answers `aborted` to a stale lease as well.
 - Replaces: none
 
 The design owner put backup and restore out of scope on 2026-12-16.
+
+## D-324 names three connection modes of a landscape
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: An online landscape reaches the control plane at any time. An airgapped landscape MAY enrol through the control plane, but its deployments never travel that way. An offline landscape never connects.
+- Rejected: Two modes, online and offline.
+- Replaces: none
+
+Deployments of airgapped and offline landscapes travel on a USB drive (D-021).
+D-324 refines D-002.
+
+## D-325 lets the landscape operator confirm the key of an online bridge
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: An online bridge generates its key and enrols with a one-time code and its public key. The core trusts the key only after the landscape operator enters its fingerprint in the pairing screen.
+- Rejected: A list of waiting enrolments, which would leak insights into the organisation.
+- Replaces: none
+
+The bridge pins the keys of the control plane on first contact (D-001).
+D-325 answers Q-347.
+
+## D-326 lets airgapped and offline landscapes bring their own PKI
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The landscape operator uploads the public key of the bridge, or a CA whose certificates may enrol. Trust on first use does not apply.
+- Rejected: Trust on first use without a network path.
+- Replaces: none
+
+D-326 refines D-026.
+
+## D-327 lets an administrator choose open or approved enrolment
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: An administrator either lets landscape operators enrol bridges on their own, or approves each enrolment.
+- Rejected: One fixed rule for every installation.
+- Replaces: none
+
+Q-386 asks which role administers it, and which rule applies by default.
+D-327 answers Q-348.
+
+## D-328 gets the token of a bridge through the core
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge signs a challenge of the core with its enrolled key. The core passes the proof to the issuer, which signs a short-lived token (D-120). The bridge sends the token on every call.
+- Rejected: A bridge that reaches the issuer directly, and a signature on every request.
+- Replaces: none
+
+A signature per request would need one canonical form of each request.
+D-328 answers Q-254 and Q-342.
+
+## D-329 keeps the key, pins, and counters of a bridge in a Secret
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge keeps its key, its pins, and its counters in one Kubernetes Secret. Only the leader writes it.
+- Rejected: A volume per replica.
+- Replaces: none
+
+D-329 answers Q-343.
+
+## D-330 elects one bridge leader through a Kubernetes Lease
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The replicas of a bridge elect a leader through the leader election of controller-runtime, as kubebuilder sets it up. The leader syncs, applies, and writes attestations. The other replicas stand by.
+- Rejected: Every replica syncs and applies.
+- Replaces: none
+
+D-330 settles how replicas choose the writer of D-037.
+D-330 answers Q-344.
+
+## D-331 configures the bridge like a control-plane process
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge reuses the configuration format, the telemetry, and the drain rules of `internal/runtime`. Every landscape setting lives in its configuration file. A key that a mode does not need stays empty.
+- Rejected: Rules of its own, and custom resources for landscape settings.
+- Replaces: none
+
+D-331 answers Q-345 and Q-346.
+
+## D-332 finishes the current step before a bridge exits
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: On SIGTERM, the bridge finishes its current apply step, writes the attestation it owes, and releases the Lease.
+- Rejected: An exit that leaves a step half done.
+- Replaces: none
+
+D-332 answers Q-349.
+
+## D-333 lets the bridge and its adapters talk through custom resources
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The HTTP API of an adapter offers only health and metrics. The bridge and an adapter exchange everything else through custom resources.
+- Rejected: gRPC over a Unix socket.
+- Replaces: D-184
+
+An adapter stays a binary of its own.
+Q-385 asks whether an adapter still runs as a child process of the bridge (D-190).
+D-333 answers Q-350.
+
+## D-334 ships no landscape registry
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Konfidence ships no registry for landscapes. The Helm chart MAY offer one as an optional dependency.
+- Rejected: A registry as part of Konfidence.
+- Replaces: none
+
+The landscape operator copies images into the landscape registry (D-108).
+D-334 answers Q-351.
+
+## D-335 lets version 0.1.0 of the bridge spec cover the whole bridge
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Version 0.1.0 of the bridge spec leaves no part of the bridge out.
+- Rejected: A first version without rotation, several adapters, or registry copies.
+- Replaces: none
+
+D-335 answers Q-352.
+
+## D-336 configures the fake adapter through its file and one flag
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The configuration file of the fake adapter sets its outcomes and its faults. Without a setting, every deployment succeeds. A flag sets the number of landscapes, one by default.
+- Rejected: Faults that a test injects through an API.
+- Replaces: none
+
+D-336 settles three questions of phase 4 in the build plan.

@@ -22,12 +22,9 @@ An answered question leaves this file, and its ID stays retired.
 D-118 and D-119 answered Q-158 and Q-241 on 2026-12-15.
 The glossary follows the decisions up to D-126, which answered Q-140 on the same day.
 
-## Stage 2 asks how a bridge reaches the identity service
+## Stage 2 has no open question
 
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-254 | How does a bridge ask the identity service for its token: through the core (D-117), or directly? | pick |
-
+D-328 answered Q-254 on 2026-12-16.
 D-120 and D-121 answered Q-142 and Q-148 on 2026-12-15.
 D-015 lets a bridge dial out to the control plane only, and D-038 gives it three calls.
 
@@ -54,17 +51,13 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 |----|----------|-----------|
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
-| Q-342 | How does the core prove a bridge once the gateway ends its TLS: the token of D-071 on every call, or a signature of each request with the enrolled key (D-282)? | pick |
-| Q-343 | Where do the replicas of one bridge keep the landscape key, the pins, and the counters of D-037? | pick |
-| Q-344 | Do all replicas of a bridge sync and apply, or does one leader do it through a Kubernetes Lease (D-020)? | pick |
-| Q-345 | Does the bridge reuse the configuration, telemetry, and drain rules of `internal/runtime`, or define its own? | pick |
-| Q-346 | Which landscape settings live in the bridge configuration file, and which in a custom resource that the landscape operator edits? | list |
-| Q-347 | What does a new bridge present on its first enrolment, now that a gateway ends its TLS (D-026, D-282)? | pick |
-| Q-348 | Does an administrator approve each enrolment in the control plane, or does a valid enrolment code suffice? | pick |
-| Q-349 | What does the bridge finish before it exits on SIGTERM? | list |
-| Q-350 | Which calls does the adapter API over the Unix socket offer (D-184)? | list |
-| Q-351 | Who copies images into the landscape registry, and does Konfidence ship that registry (D-108, D-154)? | pick |
-| Q-352 | Which parts of the bridge does version 0.1.0 of its spec leave out? | list |
+| Q-382 | What do the short-lived certificates of an online bridge certify, now that the gateway ends TLS (D-282) and the bridge sends a token (D-328)? | pick |
+| Q-383 | Does the landscape operator also confirm the key of the control plane on the bridge, or only the key of the bridge in the pairing screen (D-325)? | pick |
+| Q-384 | Do the attestations of an airgapped landscape travel on the USB drive as well, and how does its key rotate (D-324)? | prose |
+| Q-385 | Does an adapter still run as a child process of the bridge (D-190), or as a controller in a Deployment of its own? Which custom resources does the bridge write for it (D-333)? | pick |
+| Q-386 | Which role is the administrator of D-327, and does an installation start with open or with approved enrolment? | pick |
+| Q-387 | How does an offline bridge learn the keys of the control plane: from its first archive, or from its configuration (D-326)? | pick |
+| Q-388 | Where does the mode of a landscape get set: on the landscape in the control plane, in the bridge configuration, or in both (D-324)? | pick |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -92,6 +85,7 @@ D-282 to D-284 answered Q-302, Q-264, and Q-286 on 2026-12-16.
 D-285 to D-294 answered Q-353 to Q-355 and Q-357 to Q-363 on 2026-12-16.
 D-295 to D-305 answered Q-356, Q-364 to Q-366, and Q-368 to Q-374 on 2026-12-16.
 D-306 to D-316 answered Q-367 and Q-375 to Q-381 on 2026-12-16.
+D-324 to D-336 answered Q-342 to Q-352 and three questions of phase 4 on 2026-12-16.
 D-317 to D-323 settled the open cases of the database spec 0.1.0 on 2026-12-16.
 Two agents reviewed Q-367 first, one against the design and one against large projects such as GitLab and Shopify.
 

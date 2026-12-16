@@ -4,7 +4,7 @@ This file fixes one term for each thing in the Konfidence redesign.
 It is for engineers who take part in the design discussions.
 Use these terms in every file of this folder, and change a definition only here.
 
-The glossary follows the decisions up to D-323.
+The glossary follows the decisions up to D-336.
 
 ## The last column names the files that use a term
 
@@ -78,6 +78,8 @@ D-036 to D-040 say "running copy" for an application instance.
 | Attestation | The signed report of a bridge about what runs on its landscape. It is a protobuf message, and the landscape key signs a digest of what runs. | D-037, D-112 | D, R, Q, F |
 | Merkle log | The append-only log of intents, approvals, and central gate results on the control plane. | D-116 | D, Q |
 | Landscape key | The key pair of one landscape. Its private key signs each attestation. | D-079, D-112 | D |
+| Connection mode | How a landscape reaches the control plane: online, airgapped, or offline. | D-324 | D, Q |
+| Pairing screen | The screen where a landscape operator enters the key fingerprint of a new online bridge. | D-325 | D |
 
 ## A promotion moves a release across landscapes
 
