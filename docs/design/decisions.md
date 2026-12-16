@@ -2928,3 +2928,40 @@ D-245 answers Q-330.
 River v0.51.2 accepts the priorities 1 to 4 and always fetches a higher priority first.
 Low priorities can starve under constant load, as `insert_opts.go` warns.
 D-246 answers Q-331.
+
+## D-247 keeps jobs in a lease table of the core instead of River
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The core keeps jobs in its own table. A worker leases a job only when it has a free slot. The core owns retries, backoff, schedules, and lease expiry.
+- Rejected: River with one client per stream. River runs a job inside the replica that fetched it, so a core deploy restarts every running build.
+- Replaces: D-209, in part
+
+The rest of D-209 holds. The core holds the queue, and a worker stores each result through the API of the core.
+The backoff keeps the formula of River v0.51.2: attempt⁴ seconds with 10 % jitter, as `internal/retrypolicy/default.go` states.
+D-242 therefore keeps its meaning without River.
+Hatchet, Temporal, and pgmq fit the model, but each adds a service or an extension beside the core.
+D-247 answers Q-323.
+
+## D-248 accepts the outcome of a job through any core replica
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A worker reports the outcome of a job with its lease token, through any core replica.
+- Rejected: An outcome only through the replica that handed out the job.
+- Replaces: none
+
+A core deploy therefore never restarts a running job.
+D-248 answers Q-324.
+
+## D-249 hands out jobs through a long-poll claim, not a stream
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A worker claims jobs with a unary long-poll call. A heartbeat call extends its leases, and a third call reports each outcome.
+- Rejected: A bidirectional stream that binds a worker to one core replica.
+- Replaces: D-209, in part
+
+Each call balances on its own, so a gateway spreads workers over the replicas.
+The protocol follows the activity tasks of Temporal and AWS SWF.
+D-249 answers Q-335.
