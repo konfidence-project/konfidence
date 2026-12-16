@@ -5080,3 +5080,34 @@ D-446 answers Q-458.
 
 Q-446 now asks only whether several approvals need different people.
 D-447 answers Q-446 in part.
+
+## D-448 fixes the permissions of the built-in roles
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: The built-in roles hold the permissions of the table below. "own" means the scope of the binding and everything below it.
+- Rejected: Values edited only by developers and project owners.
+- Replaces: none
+
+| Permission | Covers | Administrator | Project owner | Product manager | Developer | Viewer |
+|------------|--------|---------------|---------------|-----------------|-----------|--------|
+| `organisation.edit` | settings, sign-in, trusted issuers | org | no | no | no | no |
+| `role.edit` | custom roles | org | no | no | no | no |
+| `role.bind` | role bindings (D-441) | org | own | no | no | no |
+| `serviceaccount.edit` | service accounts, claim rules | org | no | no | no | no |
+| `project.create` | new projects | org | no | no | no | no |
+| `landscapegroup.edit` | landscape groups | org | no | no | no | no |
+| `landscape.enrol` | enrolment approvals (D-327) | org | no | no | no | no |
+| `key.edit` | signing keys | org | no | no | no | no |
+| `gate.override` | a failed gate (D-444) | org | no | no | no | no |
+| `project.edit` | settings, repositories, credentials, integrations | org | own | no | no | no |
+| `grant.request` | landscape grants (D-443) | org | own | no | no | no |
+| `application.edit` | applications, settings, dependencies | org | own | own | own | no |
+| `rollout.edit` | rollout graph, feedback required (D-416) | org | own | own | no | no |
+| `values.edit` | project and application values | org | own | own | own | no |
+| `promotion.start` | promotions and rollbacks | org | own | own | own | no |
+| `promotion.pause`, `promotion.cancel` | a running promotion | org | own | own | own | no |
+| `*.read` | everything in scope | org | own | own | own | own |
+
+An approval needs no permission, because the rule names a role and a count (D-104).
+D-448 answers Q-459.

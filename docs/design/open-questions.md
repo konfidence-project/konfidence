@@ -182,7 +182,6 @@ It follows one change to a running application, and `drafts/developer-journey.pn
 | ID | Question | Answer as |
 |----|----------|-----------|
 | Q-446 | Do several approvals of one rule need different people, or may one person give two (D-076, D-447)? | yes or no |
-| Q-459 | Does the draft permission table below hold for the built-in roles (D-433, D-434)? | yes, or changes per row |
 
 The design owner opened this topic on 2026-12-16.
 D-040, D-047, D-104, D-341, D-392, D-393, and D-400 already decide parts of it.
@@ -191,29 +190,7 @@ D-431 to D-435 answered Q-441 to Q-445 on 2026-12-16, and D-434 raised Q-459.
 D-436 to D-446 answered Q-447 and Q-449 to Q-458 on the same day.
 D-447 answered the first half of Q-446 on the same day.
 
-The draft for Q-459 gives each built-in role these permissions.
-"own" means the scope of the binding, and every role also reads its scope.
-The Administrator holds every permission on the organisation.
-
-| Permission | Project owner | Product manager | Developer | Viewer |
-|------------|---------------|-----------------|-----------|--------|
-| `project.edit`: settings, repositories, credentials, integrations | own | no | no | no |
-| `role.bind` inside the project (D-441) | own | no | no | no |
-| `grant.request` (D-443) | own | no | no | no |
-| `application.edit`: create, settings, dependencies | own | own | own | no |
-| `rollout.edit`: rollout graph, feedback required (D-416) | own | own | no | no |
-| `values.edit` | own | no | own | no |
-| `promotion.start`, `promotion.pause`, `promotion.cancel` | own | own | own | no |
-
-Only the Administrator holds these permissions:
-
-- `organisation.edit`, with sign-in settings and trusted issuers;
-- `role.edit`, `role.bind`, and `serviceaccount.edit` on the organisation;
-- `project.create`, `landscapegroup.edit`, `key.edit`, and `landscape.enrol` (D-327);
-- `gate.override` (D-444).
-
-An approval rule names a role and a count (D-104).
-Holding that role is the permission to approve, so the catalogue has no `promotion.approve`.
+D-448 answered Q-459 on the same day and added `values.edit` for the Product manager.
 
 ## The toolchain spec has no open question
 
