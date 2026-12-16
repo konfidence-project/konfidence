@@ -3953,3 +3953,23 @@ D-342 answers Q-387.
 
 The mode of the landscape decides whether the control plane offers online enrolment.
 D-343 answers Q-388.
+
+## D-344 starts a new organisation with approved enrolment
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A new organisation requires an administrator to approve each enrolment. An administrator MAY switch to open enrolment (D-327).
+- Rejected: Open enrolment by default.
+- Replaces: none
+
+D-344 answers Q-391.
+
+## D-345 defines the contract between bridge and adapter in Protobuf
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge and an adapter speak Protobuf. The custom resources between them take their schema from Protobuf messages. Each adapter decides which resources of its engine it writes.
+- Rejected: Custom resources with a schema written by hand.
+- Replaces: none
+
+D-345 answers Q-390 in part.
