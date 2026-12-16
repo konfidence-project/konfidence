@@ -181,7 +181,7 @@ It follows one change to a running application, and `drafts/developer-journey.pn
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-446 | May the person who starts a promotion also approve it, and do several approvals need different people (D-076)? | yes or no each |
+| Q-446 | Do several approvals of one rule need different people, or may one person give two (D-076, D-447)? | yes or no |
 | Q-459 | Does the draft permission table below hold for the built-in roles (D-433, D-434)? | yes, or changes per row |
 
 The design owner opened this topic on 2026-12-16.
@@ -189,6 +189,7 @@ D-040, D-047, D-104, D-341, D-392, D-393, and D-400 already decide parts of it.
 D-429 and D-430 answered Q-448 on 2026-12-16 and raised Q-458.
 D-431 to D-435 answered Q-441 to Q-445 on 2026-12-16, and D-434 raised Q-459.
 D-436 to D-446 answered Q-447 and Q-449 to Q-458 on the same day.
+D-447 answered the first half of Q-446 on the same day.
 
 The draft for Q-459 gives each built-in role these permissions.
 "own" means the scope of the binding, and every role also reads its scope.

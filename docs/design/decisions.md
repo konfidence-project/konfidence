@@ -5069,3 +5069,14 @@ D-445 answers Q-457.
 
 The rule of D-193 stays a design rule that review keeps.
 D-446 answers Q-458.
+
+## D-447 lets the starter of a promotion approve it unless the organisation forbids it
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: The person who starts a promotion MAY approve it. A setting of the organisation forbids that.
+- Rejected: A fixed rule against approving your own promotion.
+- Replaces: none
+
+Q-446 now asks only whether several approvals need different people.
+D-447 answers Q-446 in part.
