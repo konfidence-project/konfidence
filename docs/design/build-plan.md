@@ -41,7 +41,8 @@ Exit check: the design owner signs off one table of deployables and one boundary
 - [x] Decide the command tree of each binary (`docs/specs/commands/SPEC.md`).
 - [x] Decide where protobuf files and generated code live (D-180, D-187, D-189).
 - [x] Rewrite `.github/CODEOWNERS` for the new paths.
-- [ ] Commit a skeleton whose binaries build and print their version.
+- [x] Commit a skeleton whose binaries build and print their version.
+- [x] Specify how a control-plane process starts its components (`internal/runtime/SPEC.md`).
 
 Exit check: the repository runner builds every binary from a clean clone.
 
@@ -49,12 +50,13 @@ Exit check: the repository runner builds every binary from a clean clone.
 
 - [x] Pick the repository runner and the toolchain manager (D-164).
 - [x] Answer the open questions of `docs/specs/toolchain/SPEC.md` (D-166 to D-173).
-- [ ] Add lint, test, and generate targets for each end.
-- [ ] Start a local Postgres in Docker Compose with one command (D-168).
+- [x] Add lint, test, and generate targets for each end.
+- [x] Start a local Postgres in Docker Compose with one command (D-168).
+- [x] Reload the control plane and the bridge under Air (TC-40).
 - [x] Pick the local cluster for the real engine adapters: kind (D-168).
-- [ ] Add CI that builds and tests each end in its own job.
+- [ ] Add CI that builds and tests each end in its own job. The workflow exists, but it has not run, because `v2` is not pushed.
 
-Exit check: CI passes on `v2`, and each end builds without the other end's code.
+Exit check: CI passes on `v2`, and each end builds alone from the full repository (D-217).
 
 ## Phase 4 plans the mock bridge
 
@@ -72,7 +74,7 @@ The mock gets built in phase 6, once the protocol of phase 5 exists.
 - [ ] Define the internal API of the core for job hand-off (D-117).
 - [ ] Define the outside API for the UI, the CLI, and CI (D-162).
 - [x] Pick the handler for the HTTP calls of the UI (D-165).
-- [ ] Pick the library for the bridge API and the internal API (Q-280).
+- [x] Pick the library for the bridge API and the internal API: connect-go v2 (D-170).
 - [ ] Settle compatibility rules and breaking-change checks (D-128).
 
 Exit check: the protobuf files lint, and the breaking-change check runs in CI.
@@ -81,7 +83,7 @@ Exit check: the protobuf files lint, and the breaking-change check runs in CI.
 
 - [ ] A mock bridge enrols and pins keys with the core (D-001).
 - [ ] The core commits a job in the transaction that causes it (D-041).
-- [ ] A worker takes the job and writes the result back (D-117).
+- [ ] The builder takes the job from its queue and writes the result back (D-117, D-218).
 - [ ] A mock bridge sends an attestation, and the core stores it (D-112).
 
 Exit check: one end-to-end test runs these steps against a local Postgres in CI.

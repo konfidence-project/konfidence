@@ -4,7 +4,7 @@ This file fixes one term for each thing in the Konfidence redesign.
 It is for engineers who take part in the design discussions.
 Use these terms in every file of this folder, and change a definition only here.
 
-The glossary follows the decisions up to D-144.
+The glossary follows the decisions up to D-237.
 
 ## The last column names the files that use a term
 
@@ -14,6 +14,7 @@ The glossary follows the decisions up to D-144.
 | R | `requirements.md` |
 | Q | `open-questions.md` |
 | F | `stages/00-frame.md` |
+| S | the `SPEC.md` files |
 
 ## Tenancy has three levels
 
@@ -105,7 +106,16 @@ Entries before D-099 say "wave" or "stage" for a ring.
 | Notifier | The component that sends webhooks, chat messages, and e-mail. | D-139, D-146, D-191 | D |
 | Scanner | The component that reads Git. | D-146, D-191 | D |
 | Keyring | The component that decrypts credentials and serves public keys. | D-152, D-191 | D |
-| Single-binary mode | One process that runs every component, started with `run all`. | D-177, D-183 | D |
+| Single-binary mode | One process that runs every component, started with `run all`. | D-177, D-183 | D, S |
+| Split mode | A deployment where each process runs some components, and the core runs apart from them. | D-177, D-183 | S |
+| Registry | The list of components that `konfidence run` hands to the runtime. | D-182, D-224 | D, S |
+| Worker | A component that only calls the core, such as the builder. No generic worker exists. | D-218, D-226 | D, S |
+| Request-path component | A component that answers synchronous calls of the core, such as the issuer. | D-221, D-226 | D, S |
+| Environment | The value that the runtime hands to the constructor of a component. | D-226 | D, S |
+| Identity | The certificate of a pod. It serves the internal port and goes with every internal call. | D-232, D-237 | D, S |
+| Configuration file | The YAML file of a `konfidence` process, with one section per component. | D-214, D-235 | D, S |
+| Project configuration | Projects, applications, rings, landscape groups, landscapes, grants, roles, and values. Terraform changes it. | D-193, D-235 | D, S |
+| Data verb | A command verb named `list`, `get`, `diff`, or `status`. It takes `--output`. | D-236 | D, S |
 
 Entries before D-191 say identity service, promotion engine, and build worker.
 Entries before D-174 say mode for a component.

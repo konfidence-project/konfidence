@@ -2676,7 +2676,9 @@ D-223 answers Q-306.
 - Stage: 4
 - Decision: A component declares no dependencies. The runtime builds every server first, then starts the core, then the other components.
 - Rejected: `DependsOn` with a cycle check, after the module manager of Loki (D-182).
-- Replaces: none
+- Replaces: D-182, in part
+
+D-182 still holds for the registry and the lifecycle. Its dependencies end here.
 
 Across processes a dependency means nothing, and inside one process it always meant "core first".
 D-224 answers Q-308.
@@ -2786,3 +2788,47 @@ D-232 answers Q-316 and Q-307.
 The Prometheus exporter of OpenTelemetry is v0.64.0 in the module cache, so it has no stable API yet.
 D-215 keeps its `/metrics` endpoint.
 D-233 answers Q-317.
+
+## D-234 groups the schema commands under the noun schema
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `konfidence schema migrate` changes the database schema, and `konfidence schema status` shows the migrations.
+- Rejected: `migrate up` and `migrate status`, which use the verb `migrate` as a noun.
+- Replaces: none
+
+D-195 still holds: the schema changes in a job of its own, never on start.
+D-234 answers Q-318.
+
+## D-235 names the YAML file of a process the configuration file
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Projects, applications, rings, landscape groups, landscapes, grants, roles, and values are the project configuration. The YAML file of a process is the configuration file.
+- Rejected: One word for both.
+- Replaces: none
+
+D-193 and D-202 speak of configuration. They mean the project configuration.
+D-235 answers Q-319.
+
+## D-236 makes every list, get, diff, and status verb a data verb
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: A verb named `list`, `get`, `diff`, or `status` is a data verb in every binary. Each data verb takes `--output`.
+- Rejected: Data verbs in `kden` only.
+- Replaces: none
+
+The name decides, so the lint analyzer needs no list of commands.
+D-236 answers Q-320.
+
+## D-237 lets a local process run without an identity on loopback only
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `identity: disabled` runs every internal hop without TLS. The internal port then binds to a loopback address, or the process refuses to start.
+- Rejected: A development flag, and a self-signed certificate that `task dev` creates.
+- Replaces: none
+
+The process logs a warning for each disabled certificate, as for `tls: disabled`.
+D-237 answers Q-321.
