@@ -220,7 +220,7 @@ The deployer MAY [0046] cache the credentials or reuse connections across differ
 The deployer MAY [0047] create intermediate resources (including custom resources on the control plane) to track or identify the runtime resources managed by the `ArtifactDeployment`.
 If runtime resources corresponding to an `ArtifactDeployment` already exist, the deployer MAY [0048] adopt and manage them instead of creating duplicate resources.
 Before adoption, it MUST [0049] establish that the resources correspond to that exact `ArtifactDeployment` and are safe for it to manage.
-5. Publish deployment results in `ArtifactDeployment.status.deploymentResults` as specified in section 4.
+5. [0078] Publish deployment results in `ArtifactDeployment.status.deploymentResults` as specified in section 4.
 
 The deployer MAY [0050] record events on an `ArtifactDeployment` to help users understand the deployment process. 
 Events are informational and do not replace the status conditions used to report deployment state.
@@ -268,7 +268,7 @@ Its `reason` SHOULD [0070] be used to identify the cause of the failure and prov
 The desired state has been reached in the target runtime.
 It MUST [0071] be set when the deployer has successfully reconciled the resource and verified that the target runtime satisfies the desired state.
 It MUST NOT [0072] be set merely because deployment operations have been submitted successfully.
-Before setting `Ready=True` for the first time, the deployer MUST finish determining the complete set of deployment results required by the artifact's packaging contract, as specified in section 4.
+Before setting `Ready=True` for the first time, the deployer MUST [0079] finish determining the complete set of deployment results required by the artifact's packaging contract, as specified in section 4.
 
 #### Examples
 
@@ -325,35 +325,35 @@ A deployment result consists of a `name`, a `type`, and an opaque `spec`:
 - `type` identifies what the result contains and how `spec` is to be interpreted
 - `spec` holds the result’s structured data, its format is defined by the result's `type`.
 
-The pair `(name, type)` MUST be unique within an `ArtifactDeployment`.
+The pair `(name, type)` MUST [0080] be unique within an `ArtifactDeployment`.
 
-The deployer MUST document the payload and intended consumers of each result type it publishes.
+The deployer MUST [0081] document the payload and intended consumers of each result type it publishes.
 This includes whether its results are meaningful only within a particular runtime or if they can be used across runtimes.
 
 ### 4.2 Publishing
 
-The deployer MUST specify which deployment result types it supports and under which conditions they are reported.
-For each deployment result type, a deployer MUST document how results are selected for publication: 
+The deployer MUST [0082] specify which deployment result types it supports and under which conditions they are reported.
+For each deployment result type, a deployer MUST [0083] document how results are selected for publication:
 
-- it MAY publish a result automatically for every artifact it deploys
+- it MAY [0084] publish a result automatically for every artifact it deploys
 - or publish a result only when the artifact’s payload requests or supplies it.
  
-The deployer MUST validate and publish the deployment result according to its documented contract of the result type.
-If its contract requires a result, the deployer MUST NOT report `ArtifactDeployment` as `Ready=True` until that result has been discovered and published.
-The deployer MUST determine the complete result set and report it to `ArtifactDeployment.status.deploymentResults` before setting the `Ready=True` status condition.
-Before reporting `Ready=True` for the first time, the deployer MAY publish and revise provisional results.
+The deployer MUST [0085] validate and publish the deployment result according to its documented contract of the result type.
+If its contract requires a result, the deployer MUST NOT [0086] report `ArtifactDeployment` as `Ready=True` until that result has been discovered and published.
+The deployer MUST [0087] determine the complete result set and report it to `ArtifactDeployment.status.deploymentResults` before setting the `Ready=True` status condition.
+Before reporting `Ready=True` for the first time, the deployer MAY [0088] publish and revise provisional results.
 
 An artifact MAY produce no deployment results at all.
 
 ### 4.3 Immutability
 
-The complete deployment result set SHOULD NOT change after the first time the `ArtifactDeployment` reports `Ready=True`.
+The complete deployment result set SHOULD NOT [0089] change after the first time the `ArtifactDeployment` reports `Ready=True`.
 Results are compared as a set identified by `(name, type)`.
 Changing a result's `spec`, adding or removing a result, or replacing an empty set with a nonempty one changes that set.
 Changing only the order of results does not change the set.
 
-If the deployer encounters a situation where it reported `Ready=True` and detects that a deployment result is no longer intact, it MUST try to re-establish the exact runtime resources that caused that deployment result. 
-If that is not possible, the deployer MUST update `ArtifactDeployment.status.deploymentResults` with the new results. 
+If the deployer encounters a situation where it reported `Ready=True` and detects that a deployment result is no longer intact, it MUST [0090] try to re-establish the exact runtime resources that caused that deployment result.
+If that is not possible, the deployer MUST [0091] update `ArtifactDeployment.status.deploymentResults` with the new results.
 This causes the entire vector to be unhealthy, because Konfidence can no longer ensure consistent behavior within that vector. 
 
 ## 5. VectorData
@@ -379,48 +379,48 @@ spec:
 
 ### 5.1 Ownership and selection
 
-A deployer MUST reconcile a `VectorData` when `spec.artifactTypes` contains at least one artifact type it supports.
-For each such type, it MUST use the corresponding `DeploymentTarget` in the landscape namespace to determine the destination.
+A deployer MUST [0092] reconcile a `VectorData` when `spec.artifactTypes` contains at least one artifact type it supports.
+For each such type, it MUST [0093] use the corresponding `DeploymentTarget` in the landscape namespace to determine the destination.
 Each deployer defines the runtime boundary for its destinations and determines whether its supported types use vector-scoped data there.
 
 A single `VectorData` resource can be reconciled by multiple deployers concurrently.
-Deployer MUST make sure to gracefully handle conflicting status updates. 
+Deployer MUST [0094] make sure to gracefully handle conflicting status updates.
 
 ### 5.2 Input validation
 
-The deployer MUST validate `VectorData` before provisioning.
+The deployer MUST [0095] validate `VectorData` before provisioning.
 Validation includes general checks if the deployer is able to provision the `VectorData` into the desired destination, as well as validating the set of `spec.deploymentResults` across the vector. 
 It is the deployer's responsibility to find conflicts in deployment results, that a single artifact cannot detect (e.g. if two different artifacts claim the same route in their deployment results). 
-For that, the deployer MUST only interpret deployment results it understands itself. 
+For that, the deployer MUST [0096] only interpret deployment results it understands itself.
 
-If validation fails, the deployer MUST NOT begin provisioning and MUST NOT report readiness for the affected artifact type.
+If validation fails, the deployer MUST NOT [0097] begin provisioning and MUST NOT [0098] report readiness for the affected artifact type.
 
 ### 5.3 Reconciliation 
 
 Provisioning of `VectorData` is OPTIONAL, depending on the needs and capabilities of the runtime. 
-Where the runtime can use vector-scoped data, the deployer MUST provision the complete `VectorData` for that runtime so artifacts can access it by the means defined for that runtime.
-Where the runtime cannot use vector-scoped data, the deployer MAY omit runtime provisioning, but MUST still perform validation and report readiness for each supported artifact type in the vector.
+Where the runtime can use vector-scoped data, the deployer MUST [0099] provision the complete `VectorData` for that runtime so artifacts can access it by the means defined for that runtime.
+Where the runtime cannot use vector-scoped data, the deployer MAY [0100] omit runtime provisioning, but MUST [0101] still perform validation and [0102] report readiness for each supported artifact type in the vector.
 
-The deployer SHOULD make the complete snapshot available in one operation where the runtime permits it.
-It MAY use multiple operations if the runtime does not provide a mechanisms to do it in a single operation. 
-It MUST NOT report readiness until the entire snapshot is available and verified by the means defined for that runtime.
-Artifacts may cache the contents of `VectorData` indefinitely, so the deployer MUST make sure that the complete snapshot is available before reporting readiness. 
+The deployer SHOULD [0103] make the complete snapshot available in one operation where the runtime permits it.
+It MAY [0104] use multiple operations if the runtime does not provide a mechanisms to do it in a single operation.
+It MUST NOT [0105] report readiness until the entire snapshot is available and verified by the means defined for that runtime.
+Artifacts may cache the contents of `VectorData` indefinitely, so the deployer MUST [0106] make sure that the complete snapshot is available before reporting readiness.
 
-If the deployer discovers that provisioned data is unavailable, does not match the immutable `VectorData`, or cannot be verified, it MUST withdraw its readiness contribution and reconcile toward the immutable snapshot.
+If the deployer discovers that provisioned data is unavailable, does not match the immutable `VectorData`, or cannot be verified, it MUST [0107] withdraw its readiness contribution and reconcile toward the immutable snapshot.
 
 ### 5.4 Status
 
-The deployer MUST report a separate readiness contribution for each artifact type it supports in `VectorData.spec.artifactTypes`.
-For each supported artifact type, it MUST write only its own entry in `VectorData.status.deployerReports`, keyed by that artifact type.
-The deployer MUST patch only its own report entries so that concurrent deployers do not overwrite each other's status.
-Deployers MUST NOT write to status fields other than `VectorData.status.deployerReports`.
+The deployer MUST [0108] report a separate readiness contribution for each artifact type it supports in `VectorData.spec.artifactTypes`.
+For each supported artifact type, it MUST [0109] write only its own entry in `VectorData.status.deployerReports`, keyed by that artifact type.
+The deployer MUST [0110] patch only its own report entries so that concurrent deployers do not overwrite each other's status.
+Deployers MUST NOT [0111] write to status fields other than `VectorData.status.deployerReports`.
 
 ### 5.5 Deletion
 
-When `VectorData` is deleted, the deployer MUST remove the data it manages on its behalf.
-It MUST NOT consider deletion complete while any such data is known or reasonably believed to remain.
-It SHOULD use a finalizer or equivalent mechanism to retain `VectorData` until cleanup succeeds.
-If target connection information is lost, deletion MUST remain pending until cleanup can succeed.
+When `VectorData` is deleted, the deployer MUST [0112] remove the data it manages on its behalf.
+It MUST NOT [0113] consider deletion complete while any such data is known or reasonably believed to remain.
+It SHOULD [0114] use a finalizer or equivalent mechanism to retain `VectorData` until cleanup succeeds.
+If target connection information is lost, deletion MUST [0115] remain pending until cleanup can succeed.
 
 ## 6. Vector association and artifact reuse
 A vector MUST contain at most one artifact for each OCM component name. An artifact MUST NOT appear more than once in a vector, including references to different versions of the artifact. This constraint does not prevent the same artifact from being referenced by several different vectors.
