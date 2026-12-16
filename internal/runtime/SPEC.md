@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-273, D-276, D-277
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-273, D-276–D-278
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -165,7 +165,7 @@ type Servers struct {
 - Every client of the core MUST send the lease from its context (D-258).
 - In single-binary mode the signer runs beside the core (D-177). D-079 and D-127 then do not hold.
 
-## 10. Every internal hop speaks TLS with the identity of the pod
+## 10. Internal hops speak TLS with the identity of the pod unless identities are off
 
 - The internal port MUST serve the certificate under `identity`, and MUST require a client certificate from `identity.ca`.
 - Every internal client MUST present the certificate under `identity`.
@@ -173,15 +173,16 @@ type Servers struct {
 - The Helm chart issues identity certificates through cert-manager by default (D-276).
 - The identity certificate MUST name each component of its process in a URI SAN `spiffe://konfidence/component/<name>`.
 - A client of the core MUST refuse a server certificate that does not name `core`.
-- A request-path component MUST accept only a certificate that names `core`.
+- A request-path component MUST accept only a caller that names `core`, by certificate or by header.
 - The public and the bridge port MUST serve their own certificates, because outside clients trust another CA (D-232).
 - A process MUST reload every certificate and key through `certwatcher` from `sigs.k8s.io/controller-runtime` (D-213).
 - A client MUST wrap `CertWatcher.GetCertificate` as `tls.Config.GetClientCertificate`.
 - A public or a bridge port without TLS MUST say so with `tls: disabled`.
 - With `tls: disabled`, the port MUST bind to a loopback address, or the process MUST refuse to start (D-273).
-- A process without an identity certificate MUST say so with `identity: disabled` (D-237).
-- With `identity: disabled`, the internal port MUST bind to a loopback address, or the process MUST refuse to start.
+- A process without an identity certificate MUST say so with `identity: disabled` (D-278).
+- With `identity: disabled`, every internal hop MUST run without TLS, on the configured address.
 - The process MUST log a warning for each disabled certificate.
+- The operations port MAY run without TLS. It serves no data of a project.
 
 The core authorizes each internal call by the component of its caller (D-277):
 
@@ -192,7 +193,6 @@ The core authorizes each internal call by the component of its caller (D-277):
 - The core MUST check every internal call against the access table in `controlplane/core/internal/access`.
 - The core MUST answer `permission_denied` to a call that the table does not allow for any component of the caller.
 - Only code review changes the access table. No configuration key extends it.
-- The operations port MAY run without TLS. It serves no data of a project.
 
 ## 11. One YAML file configures every process
 
@@ -300,9 +300,10 @@ builder:
 | `run all` answers a public call and reports ready | start, call the public port, read `/readyz` |
 | `run builder` opens no API port | start, dial 8443 to 8445, expect refusal |
 | `run builder` starts without the database variable | unset `KONFIDENCE_DATABASE_URL`, start, expect ready |
-| a process without an identity refuses to listen beyond loopback | `identity: disabled`, internal port on `:8445`, expect exit 1 |
+| a split installation without certificates builds a release | `run core` and `run builder` with `identity: disabled`, enqueue a build, expect it done |
 | a public port without TLS refuses to listen beyond loopback | `tls: disabled`, public port on `:8443`, expect exit 1 |
 | the core refuses a builder that calls a procedure of the issuer | call `core` with a builder certificate on a procedure outside its table, expect `permission_denied` |
+| a builder with a certificate cannot pose as the issuer | call with a builder certificate and the header `Konfidence-Component: issuer`, expect `permission_denied` |
 | the issuer refuses a caller without the certificate of the core | start `run issuer`, call 8445 with another certificate, expect refusal |
 | the core refuses an upstream for an issuer in its own process | `run core issuer` with `core.upstreams.issuer`, expect exit 1 |
 | a failed component stops the process | a component that fails after start, expect exit 1 |
