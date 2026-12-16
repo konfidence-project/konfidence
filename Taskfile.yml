@@ -72,8 +72,32 @@ tasks:
   dev:
     desc: Run the control plane, the bridge, and the UI locally
     cmds:
-      - echo 'task dev - the runtime does not exist yet' >&2
-      - exit 1
+      - task: postgres:start
+      - task: dev:run
+
+  dev:run:
+    internal: true
+    # Task runs deps in parallel, so the three ends reload side by side (TC-41).
+    deps: [controlplane:dev, bridge:dev, web:dev]
+
+  controlplane:dev:
+    desc: Run the control plane under Air, reloading on every Go change
+    env:
+      KONFIDENCE_DATABASE_URL: 'postgres://konfidence:konfidence@127.0.0.1:{{.POSTGRES_PORT}}/konfidence?sslmode=disable'
+    cmds:
+      - air -c .air.controlplane.toml
+
+  bridge:dev:
+    desc: Run the bridge with the fake engine adapter under Air
+    cmds:
+      - air -c .air.bridge.toml
+
+  web:dev:
+    desc: Serve the UI through the Vite dev server
+    dir: platforms
+    deps: [web:install]
+    cmds:
+      - pnpm --filter web run dev
 
   controlplane:build:
     desc: Build the control plane

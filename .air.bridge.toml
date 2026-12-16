@@ -1,0 +1,22 @@
+#:schema https://json.schemastore.org/any.json
+# Air configuration of the bridge (TC-40). Start it through `task bridge:dev`
+# or `task dev`. The bridge runs the fake engine adapter (TC-42), so a change
+# to the fake adapter reloads the bridge too.
+
+root = "."
+tmp_dir = "tmp/air-bridge"
+
+[build]
+  cmd = "task bridge:build"
+  entrypoint = ["./bin/konfidence-bridge"]
+  args_bin = ["run"]
+  include_dir = ["api", "internal", "bridge", "adapters/fake", "cmd/konfidence-bridge", "cmd/konfidence-adapter-fake"]
+  include_ext = ["go"]
+  exclude_regex = ["_test\\.go$"]
+  stop_on_error = true
+  send_interrupt = true
+  kill_delay = "5s"
+  delay = 500
+
+[misc]
+  clean_on_exit = true

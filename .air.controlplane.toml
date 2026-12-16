@@ -1,0 +1,25 @@
+#:schema https://json.schemastore.org/any.json
+# Air configuration of the control plane (TC-40). Start it through
+# `task controlplane:dev` or `task dev`, never on its own: the task sets the
+# database URL of this checkout.
+
+root = "."
+tmp_dir = "tmp/air-controlplane"
+
+[build]
+  # The runner builds the binary, so Air uses the same flags as task build.
+  cmd = "task controlplane:build"
+  entrypoint = ["./bin/konfidence"]
+  args_bin = ["run", "all"]
+  include_dir = ["api", "internal", "controlplane", "cmd/konfidence"]
+  include_ext = ["go"]
+  exclude_regex = ["_test\\.go$"]
+  # Keep the last good process when a build fails.
+  stop_on_error = true
+  # SIGINT starts the drain of the runtime; dev does not wait the full 30 s.
+  send_interrupt = true
+  kill_delay = "5s"
+  delay = 500
+
+[misc]
+  clean_on_exit = true
