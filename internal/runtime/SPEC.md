@@ -266,7 +266,7 @@ builder:
 ## 16. Conformance is tested through the binary and runtimetest
 
 - Tests MUST start `konfidence run` or `runtime.Run` and assert what an operator sees: ports, status codes, exit codes, and logs.
-- A component test MUST run the component against the fake core of `internal/runtime/runtimetest` (D-228).
+- A component test MUST run the component against the fake core of [`runtimetest`](runtimetest/SPEC.md) (D-228).
 - The compiler enforces section 5. No test checks that a worker cannot dial.
 
 | Outcome | Test |
@@ -302,7 +302,6 @@ builder:
 - Whether the gateway passes TLS through on the bridge port (Q-302).
 - The runtime of `konfidence-bridge` and of the adapters.
 - Metric names and traces. The telemetry spec decides them.
-- The API of `runtimetest`. Its own SPEC.md decides it.
 
 ## Appendix A. Example: the builder in split mode
 
