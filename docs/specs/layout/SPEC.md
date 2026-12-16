@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.8.1 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250, D-283
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283 and D-285–D-294.
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -93,6 +93,25 @@ folder      = <the path of the module's folder, relative to the repository root>
 - A parent command MUST add only its immediate subcommands.
 - A binary module MUST NOT hold business logic, database access, or protocol handlers (TC-23).
 
+The packages under `internal/` of a module follow its capabilities:
+
+- Each package MUST hold one capability, such as `release` or `landscape` (D-285).
+- A package MUST NOT be named after a layer: `handler`, `service`, `store`, `model`, `util`, `common`, or `helpers`.
+- A package SHOULD sit one level below `internal/`. It MAY nest deeper when one level does not fit (D-286).
+- The package of a capability MUST implement the Connect handler of its service (D-290).
+- Workers and request-path components MUST use the Protobuf messages as their types (D-292).
+- The core MUST keep its own types and convert them in its handlers.
+- The bridge and each adapter MUST follow these rules where they apply (D-293).
+
+The core shares one schema across its packages:
+
+- Exactly one package of the core MUST write each table (D-287).
+- Another package MUST join that table only through what the owner exports.
+- A package MUST export its write functions, and each MUST run in the transaction of its caller (D-289).
+- Each package MUST keep its queries and their generated code beside it (D-291).
+- `controlplane/core` MUST hold one migration folder and one `sqlc.yaml` that lists every package.
+- `konfidence migrate` MUST apply the migrations. The Helm chart runs it before install and upgrade (D-288).
+
 ## 7. Imports follow the arrows of section 3
 
 | Module | MAY import from the repository | MUST NOT import |
@@ -126,6 +145,8 @@ folder      = <the path of the module's folder, relative to the repository root>
 | --- | --- |
 | an import against section 7 | golangci-lint import rules of the module |
 | a Postgres driver outside `controlplane/core` | golangci-lint import rules of the module |
+| a package named after a layer | golangci-lint rule on package names (D-294) |
+| a write to a table of another package | the table owner test of the core |
 
 CI runs `task lint` on every change, so a violation fails the change.
 Reviewers check the other rules of this spec (D-208).
@@ -140,15 +161,18 @@ Reviewers check the other rules of this spec (D-208).
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.8.1 does not cover these cases
+## 11. Version 0.9.0 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.
 - The Protobuf packages under `proto/konfidence/`. Phase 5 of the build plan fixes them.
+- How a caller hands its transaction over, and how a package joins a foreign table (Q-365, Q-367).
+- The tool that applies migrations (Q-356).
+- Whether a large capability splits or nests (Q-364).
 
-## Appendix A. Example: the builder and kden
+## Appendix A. Example: the builder, the core, and kden
 
-The repository holds no code yet, so the example shows the folders of one component and one binary.
+The repository holds no code yet, so the example shows the folders of two components and one binary.
 
 ```text
 controlplane/builder/
@@ -158,6 +182,19 @@ controlplane/builder/
   internal/
     render/           renders a chart with standard Helm (D-143)
     pull/             pulls images by digest (D-122, D-123)
+```
+
+```text
+controlplane/core/
+  go.mod              module konfidence.cloud/controlplane/core
+  core.go             package core: Component, Config, New, and Migrate
+  sqlc.yaml           lists every package below
+  migrations/         the one migration folder of the core
+  internal/
+    access/           the compiled access table (D-277)
+    broker/           owns the job table (jobs spec)
+    release/          owns the release tables: handler, queries.sql, and logic
+    landscape/        owns the landscape and enrolment tables
 ```
 
 ```text
