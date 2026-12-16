@@ -4,7 +4,7 @@ This file fixes one term for each thing in the Konfidence redesign.
 It is for engineers who take part in the design discussions.
 Use these terms in every file of this folder, and change a definition only here.
 
-The glossary follows the decisions up to D-249.
+The glossary follows the decisions up to D-275.
 
 ## The last column names the files that use a term
 
@@ -118,8 +118,10 @@ Entries before D-099 say "wave" or "stage" for a ring.
 | Data verb | A command verb named `list`, `get`, `diff`, or `status`. It takes `--output`. | D-236 | D, S |
 | Queue | A named line of jobs. Exactly one component owns it. | D-218, D-238 | D, S |
 | Job kind | A type of job, named after its Protobuf argument message. | D-239, D-241 | D, S |
-| Lease | The right of one worker to run one attempt of a job, until a fixed time. Any core replica accepts its token. | D-247, D-248 | D, S |
-| Claim | The long-poll call in which a worker asks the core for jobs, one per free slot. | D-249 | D, S |
+| Lease | The right of one subscriber to run one attempt of a job, for a limited time. Any core replica accepts its token. | D-247, D-248, D-258 | D, S |
+| Subscriber | A component that claims jobs from its queues. The builder and the issuer are subscribers. | D-238, D-249 | S |
+| Capacity | How many jobs of one queue a subscriber runs at once. A slot means something else (D-036). | D-249 | S |
+| Claim | The long-poll call in which a subscriber asks the core for jobs, up to its free capacity. | D-249 | D, S |
 | Dead job | A job that gave up or used its last attempt. The UI shows it, and an operator retries it. | D-243 | D, S |
 
 Entries before D-191 say identity service, promotion engine, and build worker.

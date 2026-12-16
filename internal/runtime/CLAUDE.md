@@ -7,8 +7,9 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A worker gets `Env`, a request-path component `RequestPathEnv`, the core `CoreEnv`. Only the core can `Dial`.
 - Build generated clients on `Env.Core` or on a `Dial` client. Never build a transport.
 - Only the core opens the public and bridge ports. A request-path component opens the internal port only without the core beside it.
-- A section holds `address`, `listen`, and the settings of its component. `identity` names the certificate of the pod.
+- The core section holds `address`, `listen`, and `upstreams.<component>.address`. A request-path section holds `listen`. `identity` names the certificate of the pod.
 - A process expands and checks only its own sections. `konfidence config validate` checks all of them.
 - Metrics go through the OpenTelemetry meter in the environment, to `/metrics` and to OTLP.
-- One failed component stops the process. A drain ends within 30 s.
+- A client of the core resolves `core.address` to every replica and spreads calls round-robin.
+- One failed component stops the process. A drain stops every other component first, then the core, within 30 s.
 - Test only outcomes someone would notice (TC-39), and test components against `runtimetest`.

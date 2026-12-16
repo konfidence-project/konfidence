@@ -7,9 +7,12 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The core enqueues with `broker.Enqueue` inside the transaction that causes the job.
 - A draft for one application sets its scope down to that application. Seeing and retrying a job needs the right of its kind on that scope.
 - Periodic work goes into `catalog.Schedules()` with `jobs.Every`. Every core replica enqueues it, and a unique index admits one job per period.
-- A worker builds its service with `jobs.Subscribe(env).Queue(...).Handle(kind.With(fn)).Build()`.
+- A subscriber builds its service with `jobs.Subscribe(env).Queue(q, capacity).Handle(kind.With(fn)).Build()`.
 - A handler stores its result through the core API, then returns nil. `jobs.GiveUp(err)` skips the retries.
+- Pass the handler's `ctx` to every core call. It carries the lease, and the core checks scope and token with it.
+- Only `jobs.Public(text, err)` reaches the UI. Never put a secret or another system's error text into it.
 - Storing a result accepts the same result twice, because a job may run twice.
-- Workers claim through any core replica and report outcomes with the lease token through any replica.
+- Subscribers claim through any core replica and report outcomes with the lease token through any replica.
+- The broker shares each priority round-robin across organisations. Only Interactive jobs send a notification.
 - Only the broker in `controlplane/core` touches the job table.
-- Test the broker on the Postgres of `task postgres:start`, and workers against `runtimetest`.
+- `jobstest` runs one outcome table against the broker and the fake job queue. Add no tests beside it.

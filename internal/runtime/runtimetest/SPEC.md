@@ -1,6 +1,6 @@
 # Runtimetest specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238 to D-254
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274
 **Implementation plan:** `docs/design/build-plan.md`: phases 2 and 6
 
 The package `konfidence.cloud/internal/runtime/runtimetest` runs one component against an in-process fake core.
@@ -83,11 +83,13 @@ type Option func(*options)
 func WithLeaseTime(d time.Duration) Option                    // default 2 s
 func WithClaimWait(d time.Duration) Option                    // default 100 ms
 func WithBackoff(fn func(attempt int) time.Duration) Option   // default: no delay
+func WithDrainTimeout(d time.Duration) Option                 // default 100 ms
 ```
 
 - The fake job queue MUST use real time. A handler sees a real deadline in its context.
 - The defaults MUST keep a test below 5 s. D-253 holds in production only.
 - A test of a retry MAY set a backoff, and a test of a crash MAY shorten the lease.
+- `stop` MUST set the drain deadline that `runtime.DrainDeadline` returns to now plus the drain timeout (D-262).
 
 ## 6. The fake job queue follows the jobs spec in memory
 
@@ -117,7 +119,7 @@ func (j *Jobs) Retry(id string)             // as RetryJob does for a dead job
 ```
 
 - The fake job queue MUST follow sections 8 and 10 of the jobs spec: leases, heartbeats, outcomes, and states.
-- It MUST order claims by priority, then by start time, as the broker does.
+- It MUST hand out jobs in the order of the broker: priority, then organisations round-robin, then start time.
 - `Enqueue` MUST read the draft through `Draft.Record()`, and MUST fail the test on an invalid draft.
 - `Get` MUST fail the test for an unknown ID.
 - `Retry` MUST fail the test for a job that is not dead.
@@ -132,34 +134,29 @@ func (j *Jobs) Retry(id string)             // as RetryJob does for a dead job
 - A test MUST assert outcomes: the state of a job, or what a fake service stored (TC-33 to TC-38).
 - A test MUST NOT count calls on a fake service.
 
-## 8. Conformance is tested with a component of the runtimetest tests
+## 8. Conformance comes from the suite of the jobs spec
 
 A fake job queue that differs from the broker lets a component test pass on code that fails in production.
-Each row guards one such difference (TC-39). The tests use a small component that lives only in the tests.
 
-| Outcome | Test |
-| --- | --- |
-| a build that cannot succeed ends among dead jobs after one attempt | return `GiveUp`, expect `Dead` and attempt 1 |
-| a build that keeps failing ends dead after its last attempt | attempts 3, always fail, expect `Dead` and three errors |
-| a worker deploy hands back its build without using an attempt | block the handler, call `stop`, expect `Available` and attempt 0 |
-| a builder never runs more builds than its configured concurrency | 2 slots, enqueue 5, expect at most 2 `Leased` |
+- The tests of runtimetest MUST run `internal/jobs/jobstest` against the fake job queue (D-274).
+- They MUST run every row that section 15 of the jobs spec marks for both implementations.
+- Runtimetest MUST NOT add tests of its own beyond that suite (TC-39).
 
 ## 9. Runtimetest changes safely in these steps
 
 | Change | Safe in one change | How |
 | --- | --- | --- |
 | Add an option | yes | Give it a default that keeps every test below 5 s. |
-| Add a method to `Core` or `Jobs` | yes | Add it with a row in section 8. |
+| Add a method to `Core` or `Jobs` | yes | Add it, and keep the suite of section 8 green. |
 | Change a default of section 5 | yes | Run every component test once. |
 | Remove a method | no | Change the tests of every component first. |
 
-## 10. Version 0.1.0 does not cover these cases
+## 10. Version 0.2.0 does not cover these cases
 
 - The client interceptors of the runtime. Runtimetest MUST apply them once the runtime spec names them (D-225).
-- One conformance suite that runs the outcome table of the jobs spec against the broker and the fake job queue.
 - Tests of the configuration file. They start `konfidence run` or `runtime.Run`, as the runtime spec states.
 - Metric assertions. The meter of runtimetest drops every value.
-- Certificates and the identity of callers.
+- Certificates and the identity of callers (Q-338).
 - `BackgroundJobService`, schedules, scopes, and rights. Broker tests in the core cover them.
 
 ## Appendix A. Example: a builder test

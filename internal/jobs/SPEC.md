@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238 to D-254
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 A job is work that the core hands to one component, such as building a release.
@@ -12,7 +12,6 @@ It covers the catalog, the client library, the three calls, and the broker in th
 Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
 
 "The broker" means the package of the core that stores and hands out jobs.
-"A worker" means a component that handles jobs, such as the builder.
 
 ## 2. Each term has one meaning
 
@@ -22,9 +21,10 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Kind | A type of job. Its name is the full name of its Protobuf argument message. |
 | Job | One row of the job table: a kind, its arguments, and its state. |
 | Draft | A job that the core has not stored yet. |
-| Slot | Room for one running job in a worker. |
-| Claim | The call that asks the core for jobs, one per free slot. |
-| Lease | The right of one worker to run one attempt of a job, until a fixed time. |
+| Subscriber | A component that claims jobs. The builder and the issuer are subscribers. |
+| Capacity | How many jobs of one queue a subscriber runs at once. |
+| Claim | The call that asks the core for jobs, up to the free capacity. |
+| Lease | The right of one subscriber to run one attempt of a job, for a limited time. |
 | Lease token | The random value that proves a lease. |
 | Attempt | One run of a job. A release does not count as one (D-240). |
 | Outcome | The end of an attempt: ack, fail, give up, or release (D-240). |
@@ -32,36 +32,38 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Scope | The organisation, project, and application of a job. An empty scope means the whole installation (D-252). |
 | Right | The right that starts the work of a kind. Seeing and retrying its jobs needs it too (D-252). |
 | Schedule | A draft that the core enqueues once per period (D-254). |
+| Public message | The text of a failed attempt that the job API may show (D-267). |
 
 ## 3. A job travels from a transaction to a lease and back
 
 ```text
- core replica A          Postgres                      builder, 2 free slots
- ──────────────          ────────                      ─────────────────────
+ core replica A          Postgres                      builder, capacity 2
+ ──────────────          ────────                      ───────────────────
  Enqueue(tx) ──────────► job: available
- pg_notify("jobs") ────► LISTEN in every replica
+ pg_notify, Interactive only ──► LISTEN in every replica
                                      Claim(builds, 2) ◄── any replica, waits up to 20 s
- replica B ── SKIP LOCKED ─► job: leased, token, expiry ──► Lease
+ replica B ── SKIP LOCKED ─► job: leased, token ───────► Lease: lease time, time left
                                                             handler runs
-                         lease extended ◄── Heartbeat ───── every third of the lease
- ReleaseService ◄─────────────────────────────────────────── store the result
+                         lease extended ◄── Heartbeat ───── every third of the lease time
+ ReleaseService ◄──────────────────────── store the result, with the lease (D-258)
                          job: completed ◄── Complete(ack) ─ any replica (D-248)
 ```
 
-No call binds a worker to one replica (D-249).
+No call binds a subscriber to one replica (D-249, D-265).
 A core deploy therefore never restarts a running job.
 
-## 4. Three packages implement the hand-off
+## 4. Four packages implement the hand-off
 
 | Package | Holds | Imported by |
 | --- | --- | --- |
-| `konfidence.cloud/internal/jobs` | queues, kinds, drafts, priorities, and the client library | the catalog, the broker, and workers |
-| `konfidence.cloud/internal/jobs/catalog` | every queue and kind, as package variables | the broker and workers |
+| `konfidence.cloud/internal/jobs` | queues, kinds, drafts, priorities, and the client library | the catalog, the broker, and subscribers |
+| `konfidence.cloud/internal/jobs/catalog` | every queue, kind, and schedule, as package variables | the broker and subscribers |
+| `konfidence.cloud/internal/jobs/jobstest` | the conformance suite of section 15 | tests of the broker and of runtimetest |
 | `konfidence.cloud/controlplane/core/internal/broker` | the job table, the three calls, the sweep, and the API for background jobs | the core only |
 
 - `internal/jobs` and its catalog MUST NOT import a database driver. Only the broker writes SQL (D-058).
-- A worker MUST reach jobs only through `internal/jobs`, never through the job table (D-117).
-- The Protobuf messages live under `proto/konfidence/jobs/v1/`. Phase 5 of the build plan confirms the package.
+- A subscriber MUST reach jobs only through `internal/jobs`, never through the job table (D-117).
+- The Protobuf messages live under `proto/konfidence/jobs/v1alpha1/` until they turn stable (D-261).
 
 ## 5. The catalog declares every queue and kind once
 
@@ -89,7 +91,7 @@ func (k Kind[T]) Timeout(d time.Duration) Kind[T]
 func (k Kind[T]) Attempts(n int) Kind[T]
 func (k Kind[T]) Priority(p Priority) Kind[T]
 func (k Kind[T]) Right(name string) Kind[T]
-func (k Kind[T]) Name() string // such as "konfidence.jobs.v1.BuildRelease"
+func (k Kind[T]) Name() string // such as "konfidence.jobs.v1alpha1.BuildRelease"
 func (k Kind[T]) Queue() Queue
 ```
 
@@ -101,7 +103,7 @@ package catalog
 var Builds = jobs.Queue{Name: "builds", Owner: "builder"}
 
 // BuildRelease builds one release from its source.
-var BuildRelease = jobs.NewKind[*jobsv1.BuildRelease](Builds).
+var BuildRelease = jobs.NewKind[*jobsv1alpha1.BuildRelease](Builds).
 	Timeout(15 * time.Minute).
 	Attempts(10).
 	Priority(jobs.PriorityNormal).
@@ -158,7 +160,7 @@ func (b *Broker) Enqueue(ctx context.Context, tx pgx.Tx, drafts ...jobs.Draft) e
 - The core MUST call `Enqueue` inside the transaction that causes the job (D-041).
 - A rolled-back transaction MUST leave no job behind.
 - `Enqueue` MUST reject a draft whose queue is missing from `catalog.Queues()`.
-- `Enqueue` MUST call `pg_notify('jobs', <queue>)` in the same transaction. Postgres delivers it on commit.
+- `Enqueue` MUST call `pg_notify('jobs', <queue>)` only for a draft of priority Interactive (D-264).
 - A draft MAY override the priority of its kind. `After` and `At` MAY delay its start.
 - No kind merges duplicate jobs (D-245). A handler reads the latest state, so a duplicate does no harm.
 - A draft for the work of one application MUST set the scope down to that application (D-244, D-252).
@@ -172,31 +174,30 @@ func Every(period time.Duration, d Draft) Schedule
 // internal/jobs/catalog/issuer.go
 func issuerSchedules() []jobs.Schedule {
 	return []jobs.Schedule{
-		jobs.Every(5*time.Minute, ExpireSessions.Job(&jobsv1.ExpireSessions{})),
+		jobs.Every(5*time.Minute, ExpireSessions.Job(&jobsv1alpha1.ExpireSessions{})),
 	}
 }
 ```
 
 The owning component only declares a schedule and handles its jobs. The broker in the core enqueues them.
 
-- `catalog.Schedules()` MUST return every schedule of the catalog.
+- `catalog.Schedules()` MUST return every schedule, and MUST panic when two schedules share a kind (D-269).
 - `Every` MUST panic on a period below 1 min.
-- Every core replica MUST try to enqueue each schedule once per claim recheck.
+- Every core replica MUST try to enqueue each schedule once per claim recheck, without a notification.
 - The start of a period MUST come from `now()` of the database, aligned to the Unix epoch.
 - A unique index on the kind and the start of the period MUST admit one job per period (D-254).
-- A schedule MUST skip a period while a job of its kind waits or runs.
+- A schedule MUST skip a period while its own last job waits or runs. A job without a period never counts.
 - A schedule MUST NOT enqueue missed periods after the core was down.
 - The cleanup MUST keep a periodic job until its period has ended.
 
-## 7. A worker subscribes to its queues and handles kinds
+## 7. A subscriber claims from its queues and handles kinds
 
 ```go
 type Job[T proto.Message] struct {
 	ID          string
 	Args        T
-	Attempt     int       // 1 on the first run
+	Attempt     int // 1 on the first run
 	MaxAttempts int
-	Deadline    time.Time // the handler context ends here
 }
 
 type Handler struct{ /* unexported */ }
@@ -206,10 +207,13 @@ func (k Kind[T]) With(fn func(context.Context, Job[T]) error) Handler
 // GiveUp marks an error that no retry can fix.
 func GiveUp(err error) error
 
+// Public marks text that the job API may show for this failure.
+func Public(text string, err error) error
+
 type Subscription struct{ /* unexported, immutable */ }
 
 func Subscribe(env runtime.Env) Subscription
-func (s Subscription) Queue(q Queue, slots int) Subscription
+func (s Subscription) Queue(q Queue, capacity int) Subscription
 func (s Subscription) Handle(h Handler) Subscription
 func (s Subscription) Build() (runtime.Service, error)
 ```
@@ -218,12 +222,28 @@ func (s Subscription) Build() (runtime.Service, error)
 A handler whose argument type differs from its kind therefore fails to compile.
 
 - `Build` MUST fail when a queue belongs to another component than `env.Name` (D-218).
-- `Build` MUST fail on zero queues, on fewer than 1 slot, and on a queue named twice.
+- `Build` MUST fail on zero queues, on a capacity below 1, and on a queue named twice.
 - `Build` MUST fail on a handler whose kind belongs to no subscribed queue, and on two handlers for one kind.
 - The service MUST name its handled kinds in every claim. An old binary never receives a kind it lacks.
-- The service MUST claim only while it has free slots, and MUST hold at most one claim per queue.
+- The service MUST claim only while it has free capacity, and MUST hold at most one claim per queue.
+- After a failed claim or an empty answer before the claim wait, the service MUST back off with jitter.
+- The backoff MUST start at 100 ms and double each time, up to 10 s (D-265).
+- A lease MUST reset the backoff.
 - The handler MUST store its result through the API of the core before it returns nil (D-240).
 - Storing a result MUST accept the same result twice, because a job MAY run twice (D-209).
+
+### 7.1 Every call of a handler carries its lease
+
+- The context of a handler MUST carry the lease of its job.
+- The client interceptor of the runtime MUST send that lease with every call to the core (D-258).
+- The core MUST answer `aborted` to a call whose lease token no longer matches a leased job.
+- The core MUST answer `permission_denied` when the call reaches data outside the scope of the job.
+- A job with an empty scope MAY reach data of the whole installation.
+- A call that stores a result MUST check the token in the transaction that stores it.
+- A stale subscriber therefore never overwrites a newer result.
+- The handler deadline MUST come from the time left of the lease, counted on the monotonic clock (D-260).
+
+### 7.2 Only public messages leave the subscriber
 
 | The handler | Outcome | The job then |
 | --- | --- | --- |
@@ -235,12 +255,17 @@ A handler whose argument type differs from its kind therefore fails to compile.
 | runs past its deadline | fail, with `context.DeadlineExceeded` | as for another error |
 | returns after the drain cancelled it | release | available, in its old place |
 
+- The library MUST send the text of `Public` as the message of a fail or a give-up (D-267).
+- Without `Public`, the library MUST send the text "the handler failed; see the log of <component>, job <ID>".
+- The library MUST log the full error at the subscriber.
+- The text of `Public` MUST NOT hold a secret, a credential, or text from an error of another system.
+
 ## 8. Three unary calls carry the hand-off
 
 ```proto
-// proto/konfidence/jobs/v1/job_service.proto
+// proto/konfidence/jobs/v1alpha1/job_service.proto
 service JobService {
-  // Claim returns up to `slots` leases. It waits up to the claim wait for the first job.
+  // Claim returns up to `capacity` leases. It waits up to the claim wait for the first job.
   rpc Claim(ClaimRequest) returns (ClaimResponse);
   // Heartbeat extends every lease of the caller and names the lost ones.
   rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
@@ -251,7 +276,7 @@ service JobService {
 message ClaimRequest {
   string queue = 1;
   repeated string kinds = 2; // full names the caller handles
-  uint32 slots = 3;          // free slots, at least 1
+  uint32 capacity = 3;       // free capacity, at least 1
 }
 message ClaimResponse { repeated Lease leases = 1; } // empty after the claim wait
 
@@ -260,8 +285,8 @@ message Lease {
   google.protobuf.Any args = 2; // the type URL names the kind
   uint32 attempt = 3;
   uint32 max_attempts = 4;
-  google.protobuf.Timestamp deadline = 5;
-  google.protobuf.Timestamp expires_at = 6;
+  google.protobuf.Duration lease_time = 5; // until the lease expires
+  google.protobuf.Duration time_left = 6;  // until the attempt deadline
 }
 message LeaseRef {
   string job_id = 1;
@@ -270,8 +295,8 @@ message LeaseRef {
 
 message HeartbeatRequest { repeated LeaseRef leases = 1; }
 message HeartbeatResponse {
-  repeated LeaseRef lost = 1;               // stop these handlers
-  google.protobuf.Timestamp expires_at = 2; // the new expiry of every other lease
+  repeated LeaseRef lost = 1;              // stop these handlers
+  google.protobuf.Duration lease_time = 2; // the new lease time of every other lease
 }
 
 message CompleteRequest {
@@ -284,30 +309,31 @@ message CompleteRequest {
   }
 }
 message Ack {}
-message Fail { string message = 1; }
-message GiveUp { string message = 1; }
+message Fail { string message = 1; }   // a public message (D-267)
+message GiveUp { string message = 1; } // a public message (D-267)
 message Release {}
 message CompleteResponse {}
 ```
 
 - The core MUST serve `JobService` on its internal port only.
 - `Claim` MUST answer at once when a job waits, and MUST answer empty after the claim wait.
-- `Claim` MUST return only kinds that the request names, and at most `slots` leases.
-- A worker MUST send one `Heartbeat` for all its leases each time a third of the lease time passes.
+- `Claim` MUST return only kinds that the request names, and at most `capacity` leases.
+- A subscriber MUST send one `Heartbeat` for all its leases each time a third of the lease time passes.
 - `Heartbeat` MUST NOT extend a lease past its deadline.
+- `Heartbeat` MUST extend a lease whose token matches and whose job is still leased, even after its expiry (D-271).
 - `Heartbeat` MUST name a lease as lost when its token no longer matches or its deadline has passed.
 - The library MUST cancel the context of a handler whose lease the core names as lost.
+- The library MUST NOT cancel a handler only because heartbeats fail. Section 7.1 fences its result.
 - `Complete` MUST accept a token through any core replica (D-248).
-- `Complete` MUST succeed again for the same token and outcome, so a worker MAY retry it.
-- A worker MUST retry `Complete` on `unavailable` until the lease expires.
-- A fail or give-up message MUST NOT hold a secret.
+- `Complete` MUST succeed again for the same token and outcome, so a subscriber MAY retry it.
+- A subscriber MUST retry `Complete` on `unavailable` with the backoff of section 7.
 - The core MUST cut a message at the error length limit.
 
-## 9. The broker leases jobs with SKIP LOCKED
+## 9. The broker leases jobs fairly with SKIP LOCKED
 
 | Column | Type | Meaning |
 | --- | --- | --- |
-| `id` | `uuid` | `uuidv7()` of PostgreSQL 18 (D-167) |
+| `id` | `uuid` | `uuidv7()` of PostgreSQL 18 (D-263) |
 | `queue` | `text` | name of the queue |
 | `kind` | `text` | full name of the argument message |
 | `args` | `bytea` | Protobuf binary of the arguments |
@@ -320,32 +346,45 @@ message CompleteResponse {}
 | `lease_token` | `uuid` | token of the current or the last lease |
 | `lease_expires_at` | `timestamptz` | end of the current lease |
 | `deadline` | `timestamptz` | end of the current attempt |
-| `errors` | `jsonb` | one entry per failed attempt: attempt, time, and message |
+| `errors` | `jsonb` | one entry per failed attempt: attempt, time, and public message |
 | `organisation_id`, `project_id`, `application_id` | `uuid` | the scope, or null for the whole installation |
 | `required_right` | `text` | the right of the kind when the core enqueued the job |
 | `period_start` | `timestamptz` | the period of a scheduled job, or null |
 | `created_at`, `finished_at` | `timestamptz` | when the job entered and left the queue |
 
+| Index | Columns | Serves |
+| --- | --- | --- |
+| claim | `queue, priority, organisation_id, run_at, id` where `state = 'available'` | `Claim` and the fairness of D-270 |
+| sweep | `lease_expires_at` where `state = 'leased'` | the sweep of section 10 |
+| cleanup | `finished_at` where `state` is `completed` or `dead` | the retention of section 11 |
+| schedule | unique `kind, period_start` where `period_start` is not null | one job per period (D-254) |
+| listing | `organisation_id, project_id, application_id, created_at` | `ListJobs` |
+
 ```sql
-UPDATE job SET state = 'leased', attempt = attempt + 1,
-       lease_token = gen_random_uuid(),
-       lease_expires_at = now() + $lease_ttl,
-       deadline = now() + timeout
-WHERE id IN (SELECT id FROM job
-             WHERE queue = $1 AND kind = ANY($2)
-               AND state = 'available' AND run_at <= now()
-             ORDER BY priority, run_at, id
-             LIMIT $3
-             FOR UPDATE SKIP LOCKED)
-RETURNING id, lease_token, kind, args, attempt, max_attempts, deadline, lease_expires_at;
+-- One transaction per claim round of a queue. Go assigns rows to waiting claims
+-- before the UPDATE, so rows that no claim can take stay available.
+WITH turns AS (
+  SELECT id, priority, run_at,
+         row_number() OVER (PARTITION BY priority, organisation_id ORDER BY run_at, id) AS turn
+  FROM job
+  WHERE queue = $1 AND kind = ANY($2) AND state = 'available' AND run_at <= now()
+)
+SELECT job.id, job.kind FROM job JOIN turns USING (id)
+ORDER BY turns.priority, turns.turn, turns.run_at, turns.id
+LIMIT $3
+FOR UPDATE OF job SKIP LOCKED;
 ```
 
-- `konfidence schema migrate` MUST create the job table with the schema of the core (D-234).
-- The broker MUST pick jobs by priority, then by `run_at`, then by `id`.
+- `konfidence schema migrate` MUST create the job table and its indexes with the schema of the core (D-234).
+- Within one priority, the broker MUST hand out jobs round-robin across organisations (D-270).
+- A null organisation MUST count as one organisation.
 - Each core replica MUST hold one `LISTEN jobs` connection.
-- A replica MUST run at most one claim query per queue at a time.
-- A replica MUST serve waiting claims in arrival order.
-- A replica with waiting claims MUST query again on each notification, and once per claim recheck.
+- A replica MUST run at most one claim round per queue at a time.
+- A claim round MUST query the kinds of all waiting claims, up to the sum of their free capacity.
+- A claim round MUST hand rows to waiting claims in arrival order.
+- Each row MUST go to a claim that names its kind.
+- A claim round MUST lease only the rows it handed out, then commit.
+- A replica with waiting claims MUST start a round on each notification, and once per claim recheck.
 
 ## 10. Each outcome moves a job to a fixed state
 
@@ -363,33 +402,34 @@ RETURNING id, lease_token, kind, args, attempt, max_attempts, deadline, lease_ex
 
 - The backoff MUST be attempt⁴ seconds with 10 % jitter either way (D-247).
 - A release MUST keep `run_at`, so the job keeps its place in line.
-- Every fail MUST append its message to `errors`. A lease expiry counts, because a job MAY crash its worker.
+- Every fail MUST append its public message to `errors`. A lease expiry counts, because a job MAY crash its subscriber.
 - Every replica MUST run the sweep. `SKIP LOCKED` keeps two sweeps apart.
 - The sweep MUST fail every leased job whose lease or deadline has passed.
+- A replica MUST NOT sweep until it has held database access for one full lease time (D-271).
+- That wait MUST start again after every loss of database access, and at the start of the replica.
 
 ## 11. The defaults hold until a load test changes them
 
 | Setting | Default | Reason |
 | --- | --- | --- |
-| lease time | 30 s | A crashed worker frees its jobs within 30 s. |
+| lease time | 30 s | A crashed subscriber frees its jobs within about 40 s, with sweep and recheck. |
 | heartbeat | a third of the lease time | Two lost heartbeats still keep a lease. |
 | claim wait | 20 s | It stays below the idle timeout of 60 s of common load balancers. |
-| claim recheck | 1 s | It finds jobs whose `run_at` arrived. |
+| claim recheck | 1 s | It finds jobs without a notification, and jobs whose `run_at` arrived. |
 | sweep | 5 s | It finds expired leases. |
 | retention of completed jobs | 24 h | The UI shows the jobs of the last day. |
 | retention of dead jobs | 14 d | Operators have two weeks to retry. |
-| drain grace of a worker | 20 s | It leaves 10 s of the drain for releases (D-211). |
 | error length limit | 2 KiB | One message fits the UI. |
 
 D-253 fixes these values.
 
 - The core section of the configuration file MUST hold every setting of this table under `jobs`.
-- A worker MUST NOT hold a job setting. It reads the lease time from `expires_at`.
+- A subscriber MUST NOT hold a job setting. It reads the lease time from each lease.
 
 ## 12. The API for background jobs shows and retries jobs
 
 ```proto
-// proto/konfidence/jobs/v1/background_job_service.proto
+// proto/konfidence/jobs/v1alpha1/background_job_service.proto
 service BackgroundJobService {
   rpc ListJobs(ListJobsRequest) returns (ListJobsResponse);
   rpc GetJob(GetJobRequest) returns (GetJobResponse);
@@ -400,7 +440,7 @@ service BackgroundJobService {
 - The core MUST serve `BackgroundJobService` on its public port, for the UI (D-243, D-244).
 - `ListJobs` MUST filter by organisation, project, application, queue, kind, and state.
 - `ListJobs` MUST page its results.
-- Every call MUST show only jobs whose `required_right` the caller holds on the scope of the job (D-252).
+- Every call MUST show only jobs whose `required_right` the caller holds on the scope of the job (D-252, D-272).
 - A job with an empty scope MUST need the right on the whole installation.
 - A call on a job that the caller may not see MUST answer `not_found`, so its existence stays hidden.
 - `GetJob` MUST return every field of section 9 except `args` and `lease_token`, plus the decoded arguments.
@@ -408,77 +448,89 @@ service BackgroundJobService {
 - A retry MUST keep the `errors` of earlier attempts.
 - The core MUST count each dead job in a metric with the labels queue and kind (D-243).
 - The core MUST export the age of the oldest available job per queue and kind.
-- An old age with no worker for a kind shows a missing handler.
+- An old age with no subscriber for a kind shows a missing handler.
 
 ## 13. Both sides drain without losing a job
 
 | Side | Step |
 | --- | --- |
-| worker | When its context ends, the service stops claiming. |
-| worker | Handlers get the drain grace to finish and report their outcome. |
-| worker | The service then cancels the rest and releases each of them (D-240). |
-| core replica | Waiting claims answer empty at once, so workers claim elsewhere. |
+| subscriber | When its context ends, the service stops claiming. |
+| subscriber | Handlers run until 5 s before the drain deadline of the runtime (D-262). |
+| subscriber | The service then cancels the rest and releases each of them (D-240). |
+| core replica | From the start of the drain, every claim answers empty at once, also in-process. |
 | core replica | Leases stay valid. The outcome arrives through another replica (D-248). |
+
+- The service MUST read the drain deadline with `runtime.DrainDeadline(ctx)`.
+- In single-binary mode the core drains last, so in-process releases still reach it (D-262).
 
 ## 14. Each failed call has one code
 
 | Call | Condition | Code |
 | --- | --- | --- |
-| `Claim` | unknown queue, no kinds, or zero slots | `invalid_argument` |
+| `Claim` | unknown queue, no kinds, or a capacity of 0 | `invalid_argument` |
 | `Claim` | the caller does not own the queue | `permission_denied` |
 | `Complete` | the token does not match, or the job holds another outcome | `aborted` |
+| a call with a lease | the token no longer matches a leased job | `aborted` |
+| a call with a lease | the call reaches data outside the scope of the job | `permission_denied` |
 | `RetryJob` | the job is not dead | `failed_precondition` |
 | `GetJob`, `RetryJob` | unknown job, or a job that the caller may not see | `not_found` |
 
-The library logs `aborted` on `Complete` at level WARN and drops the attempt.
-Another worker already holds the job, or the sweep already failed it.
+The library logs `aborted` at level WARN and drops the attempt.
+Another subscriber already holds the job, or the sweep already failed it.
 
-## 15. Conformance is tested on a real database
+## 15. One suite tests the broker and the fake on the same outcomes
 
-- Broker tests MUST run against the Postgres of `task postgres:start`.
-- Worker tests MUST run against the fake core of `internal/runtime/runtimetest` (D-228).
-- The fake core MUST follow sections 8 and 10.
+- `internal/jobs/jobstest` MUST run this table against the broker and the fake job queue of runtimetest (D-274).
+- Broker runs MUST use the Postgres of `task postgres:start`.
+- Rows on scope, rights, schedules, transactions, and the database run only against the broker.
 
 Each row guards an outcome that a person or an operator would notice (TC-39).
 
-| Outcome | Test |
-| --- | --- |
-| a core deploy does not restart a running build | lease a job, stop the replica, complete through another, expect one attempt |
-| a build on a crashed builder runs again within 30 s | lease a job, stop the heartbeats, expect a second attempt |
-| a builder never runs more builds than its slots | 2 slots, enqueue 5, expect at most 2 leased |
-| a build that a person starts runs before queued background work | enqueue normal jobs, then an interactive one, expect it first |
-| a worker deploy hands back its build without using an attempt | release a job, expect it first and attempt 0 |
-| a build that fails 10 times shows among dead jobs, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease |
-| a rolling deploy never hands a new kind of work to an old builder | claim without the kind, expect no lease of it |
-| a hung build fails its attempt at its deadline | timeout 1 s, sleep 2 s, expect a fail with the deadline message |
-| a failed release creation starts no build | enqueue, roll back, expect an empty queue |
-| three core replicas expire sessions once per period | run three brokers for one period, expect one job |
-| a stopped issuer does not pile up expiry jobs | no worker for three periods, expect one waiting job |
-| a developer of another project sees none of its jobs | list as that user, expect an empty list |
-| a developer without the build right cannot retry a dead build | retry as that user, expect `not_found` |
+| Outcome | Test | Runs on |
+| --- | --- | --- |
+| a core deploy does not restart a running build | lease a job, stop the replica, complete through another, expect one attempt | broker |
+| database maintenance longer than a lease does not restart running builds | stop the database for 45 s, heartbeat after, expect one attempt | broker |
+| a build on a crashed builder runs again within about 40 s | lease a job, stop the heartbeats, expect a second attempt | both |
+| a builder never runs more builds than its capacity | capacity 2, enqueue 5, expect at most 2 leased | both |
+| a build that a person starts runs before queued background work | enqueue normal jobs, then an interactive one, expect it first | both |
+| one organisation's backlog does not starve another organisation | enqueue 50 jobs for one, then 1 for another, expect it among the first two | both |
+| a worker deploy hands back its build without using an attempt | release a job, expect it first and attempt 0 | both |
+| a build that fails 10 times shows among dead jobs, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease | both |
+| a rolling deploy never hands a new kind of work to an old builder | claim without the kind, expect no lease of it | both |
+| a hung build fails its attempt at its deadline | timeout 1 s, sleep 2 s, expect a fail with the deadline message | both |
+| a failed release creation starts no build | enqueue, roll back, expect an empty queue | broker |
+| three core replicas expire sessions once per period | run three brokers for one period, expect one job | broker |
+| a stopped issuer does not pile up expiry jobs | no subscriber for three periods, expect one waiting job | broker |
+| a builder cannot read a release of another organisation while it builds | call with the lease of another organisation's job, expect `permission_denied` | broker |
+| a cut-off builder cannot overwrite a newer result | store with a lease that expired and moved on, expect `aborted` | broker |
+| a failure shows no secret in the UI | fail with an error that holds a password, expect the fixed text | both |
+| a developer of another project sees none of its jobs | list as that user, expect an empty list | broker |
+| a developer without the build right cannot retry a dead build | retry as that user, expect `not_found` | broker |
 
 ## 16. Kinds and queues change safely in these steps
 
 | Change | Safe in one deploy | How |
 | --- | --- | --- |
-| Add a kind | yes | Add the message and the catalog entry. Its jobs wait until a worker names the kind. |
-| Add a field to an argument message | yes | `buf breaking` guards the rest. Old workers ignore the field. |
+| Add a kind | yes | Add the message and the catalog entry. Its jobs wait until a subscriber names the kind. |
+| Add a field to an argument message | yes | `buf breaking` guards the rest once the package is stable. Old subscribers ignore the field. |
 | Change the timeout, the attempts, or the priority of a kind | yes | New jobs take the new values. Stored jobs keep theirs. |
 | Add a queue | yes | Add it to the catalog, to `Queues()`, and to the subscription of its owner. |
 | Add or drop a schedule | yes | Change `Schedules()`. Replicas with the old catalog keep enqueuing until they stop. |
-| Change the right of a kind | yes | New jobs take the new right. Stored jobs keep the old one. |
+| Change the right of a kind | yes | New jobs take the new right. Stored jobs keep the old one (D-272). |
 | Remove or rename a kind | no | Stop enqueuing it, wait for an empty queue, then remove the handler and the message. |
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.2.1 does not cover these cases
+## 17. Version 0.3.0 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
-- How the core learns the component of a caller. It needs certificates that name components (runtime section 18).
+- How the core learns the component of a caller, and who issues its certificate (Q-338).
+- Server-side limits on `Claim`, on `ListJobs`, and on waiting jobs per organisation.
+- A lost `Claim` answer, which costs the jobs an attempt.
+- A job that every drain releases again. It never dies and never raises an alarm.
 - Cancelling a queued or a running job through the API.
 - Metric names. The telemetry spec decides them.
-- The final Protobuf packages. Phase 5 of the build plan fixes them.
 
 ## Appendix A. Example: the builder and the issuer
 
@@ -487,7 +539,7 @@ The repository has no component code yet. The example shows the intended code, n
 ```go
 // controlplane/builder/builder.go
 func New(ctx context.Context, env runtime.Env, cfg Config) (runtime.Service, error) {
-	b := build.New(releasev1connect.NewReleaseServiceClient(env.Core), render.New(), pull.New(cfg.CacheDir))
+	b := build.New(releasev1alpha1connect.NewReleaseServiceClient(env.Core), render.New(), pull.New(cfg.CacheDir))
 	return jobs.Subscribe(env).
 		Queue(catalog.Builds, cfg.Concurrency).
 		Handle(catalog.BuildRelease.With(b.BuildRelease)).
@@ -495,13 +547,14 @@ func New(ctx context.Context, env runtime.Env, cfg Config) (runtime.Service, err
 }
 
 // controlplane/builder/internal/build/release.go
-func (b *Builder) BuildRelease(ctx context.Context, job jobs.Job[*jobsv1.BuildRelease]) error {
-	rel, err := b.releases.GetRelease(ctx, &releasev1.GetReleaseRequest{Id: job.Args.GetReleaseId()})
+func (b *Builder) BuildRelease(ctx context.Context, job jobs.Job[*jobsv1alpha1.BuildRelease]) error {
+	// ctx carries the lease, so the core checks this read against the scope of the job.
+	rel, err := b.releases.GetRelease(ctx, &releasev1alpha1.GetReleaseRequest{Id: job.Args.GetReleaseId()})
 	if err != nil {
 		return fmt.Errorf("read release %s: %w", job.Args.GetReleaseId(), err)
 	}
 	if rel.GetSource() == nil {
-		return jobs.GiveUp(fmt.Errorf("release %s has no source", rel.GetId()))
+		return jobs.GiveUp(jobs.Public("the release has no source", nil))
 	}
 	// Render, pull, and store the result through the core. Storing accepts the same result twice.
 	return nil
@@ -513,7 +566,7 @@ func (b *Builder) BuildRelease(ctx context.Context, job jobs.Job[*jobsv1.BuildRe
 var SessionExpiry = jobs.Queue{Name: "session-expiry", Owner: "issuer"}
 var KeyRotation = jobs.Queue{Name: "key-rotation", Owner: "issuer"}
 
-var ExpireSessions = jobs.NewKind[*jobsv1.ExpireSessions](SessionExpiry).
+var ExpireSessions = jobs.NewKind[*jobsv1alpha1.ExpireSessions](SessionExpiry).
 	Timeout(30 * time.Second).
 	Attempts(3).
 	Priority(jobs.PriorityBackground).
@@ -532,7 +585,7 @@ return jobs.Subscribe(env.Env).
 
 ```go
 // controlplane/core/internal/release/create.go
-job := catalog.BuildRelease.Job(&jobsv1.BuildRelease{ReleaseId: rel.ID}).
+job := catalog.BuildRelease.Job(&jobsv1alpha1.BuildRelease{ReleaseId: rel.ID}).
 	Priority(jobs.PriorityInteractive) // a person just started the build
 if err := broker.Enqueue(ctx, tx, job); err != nil {
 	return fmt.Errorf("enqueue build of release %s: %w", rel.ID, err)

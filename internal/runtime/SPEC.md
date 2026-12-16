@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-183, D-186, D-209 to D-215, D-218, D-221 to D-249
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-273
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -63,11 +63,15 @@ type Service interface {
 func HandlersOnly() Service
 
 func Run(ctx context.Context, configPath string, names []string, registry []Component) error
+
+// DrainDeadline returns the time of the hard exit once the drain has started.
+func DrainDeadline(ctx context.Context) (time.Time, bool)
 ```
 
 - The root package of each component MUST export `func Component() runtime.Component`.
 - `cmd/konfidence` MUST list every component in one function and pass the list as the registry.
 - A component name MUST be one lowercase word. `DefineCore` names its component `core`.
+- `Run` MUST accept any list of components. Keys beside other components are the operator's choice (D-259).
 - `Run` MUST reject a duplicate name in the registry, an unknown name, and a name twice in one list.
 - `Run` MUST accept a list of names, or the single name `all` (D-183).
 - Components declare no dependencies (D-224).
@@ -140,8 +144,9 @@ type Servers struct {
 
 ## 8. A request-path component runs alone or in every core replica
 
-- A process that runs the core MUST reject `<component>.address` for a request-path component in the same process.
-- A process that runs the core MUST require `<component>.address` for each request-path component outside it.
+- The core section MUST name each request-path component outside its process under `upstreams.<component>.address` (D-266).
+- A process that runs the core MUST reject an upstream for a request-path component in the same process.
+- A process that runs the core MUST require an upstream for each request-path component outside it.
 - One shared file then forbids a request-path component beside one core replica only (D-227).
 
 ## 9. Every client is in-process or TLS
@@ -149,11 +154,15 @@ type Servers struct {
 | Client | The target runs in this process | The target runs elsewhere |
 | --- | --- | --- |
 | `Env.Core` | `connectinprocess.New(Servers.Internal)` | gRPC to `core.address`, with TLS |
-| `CoreEnv.Dial(name)` | `connectinprocess.New` on the server of `name` | gRPC to `<name>.address`, with TLS |
+| `CoreEnv.Dial(name)` | `connectinprocess.New` on the server of `name` | gRPC to `core.upstreams.<name>.address`, with TLS |
 
 - In-process calls MUST pass the same server interceptors as network calls. connect-go v2.1.0 does so through `Server.Call`.
 - In-process calls MUST NOT share message memory. The default `ProtoCopy` of `connectinprocess` deep-copies every message.
 - A component MUST NOT detect which transport its client holds.
+- A network client of the core MUST resolve the host of `core.address` to every address and spread calls round-robin (D-265).
+- It MUST resolve again every 30 s, and drop an address that refuses connections until the next resolve.
+- `core.address` therefore names a headless service in Kubernetes.
+- Every client of the core MUST send the lease from its context (D-258).
 - In single-binary mode the signer runs beside the core (D-177). D-079 and D-127 then do not hold.
 
 ## 10. Every internal hop speaks TLS with the identity of the pod
@@ -166,6 +175,7 @@ type Servers struct {
 - A process MUST reload every certificate and key through `certwatcher` from `sigs.k8s.io/controller-runtime` (D-213).
 - A client MUST wrap `CertWatcher.GetCertificate` as `tls.Config.GetClientCertificate`.
 - A public or a bridge port without TLS MUST say so with `tls: disabled`.
+- With `tls: disabled`, the port MUST bind to a loopback address, or the process MUST refuse to start (D-273).
 - A process without an identity certificate MUST say so with `identity: disabled` (D-237).
 - With `identity: disabled`, the internal port MUST bind to a loopback address, or the process MUST refuse to start.
 - The process MUST log a warning for each disabled certificate.
@@ -180,15 +190,16 @@ telemetry:
   otlp: { endpoint: "${OTEL_COLLECTOR:-}" }
 
 core:
-  address: core-internal.konfidence.svc:8445
+  address: core-internal-headless.konfidence.svc:8445
   listen:
     public:   { address: ":8443", tls: { cert: /tls/public.crt, key: /tls/public.key } }
     bridge:   { address: ":8444", tls: { cert: /tls/bridge.crt, key: /tls/bridge.key } }
     internal: { address: ":8445" }
   database: { url: "${KONFIDENCE_DATABASE_URL}" }
+  upstreams:
+    issuer: { address: "${ISSUER_ADDRESS:-issuer.konfidence.svc:8445}" }
 
 issuer:
-  address: issuer.konfidence.svc:8445
   listen: { address: ":8445" }
   tokenTTL: 15m
 
@@ -199,8 +210,8 @@ builder:
 - One file MUST configure every process (D-214).
 - The top-level keys MUST be `identity`, `operations`, `telemetry`, and the sections of components of the registry.
 - A component MAY have no section. It then runs with its defaults.
-- The runtime MUST own `address` and `listen` in the sections of the core and of request-path components (D-232).
-- The runtime MUST strip `address` and `listen` before it decodes a section into the struct of the component.
+- The runtime MUST own `address`, `listen`, and `upstreams` in the core section, and `listen` in a request-path section (D-232, D-266).
+- The runtime MUST strip these keys before it decodes a section into the struct of the component.
 - The section of a worker MUST NOT hold `address` or `listen`.
 - The runtime MUST decode a section into a copy of the defaults with `go.yaml.in/yaml/v4` and `WithKnownFields` (D-230).
 - An unknown key anywhere MUST stop the start, with its path.
@@ -254,12 +265,14 @@ builder:
 | Step | Action |
 | --- | --- |
 | 1 | SIGTERM or SIGINT arrives, or a component fails. `/readyz` answers 503. |
-| 2 | Held sync calls on the bridge port end at once with `unavailable`, so bridges reconnect elsewhere (D-211). Waiting job claims answer empty. |
+| 2 | Held sync calls on the bridge port end at once with `unavailable`, so bridges reconnect elsewhere (D-211). Every job claim answers empty. |
 | 3 | The listeners stop accepting calls. Unary calls in flight finish. |
-| 4 | The runtime cancels the services in the reverse start order. |
+| 4 | The runtime cancels every service except the core at once, and waits until each `Run` returns (D-262). |
+| 4a | The runtime then cancels the core. In-process releases of step 4 still reach it. |
 | 5 | The process exits with 0 after a signal, or with 1 after a failure. |
 
 - The drain MUST end within 30 s from step 1 (D-211). After 30 s the process MUST exit with 1.
+- `DrainDeadline` MUST return the time of that exit from step 1 on, for every service context.
 - A component MUST release an unfinished job in step 4. Section 13 of the jobs spec states how.
 - The Helm chart MUST set `terminationGracePeriodSeconds` above 30, so Kubernetes never kills a drain.
 
@@ -274,8 +287,10 @@ builder:
 | `run all` answers a public call and reports ready | start, call the public port, read `/readyz` |
 | `run builder` opens no API port | start, dial 8443 to 8445, expect refusal |
 | `run builder` starts without the database variable | unset `KONFIDENCE_DATABASE_URL`, start, expect ready |
+| a process without an identity refuses to listen beyond loopback | `identity: disabled`, internal port on `:8445`, expect exit 1 |
+| a public port without TLS refuses to listen beyond loopback | `tls: disabled`, public port on `:8443`, expect exit 1 |
 | the issuer refuses a caller without the certificate of the core | start `run issuer`, call 8445 with another certificate, expect refusal |
-| the core refuses an address for an issuer in its own process | `run core issuer` with `issuer.address`, expect exit 1 |
+| the core refuses an upstream for an issuer in its own process | `run core issuer` with `core.upstreams.issuer`, expect exit 1 |
 | a failed component stops the process | a component that fails after start, expect exit 1 |
 | SIGTERM ends a held sync call and exits within 30 s | hold a sync call, send SIGTERM, time the exit |
 | a typo in the section of a component stops the start | unknown key under `builder`, expect exit 1 and the key path in the log |
@@ -293,11 +308,11 @@ builder:
 | Drop a configuration key | no | Ignore it with a warning for one release, then reject it. |
 | Change a default port | no | Set the old port in Helm first, then change the default. |
 | Rename a component | no | Register both names for one release, then drop the old one. |
-| Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its `address` and its own deployment. |
+| Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.4.0 does not cover these cases
+## 18. Version 0.5.0 does not cover these cases
 
-- How a certificate names its component, so the issuer can tell the core apart. Protocol design (phase 5) decides it.
+- How a certificate names its component, who issues it, and who authorizes calls (Q-338).
 - Reloading the CA bundle. `certwatcher` reloads only a certificate and its key.
 - Whether the gateway passes TLS through on the bridge port (Q-302).
 - The runtime of `konfidence-bridge` and of the adapters.
@@ -329,16 +344,19 @@ func Component() runtime.Component {
 }
 
 func New(ctx context.Context, env runtime.Env, cfg Config) (runtime.Service, error) {
-	releases := releasev1connect.NewReleaseServiceClient(env.Core)
+	releases := releasev1alpha1connect.NewReleaseServiceClient(env.Core)
 	b := build.New(releases, render.New(), pull.New(cfg.CacheDir), env.Logger, env.Meter)
-	return b.Worker(cfg.Concurrency), nil
+	return jobs.Subscribe(env).
+		Queue(catalog.Builds, cfg.Concurrency).
+		Handle(catalog.BuildRelease.With(b.BuildRelease)).
+		Build()
 }
 ```
 
 ```text
 $ konfidence run builder --config /etc/konfidence/config.yaml
 level=INFO msg="operations port open" address=:9090
-level=INFO msg="core client ready" address=core-internal.konfidence.svc:8445 tls=true
+level=INFO msg="core client ready" address=core-internal-headless.konfidence.svc:8445 replicas=3 tls=true
 level=INFO msg="component started" component=builder
 level=INFO msg="process ready" components=builder
 ```
