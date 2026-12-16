@@ -4435,3 +4435,159 @@ D-385 answers Q-413.
 The verified domain of the address names the organisation, so the answer never reveals whether a user exists.
 An address without a verified domain always gets the password field.
 D-386 answers Q-416.
+
+## D-387 gives a person one account with a membership per organisation
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A person has one account in an installation. A membership joins the account to each organisation. The sign-in rules of an organisation apply when the person enters it.
+- Rejected: One account per organisation.
+- Replaces: none
+
+An organisation that requires single sign-on sends a person with a password login to its identity provider first.
+D-387 answers Q-415.
+
+## D-388 adds a login address per organisation slug
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: `/<slug>/login` opens the login of one organisation directly. It works as an alias next to the e-mail-first login (D-386).
+- Rejected: The e-mail address as the only way to find an organisation.
+- Replaces: none
+
+D-388 answers Q-416 together with D-386.
+
+## D-389 logs a built-in user in with a passkey, or a password and a second factor
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A built-in user logs in with a passkey, or with a password and a one-time code (TOTP). Every built-in login needs a second factor.
+- Rejected: A password without a second factor.
+- Replaces: none
+
+A passkey counts as both factors.
+D-389 answers Q-417.
+
+## D-390 trusts the second factor of the identity provider
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A login through single sign-on needs no second factor from Konfidence. An approval that requires a second factor (D-076) sends the person to the identity provider for a fresh login.
+- Rejected: A second factor from Konfidence on top of single sign-on.
+- Replaces: none
+
+D-390 answers Q-418.
+
+## D-391 lets a session last 12 hours by default
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A UI session lasts at most 12 hours. The settings of an organisation can change that limit.
+- Rejected: A fixed limit for every organisation.
+- Replaces: none
+
+D-391 answers Q-419.
+
+## D-392 lets machine callers use service accounts and trusted issuers
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A machine caller acts as a service account of an organisation. It presents an API token, or an OIDC token from an issuer that the organisation trusts.
+- Rejected: API tokens of a person.
+- Replaces: none
+
+An organisation lists its trusted issuers, such as a CI system, in its settings.
+D-392 refines D-025 and answers Q-429.
+
+## D-393 lets only superadmins create organisations
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: Only a superadmin creates an organisation. The Helm install prints a one-time link for the first superadmin. A superadmin logs in with a passkey and never through the single sign-on of an organisation. A superadmin sees the name, the administrators, the status, and the usage of an organisation, and nothing inside it.
+- Rejected: A sign-up for anyone. A superadmin who sees projects and landscapes.
+- Replaces: none
+
+D-393 keeps the hard wall of D-047.
+D-393 answers Q-420, Q-421, and Q-422.
+
+## D-394 invites a built-in user through a link
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: An administrator invites a built-in user through a link that the administrator passes on. Konfidence also sends an e-mail when the installation has a mail server.
+- Rejected: Invitations by e-mail only.
+- Replaces: none
+
+D-394 answers Q-423.
+
+## D-395 keeps SCIM out of the first release and fixes its rules for later
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: The first release has no SCIM. Once SCIM exists, only SCIM creates the users of an organisation that turns it on. A deactivation through SCIM ends the sessions and the API tokens of that user at once.
+- Rejected: SCIM in the first release.
+- Replaces: none
+
+Approvals that the user gave stay in the log.
+D-395 confirms D-052 and answers Q-414 and Q-427.
+
+## D-396 connects one identity provider per organisation
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: An organisation connects one identity provider, through SAML or through OIDC. The first release supports Microsoft Entra ID, Google, Keycloak, and Okta.
+- Rejected: Several identity providers per organisation.
+- Replaces: none
+
+D-396 answers Q-424.
+
+## D-397 keeps built-in logins only for administrators once single sign-on is on
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: Once an organisation turns on single sign-on, built-in logins stop. An administrator who already had a password and a second factor keeps a built-in login.
+- Rejected: Built-in logins for every member. No built-in login at all.
+- Replaces: none
+
+D-397 answers Q-425.
+
+## D-398 lets single sign-on create users if the organisation allows it
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: A first login through single sign-on creates the user when the organisation allows it. With SCIM on, only SCIM creates users (D-395).
+- Rejected: Users that only an administrator creates.
+- Replaces: none
+
+D-398 answers Q-426.
+
+## D-399 verifies an e-mail domain through a DNS TXT record
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: An organisation proves that it owns an e-mail domain with a DNS TXT record.
+- Rejected: Proof by e-mail to the domain.
+- Replaces: none
+
+D-399 answers Q-428.
+
+## D-400 defines roles per organisation and lets them reach downward
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: Konfidence ships built-in roles, and each organisation MAY define its own. A role on the organisation or on a project counts for everything below it. A group of the identity provider MAY hold a role. A person holds the role for an approval on a landscape on the organisation.
+- Rejected: Only a fixed set of roles. Roles for single users only.
+- Replaces: none
+
+Landscapes belong to the organisation (D-048), so their approvals do too.
+D-400 answers Q-168 to Q-171.
+
+## D-401 splits settings between organisation and project as drafted
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: The settings follow the draft proposal of Q-161. The organisation also holds sign-in, members, and trusted issuers.
+- Rejected: Sign-in settings on the project.
+- Replaces: none
+
+D-401 answers Q-161.

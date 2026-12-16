@@ -26,21 +26,6 @@ The glossary follows the decisions up to D-126, which answered Q-140 on the same
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-414 | Does the first release support SCIM, against the note of D-052? | yes/no |
-| Q-415 | Is a person one account across the installation with a membership per organisation, or one account per organisation? | pick |
-| Q-417 | How does a built-in user log in: with a password and a second factor, with a passkey, or with either? | pick |
-| Q-418 | Does a login through single sign-on need a second factor from Konfidence, or does Konfidence trust the identity provider? | pick |
-| Q-419 | How long does a UI session last without activity, and how long at most? | number |
-| Q-420 | Who creates an organisation: only a superadmin, or anyone through a sign-up? | pick |
-| Q-421 | How does the first superadmin come to exist, and does a superadmin log in through single sign-on? | prose |
-| Q-422 | Does a superadmin see the projects and landscapes inside an organisation (D-047)? | yes/no |
-| Q-423 | How does an administrator invite a built-in user: by e-mail from Konfidence, or by a link that the administrator passes on? | pick |
-| Q-424 | How many identity providers does one organisation connect, and through SAML, OIDC, or both (D-027)? | pick |
-| Q-425 | Do built-in logins keep working once an organisation turns on single sign-on? | pick |
-| Q-426 | Does a first login through single sign-on create the user, or does only SCIM create users? | pick |
-| Q-427 | Does a deactivation through SCIM end the sessions and API tokens of that user at once? | yes/no |
-| Q-428 | How does an organisation prove that it owns an e-mail domain? | pick |
-| Q-429 | Does a machine caller use an API token of a person or of a service account (D-025)? | pick |
 | Q-430 | Which router does the UI use: TanStack Router or React Router? | pick |
 | Q-431 | Which accessible primitives carry the components: React Aria Components, Radix, or none? | pick |
 | Q-432 | How does the UI apply the Figma tokens: as a Tailwind theme, or as CSS variables with CSS Modules (D-084)? | pick |
@@ -52,6 +37,7 @@ The glossary follows the decisions up to D-126, which answered Q-140 on the same
 The design owner opened the UI basics on 2026-12-16: login, organisations, single sign-on, and SCIM.
 Q-161, Q-168, Q-169, Q-170, and Q-171 bear on the same screens.
 D-386 answered Q-416 on 2026-12-16, and the question for the stack raised Q-430 to Q-436.
+D-387 to D-401 answered Q-414, Q-415, Q-417 to Q-429, Q-161, and Q-168 to Q-171 on the same day.
 D-328 answered Q-254 on 2026-12-16.
 D-120 and D-121 answered Q-142 and Q-148 on 2026-12-15.
 D-015 lets a bridge dial out to the control plane only, and D-038 gives it three calls.
@@ -152,10 +138,6 @@ D-371 and D-374 answered Q-218 and Q-402 on 2026-12-16.
 | Q-155 | Which role draws the rollout graph, and does that person also set "feedback required"? | prose |
 | Q-157 | What makes the outcome of a ring accepted (D-097), and who sets that bar? | prose |
 | Q-159 | Does each application own its rollout graph, or do the applications of a project share one? | pick |
-| Q-168 | Which roles exist: a fixed set, or roles that each organisation defines? | pick |
-| Q-169 | Does a role granted on the organisation or on a project count for everything below it? | yes/no |
-| Q-170 | Can a group of the identity provider hold a role, or only a single user? | pick |
-| Q-171 | On which level does a user hold the role for an approval on a landscape (D-096)? | pick |
 | Q-184 | Does a rollback pass the same rings and approvals as a promotion, or does it skip them (D-107)? | pick |
 | Q-131 | Which names can exported monitoring data carry without a leak of project data? | list |
 
@@ -172,7 +154,6 @@ They also assume roles that the organisation defines (Q-168) and "yes" for Q-169
 |----|----------|-----------|
 | Q-080 | Which three questions does the first screen answer for each role? | prose |
 | Q-081 | Does the fleet view sort by application, by landscape, or by rollout? | pick |
-| Q-161 | Which settings belong to the organisation, and which to a project? | list |
 | Q-260 | Does the full diff of D-140 also reach the control plane in a sovereign setup, or may the operator redact it (D-063, R-043)? | pick |
 | Q-273 | Do the current React rendering settings of D-161 mean the React Compiler, Strict Mode, or both? | pick |
 
