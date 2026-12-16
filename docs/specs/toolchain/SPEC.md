@@ -1,118 +1,176 @@
-# Toolchain spec for the v2 branch
+# Toolchain specification
 
-This spec fixes the tools that build, test, generate, and run Konfidence v2.
-It is for engineers and agents who add code to the branch `v2`.
-Each requirement has an ID and a check that decides whether it holds.
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-159 to D-173 except D-163, D-167, and D-169, D-194, D-203 to D-206, D-217
+**Implementation plan:** `docs/design/build-plan.md`, phase 3
 
-## Each tool has one job
+This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
+Engineers and AI agents read it before they add a tool, a task, or a check.
+Each rule has an ID, such as TC-13, that other specs and decisions cite.
+
+## 1. Key words follow RFC 2119
+
+Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
+
+"The repository" means the branch `v2` of `konfidence-project/konfidence`.
+
+## 2. Each term has one meaning
+
+| Term | Meaning |
+| --- | --- |
+| End | The control plane, the bridge, the CLI, or the UI (D-159). |
+| Runner | Task, through `Taskfile.yml` at the repository root. |
+| Namespace | The tasks of one end, such as `controlplane:build`. |
+| Base ref | The git ref that `buf breaking` compares the schema with. |
+
+## 3. Every command goes through the runner
+
+```text
+engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise pins ──► go, ginkgo, golangci-lint, buf, air, pnpm
+                                        │
+                                        └── docker compose ──► Postgres of this checkout
+```
+
+## 4. Each tool has one job
 
 | Tool | Job |
-|------|-----|
-| mise | Installs and pins every other tool. That covers Go and Node too, but not Docker. |
+| --- | --- |
+| mise | Installs and pins every other tool, Go and Node included. It does not install Docker. |
 | Task | Runs every build, test, lint, generate, and dev command. |
 | Cobra | Parses the command line of every binary. |
 | Ginkgo with Gomega | Runs every Go test. |
 | Vitest | Runs every UI test. |
-| golangci-lint | Lints Go code and enforces the import rules of `cmd/`. |
-| Air | Rebuilds and restarts the core and the bridge on a change. |
+| golangci-lint | Runs every check that `tools/lint/SPEC.md` maps to a spec rule. |
+| Air | Rebuilds and restarts the control plane and the bridge on a change. |
 | Docker Compose | Runs the local Postgres. |
 | kind | Runs the local cluster for the Flux and Argo CD adapters. |
 | Vite | Builds and serves the UI in `platforms/web` (D-161). |
 | pnpm | Installs the packages of the UI. |
-| buf | Lints the protobuf schema and generates Go and TypeScript code. |
+| buf | Lints the protobuf schema, checks it for breaking changes, and generates Go and TypeScript code. |
 | Vanguard | Serves REST paths on the public port (D-171). |
 
-Phase 2 of the build plan fixes the directory layout.
-This spec names a path only where a decision already fixed it.
+## 5. mise pins every tool
 
-## The tool manager mise pins every tool
+- TC-01: `mise.toml` at the repository root MUST list every tool with an exact version. Docker is the one exception (TC-70).
+- TC-02: A task MUST NOT call a tool that `mise.toml` does not pin.
+- TC-03: A new tool version MUST be at least 7 days old, like the Dependabot cooldown of v1.
 
-- TC-01: `mise.toml` at the repository root lists every tool with an exact version. Docker is the one exception (TC-70).
-- TC-02: No task calls a tool that `mise.toml` does not pin.
-- TC-03: A new tool version is at least 7 days old, like the Dependabot cooldown of v1.
+## 6. Task runs every command
 
-Check: on a clean machine, `mise install` followed by `task build` succeeds.
-
-## Task runs every command
-
-- TC-10: `Taskfile.yml` at the repository root is the only entry point for build, test, lint, generate, and dev.
-- TC-11: The tasks `build`, `test`, `lint`, `generate`, and `dev` exist at the root and cover every end.
-- TC-12: Each end has its own namespace: `controlplane:`, `bridge:`, `cli:`, and `web:`. The bridge namespace covers the adapters.
-- TC-13: Each namespace builds and tests its end from the full repository, without building another end (D-159, D-217).
+- TC-10: `Taskfile.yml` at the repository root MUST be the only entry point for build, test, lint, generate, and dev.
+- TC-11: The tasks `build`, `test`, `lint`, `generate`, and `dev` MUST exist at the root and cover every end.
+- TC-12: Each end MUST have its own namespace: `controlplane:`, `bridge:`, `cli:`, and `web:`. The bridge namespace covers the adapters.
+- TC-13: Each namespace MUST build and test its end from the full repository, without building another end (D-159, D-217).
 - TC-14: No end needs to build from a tree that lacks the other ends, because `go.work` lists every module (D-217).
 
-Check: `task --list` shows every task of TC-11 and TC-12.
-Check: `task bridge:build` succeeds in a tree without the core's sources.
+## 7. The cmd directory holds only command wiring
 
-## The cmd directory holds only command wiring
+- TC-20: Every binary MUST use Cobra.
+- TC-21: Each command MUST live in a file of its own under `cmd/<binary>/cmd/`, nested as the layout spec says (D-194).
+- TC-22: A command file MUST only define the command, read flags and configuration, and call one function outside `cmd/`.
+- TC-23: `cmd/` MUST NOT hold business logic, database access, or protocol handlers.
+- TC-24: `task lint` MUST run a golangci-lint binary that `golangci-lint custom` builds with the analyzers of `tools/lint` (D-206).
+- TC-25: One hand-written `.golangci.yml` at the repository root MUST hold every rule. Each message names its spec section (D-205).
 
-- TC-20: Every binary uses Cobra.
-- TC-21: Each command lives in a file of its own under `cmd/<binary>/cmd/`, nested as the layout spec says (D-194).
-- TC-22: A command file defines the command, reads flags and configuration, and calls one function outside `cmd/`.
-- TC-23: `cmd/` holds no business logic, no database access, and no protocol handlers.
-- TC-24: `task lint` runs a golangci-lint binary that `golangci-lint custom` builds with the analyzers of `tools/lint` (D-206).
-- TC-25: One hand-written `.golangci.yml` at the repository root holds every rule. Each message names its spec section (D-205).
+## 8. Ginkgo runs every Go test
 
-Check: golangci-lint rejects imports of database, gRPC server, and domain packages under `cmd/` (D-166).
+- TC-30: Every Go test MUST use Ginkgo v2 and Gomega.
+- TC-31: Each Go package with tests MUST have one suite file.
+- TC-32: `task test` MUST run every Go suite through the Ginkgo CLI.
 
-## Ginkgo runs every Go test
-
-- TC-30: Every Go test uses Ginkgo v2 and Gomega.
-- TC-31: Each Go package with tests has one suite file.
-- TC-32: `task test` runs every Go suite through the Ginkgo CLI.
-
-Check: `task test` reports every suite, and the repository holds no Go test without Ginkgo.
-
-## Every test states a business outcome
+## 9. Every test states a business outcome
 
 These rules hold for Go tests and UI tests alike (D-204).
 
-- TC-33: A test checks an outcome that a user, an operator, or a calling system cares about.
-- TC-34: A human understands every test description without reading the code.
-- TC-35: A description uses the terms of the glossary, never a function, type, or field name.
-- TC-36: A test asserts what the boundary shows: output, exit code, API response, stored state, or a sent message.
-- TC-37: No test checks structure, wiring, or call counts. golangci-lint checks structure (D-203).
-- TC-38: Test data looks like real use, such as `checkout-api` going from 1.4.1 to 1.4.2.
+- TC-33: A test MUST check an outcome that a user, an operator, or a calling system cares about.
+- TC-34: A human MUST understand every test description without reading the code.
+- TC-35: A description MUST use the terms of the glossary, never a function, type, or field name.
+- TC-36: A test MUST assert what the boundary shows: output, exit code, API response, stored state, or a sent message.
+- TC-37: A test MUST NOT check structure, wiring, or call counts. golangci-lint checks structure (D-203).
+- TC-38: Test data SHOULD look like real use, such as `checkout-api` going from 1.4.1 to 1.4.2.
 
-Check: a reviewer reads only the descriptions of a suite and can state what the product does.
+## 10. Air reloads the Go ends during development
 
-## Air reloads the Go ends during development
+- TC-40: The control plane and the bridge MUST each have their own Air configuration: `.air.controlplane.toml` and `.air.bridge.toml`.
+- TC-41: `task dev` MUST start Postgres, then the control plane and the bridge under Air, and the UI under Vite.
+- TC-42: The bridge under `task dev` MUST run the fake engine adapter (D-160).
+- TC-43: Air MUST build through the namespace of its end, such as `task controlplane:build`, and start the binary from `bin/`.
+- TC-44: Air MUST keep the last good process when a build fails.
+- TC-45: Air MUST stop a process with SIGINT, so the runtime drains.
 
-- TC-40: The core and the bridge each have their own Air configuration.
-- TC-41: `task dev` starts Postgres, then the core and the bridge under Air, and the UI under Vite.
-- TC-42: The bridge under `task dev` runs the fake engine adapter (D-160).
+## 11. Vite builds the UI
 
-Check: a change to a Go file of the core restarts the core, and the bridge keeps running.
+- TC-50: The UI MUST build with Vite and React and render in the browser only (D-161).
+- TC-51: The Vite dev server MUST forward API calls to the core.
+- TC-52: pnpm MUST install the packages of the UI from a committed lockfile.
+- TC-53: Every UI test MUST use Vitest, and `task web:test` runs them.
 
-## Vite builds the UI
+## 12. The buf CLI owns the schema and the generated code
 
-- TC-50: The UI builds with Vite and React and renders in the browser only (D-161).
-- TC-51: The Vite dev server forwards API calls to the core.
-- TC-52: pnpm installs the packages of the UI from a committed lockfile.
-- TC-53: Every UI test uses Vitest, and `task web:test` runs them.
+- TC-60: `buf.yaml` MUST use config version v2 and lint every protobuf file.
+- TC-61: `buf.gen.yaml` MUST generate Go messages, connect-go v2 code, and TypeScript types for the UI (D-165, D-170).
+- TC-62: Every code generator MUST run locally at the version that mise pins. No build runs a remote plugin.
+- TC-63: `task lint` MUST run `buf breaking` against the base ref (D-128).
+- TC-64: connect-go v2 MUST serve every API. The public, the bridge, and the internal API each listen on a port of their own (D-170, D-172).
+- TC-65: The repository MUST commit generated code.
+- TC-66: Every method of the public API MUST carry a `google.api.http` annotation, and Vanguard serves it as REST (D-171).
+- TC-67: `buf.lock` MUST pin `buf.build/googleapis/googleapis` by commit and digest (D-173).
+- TC-68: The base ref MUST default to the local branch `v2`. The environment variable `BUF_AGAINST_REF` overrides it.
+- TC-69: CI MUST fetch `v2` as `origin/v2` and set `BUF_AGAINST_REF=origin/v2`, because its checkout is shallow.
 
-Check: `task web:build` produces static files, and `task dev` serves the UI with live API calls.
+`buf breaking` fails on a base ref without `.proto` files, so the task skips the check until the base holds a schema.
+A missing base ref fails the task, so a check never passes by accident.
 
-## The buf CLI owns the schema and the generated code
+## 13. Docker runs Postgres and the local cluster
 
-- TC-60: `buf.yaml` uses config version v2 and lints every protobuf file.
-- TC-61: `buf.gen.yaml` generates Go messages, connect-go v2 code, and TypeScript types for the UI (D-165, D-170).
-- TC-62: Every code generator runs locally at the version that mise pins. No build runs a remote plugin.
-- TC-63: `task lint` runs `buf breaking` against the branch `v2` (D-128).
-- TC-64: connect-go v2 serves every API. The public API, the bridge API, and the internal API each listen on a port of their own (D-170, D-172).
-- TC-65: The repository commits generated code.
-- TC-66: Every method of the public API carries a `google.api.http` annotation, and Vanguard serves it as REST (D-171).
-- TC-67: `buf.lock` pins `buf.build/googleapis/googleapis` by commit and digest (D-173).
+- TC-70: The machine MUST provide Docker. mise does not install it (D-168).
+- TC-71: `compose.yaml` at the repository root MUST run Postgres from an image pinned by digest.
+- TC-72: Each checkout MUST run its own Postgres with its own host port, so worktrees run side by side.
+- TC-73: kind MUST run the local cluster for the Flux and Argo CD adapters (D-168).
+- TC-74: `task dev` MUST NOT start a cluster while the bridge runs the fake engine adapter (D-160).
 
-Check: `task generate` followed by `git diff --exit-code` passes on a clean tree.
+## 14. Conformance is checked by commands that run
 
-## Docker runs Postgres and the local cluster
+| Rules | Check |
+| --- | --- |
+| TC-01, TC-02 | On a clean machine, `mise install` followed by `task build` succeeds. |
+| TC-11, TC-12 | `task --list` shows every task of TC-11 and TC-12. |
+| TC-13 | `task bridge:build` builds no module of the control plane. CI runs each namespace in a job of its own. |
+| TC-23 | golangci-lint rejects database drivers, connect servers, and packages under a component's `internal/` in `cmd/` (D-166). |
+| TC-30 to TC-32 | `task test` reports every suite, and the repository holds no Go test without Ginkgo. |
+| TC-33 to TC-38 | A reviewer reads only the descriptions of a suite and can state what the product does. |
+| TC-40 to TC-45 | A change to a Go file of the core restarts the control plane, and the bridge keeps running. |
+| TC-50 to TC-53 | `task web:build` produces static files, and `task dev` serves the UI with live API calls. |
+| TC-60 to TC-67 | `task generate` followed by `git diff --exit-code` passes on a clean tree. |
+| TC-63, TC-68 | A changed field type in a committed `.proto` file fails `task lint`. |
+| TC-72 | Two worktrees run `task dev` at the same time, and each reaches only its own Postgres. |
+| TC-73 | One task creates a kind cluster, and one task deletes it again. |
 
-- TC-70: The machine provides Docker. mise does not install it (D-168).
-- TC-71: `compose.yaml` at the repository root runs Postgres from an image pinned by digest.
-- TC-72: Each checkout runs its own Postgres with its own host port, so worktrees run side by side.
-- TC-73: kind runs the local cluster for the Flux and Argo CD adapters (D-168).
-- TC-74: `task dev` starts no cluster while the bridge runs the fake engine adapter (D-160).
+## 15. The toolchain changes safely in these steps
 
-Check: two worktrees run `task dev` at the same time, and each reaches only its own Postgres.
-Check: one task creates a kind cluster, and one task deletes it again.
+| Change | Safe in one commit | How |
+| --- | --- | --- |
+| Add a tool | yes | Pin it in `mise.toml`, then call it from a task. |
+| Raise a tool version | yes, when the version is 7 days old | Change `mise.toml`, and `.custom-gcl.yml` for golangci-lint. |
+| Add a task to a namespace | yes | Add it to the namespace and to the root task of the same name. |
+| Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
+| Change the base ref | no | Change TC-68 first, then the task and CI together. |
+
+## 16. Version 0.1.0 does not cover these cases
+
+- Which paths the Vite dev server forwards to the core (TC-51). The public API is not defined yet.
+- The configuration file that `task dev` hands to `konfidence run all`. The runtime brings it.
+- A tool outside mise that shadows a pinned tool on `PATH`, such as an `air` in `~/go/bin`.
+- Release builds, image builds, and their signatures.
+
+## Appendix A. Example: the control plane under Air
+
+The runtime has no `run` command yet, so the binary stops after the build.
+
+```text
+$ task controlplane:dev
+task: [controlplane:dev] air -c .air.controlplane.toml
+task: [go:build] cd cmd/konfidence && go build -trimpath -ldflags "-X main.version=dev" -o ".../bin/konfidence" .
+running...
+Error: unknown command "run" for "konfidence"
+Process Exit with Code: 1
+```
