@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-183, D-186, D-209 to D-215, D-218, D-221 to D-237
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-183, D-186, D-209 to D-215, D-218, D-221 to D-249
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -80,6 +80,7 @@ func Run(ctx context.Context, configPath string, names []string, registry []Comp
 
 ```go
 type Env struct {
+	Name   string          // the name of the component, such as "builder"
 	Core   *connect.Client // interceptors of the runtime applied
 	Logger *slog.Logger    // carries component=<name>
 	Meter  metric.Meter    // go.opentelemetry.io/otel/metric, scoped to the component
@@ -105,6 +106,7 @@ type Servers struct {
 ```
 
 - The runtime MUST hand `Env` to a worker, `RequestPathEnv` to a request-path component, and `CoreEnv` to the core (D-226).
+- `Env.Name` MUST hold the registered name of the component. `internal/jobs` checks queue owners with it.
 - `Env.Core` MUST carry the client interceptors of the runtime (D-225).
 - `CoreEnv.Dial` MUST return an error for a name that is not a request-path component.
 - Only the core MAY register handlers on `Servers.Public` and `Servers.Bridge`.
@@ -116,9 +118,9 @@ type Servers struct {
 - A component MUST NOT accept a call from any caller but the core (D-117).
 - Only a request-path component MAY accept calls (D-221).
 - A component that needs a synchronous answer from another component MUST ask the core.
-- A component with asynchronous work MUST receive its jobs through a stream that it opens to the core (D-209).
-- A component MUST subscribe only to its own queue. No generic worker exists (D-218).
-- The job hand-off spec states the stream, the queue, and the retry rules.
+- A component with asynchronous work MUST claim its jobs from the core through `internal/jobs` (D-249).
+- A component MUST claim only from its own queues. No generic worker exists (D-218, D-238).
+- [`internal/jobs/SPEC.md`](../jobs/SPEC.md) states the calls, the queues, and the retry rules.
 
 ## 7. Each process opens only the ports of its components
 
@@ -252,13 +254,13 @@ builder:
 | Step | Action |
 | --- | --- |
 | 1 | SIGTERM or SIGINT arrives, or a component fails. `/readyz` answers 503. |
-| 2 | Held sync calls on the bridge port end at once with `unavailable`, so bridges reconnect elsewhere (D-211). |
+| 2 | Held sync calls on the bridge port end at once with `unavailable`, so bridges reconnect elsewhere (D-211). Waiting job claims answer empty. |
 | 3 | The listeners stop accepting calls. Unary calls in flight finish. |
 | 4 | The runtime cancels the services in the reverse start order. |
 | 5 | The process exits with 0 after a signal, or with 1 after a failure. |
 
 - The drain MUST end within 30 s from step 1 (D-211). After 30 s the process MUST exit with 1.
-- A component MUST hand an unfinished job back to its queue in step 4. The job hand-off spec states how.
+- A component MUST release an unfinished job in step 4. Section 13 of the jobs spec states how.
 - The Helm chart MUST set `terminationGracePeriodSeconds` above 30, so Kubernetes never kills a drain.
 
 ## 16. Conformance is tested through the binary and runtimetest
@@ -293,10 +295,9 @@ builder:
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its `address` and its own deployment. |
 
-## 18. Version 0.3.1 does not cover these cases
+## 18. Version 0.4.0 does not cover these cases
 
 - How a certificate names its component, so the issuer can tell the core apart. Protocol design (phase 5) decides it.
-- The stream, the queue kinds, and the retry rules of jobs. The job hand-off spec decides them (D-209).
 - Reloading the CA bundle. `certwatcher` reloads only a certificate and its key.
 - Whether the gateway passes TLS through on the bridge port (Q-302).
 - The runtime of `konfidence-bridge` and of the adapters.
