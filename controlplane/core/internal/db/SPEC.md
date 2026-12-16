@@ -1,0 +1,266 @@
+# Database specification
+
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-316
+**Implementation plan:** `docs/design/build-plan.md`, phase 6
+
+The package `db` holds the pool, the transactions, and the migrations of the core.
+Engineers and AI agents read this spec before they add a table, a query, or a transaction.
+It also fixes how a capability shares its tables with another, and the test that checks it.
+
+## 1. Key words follow RFC 2119
+
+Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
+
+"The implementation" means `konfidence.cloud/controlplane/core/internal/db`.
+"A capability" means a package directly below `controlplane/core/internal/`, other than `db` and `access`.
+
+## 2. Each term has one meaning
+
+| Term | Meaning |
+| --- | --- |
+| Pool | The connection pool of one core replica. |
+| Opener | The code that opens a transaction: a Connect handler, a call of the broker, or a schedule (D-297). |
+| Transaction | A `db.Tx`. Only an open transaction satisfies it (D-296). |
+| Reader | A `db.Reader`. The pool and a transaction both satisfy it. |
+| Transaction mark | The value in a context that shows an open transaction (D-300). |
+| Table owner | The one capability that writes a table. Its schema carries its name (D-287, D-306). |
+| Export | A column that its owner lets other capabilities read, granted in `exports.sql` (D-307). |
+| Read table | A table that an owner writes only so that other capabilities can read it (D-313). |
+| Ownership test | The test that runs every generated query as the role of its capability (D-308). |
+| Template database | The test database that holds every migration. Each suite clones it (D-303). |
+
+## 3. A request writes its own schema and reads exports of others
+
+```text
+Connect handler (opener)
+  │ pool.InTx(ctx, opts, fn) ── BEGIN, marks ctx
+  ▼
+release.Create(ctx, tx) ──── INSERT ──────► schema release   (owner writes)
+broker.Enqueue(ctx, tx) ──── INSERT ──────► schema broker    (owner writes)
+  │ fn returns nil ── COMMIT
+  ▼
+landscape.Slots(ctx, pool) ─ SELECT JOIN ─► schema landscape
+                                └─────────► release.release, exported columns only
+```
+
+An owner writes its schema through its own exported functions.
+A reader reads another schema only through exported columns, in its own SQL.
+
+## 4. The package exposes a pool, a transaction, and a reader
+
+```go
+package db
+
+// Reader matches the DBTX interface that sqlc generates for pgx/v5.
+type Reader interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	CopyFrom(ctx context.Context, table pgx.Identifier, cols []string, src pgx.CopyFromSource) (int64, error)
+	SendBatch(ctx context.Context, b *pgx.Batch) *pgx.BatchResults
+}
+
+// Tx is an open transaction. The unexported method keeps other packages from satisfying it.
+type Tx interface {
+	Reader
+	open()
+}
+
+type Isolation int
+
+const (
+	ReadCommitted Isolation = iota // the default (D-298)
+	Serializable
+)
+
+type TxOptions struct {
+	Isolation Isolation
+}
+
+func Open(ctx context.Context, cfg Config) (*Pool, error)
+func (p *Pool) InTx(ctx context.Context, opts TxOptions, fn func(ctx context.Context, tx Tx) error) error
+func (p *Pool) InReadTx(ctx context.Context, fn func(ctx context.Context, r Reader) error) error
+func Migrate(ctx context.Context, url string, migrations fs.FS) error
+```
+
+- `*Pool` MUST satisfy `Reader`, and MUST NOT satisfy `Tx`.
+- An exported write function MUST take a `Tx` (D-289, D-296).
+- An exported read function MUST take a `Reader`.
+- Only an opener MAY hold a `*Pool`. No exported function of a capability MAY take one (D-297).
+
+## 5. Only the opener opens a transaction
+
+- `InTx` MUST commit when `fn` returns nil, and roll back otherwise.
+- `InTx` MUST roll back and re-raise when `fn` panics.
+- `InTx` MUST put the transaction mark of `internal/runtime` into the context that `fn` receives (D-300).
+- `InTx` and `InReadTx` MUST refuse a context that already carries the mark. A nested opener is a bug (D-297).
+- `InTx` MUST run Read Committed unless `opts` asks for Serializable (D-298).
+- For Serializable, `InTx` MUST retry `fn` up to three times on SQLSTATE `40001` or `40P01`.
+- A retried `fn` MUST cause no effect outside the database. Work that calls out goes into a job (D-041, D-300).
+- `InReadTx` MUST run `fn` in a read-only Repeatable Read transaction (D-299).
+- A read that needs no agreement with other reads MUST run on the pool, without a transaction.
+
+A lock on a row of another owner MUST go through the lock function of that owner. Otherwise the transaction runs Serializable (D-311).
+
+## 6. Every connection carries time limits
+
+| Setting | Value | Ends |
+| --- | --- | --- |
+| `statement_timeout` | 5 s | one statement |
+| `idle_in_transaction_session_timeout` | 10 s | a transaction that waits on the core |
+| `transaction_timeout` | 30 s | a whole transaction, retries not included |
+
+- `Open` MUST set these values on every connection of the pool (D-301).
+- The core MUST require PostgreSQL 18 or later. `uuidv7()` of D-302 needs it.
+- `Config.URL` MUST come from `core.database.url` of the configuration file.
+
+## 7. Each capability owns one schema
+
+- Each capability MUST own the schema of its name, such as `release` (D-306).
+- A private part under `<capability>/internal/` MUST use the schema of its capability (D-305).
+- A capability name MUST work as an unquoted PostgreSQL identifier. `user` and `group` do not.
+- `public` MUST hold no table but the version table of goose.
+- Every table reference in a query or a migration MUST name its schema.
+- Every table MUST have `id uuid PRIMARY KEY DEFAULT uuidv7()`, `created_at`, and `updated_at` (D-302).
+- A table whose rows change MUST also have `version bigint`, and an update MUST check and raise it.
+- A query MUST pass a list of values as an array with `= ANY($n)`, not with `sqlc.slice`.
+
+## 8. An owner exports columns, and readers join them directly
+
+```sql
+-- controlplane/core/internal/release/exports.sql
+GRANT SELECT (id, organisation_id, application, created_at) ON release.release TO core_reader;
+```
+
+- An owner MUST list each column that others may read in `<capability>/exports.sql` (D-307).
+- `exports.sql` MUST hold only `GRANT SELECT (<columns>) ON <own schema>.<table> TO core_reader` statements.
+- Only the ownership test applies `exports.sql`. Production runs without these roles.
+- A reader MAY read exported columns anywhere in its SQL: joins, filters, order, CTEs, subqueries, and LATERAL (D-310).
+- A reader MUST NOT write, lock, or truncate a table of another owner.
+- An owner MAY export a read table that it writes in the same transaction as its other tables (D-313).
+- sqlc MUST generate a foreign enum type into each capability that reads it (D-314).
+- Every `exports.sql` MUST have a line in CODEOWNERS.
+
+## 9. Foreign keys across owners never cascade
+
+- A foreign key into another schema MUST reference `id` (D-309).
+- Its `ON DELETE` and `ON UPDATE` MUST be `RESTRICT` or `NO ACTION`.
+- The opener MUST delete the rows of the reader before the row of the owner.
+
+## 10. Migrations change one schema each
+
+- `controlplane/core/migrations` MUST hold every migration, as goose SQL files (D-291, D-304).
+- A migration file MUST be named `NNNNN_<schema>_<what>.sql` and change only that schema (D-315).
+- An index MUST live in the schema of its table. A reader that needs one asks the owner.
+- The comment of an index for another capability MUST name the query it serves.
+- An index on a filled table SHOULD use `CREATE INDEX CONCURRENTLY` under `-- +goose NO TRANSACTION`.
+- The package `core` MUST embed the migrations and hand them to `Migrate`.
+- `konfidence migrate` MUST call `Migrate`. The Helm chart runs it before install and upgrade (D-288).
+- `Migrate` MUST apply only migrations that the database lacks.
+
+## 11. A change to an export breaks its readers on purpose
+
+- A change to an exported column MUST update every reader in the same pull request (D-316).
+- Such a change alters the name, type, nullability, or meaning of the column.
+- `task generate` MUST run sqlc. CI fails on a diff in generated code (TC-65a).
+- A rename fails sqlc in every reader. `DROP NOT NULL` changes a reader field to `pgtype.Text` without an error.
+
+## 12. Conformance is tested by the ownership test and one suite
+
+The ownership test lives in `controlplane/core` and runs in `task test` against a clone of the template database:
+
+1. It creates a NOLOGIN role `core_<capability>` for each capability in `sqlc.yaml`, and the role `core_reader`.
+2. It hands each schema with its tables, sequences, and types to the role of its capability.
+3. It grants `USAGE` on every schema and membership of `core_reader` to every capability role.
+4. It applies every `exports.sql`.
+5. It reads each query constant from the generated `*.sql.go` files with `go/parser`.
+6. It runs each as `SET ROLE core_<capability>; SET search_path = ''; EXPLAIN (GENERIC_PLAN) <sql>`.
+7. It checks the target table of each `:copyfrom` query by name.
+
+The ownership test creates roles idempotently, because roles span the whole PostgreSQL cluster.
+
+| Violation | Fails in |
+| --- | --- |
+| a read of an unexported column, also through `*`, `sqlc.embed`, or a whole-row value | the ownership test, with the capability, the query, and the PostgreSQL error |
+| a write, lock, or truncate on a table of another owner | the ownership test |
+| an unqualified table name | the ownership test, through the empty `search_path` |
+| a table in `public`, or a schema without a capability | the catalog check of the ownership test |
+| a foreign key across owners that cascades or targets a column other than `id` | the catalog check of the ownership test |
+| an `exports.sql` that grants a column that does not exist | the ownership test, when it applies the file |
+| SQL that sqlc did not generate, run in a test | the query tracer of the test pool (D-312) |
+| stale generated code | `task generate` followed by `git diff --exit-code` in CI |
+| a migration that changes another schema | review, through CODEOWNERS (D-315) |
+
+The package `dbtest` builds the template database, clones it per suite (D-303), and installs the query tracer.
+The tracer also allows the statements that `db` and pgx send for transactions and settings.
+
+Each row of the suite of `db` guards an outcome that a person or an operator would notice (TC-39).
+
+| Outcome | Test |
+| --- | --- |
+| a slow query fails the request within 5 s and frees its connection | run `pg_sleep(6)`, expect SQLSTATE `57014` near 5 s |
+| a request that hangs inside a transaction frees its connection within 10 s | open a transaction, wait 11 s, expect the connection back in the pool |
+| two operators who change the same thing at once both succeed | run two conflicting Serializable transactions, expect both committed |
+| a failed request leaves no half-written change | return an error after two writes, expect neither row |
+| a repeated upgrade does not fail on migrations | run `Migrate` twice, expect the second run to change nothing |
+
+## 13. The schema changes safely in these steps
+
+`konfidence migrate` runs before new replicas start, so old replicas read the new schema during an upgrade.
+
+| Change | Safe in one deploy | How |
+| --- | --- | --- |
+| Add a table or a nullable column | yes | Add a migration of the owner. |
+| Export a column | yes | Add it to `exports.sql`. |
+| Stop exporting a column | yes | Change every reader in the same pull request. |
+| Add an index | yes | Use `CREATE INDEX CONCURRENTLY` on a filled table. |
+| Rename or drop a column | no | Add the new column and write both. Move the readers, then drop the old column in a later release. |
+| Change the type of a column | no | Treat it as a rename. |
+| Make a column nullable | no | Release the migration and the readers first. Write NULL only in a later release. |
+| Move a table to another owner | no | Create it in the new schema, write both, move the readers, then drop the old table. |
+
+## 14. Version 0.1.0 does not cover these cases
+
+- The size of the pool, and the connection limit per replica.
+- The wait between retries of a Serializable transaction.
+- Whether a trigger or each update sets `updated_at`.
+- The Connect code for a stale `version`.
+- Two `konfidence migrate` runs at the same time.
+- Backups, restores, and major upgrades of PostgreSQL.
+- Roles and grants in production. D-308 keeps them in tests.
+
+## Appendix A. Example: a slot list that joins releases
+
+The repository holds no tables yet, so the example shows the planned `release` and `landscape` capabilities.
+
+```sql
+-- controlplane/core/migrations/00002_landscape_create_slot.sql
+-- +goose Up
+CREATE SCHEMA landscape;
+CREATE TABLE landscape.slot (
+  id         uuid PRIMARY KEY DEFAULT uuidv7(),
+  release_id uuid NOT NULL REFERENCES release.release (id) ON DELETE RESTRICT,
+  name       text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  version    bigint NOT NULL DEFAULT 1
+);
+-- +goose Down
+DROP SCHEMA landscape CASCADE;
+```
+
+```sql
+-- controlplane/core/internal/landscape/queries.sql
+-- name: SlotsOfOrganisation :many
+SELECT s.id, s.name, r.application
+FROM landscape.slot s
+JOIN release.release r ON r.id = s.release_id
+WHERE r.organisation_id = @organisation_id
+ORDER BY r.created_at DESC;
+```
+
+A read of `r.internal_note` in the same query fails the ownership test:
+
+```text
+landscape SlotsOfOrganisation: ERROR: permission denied for table release (SQLSTATE 42501)
+```
