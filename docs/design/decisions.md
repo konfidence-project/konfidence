@@ -4259,3 +4259,50 @@ D-369 answers Q-238.
 An S3 signed link expires, so the intent cannot carry one (D-148).
 The lifetime of a link is a setting of the core, by default 15 minutes.
 Airgapped and offline landscapes take files from the archive and never fetch a link.
+
+## D-371 combines the slot digests in a Merkle tree
+
+- Date: 2026-12-16
+- Stage: 6
+- Decision: Each slot gives one leaf, and the leaves sort by slot ID. The tree follows RFC 6962, section 2.1, with SHA-256. The attestation signs the root. Each field of a leaf carries a random salt of 16 bytes, and the leaf hashes the salted fields.
+- Rejected: A hash over a sorted list, which needs every slot to verify one. Fields without salt.
+- Replaces: none
+
+A redacted field keeps its salted hash, so the signature stays valid.
+Without the salt, the control plane could guess a redacted status from its few possible values.
+SD-JWT redacts claims with salted hashes in the same way.
+D-371 answers Q-218.
+
+## D-372 sends the heartbeat of a bridge apart from sync
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: An online bridge sends its heartbeat through a call of its own (D-358). The sync call stays held until the intent changes (D-038). A heartbeat reports that the bridge lives and nothing about slots.
+- Rejected: A sync every 60 s as the heartbeat, which delays a new intent by up to a minute.
+- Replaces: none
+
+The attestation stays the only report about slots (D-037).
+D-372 answers Q-400 and adds a fourth call to D-038.
+
+## D-373 splits an attestation into a head and one resource per slot
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The head resource of an attestation holds the landscape ID, the counters, the Merkle root, and the signature. One resource per slot holds its leaf and its proof of inclusion. The head owns the slot resources, so collection deletes them together (D-355).
+- Rejected: One resource for the whole attestation.
+- Replaces: none
+
+The head stays small at 10 000 slots, and one slot resource holds a proof of about 14 hashes.
+D-373 answers Q-401.
+
+## D-374 counts a redacted status as skipped
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: A slot with a redacted status counts as skipped. A rollout that waits for feedback leaves a skipped slot out of its count (D-091). The control view shows the slot as skipped.
+- Rejected: A redacted status that counts as healthy, as failed, or as a wait until the timeout.
+- Replaces: none
+
+A landscape operator can thus leave a slot out of the feedback of a rollout.
+The landscape policy shows each redaction rule (D-366), so the skip stays visible.
+D-374 answers Q-402.

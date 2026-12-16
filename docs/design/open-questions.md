@@ -51,8 +51,6 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 |----|----------|-----------|
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
-| Q-400 | Is the heartbeat of an online bridge the sync call of D-038 every 60 s, or a call of its own beside a held sync (D-358)? | pick |
-| Q-401 | Does an attestation split into one small resource with root and signature, plus one resource per slot (D-355)? | yes/no |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
@@ -87,6 +85,7 @@ D-346 answered Q-390 on 2026-12-16.
 D-347 to D-352 answered Q-389 after research on 2026-12-16.
 The draft of the bridge spec raised Q-392 to Q-396 on 2026-12-16.
 D-354 to D-358 answered Q-392 to Q-396 on 2026-12-16, and raised Q-400 and Q-401.
+D-372 and D-373 answered Q-400 and Q-401 on 2026-12-16.
 D-317 to D-323 settled the open cases of the database spec 0.1.0 on 2026-12-16.
 Two agents reviewed Q-367 first, one against the design and one against large projects such as GitLab and Shopify.
 
@@ -94,12 +93,7 @@ Two agents reviewed Q-367 first, one against the design and one against large pr
 
 The design position for this stage comes next, as a stage note.
 
-## Stage 6 asks what an attestation signs and what an operator may change
-
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-218 | Do the slot digests combine as a Merkle tree, so one resource per slot carries its own proof, or as a hash over a sorted list (D-365)? | pick |
-| Q-402 | A rollout waits for feedback, and the landscape redacts a slot status: does the slot count as healthy, as failed, or until the timeout (D-091, D-366)? | pick |
+## Stage 6 has no open question
 
 The architecture draft of 2026-12-11 raised Q-172 to Q-176, and D-111 answered Q-172.
 The storage discussion of 2026-12-14 raised Q-185 to Q-198.
@@ -117,6 +111,7 @@ The sample in `samples/pingpong` raised Q-237 and Q-238 on 2026-12-14.
 Its intent names no Helm release and no namespace, and its second sync returns the whole intent again.
 D-360 to D-370 answered all questions of this stage except Q-218 on 2026-12-16.
 D-366 raised Q-402.
+D-371 and D-374 answered Q-218 and Q-402 on 2026-12-16.
 
 ## Stage 7 asks how a change moves across the fleet
 
