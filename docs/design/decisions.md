@@ -3677,3 +3677,66 @@ The comment on the index names the query it serves.
 
 A rename fails sqlc in every reader.
 `DROP NOT NULL` passes sqlc and changes the type of a reader field to `pgtype.Text`, so only the diff shows it.
+
+## D-317 sizes the pool by the pgxpool default
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each core replica keeps the pgxpool defaults: at most the greater of 4 and the CPU count. `core.database.maxConns` overrides the maximum.
+- Rejected: A fixed size of our own.
+- Replaces: none
+
+The operator keeps replicas times `maxConns` below `max_connections` of PostgreSQL.
+The design owner asked for common values on 2026-12-16.
+
+## D-318 waits with full jitter between retries
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Before retry n of a Serializable transaction, `InTx` waits a random time between 0 and 10 ms times 2^n.
+- Rejected: Retries without a wait, and a fixed wait.
+- Replaces: none
+
+## D-319 sets updated_at and version in each update query
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Each update sets `updated_at = now()` and `version = version + 1`, and filters on the version the caller read.
+- Rejected: Triggers, which hide the change from the query.
+- Replaces: none
+
+## D-320 answers aborted to a change on a stale version
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: An update that matches no row because of its version returns `db.ErrStale`. The handler answers `aborted`.
+- Rejected: `failed_precondition`, which AIP-154 replaced with `ABORTED` in 2021.
+- Replaces: none
+
+The jobs spec answers `aborted` to a stale lease as well.
+
+## D-321 serializes concurrent migrations with an advisory lock
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: `Migrate` holds the PostgreSQL session locker of goose while it runs. A second run waits, then finds nothing to apply.
+- Rejected: A lock table, which only poolers in transaction mode need.
+- Replaces: none
+
+## D-322 runs the core with one database role in production
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The core and `konfidence migrate` connect with one role that owns every schema of the core. Roles per capability exist only in the ownership test.
+- Rejected: A separate role for migrations and a role per capability in production.
+- Replaces: none
+
+## D-323 leaves backup, restore, and PostgreSQL upgrades to the operator
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Konfidence does not back up, restore, or upgrade PostgreSQL. The core supports PostgreSQL 18 and later.
+- Rejected: Backup tooling in Konfidence.
+- Replaces: none
+
+The design owner put backup and restore out of scope on 2026-12-16.

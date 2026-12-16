@@ -92,6 +92,7 @@ D-282 to D-284 answered Q-302, Q-264, and Q-286 on 2026-12-16.
 D-285 to D-294 answered Q-353 to Q-355 and Q-357 to Q-363 on 2026-12-16.
 D-295 to D-305 answered Q-356, Q-364 to Q-366, and Q-368 to Q-374 on 2026-12-16.
 D-306 to D-316 answered Q-367 and Q-375 to Q-381 on 2026-12-16.
+D-317 to D-323 settled the open cases of the database spec 0.1.0 on 2026-12-16.
 Two agents reviewed Q-367 first, one against the design and one against large projects such as GitLab and Shopify.
 
 ## Stage 5 has no open question
