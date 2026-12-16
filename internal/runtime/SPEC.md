@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-273, D-276–D-278
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -170,7 +170,8 @@ type Servers struct {
 - The internal port MUST serve the certificate under `identity`, and MUST require a client certificate from `identity.ca`.
 - Every internal client MUST present the certificate under `identity`.
 - The identity certificate MUST allow both server and client use.
-- The Helm chart issues identity certificates through cert-manager by default (D-276).
+- The Helm chart issues identity certificates through cert-manager, or takes those of the operator (D-276, D-281).
+- The runtime MUST NOT depend on who issued a certificate. It reads only the files under `identity`.
 - The identity certificate MUST name each component of its process in a URI SAN `spiffe://konfidence/component/<name>`.
 - A client of the core MUST refuse a server certificate that does not name `core`.
 - A request-path component MUST accept only a caller that names `core`, by certificate or by header.
@@ -178,7 +179,7 @@ type Servers struct {
 - A process MUST reload every certificate and key through `certwatcher` from `sigs.k8s.io/controller-runtime` (D-213).
 - A client MUST wrap `CertWatcher.GetCertificate` as `tls.Config.GetClientCertificate`.
 - A public or a bridge port without TLS MUST say so with `tls: disabled`.
-- With `tls: disabled`, the port MUST bind to a loopback address, or the process MUST refuse to start (D-273).
+- With `tls: disabled`, the port MUST listen on the configured address (D-280).
 - A process without an identity certificate MUST say so with `identity: disabled` (D-278).
 - With `identity: disabled`, every internal hop MUST run without TLS, on the configured address.
 - The process MUST log a warning for each disabled certificate.
@@ -301,7 +302,6 @@ builder:
 | `run builder` opens no API port | start, dial 8443 to 8445, expect refusal |
 | `run builder` starts without the database variable | unset `KONFIDENCE_DATABASE_URL`, start, expect ready |
 | a split installation without certificates builds a release | `run core` and `run builder` with `identity: disabled`, enqueue a build, expect it done |
-| a public port without TLS refuses to listen beyond loopback | `tls: disabled`, public port on `:8443`, expect exit 1 |
 | the core refuses a builder that calls a procedure of the issuer | call `core` with a builder certificate on a procedure outside its table, expect `permission_denied` |
 | a builder with a certificate cannot pose as the issuer | call with a builder certificate and the header `Konfidence-Component: issuer`, expect `permission_denied` |
 | the issuer refuses a caller without the certificate of the core | start `run issuer`, call 8445 with another certificate, expect refusal |
