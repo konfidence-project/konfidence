@@ -22,8 +22,29 @@ An answered question leaves this file, and its ID stays retired.
 D-118 and D-119 answered Q-158 and Q-241 on 2026-12-15.
 The glossary follows the decisions up to D-126, which answered Q-140 on the same day.
 
-## Stage 2 has no open question
+## Stage 2 asks how people log in and how organisations work
 
+| ID | Question | Answer as |
+|----|----------|-----------|
+| Q-414 | Does the first release support SCIM, against the note of D-052? | yes/no |
+| Q-415 | Is a person one account across the installation with a membership per organisation, or one account per organisation? | pick |
+| Q-416 | How does the login page find the identity provider of an organisation: by e-mail domain, by a slug in the URL, or by a list? | pick |
+| Q-417 | How does a built-in user log in: with a password and a second factor, with a passkey, or with either? | pick |
+| Q-418 | Does a login through single sign-on need a second factor from Konfidence, or does Konfidence trust the identity provider? | pick |
+| Q-419 | How long does a UI session last without activity, and how long at most? | number |
+| Q-420 | Who creates an organisation: only a superadmin, or anyone through a sign-up? | pick |
+| Q-421 | How does the first superadmin come to exist, and does a superadmin log in through single sign-on? | prose |
+| Q-422 | Does a superadmin see the projects and landscapes inside an organisation (D-047)? | yes/no |
+| Q-423 | How does an administrator invite a built-in user: by e-mail from Konfidence, or by a link that the administrator passes on? | pick |
+| Q-424 | How many identity providers does one organisation connect, and through SAML, OIDC, or both (D-027)? | pick |
+| Q-425 | Do built-in logins keep working once an organisation turns on single sign-on? | pick |
+| Q-426 | Does a first login through single sign-on create the user, or does only SCIM create users? | pick |
+| Q-427 | Does a deactivation through SCIM end the sessions and API tokens of that user at once? | yes/no |
+| Q-428 | How does an organisation prove that it owns an e-mail domain? | pick |
+| Q-429 | Does a machine caller use an API token of a person or of a service account (D-025)? | pick |
+
+The design owner opened the UI basics on 2026-12-16: login, organisations, single sign-on, and SCIM.
+Q-161, Q-168, Q-169, Q-170, and Q-171 bear on the same screens.
 D-328 answered Q-254 on 2026-12-16.
 D-120 and D-121 answered Q-142 and Q-148 on 2026-12-15.
 D-015 lets a bridge dial out to the control plane only, and D-038 gives it three calls.
