@@ -2,11 +2,13 @@
 
 The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 
-- Register a component with a name, its dependencies, and a constructor. `konfidence run` starts only the named ones.
-- Only the core opens the public and bridge ports. Every process opens the operations port 9090.
-- A component calls the core only through `Env.Core`, and never detects its transport.
-- Only a request-path component, such as the issuer, serves the internal port. Only the core may call it, with its client certificate.
-- Every hop to the core speaks TLS in production. Reload certificates through `certwatcher`.
-- One YAML file configures every process. Each component reads its own section. Unknown keys fail the start.
+- Each component exports `Component()`, built with `Define`, `DefineRequestPath`, or `DefineCore`, and a typed config with defaults.
+- Wire `internal/` packages with plain constructors in `New`. Code below `New` takes interfaces, never the runtime.
+- A worker gets `Env`, a request-path component `RequestPathEnv`, the core `CoreEnv`. Only the core can `Dial`.
+- Build generated clients on `Env.Core` or on a `Dial` client. Never build a transport.
+- Only the core opens the public and bridge ports. A request-path component opens the internal port only without the core beside it.
+- A section holds `address`, `listen`, and the settings of its component. `identity` names the certificate of the pod.
+- A process expands and checks only its own sections. `konfidence config validate` checks all of them.
+- Metrics go through the OpenTelemetry meter in the environment, to `/metrics` and to OTLP.
 - One failed component stops the process. A drain ends within 30 s.
-- Test the outcomes an operator checks: ports, status codes, exit codes, and logs.
+- Test the outcomes an operator checks, and test components against `runtimetest`.

@@ -1,10 +1,10 @@
 # Runtime specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-182, D-183, D-186, D-209 to D-215, D-218, D-221
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-170, D-177 to D-179, D-183, D-186, D-209 to D-215, D-218, D-221 to D-233
 **Implementation plan:** `docs/design/build-plan.md`, phase 1
 
-The runtime starts the components of one control-plane process, connects them to the core, and stops them.
-Engineers and AI agents read it before they add a component, a port, or a configuration section.
+The runtime starts the components of one control-plane process, connects them, and stops them.
+Engineers and AI agents read it before they add a component, a port, or a configuration key.
 The package `konfidence.cloud/internal/runtime` implements it, and `konfidence run` calls it.
 
 ## 1. Key words follow RFC 2119
@@ -18,68 +18,85 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Term | Meaning |
 | --- | --- |
 | Process | One running `konfidence run <component>...` command. |
-| Component | A named part of the control plane that the registry starts, such as `builder` (D-191). |
-| Registry | The list of components a binary knows, with their start order (D-182). |
+| Component | A named part of the control plane that the runtime starts, such as `builder` (D-191). |
+| Registry | The list of components that `konfidence run` passes to the runtime. |
+| Worker | A component that only calls the core, such as the builder. |
+| Request-path component | A component that answers synchronous calls of the core, such as the issuer (D-221). |
+| Environment | The value that the runtime hands to the constructor of a component (D-226). |
+| Identity | The certificate of a pod. It serves the internal port and goes with every internal call (D-232). |
 | Single-binary mode | A process that runs `all` components (D-177). |
 | Split mode | A deployment where each process runs some components, and the core runs apart from them. |
-| API port | The public, the bridge, or the internal port of the core (D-179). |
 | Operations port | The port of every process for liveness, readiness, and metrics (D-186). |
-| Core transport | The `connect.Transport` that a component uses for every call to the core. |
-| Request-path component | A component that answers synchronous calls of the core, such as the issuer (D-221). |
 | Drain | The steps between SIGTERM and the exit of a process. |
 
-## 3. A component reaches the core through one transport
+## 3. A component reaches the core through one client
 
 ```text
 single-binary mode                          split mode
 
 ┌─ process: run all ─────────────┐          ┌─ process: run builder ─┐
 │ builder ─┐                     │          │ builder                │
-│ signer  ─┼─ connectinprocess ─►│ core     │   │ core transport      │
-│ …       ─┘                     │  │       │   │ TLS, gRPC           │
-│                                │  ▼       └───┼────────────────────┘
+│ signer  ─┼─ connectinprocess ─►│ core     │   │ Env.Core            │
+│ …       ─┘                     │  │       │   │ TLS with identity   │
+│ issuer ◄── connectinprocess ───┤  │       └───┼────────────────────┘
 │                  :8443 :8444 :8445 :9090      ▼
-└────────────────────────────────┘          :8445 of any core replica
+└────────────────────────────────┘          core.address: any core replica
 ```
 
-The component code is the same in both modes. Only the core transport differs.
+The component code is the same in both modes. Only the transport inside the client differs.
 
-## 4. Each component registers a name, its dependencies, and a constructor
+## 4. Each component registers a typed configuration and a constructor
 
 ```go
-type Component struct {
-	Name      string
-	DependsOn []string
-	New       func(ctx context.Context, env Env) (Service, error)
-}
+type Component struct{ /* unexported */ }
+
+func Define[C any](name string, defaults C, fn func(context.Context, Env, C) (Service, error)) Component
+func DefineRequestPath[C any](name string, defaults C, fn func(context.Context, RequestPathEnv, C) (Service, error)) Component
+func DefineCore[C any](defaults C, fn func(context.Context, CoreEnv, C) (Service, error)) Component
 
 type Service interface {
 	Run(ctx context.Context) error
 	Ready() error
 }
 
-type Env struct {
-	Config  Section
-	Core    connect.Transport
-	Servers *Servers // non-nil only for the core
-	Logger  *slog.Logger
-}
+// HandlersOnly returns a Service for a component whose work is only its handlers.
+func HandlersOnly() Service
 
-func NewRegistry(components ...Component) (*Registry, error)
-func (r *Registry) Run(ctx context.Context, names []string, cfg *Config) error
+func Run(ctx context.Context, configPath string, names []string, registry []Component) error
 ```
 
-- A component name MUST be one lowercase word, and the registry MUST reject a duplicate.
-- `NewRegistry` MUST reject a dependency cycle and a dependency on an unknown name.
+- The root package of each component MUST export `func Component() runtime.Component`.
+- `cmd/konfidence` MUST list every component in one function and pass the list as the registry.
+- A component name MUST be one lowercase word. `DefineCore` names its component `core`.
+- `Run` MUST reject a duplicate name in the registry, an unknown name, and a name twice in one list.
 - `Run` MUST accept a list of names, or the single name `all` (D-183).
-- `Run` MUST start only the named components. A dependency outside the list is reached through the core transport.
-- `Run` MUST reject a name twice in one list.
+- Components declare no dependencies (D-224).
 - `Service.Run` MUST block until its context ends or the service fails.
 - `Service.Ready` MUST return nil only when the service can take work.
+- A component MUST wire its `internal/` packages through plain constructors in its function `New` (D-222).
+- Code below `New` MUST depend on interfaces, such as the generated `<Service>Client`, never on the runtime.
 
-## 5. The core owns the three API ports
+## 5. Each kind of component gets its own environment
 
 ```go
+type Env struct {
+	Core   *connect.Client // interceptors of the runtime applied
+	Logger *slog.Logger    // carries component=<name>
+	Meter  metric.Meter    // go.opentelemetry.io/otel/metric, scoped to the component
+}
+
+type RequestPathEnv struct {
+	Env
+	Internal *connect.Server // the services of this component only
+}
+
+type CoreEnv struct {
+	Servers *Servers
+	Dial    func(component string) (*connect.Client, error)
+	Logger  *slog.Logger
+	Meter   metric.Meter
+}
+
 type Servers struct {
 	Public   *connect.Server
 	Bridge   *connect.Server
@@ -87,108 +104,152 @@ type Servers struct {
 }
 ```
 
-| Port | Default | Serves | Behind |
-| --- | --- | --- | --- |
-| public | 8443 | UI, `kden`, CI, Terraform, REST through Vanguard (D-165, D-171) | ingress |
-| bridge | 8444 | bridges (D-172) | gateway that balances held sync calls (D-213) |
-| internal | 8445 | every other component (D-170) | cluster service |
-| operations | 9090 | `/livez`, `/readyz`, `/metrics` (D-215) | cluster only |
-
-- A process that runs `core` MUST open all three API ports (D-179).
-- A process without `core` MUST NOT open the public or the bridge port.
-- A process that runs a request-path component MUST open the internal port for it (D-221).
-- Every process MUST open the operations port (D-186).
+- The runtime MUST hand `Env` to a worker, `RequestPathEnv` to a request-path component, and `CoreEnv` to the core (D-226).
+- `Env.Core` MUST carry the client interceptors of the runtime (D-225).
+- `CoreEnv.Dial` MUST return an error for a name that is not a request-path component.
 - Only the core MAY register handlers on `Servers.Public` and `Servers.Bridge`.
-- A request-path component MAY register handlers on `Servers.Internal`, for its own service only.
-- `connecthttp.Mount` MUST serve each server, so each API port speaks Connect, gRPC, and gRPC-Web (D-170).
+- A request-path component MUST register only its own services on `RequestPathEnv.Internal`.
+- A generated client MUST wrap `Env.Core` or a client from `Dial`. A component MUST NOT build a transport itself.
 
 ## 6. A component listens only for the core
 
-- A component other than the core MUST reach the core only through `Env.Core`.
 - A component MUST NOT accept a call from any caller but the core (D-117).
-- Only a request-path component MAY accept calls, and only on the internal port (D-221).
+- Only a request-path component MAY accept calls (D-221).
 - A component that needs a synchronous answer from another component MUST ask the core.
 - A component with asynchronous work MUST receive its jobs through a stream that it opens to the core (D-209).
 - A component MUST subscribe only to its own queue. No generic worker exists (D-218).
 - The job hand-off spec states the stream, the queue, and the retry rules.
 
-## 7. Every transport is in-process or TLS
+## 7. Each process opens only the ports of its components
 
-| The process runs `core` | `Env.Core` is |
-| --- | --- |
-| yes | `connectinprocess.New(servers.Internal)` |
-| no | a gRPC client to `core.address`, with TLS |
+| Port | Default | Opened by | Configured in |
+| --- | --- | --- | --- |
+| public | 8443 | the core | `core.listen.public` |
+| bridge | 8444 | the core | `core.listen.bridge` |
+| internal | 8445 | the core | `core.listen.internal` |
+| internal | 8445 | a request-path component without the core in its process | `<component>.listen` |
+| operations | 9090 | every process | `operations` |
+
+- A process that runs `core` MUST open the public, the bridge, and the internal port (D-179).
+- A process without `core` MUST NOT open the public or the bridge port.
+- A request-path component beside the core MUST NOT open a port. The core reaches it in the process.
+- Two request-path components in one process without the core MUST NOT share a listen address.
+- `connecthttp.Mount` MUST serve each server, so each port speaks Connect, gRPC, and gRPC-Web (D-170).
+
+## 8. A request-path component runs alone or in every core replica
+
+- A process that runs the core MUST reject `<component>.address` for a request-path component in the same process.
+- A process that runs the core MUST require `<component>.address` for each request-path component outside it.
+- One shared file then forbids a request-path component beside one core replica only (D-227).
+
+## 9. Every client is in-process or TLS
+
+| Client | The target runs in this process | The target runs elsewhere |
+| --- | --- | --- |
+| `Env.Core` | `connectinprocess.New(Servers.Internal)` | gRPC to `core.address`, with TLS |
+| `CoreEnv.Dial(name)` | `connectinprocess.New` on the server of `name` | gRPC to `<name>.address`, with TLS |
 
 - In-process calls MUST pass the same server interceptors as network calls. connect-go v2.1.0 does so through `Server.Call`.
 - In-process calls MUST NOT share message memory. The default `ProtoCopy` of `connectinprocess` deep-copies every message.
-- The core MUST reach a request-path component the same way: in-process in one process, otherwise through `<component>.address` with TLS.
-- A component MUST NOT detect which transport it holds.
+- A component MUST NOT detect which transport its client holds.
 - In single-binary mode the signer runs beside the core (D-177). D-079 and D-127 then do not hold.
 
-## 8. Every hop to the core speaks TLS in production
+## 10. Every internal hop speaks TLS with the identity of the pod
 
-- Each API port MUST serve TLS when its section names a certificate and a key.
-- Each client of the core MUST present a client certificate when its section names one.
-- The internal port of a request-path component MUST require a client certificate of the core.
+- The internal port MUST serve the certificate under `identity`, and MUST require a client certificate from `identity.ca`.
+- Every internal client MUST present the certificate under `identity`.
+- The identity certificate MUST allow both server and client use.
+- A request-path component MUST accept only the certificate of the core.
+- The public and the bridge port MUST serve their own certificates, because outside clients trust another CA (D-232).
 - A process MUST reload every certificate and key through `certwatcher` from `sigs.k8s.io/controller-runtime` (D-213).
 - A client MUST wrap `CertWatcher.GetCertificate` as `tls.Config.GetClientCertificate`.
-- A port without TLS MUST say so in the configuration with `tls: disabled`, and the process MUST log a warning.
+- A port without TLS MUST say so with `tls: disabled`, and the process MUST log a warning.
 - The operations port MAY run without TLS. It serves no data of a project.
 
-## 9. One YAML file configures every process
+## 11. One YAML file configures every process
 
 ```yaml
+identity:   { cert: /tls/tls.crt, key: /tls/tls.key, ca: /tls/ca.crt }
+operations: { address: ":9090" }
+telemetry:
+  otlp: { endpoint: "${OTEL_COLLECTOR:-}" }
+
 core:
   address: core-internal.konfidence.svc:8445
-  tls: { cert: /tls/client.crt, key: /tls/client.key, ca: /tls/ca.crt }
-servers:
-  public:     { address: ":8443", tls: { cert: /tls/public.crt, key: /tls/public.key } }
-  bridge:     { address: ":8444", tls: { cert: /tls/bridge.crt, key: /tls/bridge.key } }
-  internal:   { address: ":8445", tls: { cert: /tls/internal.crt, key: /tls/internal.key, clientCA: /tls/ca.crt } }
-  operations: { address: ":9090" }
-database:
-  url: ${KONFIDENCE_DATABASE_URL}
+  listen:
+    public:   { address: ":8443", tls: { cert: /tls/public.crt, key: /tls/public.key } }
+    bridge:   { address: ":8444", tls: { cert: /tls/bridge.crt, key: /tls/bridge.key } }
+    internal: { address: ":8445" }
+  database: { url: "${KONFIDENCE_DATABASE_URL}" }
+
+issuer:
+  address: issuer.konfidence.svc:8445
+  listen: { address: ":8445" }
+  tokenTTL: 15m
+
 builder:
   concurrency: ${BUILDER_CONCURRENCY:-4}
 ```
 
-- One file MUST configure every process. Each component reads only its own section (D-214).
-- The sections `core`, `servers`, and `database` belong to the runtime. A component MUST NOT use these names.
-- The runtime MUST reject an unknown key anywhere in the file, so a typo fails at start.
+- One file MUST configure every process (D-214).
+- The top-level keys MUST be `identity`, `operations`, `telemetry`, and one section per component of the registry.
+- The runtime MUST own `address` and `listen` in the sections of the core and of request-path components (D-232).
+- The runtime MUST strip `address` and `listen` before it decodes a section into the struct of the component.
+- The section of a worker MUST NOT hold `address` or `listen`.
+- The runtime MUST decode a section into a copy of the defaults with `go.yaml.in/yaml/v4` and `WithKnownFields` (D-230).
+- An unknown key anywhere MUST stop the start, with its path.
+- After the decode, the runtime MUST call `Validate() error` when the struct implements it (D-223).
+
+### 11.1 Variables expand only in the sections a process uses
+
 - A scalar value MAY hold `${NAME}` or `${NAME:-default}`. The runtime replaces it with the environment variable `NAME`.
 - The runtime MUST expand variables after it parses the YAML, and only in scalar values.
-- An unset variable without a default MUST stop the start, with the key and the variable name.
 - `$${` MUST yield a literal `${`.
-- `konfidence config validate` MUST run the same parse, expansion, and checks as `konfidence run`.
-- `konfidence config defaults` MUST print every key with its default.
+- A process MUST expand and check only the top-level keys and the sections of its own components (D-231).
+- A process that dials the core MUST expand `core.address` too, but no other key of the core section.
+- An unset variable without a default MUST stop the start, with the key and the variable name.
 
-## 10. A process starts in dependency order and reports ready once
+### 11.2 Two commands check the file without a start
 
-1. Parse, expand, and check the configuration.
+- `konfidence config validate` MUST run the expansion, the decode, and `Validate` for every section of the registry.
+- `konfidence config validate` MUST report every unset variable, not only the first.
+- `konfidence config defaults` MUST print every section of the registry with its defaults.
+
+## 12. Each process exports logs and metrics through OpenTelemetry
+
+- The runtime MUST own the OpenTelemetry meter provider, and hand each component a meter scoped to its name (D-229).
+- `/metrics` on the operations port MUST serve every meter in the Prometheus format (D-233).
+- The runtime MUST also push metrics through OTLP when `telemetry.otlp.endpoint` is not empty.
+- The logger of a component MUST carry the attribute `component` with its name.
+
+## 13. A process starts in a fixed order and reports ready once
+
+1. Parse, expand, decode, and check the configuration, including section 8.
 2. Open the operations port. `/livez` answers 200, and `/readyz` answers 503.
-3. Build the core transport.
-4. Call `New` of each named component, dependencies first.
-5. Open the API ports, when the process runs `core`.
-6. Call `Run` of each service.
-7. Answer 200 on `/readyz` once `Ready` of every service returns nil (D-215).
+3. Create the servers: the three of the core, and one per request-path component in the process.
+4. Create `Env.Core` and the clients behind `CoreEnv.Dial`.
+5. Call the constructor of the core, then of the other named components in registry order (D-224).
+6. Open the listeners of section 7.
+7. Call `Run` of each service.
+8. Answer 200 on `/readyz` once `Ready` of every service returns nil (D-215).
 
-- A failure in steps 1 to 5 MUST stop the process with a non-zero exit code before it reports ready.
+- A failure in steps 1 to 6 MUST stop the process with a non-zero exit code before it reports ready.
 - `/readyz` MUST answer 503 again when one service stops being ready.
 - `/livez` MUST answer 200 while the process runs and has not started to drain.
 
-## 11. One failed component stops the process
+## 14. One failed component stops the process
 
 - `Service.Run` that returns while its context still runs counts as a failure, even with a nil error.
 - On a failure, the runtime MUST cancel every other service and drain the process (D-210).
 - The process MUST then exit with a non-zero code and log the component and its error.
 
-## 12. A process drains within 30 seconds
+## 15. A process drains within 30 seconds
 
 | Step | Action |
 | --- | --- |
 | 1 | SIGTERM or SIGINT arrives, or a component fails. `/readyz` answers 503. |
 | 2 | Held sync calls on the bridge port end at once with `unavailable`, so bridges reconnect elsewhere (D-211). |
-| 3 | The API ports stop accepting calls. Unary calls in flight finish. |
+| 3 | The listeners stop accepting calls. Unary calls in flight finish. |
 | 4 | The runtime cancels the services in the reverse start order. |
 | 5 | The process exits with 0 after a signal, or with 1 after a failure. |
 
@@ -196,49 +257,84 @@ builder:
 - A component MUST hand an unfinished job back to its queue in step 4. The job hand-off spec states how.
 - The Helm chart MUST set `terminationGracePeriodSeconds` above 30, so Kubernetes never kills a drain.
 
-## 13. Conformance is tested through the binary and the registry
+## 16. Conformance is tested through the binary and runtimetest
 
-- Tests MUST start `konfidence run` or `Registry.Run` and assert what an operator sees: ports, status codes, exit codes, and logs.
-- Tests MUST use realistic components, such as a builder that takes one job from a core in the same process.
+- Tests MUST start `konfidence run` or `runtime.Run` and assert what an operator sees: ports, status codes, exit codes, and logs.
+- A component test MUST run the component against the fake core of `internal/runtime/runtimetest` (D-228).
+- The compiler enforces section 5. No test checks that a worker cannot dial.
 
 | Outcome | Test |
 | --- | --- |
 | `run all` answers a public call and reports ready | start, call the public port, read `/readyz` |
-| `run builder` without a core opens no API port | start, dial 8443 to 8445, expect refusal |
+| `run builder` opens no API port | start, dial 8443 to 8445, expect refusal |
+| `run builder` starts without the database variable | unset `KONFIDENCE_DATABASE_URL`, start, expect ready |
 | the issuer refuses a caller without the certificate of the core | start `run issuer`, call 8445 with another certificate, expect refusal |
+| the core refuses an address for an issuer in its own process | `run core issuer` with `issuer.address`, expect exit 1 |
 | a failed component stops the process | a component that fails after start, expect exit 1 |
 | SIGTERM ends a held sync call and exits within 30 s | hold a sync call, send SIGTERM, time the exit |
-| a typo in the configuration stops the start | unknown key, expect exit 1 and the key in the log |
-| an unset variable stops the start | `${MISSING}`, expect exit 1 and the variable name |
+| a typo in the section of a component stops the start | unknown key under `builder`, expect exit 1 and the key path in the log |
+| an unset variable stops the start | `${MISSING}` in the builder section, expect exit 1 and the variable name |
+| `config defaults` prints every component | run it, expect each section with its defaults |
+| `/metrics` shows a meter of a component | record a value, read `/metrics` |
 | a renewed certificate reaches new connections | replace the files, open a call, read the peer certificate |
 
-## 14. The runtime changes safely in these steps
+## 17. The runtime changes safely in these steps
 
 | Change | Safe in one deploy | How |
 | --- | --- | --- |
-| Add a component | yes | Register it, then add its section and its Helm deployment. |
-| Add a configuration key with a default | yes | Add it with the default, then document it in `config defaults`. |
+| Add a component | yes | Add it to the registry, then add its section and its Helm deployment. |
+| Add a key with a default to a configuration struct | yes | Add the field and its default. `config defaults` shows it. |
 | Drop a configuration key | no | Ignore it with a warning for one release, then reject it. |
 | Change a default port | no | Set the old port in Helm first, then change the default. |
 | Rename a component | no | Register both names for one release, then drop the old one. |
+| Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its `address` and its own deployment. |
 
-## 15. Version 0.2.0 does not cover these cases
+## 18. Version 0.3.0 does not cover these cases
 
-- How a component proves its identity to the core. Protocol design (phase 5) decides it.
+- How a certificate names its component, so the issuer can tell the core apart. Protocol design (phase 5) decides it.
 - The stream, the queue kinds, and the retry rules of jobs. The job hand-off spec decides them (D-209).
 - Reloading the CA bundle. `certwatcher` reloads only a certificate and its key.
 - Whether the gateway passes TLS through on the bridge port (Q-302).
 - The runtime of `konfidence-bridge` and of the adapters.
-- Logs and metrics names. The telemetry spec decides them.
+- Metric names and traces. The telemetry spec decides them.
+- The API of `runtimetest`. Its own SPEC.md decides it.
 
-## Appendix A. Example: one builder in split mode
+## Appendix A. Example: the builder in split mode
 
-The repository has no component code yet. This example shows the intended call, not real code.
+The repository has no component code yet. The example shows the intended code, not real code.
+The service names come from no proto yet.
+
+```go
+// controlplane/builder/builder.go
+package builder
+
+type Config struct {
+	Concurrency int    `yaml:"concurrency"`
+	CacheDir    string `yaml:"cacheDir"`
+}
+
+func (c Config) Validate() error {
+	if c.Concurrency < 1 {
+		return errors.New("concurrency must be at least 1")
+	}
+	return nil
+}
+
+func Component() runtime.Component {
+	return runtime.Define("builder", Config{Concurrency: 4, CacheDir: "/var/cache/konfidence"}, New)
+}
+
+func New(ctx context.Context, env runtime.Env, cfg Config) (runtime.Service, error) {
+	releases := releasev1connect.NewReleaseServiceClient(env.Core)
+	b := build.New(releases, render.New(), pull.New(cfg.CacheDir), env.Logger, env.Meter)
+	return b.Worker(cfg.Concurrency), nil
+}
+```
 
 ```text
 $ konfidence run builder --config /etc/konfidence/config.yaml
 level=INFO msg="operations port open" address=:9090
-level=INFO msg="core transport ready" address=core-internal.konfidence.svc:8445 tls=true
+level=INFO msg="core client ready" address=core-internal.konfidence.svc:8445 tls=true
 level=INFO msg="component started" component=builder
 level=INFO msg="process ready" components=builder
 ```
