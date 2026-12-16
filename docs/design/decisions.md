@@ -2760,3 +2760,29 @@ D-230 answers Q-314.
 A builder pod never needs `KONFIDENCE_DATABASE_URL`, so a check of the core section would stop it.
 `config validate` reaches the checks of every component through the registry (D-223).
 D-231 answers Q-315.
+
+## D-232 lets each section say how its component listens and how callers reach it
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The section of a component holds its `address`, its `listen` block, and its own settings. The key `identity` names the certificate of the pod.
+- Rejected: A top-level `servers` section, and an `upstream` section for the address of the core.
+- Replaces: none
+
+The runtime owns `address` and `listen`, and strips both before it decodes a section.
+A worker has neither, because no one calls a worker.
+The certificate under `identity` serves the internal port and goes with every call to the core or from it.
+The public and the bridge port keep their own certificates, because outside clients trust another CA.
+D-232 answers Q-316 and Q-307.
+
+## D-233 exports metrics through the OpenTelemetry SDK, by pull and by push
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The OpenTelemetry SDK exports metrics in two ways. `/metrics` on the operations port always serves the Prometheus format, and OTLP pushes when the configuration names an endpoint.
+- Rejected: The Prometheus client library, and one export path only.
+- Replaces: none
+
+The Prometheus exporter of OpenTelemetry is v0.64.0 in the module cache, so it has no stable API yet.
+D-215 keeps its `/metrics` endpoint.
+D-233 answers Q-317.
