@@ -4716,3 +4716,129 @@ D-412 answers Q-273 and completes D-161.
 - Replaces: none
 
 D-413 answers Q-437 and completes D-407.
+
+## D-414 ranks the defaults of a chart lowest and the landscape policy highest
+
+- Date: 2026-12-16
+- Stage: 3
+- Decision: The `values.yaml` of a chart loses to every value level of D-124. The landscape policy wins over every level, because the bridge applies it last (D-375).
+- Rejected: Chart defaults that win over a level.
+- Replaces: none
+
+D-414 answers Q-256.
+
+## D-415 lets the operator redact the values diff
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: The landscape policy MAY redact the values diff of D-140. The control plane shows the diff only where nothing is redacted.
+- Rejected: A diff that always reaches the control plane.
+- Replaces: none
+
+D-415 follows D-366 and answers Q-260.
+
+## D-416 lets the product manager draw the rollout graph
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: The product manager draws the rollout graph and sets "feedback required" on its edges and landscapes.
+- Rejected: Separate roles for the graph and for feedback.
+- Replaces: none
+
+D-416 answers Q-155.
+
+## D-417 accepts a ring once every mandatory gate has passed
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: A ring counts as accepted when every landscape has attested and every mandatory gate has passed. Failures MUST stay below the threshold of the wave (D-039). The person who draws the graph sets that bar.
+- Rejected: A ring that waits for gates that only warn.
+- Replaces: none
+
+Mandatory gates work like required status checks on GitHub.
+D-417 answers Q-157.
+
+## D-418 gives each application its own rollout graph and lets it depend on other applications
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: Each application owns its rollout graph. An application MAY depend on a release of another application that is installed and attested first.
+- Rejected: One graph for all applications of a project.
+- Replaces: none
+
+Q-438 to Q-440 ask how a dependency is named, where it must hold, and who enforces it.
+D-418 answers Q-159.
+
+## D-419 sends a rollback through the same rings without soak times
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: A rollback passes the same rings and approvals as a promotion. It skips soak times.
+- Rejected: A rollback that skips rings or approvals.
+- Replaces: none
+
+Each landscape still approves the downgrade (D-115).
+D-419 answers Q-184.
+
+## D-420 lets the first screen answer three questions for every role
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: The first screen of every role answers what runs now, what is queued, and what needs the person.
+- Rejected: A different set of questions per role.
+- Replaces: none
+
+D-420 answers Q-080.
+
+## D-421 sorts the fleet view by application
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: The fleet view sorts by application. A switch sorts it by landscape.
+- Rejected: A sort by rollout.
+- Replaces: none
+
+D-421 answers Q-081.
+
+## D-422 keeps the proof check of the signer
+
+- Date: 2026-12-16
+- Stage: 9
+- Decision: D-114 holds. The signer checks the proof before it signs an intent. The first release checks the log entry of the promotion.
+- Rejected: An intent that nobody checks.
+- Replaces: none
+
+The check is the only defence against a compromised control plane (R-045).
+D-422 answers Q-233.
+
+## D-423 leaves ring membership out of the proof
+
+- Date: 2026-12-16
+- Stage: 9
+- Decision: The proof behind an intent does not show that the landscape belongs to the ring of the promotion.
+- Rejected: Ring membership in the proof, which the signer cannot verify on its own.
+- Replaces: none
+
+D-423 answers Q-240.
+
+## D-424 draws the architecture diagram in Figma
+
+- Date: 2026-12-16
+- Stage: 10
+- Decision: The architecture diagram looks exactly like the Figma renders, so the team draws it in Figma.
+- Rejected: Mermaid, whose layout the team cannot control.
+- Replaces: none
+
+Q-090 still asks which views the diagram shows.
+D-424 answers Q-090 in part.
+
+## D-425 designs the journeys for a new and for a running application
+
+- Date: 2026-12-16
+- Stage: 10
+- Decision: The developer journey covers the setup of a new application and a change to a running one. Both rank equally high, because each is a first contact with Konfidence.
+- Rejected: One of the two as the only journey.
+- Replaces: none
+
+The draft of 2026-12-11 covers the change to a running application only.
+D-425 answers Q-181.

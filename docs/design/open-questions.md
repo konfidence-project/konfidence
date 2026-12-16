@@ -33,12 +33,9 @@ D-328 answered Q-254 on 2026-12-16.
 D-120 and D-121 answered Q-142 and Q-148 on 2026-12-15.
 D-015 lets a bridge dial out to the control plane only, and D-038 gives it three calls.
 
-## Stage 3 asks how values reach a chart
+## Stage 3 has no open question
 
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-256 | Does `values.yaml` win over every level of D-124, or lose to all of them as D-077 says? Where does the landscape policy rank? | pick |
-
+D-414 answered Q-256 on 2026-12-16.
 D-122 to D-126 answered Q-207, Q-208, Q-239, Q-242 to Q-244, and Q-246 to Q-248 on 2026-12-15.
 The design owner proposed Helm values that Konfidence fills when it parses them.
 Helm itself does not render templates inside a values file.
@@ -126,27 +123,22 @@ D-371 and D-374 answered Q-218 and Q-402 on 2026-12-16.
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-155 | Which role draws the rollout graph, and does that person also set "feedback required"? | prose |
-| Q-157 | What makes the outcome of a ring accepted (D-097), and who sets that bar? | prose |
-| Q-159 | Does each application own its rollout graph, or do the applications of a project share one? | pick |
-| Q-184 | Does a rollback pass the same rings and approvals as a promotion, or does it skip them (D-107)? | pick |
 | Q-131 | Which names can exported monitoring data carry without a leak of project data? | list |
+| Q-438 | What does a dependency name: another application and its lowest release number, or a range? May it cross projects (D-418)? | pick |
+| Q-439 | Where must a dependency hold: installed and attested on the same landscape, or anywhere in the ring (D-418)? | pick |
+| Q-440 | Who enforces a dependency: the promoter, which holds the slot, or the bridge on the landscape (D-418)? | pick |
 
 Q-131 waits until later, by decision on 2026-12-10.
+D-416 to D-419 answered Q-155, Q-157, Q-159, and Q-184 on 2026-12-16. D-418 raised Q-438 to Q-440.
 Q-155 matters for D-092: it decides which role gets these settings in the UI.
 D-130 answered Q-160 on 2026-12-15.
 The drafts place the graph editor in the section "Rings" of the application settings (D-103).
 They assume the first option of Q-159.
 They also assume roles that the organisation defines (Q-168) and "yes" for Q-169.
 
-## Stage 8 asks what the control view shows an operator
+## Stage 8 has no open question
 
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-080 | Which three questions does the first screen answer for each role? | prose |
-| Q-081 | Does the fleet view sort by application, by landscape, or by rollout? | pick |
-| Q-260 | Does the full diff of D-140 also reach the control plane in a sovereign setup, or may the operator redact it (D-063, R-043)? | pick |
-
+D-415, D-420, and D-421 answered Q-260, Q-080, and Q-081 on 2026-12-16.
 D-133 to D-140 answered twelve questions of this stage on 2026-12-15.
 D-161 answered Q-083 on 2026-12-15.
 D-412 answered Q-273 on 2026-12-16.
@@ -162,13 +154,12 @@ Q-161 asks which of these entries move.
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-233 | Does D-114 still hold: does the signer check the proof before it signs, or does nobody check it for now? | pick |
-| Q-240 | Does the proof behind an intent also show that the landscape belongs to the ring of the promotion (D-114)? | yes/no |
 | Q-398 | Which events go into an audit log for SOC 2, such as key rotations, enrolments, and overrides, and where does the log live (D-349)? | prose |
 
 D-127 to D-132 answered eight questions of this stage on 2026-12-15.
 The design owner answered Q-233 with "right now no one checks".
 That answer conflicts with D-114, so Q-233 now asks whether D-114 holds.
+D-422 and D-423 answered Q-233 and Q-240 on 2026-12-16: D-114 holds.
 The design owner doubts for Q-240 that the proof should carry ring membership.
 In the design so far, only the signer reads a proof, and no landscape receives it.
 D-353 answered Q-397 on 2026-12-16.
@@ -179,13 +170,13 @@ The design owner deferred Q-398 on 2026-12-16.
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-090 | Does the diagram use draw.io as in October, FigJam, or Mermaid, and which views does it show? | pick |
-| Q-181 | Does the developer journey start at the first setup of an application, or at a change to a running one? | pick |
+| Q-090 | Which views does the architecture diagram in Figma show (D-424)? | list |
 
 A rough draft exists since 2026-12-11 in the Figma file, on the page "Architecture · redesign 2026-12".
 It shows one view: the components, and the seven steps of a change (R-027).
 `drafts/architecture.png` holds a copy.
-Q-090 stays open for the final tool and the list of views.
+D-424 picked Figma on 2026-12-16, so Q-090 asks only for the views.
+D-425 answered Q-181 on 2026-12-16: the journey covers a new and a running application.
 A developer journey draft exists since 2026-12-11 on the page "Developer journey · redesign 2026-12".
 It follows one change to a running application, and `drafts/developer-journey.png` holds a copy.
 
