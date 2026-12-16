@@ -4423,3 +4423,15 @@ D-384 answers Q-412.
 
 Q-398 brings the webhook back together with the audit log of Konfidence.
 D-385 answers Q-413.
+
+## D-386 asks for the e-mail address first and picks the login method from the organisation
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: The login page asks for the e-mail address first. It then fades in a password field or redirects to single sign-on. The settings of an organisation choose the method.
+- Rejected: A login page that shows every method at once. A list of organisations.
+- Replaces: none
+
+The verified domain of the address names the organisation, so the answer never reveals whether a user exists.
+An address without a verified domain always gets the password field.
+D-386 answers Q-416.

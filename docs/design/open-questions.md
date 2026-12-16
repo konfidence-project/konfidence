@@ -28,7 +28,6 @@ The glossary follows the decisions up to D-126, which answered Q-140 on the same
 |----|----------|-----------|
 | Q-414 | Does the first release support SCIM, against the note of D-052? | yes/no |
 | Q-415 | Is a person one account across the installation with a membership per organisation, or one account per organisation? | pick |
-| Q-416 | How does the login page find the identity provider of an organisation: by e-mail domain, by a slug in the URL, or by a list? | pick |
 | Q-417 | How does a built-in user log in: with a password and a second factor, with a passkey, or with either? | pick |
 | Q-418 | Does a login through single sign-on need a second factor from Konfidence, or does Konfidence trust the identity provider? | pick |
 | Q-419 | How long does a UI session last without activity, and how long at most? | number |
@@ -42,9 +41,17 @@ The glossary follows the decisions up to D-126, which answered Q-140 on the same
 | Q-427 | Does a deactivation through SCIM end the sessions and API tokens of that user at once? | yes/no |
 | Q-428 | How does an organisation prove that it owns an e-mail domain? | pick |
 | Q-429 | Does a machine caller use an API token of a person or of a service account (D-025)? | pick |
+| Q-430 | Which router does the UI use: TanStack Router or React Router? | pick |
+| Q-431 | Which accessible primitives carry the components: React Aria Components, Radix, or none? | pick |
+| Q-432 | How does the UI apply the Figma tokens: as a Tailwind theme, or as CSS variables with CSS Modules (D-084)? | pick |
+| Q-433 | Which form library does the UI use: TanStack Form or React Hook Form? | pick |
+| Q-434 | Which tools lint and format the UI: ESLint with Prettier, or Biome? | pick |
+| Q-435 | Which languages does the UI offer in the first release: English only, or English and German? | pick |
+| Q-436 | Does the login page live in the UI, with the identity service serving only the callbacks of SAML, OIDC, and `kden login`? | yes/no |
 
 The design owner opened the UI basics on 2026-12-16: login, organisations, single sign-on, and SCIM.
 Q-161, Q-168, Q-169, Q-170, and Q-171 bear on the same screens.
+D-386 answered Q-416 on 2026-12-16, and the question for the stack raised Q-430 to Q-436.
 D-328 answered Q-254 on 2026-12-16.
 D-120 and D-121 answered Q-142 and Q-148 on 2026-12-15.
 D-015 lets a bridge dial out to the control plane only, and D-038 gives it three calls.
