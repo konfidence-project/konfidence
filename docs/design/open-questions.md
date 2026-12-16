@@ -177,6 +177,31 @@ D-425 answered Q-181 on 2026-12-16: the journey covers a new and a running appli
 A developer journey draft exists since 2026-12-11 on the page "Developer journey · redesign 2026-12".
 It follows one change to a running application, and `drafts/developer-journey.png` holds a copy.
 
+## The access model asks who may do what
+
+| ID | Question | Answer as |
+|----|----------|-----------|
+| Q-441 | Do roles and scopes alone decide access, or do conditions on attributes such as labels decide too? | choice |
+| Q-442 | Which scopes may a role binding name: organisation, project, application, landscape group, or landscape? | list |
+| Q-443 | Does Konfidence ship a fixed catalogue of permissions, and do custom roles combine only those? | yes or no |
+| Q-444 | Which built-in roles ship, and which permissions does each hold (D-400)? | table |
+| Q-445 | Can a role deny a permission, or do roles only allow? | choice |
+| Q-446 | May the person who starts a promotion also approve it, and do several approvals need different people (D-076)? | yes or no each |
+| Q-447 | Do service accounts hold roles like people, and does a claim rule map each trusted-issuer token to one service account (D-392)? | yes or no each |
+| Q-448 | Do settings pages in the UI change configuration, given that only `kden` stays read-only (D-193, D-202)? | choice |
+| Q-449 | Does each RPC declare its permission in the protobuf, with a lint rule that fails an RPC without one? | yes or no |
+| Q-450 | May one person hold a superadmin account and a membership in an organisation (D-393)? | yes or no |
+| Q-451 | Does the core read roles from the database on every request, so a change applies at once? | yes or no |
+| Q-452 | Without SCIM, does the core refresh identity-provider groups at each login only (D-395, D-400)? | yes or no |
+| Q-453 | May a person grant a role only when they hold its permissions on that scope? | yes or no |
+| Q-454 | Which projects and landscapes does a member see without a role on them? | prose |
+| Q-455 | Which role requests a grant between a project and a landscape (D-040)? | role |
+| Q-456 | Which role may override a failed gate in the control plane, and does it need a second factor (D-044)? | role and yes or no |
+| Q-457 | Does the bridge chart ship Kubernetes roles for the landscape operator and a viewer (D-356, D-378)? | yes or no |
+
+The design owner opened this topic on 2026-12-16.
+D-040, D-047, D-104, D-341, D-392, D-393, and D-400 already decide parts of it.
+
 ## The toolchain spec has no open question
 
 D-166 answered Q-274 to Q-278 on 2026-12-15.
