@@ -4842,3 +4842,34 @@ D-424 answers Q-090 in part.
 
 The draft of 2026-12-11 covers the change to a running application only.
 D-425 answers Q-181.
+
+## D-426 names a dependency by application and lowest release number
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: A dependency names another application and the lowest release number it accepts. It MAY name an application of another project in the same organisation.
+- Rejected: A range of releases. A dependency across organisations.
+- Replaces: none
+
+Release numbers only rise per application (D-377), so a lowest number is enough.
+D-426 answers Q-438.
+
+## D-427 requires a dependency on the same landscape
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: A dependency holds only when its release is installed and attested on the same landscape.
+- Rejected: A dependency that holds anywhere in the ring.
+- Replaces: none
+
+D-427 answers Q-439.
+
+## D-428 lets the promoter enforce dependencies
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: The promoter holds a slot behind the gate `dependencies` until each dependency holds. The settings refuse a cycle of dependencies.
+- Rejected: A bridge that checks dependencies on the landscape.
+- Replaces: none
+
+D-428 answers Q-440.

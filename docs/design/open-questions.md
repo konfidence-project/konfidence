@@ -124,12 +124,9 @@ D-371 and D-374 answered Q-218 and Q-402 on 2026-12-16.
 | ID | Question | Answer as |
 |----|----------|-----------|
 | Q-131 | Which names can exported monitoring data carry without a leak of project data? | list |
-| Q-438 | What does a dependency name: another application and its lowest release number, or a range? May it cross projects (D-418)? | pick |
-| Q-439 | Where must a dependency hold: installed and attested on the same landscape, or anywhere in the ring (D-418)? | pick |
-| Q-440 | Who enforces a dependency: the promoter, which holds the slot, or the bridge on the landscape (D-418)? | pick |
 
 Q-131 waits until later, by decision on 2026-12-10.
-D-416 to D-419 answered Q-155, Q-157, Q-159, and Q-184 on 2026-12-16. D-418 raised Q-438 to Q-440.
+D-416 to D-419 answered Q-155, Q-157, Q-159, and Q-184 on 2026-12-16. D-418 raised Q-438 to Q-440, and D-426 to D-428 answered them.
 Q-155 matters for D-092: it decides which role gets these settings in the UI.
 D-130 answered Q-160 on 2026-12-15.
 The drafts place the graph editor in the section "Rings" of the application settings (D-103).
