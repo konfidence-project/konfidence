@@ -4663,3 +4663,35 @@ D-407 answers Q-435.
 
 One login page serves the browser and `kden` (D-142).
 D-408 answers Q-436.
+
+## D-409 lets an organisation turn on an idle limit for sessions
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: An organisation MAY turn on an idle limit for UI sessions in its settings. The limit is off by default.
+- Rejected: A fixed idle limit for every organisation.
+- Replaces: none
+
+D-409 completes D-391.
+
+## D-410 turns on single sign-on only with an administrator who can still log in
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: The settings refuse to turn on single sign-on until one administrator has a password and a second factor. A superadmin MAY send a reset link to an administrator of an organisation.
+- Rejected: Single sign-on that can lock every administrator out.
+- Replaces: none
+
+A reset link reaches an administrator only, so it keeps the wall of D-393.
+D-410 completes D-397.
+
+## D-411 tests no identity provider of a vendor
+
+- Date: 2026-12-16
+- Stage: 2
+- Decision: No automated test covers Microsoft Entra ID, Google, Keycloak, or Okta. An OIDC test MAY run against a local Ory Hydra as a minimal provider.
+- Rejected: Test tenants of each vendor in CI.
+- Replaces: none
+
+No automated test then covers SAML.
+D-411 bears on D-396.
