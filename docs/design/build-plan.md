@@ -70,7 +70,7 @@ The mock gets built in phase 6, once the protocol of phase 5 exists.
 
 ## Phase 5 designs the protocol
 
-- [ ] Write the bridge SPEC.md: keys and pins on disk, configuration, enrolment states, drain, and adapters (D-284).
+- [x] Write the bridge SPEC.md: keys and pins on disk, configuration, enrolment states, drain, and adapters (D-284).
 - [ ] Define the bridge API: enrolment, sync, attestation, and download, in a spec of its own (D-284).
 - [ ] Define the internal API of the core for job hand-off (D-117).
 - [ ] Define the outside API for the UI, the CLI, and CI (D-162).
