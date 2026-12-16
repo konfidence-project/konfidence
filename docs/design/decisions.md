@@ -4695,3 +4695,14 @@ D-410 completes D-397.
 
 No automated test then covers SAML.
 D-411 bears on D-396.
+
+## D-412 runs the UI with the React Compiler and Strict Mode
+
+- Date: 2026-12-16
+- Stage: 8
+- Decision: The UI builds with the React Compiler and renders inside Strict Mode.
+- Rejected: Only one of the two.
+- Replaces: none
+
+`@vitejs/plugin-react` 6.3.1 accepts `babel-plugin-react-compiler` 1.0.0 as a peer.
+D-412 answers Q-273 and completes D-161.
