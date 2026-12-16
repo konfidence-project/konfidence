@@ -329,7 +329,7 @@ builder:
 
 - The values and templates of the Helm chart. Its own spec decides them.
 - Reloading the CA bundle. `certwatcher` reloads only a certificate and its key.
-- Whether the gateway passes TLS through on the bridge port (Q-302).
+- How the core proves a bridge behind a gateway that ends TLS (Q-342).
 - The runtime of `konfidence-bridge` and of the adapters.
 - Metric names and traces. The telemetry spec decides them.
 
