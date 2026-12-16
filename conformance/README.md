@@ -88,7 +88,8 @@ timeouts. See `run --help` for all options.
 
 Select tests with `--label-filter '0026'`, a set with
 `--label-filter '0026 || 0027'`, or the whole target group with
-`--label-filter 'DeploymentTarget'`. Omit the flag to run all tests.
+`--label-filter 'DeploymentTarget'`. Use `--label-filter 'ArtifactDeployment'`
+for artifact scenarios. Omit the flag to run all tests.
 
 ## Results
 

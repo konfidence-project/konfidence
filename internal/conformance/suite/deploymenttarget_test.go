@@ -283,7 +283,7 @@ func runDeploymentTargetFixture(t *testing.T) {
 			ginkgo.BeforeEach(func() {
 				gomega.SetDefaultConsistentlyDuration(300 * time.Millisecond)
 			})
-			registerScenarios(env)
+			registerDeploymentTargetScenarios(env)
 		})
 	g.Expect(inputs.DeploymentTarget).To(gomega.Equal(sourceTarget), "the preset snapshot must remain unchanged")
 	verifySourceFixtures(g, c, baseline)
@@ -318,8 +318,8 @@ func verifyTargetFixtureCreation(g gomega.Gomega, inputs *setup.Inputs, state *t
 			missing++
 		}
 	}
-	if len(primary) == 9 && inputs.DeploymentTarget.Spec.Parameters != nil {
-		g.Expect(missing).To(gomega.Equal(4))
+	if len(primary) == 8 && inputs.DeploymentTarget.Spec.Parameters != nil {
+		g.Expect(missing).To(gomega.Equal(3))
 	}
 }
 
@@ -363,26 +363,26 @@ func registerDeploymentTargetImplementationSpecs() {
 		ginkgo.Entry("metadata changes only", "foreign-metadata", []string{"0018"}),
 		ginkgo.Entry("changes after the first observation", "delayed-foreign-status", []string{"0018", "0019"}),
 		ginkgo.Entry("foreign target API errors", "foreign-read-error", []string{"0018", "0019"}),
-		ginkgo.Entry("invalid parameters accepted", "invalid-accepted", []string{"0022", "0023", "0026", "0029", "0045"}),
+		ginkgo.Entry("invalid parameters accepted", "invalid-accepted", []string{"0022", "0023", "0026", "0029"}),
 		ginkgo.Entry("missing invalid-parameter reason", "missing-reason", []string{"0029"}),
 		ginkgo.Entry("missing invalid-parameter message", "missing-message", []string{"0029"}),
 		ginkgo.Entry("deployer not accepting valid targets", "never-ready", []string{"0018", "0019", "0026", "0027", "0031"}),
-		ginkgo.Entry("Secret copy failure", "create-secret", []string{"0018", "0019", "0022", "0023", "0026", "0027", "0029", "0031", "0045"}),
-		ginkgo.Entry("target creation failure", "create-target", []string{"0018", "0019", "0022", "0023", "0026", "0027", "0029", "0031", "0045"}),
-		ginkgo.Entry("cleanup failure", registryCleanupFailure, []string{"0018", "0019", "0022", "0023", "0026", "0027", "0029", "0031", "0045"}),
-		ginkgo.Entry("cancellation", "cancellation", []string{"0018", "0019", "0022", "0023", "0026", "0027", "0029", "0031", "0045"}),
+		ginkgo.Entry("Secret copy failure", "create-secret", []string{"0018", "0019", "0022", "0023", "0026", "0027", "0029", "0031"}),
+		ginkgo.Entry("target creation failure", "create-target", []string{"0018", "0019", "0022", "0023", "0026", "0027", "0029", "0031"}),
+		ginkgo.Entry("cleanup failure", registryCleanupFailure, []string{"0018", "0019", "0022", "0023", "0026", "0027", "0029", "0031"}),
+		ginkgo.Entry("cancellation", "cancellation", []string{"0018", "0019", "0022", "0023", "0026", "0027", "0029", "0031"}),
 		ginkgo.Entry("deletion does not trigger reconciliation", "ignore-dependency-delete", []string{"0026"}),
 		ginkgo.Entry("restoration does not trigger reconciliation", "ignore-dependency-create", []string{"0026"}),
 		ginkgo.Entry("dependency changes mutate target spec", "dependency-changes-target-spec", []string{"0026"}),
 		ginkgo.Entry("dependency deletion fails", "dependency-delete-error", []string{"0026"}),
 		ginkgo.Entry("dependency restoration fails", "dependency-create-error", []string{"0026"}),
-		ginkgo.Entry("an idle artifact controller cannot pass", "artifact-ignored", []string{"0023", "0045"}),
-		ginkgo.Entry("wrong blocked reason", "artifact-wrong-reason", []string{"0023", "0045"}),
-		ginkgo.Entry("invalid target reported ready", "artifact-ready", []string{"0023", "0045"}),
-		ginkgo.Entry("invalid target reported deploying", "artifact-progress", []string{"0023", "0045"}),
+		ginkgo.Entry("an idle artifact controller cannot pass", "artifact-ignored", []string{"0023"}),
+		ginkgo.Entry("wrong blocked reason", "artifact-wrong-reason", []string{"0023"}),
+		ginkgo.Entry("invalid target reported ready", "artifact-ready", []string{"0023"}),
+		ginkgo.Entry("invalid target reported deploying", "artifact-progress", []string{"0023"}),
 		ginkgo.Entry("deployment resumes after initially stalling", "artifact-resumes", []string{"0023"}),
-		ginkgo.Entry("artifact status read errors", "artifact-read-error", []string{"0023", "0045"}),
-		ginkgo.Entry("artifact creation errors", "artifact-create-failure", []string{"0023", "0045"}),
+		ginkgo.Entry("artifact status read errors", "artifact-read-error", []string{"0023"}),
+		ginkgo.Entry("artifact creation errors", "artifact-create-failure", []string{"0023"}),
 	)
 }
 
@@ -396,12 +396,12 @@ func verifyTargetKeywordResults(report Report, fixture string, failedKeywords []
 		gomega.Expect(spec.FullText()).To(gomega.ContainSubstring("[" + keyword + "]"))
 		states[keyword] = spec.State
 	}
-	gomega.Expect(states).To(gomega.HaveLen(9))
-	for _, keyword := range []string{"0018", "0019", "0022", "0023", "0026", "0027", "0029", "0031", "0045"} {
+	gomega.Expect(states).To(gomega.HaveLen(8))
+	for _, keyword := range []string{"0018", "0019", "0022", "0023", "0026", "0027", "0029", "0031"} {
 		gomega.Expect(states).To(gomega.HaveKey(keyword))
 		expected := types.SpecStatePassed
 		if fixture == targetWithoutReference &&
-			(keyword == "0022" || keyword == "0023" || keyword == "0026" || keyword == "0029" || keyword == "0045") {
+			(keyword == "0022" || keyword == "0023" || keyword == "0026" || keyword == "0029") {
 			expected = types.SpecStateSkipped
 		}
 		if slices.Contains(failedKeywords, keyword) {

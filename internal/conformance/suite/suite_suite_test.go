@@ -9,6 +9,10 @@ import (
 )
 
 func TestConformanceSuite(t *testing.T) {
+	if os.Getenv("KDEN_CONFORMANCE_ARTIFACT_FIXTURE") != "" {
+		runArtifactDeploymentFixture(t)
+		return
+	}
 	// Runner fixtures need a fresh Ginkgo tree, without implementation specs.
 	if os.Getenv("KDEN_CONFORMANCE_FRAMEWORK_FIXTURE") != "" {
 		runFrameworkFixture(t)
@@ -27,6 +31,7 @@ func TestConformanceSuite(t *testing.T) {
 	registerRegistryImplementationSpecs()
 	registerRunImplementationSpecs()
 	registerDeploymentTargetImplementationSpecs()
+	registerArtifactDeploymentImplementationSpecs()
 	registerArtifactSetupImplementationSpecs()
 	registerArtifactRegistryImplementationSpecs()
 	registerLifecycleTimingImplementationSpecs()

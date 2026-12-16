@@ -8,5 +8,6 @@ import "github.com/onsi/ginkgo/v2"
 func registerScenarios(environment *Environment) {
 	ginkgo.Describe("Deployer conformance", func() {
 		registerDeploymentTargetScenarios(environment)
+		registerArtifactDeploymentScenarios(environment)
 	})
 }
