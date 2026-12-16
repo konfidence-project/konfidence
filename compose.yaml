@@ -7,8 +7,10 @@ services:
     image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     environment:
       POSTGRES_USER: konfidence
-      POSTGRES_PASSWORD: konfidence
       POSTGRES_DB: konfidence
+      # No password, so the repository carries no credential that secret
+      # scanning flags (TC-71a). The port binds to 127.0.0.1 only.
+      POSTGRES_HOST_AUTH_METHOD: trust
     ports:
       - "127.0.0.1:${KONFIDENCE_POSTGRES_PORT:?run postgres through task}:5432"
     volumes:

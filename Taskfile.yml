@@ -83,7 +83,7 @@ tasks:
   controlplane:dev:
     desc: Run the control plane under Air, reloading on every Go change
     env:
-      KONFIDENCE_DATABASE_URL: 'postgres://konfidence:konfidence@127.0.0.1:{{.POSTGRES_PORT}}/konfidence?sslmode=disable'
+      KONFIDENCE_DATABASE_URL: 'postgres://konfidence@127.0.0.1:{{.POSTGRES_PORT}}/konfidence?sslmode=disable'
     cmds:
       - air -c .air.controlplane.toml
 
