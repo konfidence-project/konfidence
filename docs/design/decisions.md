@@ -3879,3 +3879,77 @@ D-335 answers Q-352.
 - Replaces: none
 
 D-336 settles three questions of phase 4 in the build plan.
+
+## D-337 gives an online bridge a short-lived token and no certificate
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The short-lived token of D-328 is the only credential that an online bridge renews. The core issues no X.509 certificate to a bridge.
+- Rejected: Short-lived client certificates, which nobody checks once the gateway ends TLS (D-282).
+- Replaces: none
+
+D-337 answers Q-382.
+
+## D-338 lets the landscape operator pin the control plane in the configuration
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge configuration MAY hold the fingerprint of the control-plane key. Empty, the bridge pins the key on first contact (D-001).
+- Rejected: A fingerprint that every bridge must carry.
+- Replaces: none
+
+D-338 answers Q-383.
+
+## D-339 gives airgapped landscapes long-lived keys on a path of their own
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: Keys of an airgapped landscape live much longer than online keys. They travel through a mechanism apart from deployments.
+- Rejected: Keys that rotate with each delivery.
+- Replaces: none
+
+Q-389 asks for the mechanism, the lifetime, and the path of attestations.
+D-339 answers Q-384 in part.
+
+## D-340 keeps adapters as child processes of the bridge
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The bridge starts each adapter as a child process (D-190). They talk through custom resources (D-333).
+- Rejected: An adapter as a controller in a Deployment of its own.
+- Replaces: none
+
+Q-390 asks which resources the bridge writes, and which replica runs the adapters.
+D-340 answers Q-385 in part.
+
+## D-341 makes the administrator a role of an organisation
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The administrator is a role inside one organisation of the control plane. A superadmin manages the organisations of an installation.
+- Rejected: An administrator of the whole installation for enrolments.
+- Replaces: none
+
+Q-391 asks which enrolment rule a new organisation starts with.
+D-341 answers Q-386 in part.
+
+## D-342 gives an offline bridge the control-plane keys through its configuration
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The configuration of an offline bridge holds the public keys of the control plane.
+- Rejected: Keys taken from the first archive, which would trust it on first use (D-326).
+- Replaces: none
+
+D-342 answers Q-387.
+
+## D-343 sets the connection mode in the control plane and on the bridge
+
+- Date: 2026-12-16
+- Stage: 4
+- Decision: The landscape in the control plane and the bridge configuration both name the connection mode. The core refuses an enrolment whose modes differ.
+- Rejected: A mode in only one place.
+- Replaces: none
+
+The mode of the landscape decides whether the control plane offers online enrolment.
+D-343 answers Q-388.

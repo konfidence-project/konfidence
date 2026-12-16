@@ -4,7 +4,7 @@ This file fixes one term for each thing in the Konfidence redesign.
 It is for engineers who take part in the design discussions.
 Use these terms in every file of this folder, and change a definition only here.
 
-The glossary follows the decisions up to D-336.
+The glossary follows the decisions up to D-343.
 
 ## The last column names the files that use a term
 
@@ -24,13 +24,15 @@ The glossary follows the decisions up to D-336.
 | Organisation | The hard boundary between tenants. No access crosses it. | D-047 | D, R, Q, F |
 | Project | A set of applications inside one organisation. It uses landscapes and owns none. | R-005, D-048 | D, R, Q, F |
 
-## Three roles have a name so far
+## Five roles have a name so far
 
 | Term | Definition | Source | Used in |
 |------|------------|--------|---------|
 | Landscape operator | A person who runs a landscape and logs in to its organisation. | R-019, R-036 | D, R, Q |
 | Product manager | A person who rolls out approved software and sets the engines an application tolerates. | R-029, D-061 | D, R, F |
 | Developer | A person who pushes changes to a repository and monitors the rollout of their applications. A developer can promote and roll back. | R-041, D-107 | D, R, Q |
+| Administrator | A person who administers one organisation in the control plane, such as its enrolment rule. | D-327, D-341 | D, Q |
+| Superadmin | A person who manages the organisations of an installation. | D-341 | D |
 
 D-050 also names owners and reviewers.
 Stage 2 defines both.
