@@ -1,6 +1,6 @@
 # Lint analyzer specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-188, D-201, D-203, D-205, D-206, D-208, D-236, D-275
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-188, D-201, D-203, D-205, D-206, D-208, D-236, D-275, D-430
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 The module `tools/lint` holds the analyzers that turn spec rules into golangci-lint findings.
@@ -58,7 +58,6 @@ A rule without a row MUST NOT get a check.
 | commands §9: a data verb registers `--output` | analyzer `kdencommand` |
 | commands §10: a command uses no `init()` and no package-level variable | `gochecknoinits` and `gochecknoglobals`, scoped to non-test files in `cmd/*/cmd/` |
 | TC-23: `cmd/` holds no database access and no protocol handlers | `depguard`, scoped to `cmd/` |
-| D-202: `kden` imports no project configuration client | `depguard`, scoped to `kden/` and `cmd/kden/` |
 | TC-30: Go tests use Ginkgo and Gomega | `depguard` denies other test libraries |
 | TC-31: a package with tests has one suite file | analyzer `kdensuite` |
 | TC-30: only the suite file imports `testing` | `depguard`, scoped to test files except suite files |
@@ -175,10 +174,10 @@ It decides noun or verb from the constructor: a constructor that calls `AddComma
 | Drop a check | yes | Drop the row of section 4 and the config entry in one commit. |
 | Rename an analyzer | yes | Change `register.Plugin`, the config, and section 4 together. |
 
-## 13. Version 0.5.0 does not cover these cases
+## 13. Version 0.6.0 does not cover these cases
 
 - Folders, module paths, `go.work`, and SPEC.md presence. Reviewers check them (D-208).
-- The proto package of the project configuration services. Section 4 names the `depguard` rule for D-202, but the package path is open.
+- A check that keeps `kden` from calling an RPC that changes configuration. D-430 replaced D-202, and Q-458 asks for the check.
 - A check of test descriptions against TC-35, such as rejecting Go identifiers in `It` texts.
 - TC-22: a verb calls one function outside `cmd/`. A reviewer checks it.
 - Generated code. The config excludes it, and section 4 has no row for it.
