@@ -57,6 +57,16 @@ The draft `drafts/app-settings-values.png` still shows placeholders.
 | Q-291 | Which proto package holds the configuration services, so a lint rule keeps their clients out of `kden` (D-202)? | pick |
 | Q-292 | Does an analyzer reject Go identifiers in test descriptions (TC-35), or does review keep that rule? | pick |
 | Q-302 | Does the gateway in front of the bridge port pass TLS through, or end it and lose the key pinning of D-001? | pick |
+| Q-305 | Do components wire their parts with plain constructors, or with a container such as fx, wire, or do? | pick |
+| Q-306 | Does each component declare a typed configuration struct with defaults, so `config defaults` works without a start? | yes or no |
+| Q-307 | Which section holds the address of the core, now that the core component also needs `core` and `database`? | name |
+| Q-308 | Does the registry drop `DependsOn` and always start the core first? | yes or no |
+| Q-309 | Does the runtime hand a component a `*connect.Client` with its interceptors, instead of a bare transport? | yes or no |
+| Q-310 | Does each kind of component get its own environment type: core, request-path, and worker? | yes or no |
+| Q-311 | Does a request-path component run either alone or in every core replica, never beside one replica only? | yes or no |
+| Q-312 | Does the runtime ship as one package plus `runtimetest`, each with a SPEC.md? | pick |
+| Q-313 | Does the environment carry only a logger now, and wait for the telemetry spec for metrics? | yes or no |
+| Q-314 | Does the runtime parse YAML with `go.yaml.in/yaml/v4`, for strict decoding of one section? | yes or no |
 
 D-146 to D-152 answered eleven questions of this stage on 2026-12-15.
 The design owner gave no figure for Q-186, because sizes differ widely between applications.
