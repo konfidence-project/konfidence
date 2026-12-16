@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277
+**Version:** 0.4.1 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 A job is work that the core hands to one component, such as building a release.
@@ -154,7 +154,7 @@ type Record struct {
 
 ```go
 // package broker, in controlplane/core
-func (b *Broker) Enqueue(ctx context.Context, tx pgx.Tx, drafts ...jobs.Draft) error
+func (b *Broker) Enqueue(ctx context.Context, tx db.Tx, drafts ...jobs.Draft) error
 ```
 
 - The core MUST call `Enqueue` inside the transaction that causes the job (D-041).
@@ -523,7 +523,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.4.0 does not cover these cases
+## 17. Version 0.4.1 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
