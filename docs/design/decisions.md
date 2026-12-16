@@ -4365,7 +4365,7 @@ D-379 answers Q-407.
 
 - Date: 2026-12-16
 - Stage: 4
-- Decision: A heartbeat carries the bridge version, the number of the last applied intent, and the number of the newest keyset. The control plane marks a landscape unreachable after 3 missed heartbeats.
+- Decision: A heartbeat carries the bridge version, the last applied intent number, and the newest keyset number. The control plane marks a landscape unreachable after 3 missed heartbeats.
 - Rejected: The name of the leading pod in the heartbeat.
 - Replaces: none
 
