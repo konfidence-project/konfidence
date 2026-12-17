@@ -1,6 +1,6 @@
 # Setup specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `setup` lets the first superadmin create an account and a passkey from a setup link.
@@ -201,8 +201,12 @@ func CreateLink(ctx context.Context, tx db.Tx, publicURL *url.URL) (link string,
 
 ## 10. Conformance is tested through the public API and one browser flow
 
-The Go tests run against the core with the issuer and a clone of the template database.
-They drive the passkey with a virtual authenticator in Go (D-612).
+The Go tests run against the core and a clone of the template database.
+Layout spec §7 forbids a test of the core to import the issuer.
+The suite therefore registers a test issuer under the name `issuer`, through `runtime.DefineRequestPath`.
+It serves `PasskeyService` on `github.com/go-webauthn/webauthn` v0.18.2, by the rules of issuer spec §5.1.
+The issuer spec §16 tests the real issuer. The Playwright flow tests the binary.
+The tests drive the passkey with `github.com/descope/virtualwebauthn` v1.0.5 (D-612).
 
 | Outcome | Test |
 | --- | --- |
@@ -241,10 +245,9 @@ The exit check of P2 is one Playwright flow, and CI runs it (D-612):
 | Add a reason | yes | Add it to `SetupErrorReason`. An old UI shows its generic error. |
 | Change a validation rule | no | Loosen it first, then tighten it after the UI follows. |
 
-## 12. Version 0.2.0 does not cover these cases
+## 12. Version 0.2.1 does not cover these cases
 
 - The login after the setup. P3 adds the link to `/login` (D-604).
 - The reset of a superadmin and invites of further superadmins (D-605). P3 and later slices add them.
 - How the Helm install prints the setup link of D-486. The Helm chart spec decides it.
 - A limit of `BeginSetup` calls per link. Only a holder of a live link reaches the issuer.
-- The library of the virtual authenticator in Go. The plan picks it.
