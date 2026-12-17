@@ -215,6 +215,8 @@ message EndSessionResponse { string set_cookie = 1; }
 | `GetSession` | returns the account behind a live session |
 | `EndSession` | ends the session |
 
+- `account_id` MUST carry the form of public API spec §6, such as `acc_01jfz…`. The issuer passes it on unchanged.
+- `challenge_id`, `session_id`, and `replaced_session_id` MUST be plain UUIDs.
 - The core MUST build the whole `Set-Cookie` value. The issuer passes it on unchanged (issuer spec §7).
 - `TakeLoginChallenge`, `FindPasskey`, and `GetSession` MUST answer `not_found` when nothing matches.
 - `EndSession` MUST succeed for a session that has already ended.
