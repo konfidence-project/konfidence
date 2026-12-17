@@ -26,6 +26,10 @@ const (
 const (
 	// SetupServiceGetSetupStateProcedure is the procedure name of the SetupService's GetSetupState RPC.
 	SetupServiceGetSetupStateProcedure = "/konfidence.setup.v1alpha1.SetupService/GetSetupState"
+	// SetupServiceBeginSetupProcedure is the procedure name of the SetupService's BeginSetup RPC.
+	SetupServiceBeginSetupProcedure = "/konfidence.setup.v1alpha1.SetupService/BeginSetup"
+	// SetupServiceFinishSetupProcedure is the procedure name of the SetupService's FinishSetup RPC.
+	SetupServiceFinishSetupProcedure = "/konfidence.setup.v1alpha1.SetupService/FinishSetup"
 )
 
 var (
@@ -36,11 +40,27 @@ var (
 			Procedure:  SetupServiceGetSetupStateProcedure,
 		}
 	})
+	setupServiceBeginSetupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_setup_v1alpha1_setup_service_proto.Services().ByName("SetupService").Methods().ByName("BeginSetup"),
+			Procedure:  SetupServiceBeginSetupProcedure,
+		}
+	})
+	setupServiceFinishSetupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_setup_v1alpha1_setup_service_proto.Services().ByName("SetupService").Methods().ByName("FinishSetup"),
+			Procedure:  SetupServiceFinishSetupProcedure,
+		}
+	})
 )
 
 // SetupServiceClient is a client for the konfidence.setup.v1alpha1.SetupService service.
 type SetupServiceClient interface {
 	GetSetupState(context.Context, *v1alpha1.GetSetupStateRequest) (*v1alpha1.GetSetupStateResponse, error)
+	BeginSetup(context.Context, *v1alpha1.BeginSetupRequest) (*v1alpha1.BeginSetupResponse, error)
+	FinishSetup(context.Context, *v1alpha1.FinishSetupRequest) (*v1alpha1.FinishSetupResponse, error)
 }
 
 // NewSetupServiceClient constructs a client for the konfidence.setup.v1alpha1.SetupService service.
@@ -52,6 +72,8 @@ func NewSetupServiceClient(client *connect.Client) SetupServiceClient {
 // SetupServiceHandler is an implementation of the konfidence.setup.v1alpha1.SetupService service.
 type SetupServiceHandler interface {
 	GetSetupState(context.Context, *v1alpha1.GetSetupStateRequest) (*v1alpha1.GetSetupStateResponse, error)
+	BeginSetup(context.Context, *v1alpha1.BeginSetupRequest) (*v1alpha1.BeginSetupResponse, error)
+	FinishSetup(context.Context, *v1alpha1.FinishSetupRequest) (*v1alpha1.FinishSetupResponse, error)
 }
 
 // RegisterSetupServiceHandler registers svc as the konfidence.setup.v1alpha1.SetupService
@@ -60,6 +82,8 @@ func RegisterSetupServiceHandler(server *connect.Server, svc SetupServiceHandler
 	adapter := setupServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: setupServiceGetSetupStateSpec(), Handler: adapter.getSetupState},
+		connect.Method{Spec: setupServiceBeginSetupSpec(), Handler: adapter.beginSetup},
+		connect.Method{Spec: setupServiceFinishSetupSpec(), Handler: adapter.finishSetup},
 	)
 }
 
@@ -68,6 +92,14 @@ type UnimplementedSetupServiceHandler struct{}
 
 func (UnimplementedSetupServiceHandler) GetSetupState(context.Context, *v1alpha1.GetSetupStateRequest) (*v1alpha1.GetSetupStateResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.setup.v1alpha1.SetupService.GetSetupState is not implemented")
+}
+
+func (UnimplementedSetupServiceHandler) BeginSetup(context.Context, *v1alpha1.BeginSetupRequest) (*v1alpha1.BeginSetupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.setup.v1alpha1.SetupService.BeginSetup is not implemented")
+}
+
+func (UnimplementedSetupServiceHandler) FinishSetup(context.Context, *v1alpha1.FinishSetupRequest) (*v1alpha1.FinishSetupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.setup.v1alpha1.SetupService.FinishSetup is not implemented")
 }
 
 type setupServiceClient struct {
@@ -82,6 +114,22 @@ func (c *setupServiceClient) GetSetupState(ctx context.Context, req *v1alpha1.Ge
 	return &res, nil
 }
 
+func (c *setupServiceClient) BeginSetup(ctx context.Context, req *v1alpha1.BeginSetupRequest) (*v1alpha1.BeginSetupResponse, error) {
+	var res v1alpha1.BeginSetupResponse
+	if err := c.client.CallUnary(ctx, setupServiceBeginSetupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *setupServiceClient) FinishSetup(ctx context.Context, req *v1alpha1.FinishSetupRequest) (*v1alpha1.FinishSetupResponse, error) {
+	var res v1alpha1.FinishSetupResponse
+	if err := c.client.CallUnary(ctx, setupServiceFinishSetupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type setupServiceHandler struct{ svc SetupServiceHandler }
 
 func (h setupServiceHandler) getSetupState(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -90,6 +138,30 @@ func (h setupServiceHandler) getSetupState(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.GetSetupState(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h setupServiceHandler) beginSetup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.BeginSetupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BeginSetup(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h setupServiceHandler) finishSetup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.FinishSetupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FinishSetup(ctx, &req)
 	if err != nil {
 		return err
 	}

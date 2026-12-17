@@ -36,6 +36,88 @@
           }
         }
       }
+    },
+    "/api/v1alpha1/setup:begin": {
+      "post": {
+        "tags": [
+          "konfidence.setup.v1alpha1.SetupService"
+        ],
+        "summary": "BeginSetup",
+        "operationId": "konfidence.setup.v1alpha1.SetupService.BeginSetup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.setup.v1alpha1.BeginSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.setup.v1alpha1.BeginSetupResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/setup:finish": {
+      "post": {
+        "tags": [
+          "konfidence.setup.v1alpha1.SetupService"
+        ],
+        "summary": "FinishSetup",
+        "operationId": "konfidence.setup.v1alpha1.SetupService.FinishSetup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.setup.v1alpha1.FinishSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.setup.v1alpha1.FinishSetupResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -138,6 +220,66 @@
         ],
         "description": "ApiErrorReason holds the reasons that no single area owns (public API §10).\n The reason string of an error is the name of the value."
       },
+      "konfidence.setup.v1alpha1.BeginSetupRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "name": {
+            "type": "string",
+            "title": "name",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "email": {
+            "type": "string",
+            "title": "email",
+            "maxLength": 254,
+            "format": "email"
+          }
+        },
+        "title": "BeginSetupRequest",
+        "additionalProperties": false
+      },
+      "konfidence.setup.v1alpha1.BeginSetupResponse": {
+        "type": "object",
+        "properties": {
+          "creationOptionsJson": {
+            "type": "string",
+            "title": "creation_options_json",
+            "description": "The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3."
+          }
+        },
+        "title": "BeginSetupResponse",
+        "additionalProperties": false
+      },
+      "konfidence.setup.v1alpha1.FinishSetupRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "responseJson": {
+            "type": "string",
+            "title": "response_json",
+            "minLength": 1,
+            "description": "RegistrationResponseJSON of WebAuthn Level 3.\nstring.max_bytes = 65536\n"
+          }
+        },
+        "title": "FinishSetupRequest",
+        "additionalProperties": false
+      },
+      "konfidence.setup.v1alpha1.FinishSetupResponse": {
+        "type": "object",
+        "title": "FinishSetupResponse",
+        "additionalProperties": false
+      },
       "konfidence.setup.v1alpha1.GetSetupStateRequest": {
         "type": "object",
         "title": "GetSetupStateRequest",
@@ -159,7 +301,9 @@
         "title": "SetupErrorReason",
         "enum": [
           "SETUP_ERROR_REASON_UNSPECIFIED",
-          "SETUP_CLOSED"
+          "SETUP_CLOSED",
+          "SETUP_LINK_INVALID",
+          "SETUP_PASSKEY_INVALID"
         ]
       },
       "konfidence.setup.v1alpha1.SetupPhase": {

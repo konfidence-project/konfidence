@@ -1,0 +1,12 @@
+version: v2
+# The UI reads google.rpc.ErrorInfo from kden-api (public API spec §10). It
+# needs its own template: buf runs each input alone, so exclude_types of the
+# main template cannot reach this input. Keep the commit equal to buf.lock.
+inputs:
+  - module: buf.build/googleapis/googleapis:8ac61b9e502343289c8c42b17aa5b245
+    paths:
+      - google/rpc/error_details.proto
+plugins:
+  - local: platforms/kden-api/node_modules/.bin/protoc-gen-es
+    out: platforms/kden-api/src
+    opt: target=ts

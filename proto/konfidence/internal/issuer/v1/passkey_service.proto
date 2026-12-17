@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package konfidence.internal.issuer.v1;
+
+// PasskeyService is called only by the core, never through the public API.
+service PasskeyService {
+  rpc BeginRegistration(BeginRegistrationRequest) returns (BeginRegistrationResponse);
+  rpc FinishRegistration(FinishRegistrationRequest) returns (FinishRegistrationResponse);
+}
+
+message BeginRegistrationRequest {
+  // 32 random bytes that the core chose for the account.
+  bytes user_handle = 1;
+  string user_name = 2;
+  string user_display_name = 3;
+}
+
+message BeginRegistrationResponse {
+  // PublicKeyCredentialCreationOptionsJSON of WebAuthn Level 3.
+  string creation_options_json = 1;
+  // Opaque to the core, stored and returned unchanged.
+  bytes ceremony = 2;
+}
+
+message FinishRegistrationRequest {
+  bytes ceremony = 1;
+  bytes user_handle = 2;
+  // RegistrationResponseJSON of WebAuthn Level 3.
+  string response_json = 3;
+}
+
+message FinishRegistrationResponse {
+  bytes credential_id = 1;
+  // COSE_Key.
+  bytes public_key = 2;
+  uint32 sign_count = 3;
+  bytes aaguid = 4;
+  repeated string transports = 5;
+  bool backup_eligible = 6;
+  bool backup_state = 7;
+}
