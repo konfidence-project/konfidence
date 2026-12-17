@@ -1,6 +1,6 @@
 # Superadmin specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-393, D-486, D-600, D-605, D-632, D-646 to D-648, D-651, D-652, D-656 to D-659
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-393, D-486, D-600, D-605, D-632, D-646 to D-648, D-651, D-652. Also D-656 to D-659, D-666
 **Implementation plan:** `docs/plans/04-superadmin-console.md`
 
 The capability `superadmin` lets a superadmin invite another one and replace a lost passkey.
@@ -129,12 +129,14 @@ enum SuperadminErrorReason {
 // ErrNotFound reports that no superadmin has the address.
 var ErrNotFound = errors.New("superadmin: no superadmin has this address")
 
-// CreateResetLinkByEmail creates a reset link in the transaction of its caller and returns its URL.
-func CreateResetLinkByEmail(ctx context.Context, tx db.Tx, publicURL *url.URL, email string) (link string, expiresAt time.Time, err error)
+// CreateResetLinkByEmail creates a reset link in the transaction of its caller and returns its URL
+// and the account.
+func CreateResetLinkByEmail(ctx context.Context, tx db.Tx, publicURL *url.URL, email string) (accountID uuid.UUID, link string, expiresAt time.Time, err error)
 ```
 
 - `konfidence superadmin reset <email>` MUST call it (commands spec §5, D-658).
 - The address MUST match in any letter case.
+- After the commit, the command MUST log `reset link created` to stderr, with the `account_id` only. No superadmin calls it, so `by_account_id` is missing (D-666).
 
 ## 7. The log holds IDs only
 
@@ -142,7 +144,7 @@ func CreateResetLinkByEmail(ctx context.Context, tx db.Tx, publicURL *url.URL, e
 | --- | --- |
 | `superadmin link created` | `by_account_id` |
 | `superadmin created` | `account_id` |
-| `reset link created` | `account_id`, `by_account_id` |
+| `reset link created` | `account_id`, and `by_account_id` for a link from the UI |
 | `superadmin reset finished` | `account_id` |
 
 - No line and no error MUST hold a name, an address, a token, a ceremony, or WebAuthn JSON (D-652).
@@ -165,6 +167,7 @@ The tests use the test issuer of setup spec §10.
 | nobody without a session creates a link | call both link calls without a session, expect `unauthenticated` and no link |
 | the only superadmin gets back in from the server | run `konfidence superadmin reset <email>`, finish the link, expect a session |
 | an operator who mistypes the address learns it | run `konfidence superadmin reset` with an unknown address, expect `no superadmin has this address` and no link |
+| a reset link from the server leaves a trace | run `konfidence superadmin reset <email>`, expect `reset link created` with the account ID, and no address or token in the log |
 | the log names no person | run both flows, expect no name, address, or token in the log |
 
 ## 9. The flows change safely in these steps
@@ -174,7 +177,7 @@ The tests use the test issuer of setup spec §10.
 | Add a link kind | yes | Add it to `LinkKind`. An old UI treats it as an invalid link. |
 | Add a reason | yes | An old UI shows its generic error. |
 
-## 10. Version 0.1.0 does not cover these cases
+## 10. Version 0.1.1 does not cover these cases
 
 - The removal of a superadmin or of a passkey (D-646, D-651).
 - A fresh passkey before a superadmin creates a link (D-659).

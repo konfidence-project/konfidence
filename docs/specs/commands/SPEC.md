@@ -1,6 +1,6 @@
 # Command tree specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333, D-430, D-446. Also D-486, D-602, D-603, D-605
+**Version:** 0.8.1 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333, D-430, D-446. Also D-486, D-602, D-603, D-605, D-666
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
@@ -84,6 +84,7 @@ verb       = 1*( LOWER / DIGIT )
 - It MUST print only the URL `<publicURL>/reset#<token>` and a line break to stdout.
 - It MUST exit with 1 and print `no superadmin has this address` to stderr for an unknown address.
 - Each run MUST end the earlier reset link of the same superadmin (D-648).
+- It MUST log `reset link created` with the account ID to stderr, and neither the address nor the token (D-666).
 
 ## 6. konfidence-bridge runs on a landscape
 
@@ -175,7 +176,7 @@ No test checks the structure of a command tree (D-203).
 | remove a flag | no | mark it deprecated for one minor version |
 | change JSON or YAML output | only additions | add fields, and never rename or remove one |
 
-## 13. Version 0.8.0 does not cover these cases
+## 13. Version 0.8.1 does not cover these cases
 
 - An invite of a further superadmin by command. `superadmin invite` refuses once a superadmin exists.
 - The flags of each verb beyond those named in section 8.
