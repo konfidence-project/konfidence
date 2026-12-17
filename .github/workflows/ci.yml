@@ -171,7 +171,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # test runs Vitest, lint type-checks, build runs Vite (TC-15).
+        # test runs Vitest, build runs Vite, and lint checks the types, ESLint,
+        # and the Prettier format (TC-15).
         step: [lint, build, test]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

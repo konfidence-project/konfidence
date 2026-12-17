@@ -1,0 +1,9 @@
+dist
+test-results
+playwright-report
+src/routeTree.gen.ts
+src/tokens
+src/locales
+public/icon.svg
+*.md
+*.yaml

@@ -102,9 +102,10 @@ tasks:
       - task: web:lint
 
   generate:
-    desc: Generate Go and TypeScript code from the protobuf schema
+    desc: Generate Go and TypeScript code from the protobuf schema, and the UI theme
     cmds:
       - task: proto:generate
+      - task: web:tokens
 
   dev:
     desc: Run the control plane, the bridge, and the UI locally
@@ -239,11 +240,20 @@ tasks:
       - pnpm --filter web run test
 
   web:lint:
-    desc: Type-check the UI
+    desc: Type-check, lint, and format-check the UI
     dir: platforms
     deps: [web:install]
     cmds:
       - pnpm --filter web run typecheck
+      - pnpm --filter web run lint
+      - pnpm --filter web run format:check
+
+  web:tokens:
+    desc: Write the Tailwind theme from the Figma export
+    dir: platforms
+    deps: [web:install]
+    cmds:
+      - pnpm --filter web run tokens
 
   web:e2e:
     desc: Run the setup flow in Chromium against the built binary and its own database
