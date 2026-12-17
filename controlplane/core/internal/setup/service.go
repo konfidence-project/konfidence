@@ -170,6 +170,9 @@ func (s *Service) FinishSetup(ctx context.Context, req *setupv1alpha1.FinishSetu
 	// The transaction may run again after a serialization failure, so it
 	// checks everything again (setup §8).
 	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.Serializable}, func(ctx context.Context, tx db.Tx) error {
+		if err := account.LockSetup(ctx, tx); err != nil {
+			return err
+		}
 		if err := checkOpen(ctx, tx); err != nil {
 			return err
 		}

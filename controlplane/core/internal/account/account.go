@@ -43,6 +43,17 @@ func NewUserHandle() ([]byte, error) {
 	return h, nil
 }
 
+// LockSetup lets one transaction at a time finish a setup or create a setup
+// link. A serialization failure alone does not wait for a slow commit of the
+// other transaction, so its retries can run out before the superadmin is
+// visible (D-642).
+func LockSetup(ctx context.Context, tx db.Tx) error {
+	if err := New(tx).LockSetup(ctx); err != nil {
+		return fmt.Errorf("account: lock setup: %w", err)
+	}
+	return nil
+}
+
 // SuperadminExists answers whether any account of the kind superadmin exists.
 func SuperadminExists(ctx context.Context, r db.Reader) (bool, error) {
 	ok, err := New(r).SuperadminExists(ctx)

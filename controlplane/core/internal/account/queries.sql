@@ -44,6 +44,9 @@ WHERE link_id = @link_id AND expires_at > now();
 DELETE FROM account.passkey_challenge
 WHERE link_id IN (SELECT id FROM account.link WHERE kind = @kind);
 
+-- name: LockSetup :exec
+SELECT pg_advisory_xact_lock(hashtextextended('konfidence.account.setup', 0));
+
 -- name: SuperadminExists :one
 SELECT EXISTS (SELECT 1 FROM account.account WHERE kind = 'superadmin');
 

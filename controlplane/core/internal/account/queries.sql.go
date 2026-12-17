@@ -245,6 +245,15 @@ func (q *Queries) FindLink(ctx context.Context, arg FindLinkParams) (FindLinkRow
 	return i, err
 }
 
+const lockSetup = `-- name: LockSetup :exec
+SELECT pg_advisory_xact_lock(hashtextextended('konfidence.account.setup', 0))
+`
+
+func (q *Queries) LockSetup(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockSetup)
+	return err
+}
+
 const superadminExists = `-- name: SuperadminExists :one
 SELECT EXISTS (SELECT 1 FROM account.account WHERE kind = 'superadmin')
 `

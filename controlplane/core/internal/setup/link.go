@@ -18,6 +18,9 @@ var ErrClosed = errors.New("setup: a superadmin exists")
 // its URL, <publicURL>/setup#<token>. The caller opens the transaction, so a
 // command and the start of the core share one code path (setup §9).
 func CreateLink(ctx context.Context, tx db.Tx, publicURL *url.URL) (link string, expiresAt time.Time, err error) {
+	if err := account.LockSetup(ctx, tx); err != nil {
+		return "", time.Time{}, fmt.Errorf("setup: create link: %w", err)
+	}
 	exists, err := account.SuperadminExists(ctx, tx)
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("setup: check superadmin: %w", err)
