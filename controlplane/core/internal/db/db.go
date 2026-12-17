@@ -5,6 +5,7 @@ package db
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -34,8 +35,9 @@ const (
 )
 
 type Config struct {
-	URL      string // core.database.url
-	MaxConns int32  // core.database.maxConns; 0 keeps the pgxpool default (D-317)
+	URL      string          // core.database.url
+	MaxConns int32           // core.database.maxConns; 0 keeps the pgxpool default (D-317)
+	Tracer   pgx.QueryTracer // nil in production
 }
 
 type TxOptions struct {
@@ -58,15 +60,18 @@ func Open(ctx context.Context, cfg Config) (*Pool, error) {
 	if cfg.MaxConns > 0 {
 		pc.MaxConns = cfg.MaxConns
 	}
+	if cfg.Tracer != nil {
+		pc.ConnConfig.Tracer = cfg.Tracer
+	}
 	// An old server refuses the parameters below, so the version comes first.
 	if err := checkVersion(ctx, pc.ConnConfig.Copy()); err != nil {
 		return nil, err
 	}
 	// Runtime parameters travel in the startup message, so they hold for the
 	// whole life of a connection.
-	pc.ConnConfig.RuntimeParams["statement_timeout"] = "5000"
-	pc.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "10000"
-	pc.ConnConfig.RuntimeParams["transaction_timeout"] = "30000"
+	for k, v := range sessionSettings {
+		pc.ConnConfig.RuntimeParams[k] = v
+	}
 
 	p, err := pgxpool.NewWithConfig(ctx, pc)
 	if err != nil {
@@ -90,8 +95,7 @@ func checkVersion(ctx context.Context, cfg *pgx.ConnConfig) error {
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
 	var number int
 	var name string
-	const query = "SELECT current_setting('server_version_num')::int, current_setting('server_version')"
-	if err := conn.QueryRow(ctx, query).Scan(&number, &name); err != nil {
+	if err := conn.QueryRow(ctx, sqlServerVersion).Scan(&number, &name); err != nil {
 		return fmt.Errorf("db: read server version: %w", err)
 	}
 	if number < minVersion {
@@ -121,4 +125,46 @@ func (p *Pool) CopyFrom(ctx context.Context, table pgx.Identifier, cols []string
 
 func (p *Pool) SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults {
 	return p.pool.SendBatch(ctx, b)
+}
+
+const pingTimeout = time.Second
+
+// Ping is the readiness probe: one round trip within a second.
+func (p *Pool) Ping(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, pingTimeout)
+	defer cancel()
+	var one int
+	if err := p.pool.QueryRow(ctx, sqlPing).Scan(&one); err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	return nil
+}
+
+// AppliedVersions returns the applied goose versions. A database that never ran
+// goose has no version table, and that counts as nothing applied, not as a failure.
+func (p *Pool) AppliedVersions(ctx context.Context) ([]int64, error) {
+	var exists bool
+	if err := p.pool.QueryRow(ctx, sqlHasVersions).Scan(&exists); err != nil {
+		return nil, fmt.Errorf("database: %w", err)
+	}
+	if !exists {
+		return nil, nil
+	}
+	rows, err := p.pool.Query(ctx, sqlVersions)
+	if err != nil {
+		return nil, fmt.Errorf("database: %w", err)
+	}
+	defer rows.Close()
+	var versions []int64
+	for rows.Next() {
+		var v int64
+		if err := rows.Scan(&v); err != nil {
+			return nil, fmt.Errorf("database: %w", err)
+		}
+		versions = append(versions, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("database: %w", err)
+	}
+	return versions, nil
 }
