@@ -227,22 +227,11 @@ D-011, D-018, D-019, D-032, D-034, D-109, D-122, D-123, D-143, D-146, D-148, D-1
 The design owner asked for the spec of the public API and the internal API on 2026-12-17.
 The questions ran in the session as API-1 to API-18, and D-534 to D-551 answered them on the same day.
 
-## The internal API asks how components and the core call each other
-
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-536 | Do internal packages use a stable version such as `v1`, so that `buf breaking` guards the window of D-550? | yes or no |
-| Q-537 | Does the core serve one internal service per calling component, such as `BuilderService` for the builder? | yes or no |
-| Q-538 | Which components answer the core synchronously: the issuer and the keyring only? | list |
-| Q-539 | Does a worker write its result and complete its job in one call, so both land in one transaction? | yes or no |
-| Q-540 | Which calls does the keyring serve: sign, HMAC, decrypt, and public keys? | list |
-| Q-541 | Which deadline holds for a call from the core to a request-path component, and does the core retry it? | duration and yes or no |
-| Q-542 | Do internal errors follow the codes and reasons of the public API (D-539)? | yes or no |
-| Q-543 | Does the internal API spec hold the access table of D-277 as a table that the code mirrors? | yes or no |
-| Q-544 | Which tests does the internal API spec own? | list |
+## The internal API has no open question
 
 The design owner opened this topic on 2026-12-17 (D-549).
 D-117, D-170, D-218, D-221, D-277, D-472, D-488, and the jobs spec already decide parts of it.
+D-552 to D-560 answered Q-536 to Q-544 on the same day.
 
 ## The toolchain spec has no open question
 

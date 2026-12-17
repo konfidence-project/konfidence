@@ -6191,3 +6191,95 @@ Every component ships in one binary (D-070), so a longer window serves nobody.
 - Decision: The public API spec tests stable pages under changing data, stale updates, and retried creates. It also tests equal answers over REST and Connect, and a client three minor versions old. Each feature keeps its tests in its own spec.
 - Rejected: Tests per RPC in the API spec.
 - Replaces: none
+
+## D-552 versions internal packages as stable
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Internal packages use a stable version, such as `konfidence.internal.builder.v1`. `buf breaking` then guards the window of D-550.
+- Rejected: Internal packages in `v1alpha1`, which `buf breaking` skips (D-261).
+- Replaces: none
+
+D-552 answers Q-536.
+
+## D-553 gives each calling component its own internal service
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The core serves one internal service per calling component, such as `BuilderService` for the builder. A component calls only its own service and `JobService`.
+- Rejected: Internal services per area that several components share.
+- Replaces: none
+
+The access table of D-277 then maps each component to one service.
+D-553 answers Q-537.
+
+## D-554 lets only the issuer and the keyring answer the core
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The issuer and the keyring are the request-path components. The builder, the promoter, the signer, the notifier, and the scanner take jobs.
+- Rejected: A synchronous signer.
+- Replaces: none
+
+D-554 answers Q-538.
+
+## D-555 completes a job with a result on the service of its component
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: A job with a result completes through a method of the service of its component, such as `BuilderService.CompleteBuild`. That method writes the result and completes the job in one transaction. `JobService.Complete` serves outcomes without a result.
+- Rejected: A result call apart from the completion, which can land without it.
+- Replaces: none
+
+The method takes the lease token, so the fence of the jobs spec still holds.
+D-555 answers Q-539.
+
+## D-556 fixes the calls of the keyring
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The keyring serves `Sign` by key purpose and tenant, `Hmac`, `Decrypt` for stored credentials, and `PublicKeys`.
+- Rejected: A keyring that hands out private keys.
+- Replaces: none
+
+D-556 answers Q-540.
+
+## D-557 gives a call to a request-path component 5 seconds
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: A call from the core to the issuer or the keyring has a deadline of 5 s. The core does not retry it. The original caller retries.
+- Rejected: Retries inside the core, which stack on retries of the caller.
+- Replaces: none
+
+D-557 answers Q-541.
+
+## D-558 uses the error rules of the public API inside
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Internal errors use the codes and reasons of the public API (D-539).
+- Rejected: A second error scheme.
+- Replaces: none
+
+D-558 answers Q-542.
+
+## D-559 keeps the access table in the internal API spec
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The internal API spec holds the access table of D-277. The code mirrors it, and review keeps both equal.
+- Rejected: A table that only the code holds.
+- Replaces: none
+
+D-559 answers Q-543.
+
+## D-560 tests the access table and the upgrade window
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The internal API spec tests two outcomes. A call outside the access table gets `permission_denied`. A component one minor version older works during a rolling upgrade.
+- Rejected: Tests per internal method.
+- Replaces: none
+
+D-560 answers Q-544.
