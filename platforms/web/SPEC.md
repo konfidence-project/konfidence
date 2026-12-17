@@ -268,6 +268,7 @@ The link card shows a new link once (D-657):
 - `/setup` MUST read the token from the URL fragment only. It MUST NOT put the token into a path, a query, storage, or a log (D-606).
 - The page MUST read the token once, from the location of the router, and keep it in memory only (D-618).
 - The page MUST then replace the history entry with `/setup` without a fragment. A reload then needs the link again.
+- The page MUST ignore an answer to a call that carried an earlier token.
 - The page MUST send the token only in the bodies of calls of `SetupService` and `SuperadminService`.
 - The page MUST ask for a name and an e-mail address, and check them with the rules of `BeginSetupRequest`.
 - The page MUST turn `creation_options_json` into the options of `navigator.credentials.create()`.
@@ -318,7 +319,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | E-mail of any other address | The password field appears. A known and an unknown address get the same answer. |
 | Wrong password or wrong second factor | The person stays logged out and sees one message that names no cause. |
 | Login with a return path | The person lands on that path. A path on another origin is ignored. |
-| Expired session | The next action opens the login and returns to the same path afterwards. |
+| Expired session | The next action, a button included, opens the login and returns to the same path afterwards. |
 | `/<slug>/login` | The person goes straight to the provider of that organisation. |
 | Single sign-on without a qualified administrator | The settings refuse and name the step that removes the refusal. |
 | A person opens an organisation without a membership | The page names no detail of that organisation. |
@@ -339,7 +340,8 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person submits the setup form with an expired link | The page says the link is invalid and names how to get a new one. |
 | A person opens a setup link after the setup | The page says that the installation is set up and offers the login. |
 | A person opens `/setup` without a token | The page names the command that prints a setup link. |
-| A person opens a setup link | The address bar shows no token, and the setup still finishes with it. |
+| A person opens a setup link | The address bar shows no token, and the setup still finishes with it. Going back shows no token either. |
+| A late answer for an old setup link arrives after a person opened a new one | The page keeps the form of the new link. |
 | A person picks a dark theme in the user menu and reloads | The page is dark again, from its first paint. |
 | A person goes back to the theme of the system and reloads | The page follows the system again. |
 
