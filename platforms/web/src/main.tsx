@@ -1,6 +1,8 @@
+import { createConnectTransport } from "@connectrpc/connect-web";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import "./index.css";
 
 const container = document.getElementById("root");
 if (container === null) {
@@ -9,6 +11,6 @@ if (container === null) {
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <App transport={createConnectTransport({ baseUrl: "/" })} />
   </StrictMode>,
 );

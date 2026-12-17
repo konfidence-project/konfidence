@@ -1,0 +1,84 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-17 11:41+0100\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#: src/features/setup/setup.tsx:119
+msgid "A setup link is needed"
+msgstr "A setup link is needed"
+
+#: src/features/setup/setup.tsx:197
+msgid "Create passkey"
+msgstr "Create passkey"
+
+#: src/features/setup/setup.tsx:185
+msgid "E-mail address"
+msgstr "E-mail address"
+
+#: src/features/setup/setup.tsx:158
+msgid "Enter a name of up to 100 characters."
+msgstr "Enter a name of up to 100 characters."
+
+#: src/features/setup/setup.tsx:179
+msgid "Enter a valid e-mail address."
+msgstr "Enter a valid e-mail address."
+
+#: src/routes/index.tsx:38
+msgid "Konfidence"
+msgstr "Konfidence"
+
+#: src/features/setup/setup.tsx:97
+#: src/features/setup/setup.tsx:107
+msgid "Konfidence is set up"
+msgstr "Konfidence is set up"
+
+#: src/features/setup/setup.tsx:102
+#: src/routes/index.tsx:20
+msgid "Loading"
+msgstr "Loading"
+
+#: src/features/setup/setup.tsx:164
+msgid "Name"
+msgstr "Name"
+
+#: src/features/setup/setup.tsx:94
+msgid "Run konfidence superadmin invite on the server to print a new setup link."
+msgstr "Run konfidence superadmin invite on the server to print a new setup link."
+
+#: src/features/setup/setup.tsx:101
+#: src/features/setup/setup.tsx:111
+#: src/features/setup/setup.tsx:134
+#: src/features/setup/setup.tsx:142
+msgid "Set up Konfidence"
+msgstr "Set up Konfidence"
+
+#: src/features/setup/setup.tsx:112
+#: src/features/setup/setup.tsx:144
+#: src/routes/index.tsx:31
+msgid "Something went wrong. Try again."
+msgstr "Something went wrong. Try again."
+
+#: src/features/setup/setup.tsx:127
+msgid "The link is wrong, used, or expired."
+msgstr "The link is wrong, used, or expired."
+
+#: src/features/setup/setup.tsx:143
+msgid "The passkey was not created"
+msgstr "The passkey was not created"
+
+#: src/features/setup/setup.tsx:135
+msgid "This browser cannot create a passkey. Open the setup link in a current browser."
+msgstr "This browser cannot create a passkey. Open the setup link in a current browser."
+
+#: src/features/setup/setup.tsx:126
+msgid "This setup link does not work"
+msgstr "This setup link does not work"
+
+#: src/features/setup/setup.tsx:113
+#: src/routes/index.tsx:32
+msgid "Try again"
+msgstr "Try again"
