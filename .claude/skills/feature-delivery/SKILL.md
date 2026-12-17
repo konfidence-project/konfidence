@@ -26,7 +26,7 @@ If the start folder is no checkout of `konfidence-project/konfidence`, ask the o
 ## Four rules hold in every step
 
 - Specs define correct. Nobody edits a spec or a test to get green. A spec change is its own stated decision and commit.
-- The strongest model writes specs, tests, and adversary reviews. The cheapest model that passes the gates implements and fixes.
+- The strongest model writes specs, tests, and adversary reviews. Section 8 names the model of each role.
 - Done means `mise exec -C <CHECKOUT> -- task lint test` ran and passed. Reading code proves nothing.
 - A test covers only a case whose failure a user, an operator, or a calling system notices (TC-39).
 
@@ -90,18 +90,20 @@ The workflow runs four phases:
 
 | Phase | Model | Does |
 | --- | --- | --- |
-| Tests | `opus` | writes the failing tests of each test group, then commits them once |
+| Tests | `opus`, `sonnet` for the commit | writes the failing tests of each test group, then commits them once |
 | Implement | `sonnet`, low effort | runs the tasks in waves of their dependencies |
-| Gate | `haiku`, low effort | runs lint and tests, and lists every edit of a test, a spec, or a design file |
+| Gate | `sonnet`, low effort | runs lint and tests, and lists every edit of a test, a spec, or a design file |
 | Fix | `sonnet`, low effort | one agent per task with failures, then the gate again, for at most `maxPasses` passes |
 
-- Implementers never commit. The workflow stops on the first blocked task and returns its question.
+- Implementers never commit. The workflow stops on a question of a test agent or a blocked task, and returns the questions.
+- Answer them as section 9 states. Then resume with `resumeFromRunId`, and pass the answers in `args.answers`.
+- Review the test files before that resume. Nobody edits them afterwards.
 - A pass MAY use up to 20 agents. The workflow repeats the fix pass until the gate passes (D-565).
 - A failure in no file of a task goes to one fixer that runs alone in its pass.
 - After the workflow, read the diff and commit it in logical changes with conventional commits.
 - Run `mise exec -C <CHECKOUT> -- task lint test` once more yourself. Report its result.
 
-A blocked task or a red gate after the last pass goes to the operator as a question. Never widen a task to get it green.
+A blocked task follows section 9. A red gate after the last pass goes to the operator. Never widen a task to get it green.
 
 ## 5. Three fresh adversaries review the result
 
@@ -163,3 +165,29 @@ Present a gate as one numbered list. Each item states:
 4. one recommendation: fix now, open an issue, or reject with a reason.
 
 The operator answers by number. Ask again only for an item that has no answer.
+
+## 8. Each role runs on a fixed model
+
+| Role | Model |
+| --- | --- |
+| Orchestrator: the session of the operator | `fable` |
+| Test agents, adversaries, and agents that answer one question | `opus` |
+| Implementers, fixers, the gate, and the test commit | `sonnet`, low effort |
+
+- No step uses `haiku` (D-594).
+- The operator sets the model of the session with `/model`. Name the difference when the session runs on another model, then continue.
+
+## 9. A question during the build does not wait for the operator
+
+This holds between gate A and gate B (D-595). Take the first row that fits:
+
+| The question | Do |
+| --- | --- |
+| A spec, the plan, or a decision answers it | Answer it, and resume the build. |
+| Nothing answers it cleanly, and the build needs it | Spawn one fresh `opus` agent for this one question. Record its answer, and resume. |
+| The build can go on without it, or only the operator can decide it | Add it to `docs/design/open-questions.md` with one recommendation. Build on that recommendation. |
+
+- Give the `opus` agent the question and the spec paths. It returns one answer with its evidence.
+- Record such an answer in `docs/design/decisions.md`. A changed spec gets its own commit on `v2`.
+- Stop for the operator only when no recommendation is safe to build on, or when the step needs their permission.
+- List every answer, spec change, and open question of the build at gate B. The operator can overturn each.

@@ -5,7 +5,7 @@ export const meta = {
   phases: [
     { title: 'Tests', detail: 'opus writes the failing tests of each test group', model: 'opus' },
     { title: 'Implement', detail: 'sonnet implements the tasks in waves of their dependencies', model: 'sonnet' },
-    { title: 'Gate', detail: 'haiku runs lint and tests and lists forbidden edits', model: 'haiku' },
+    { title: 'Gate', detail: 'sonnet runs lint and tests and lists forbidden edits', model: 'sonnet' },
     { title: 'Fix', detail: 'one sonnet fixer per task with failures, then the gate again, at most maxPasses passes', model: 'sonnet' },
   ],
 }
@@ -13,6 +13,13 @@ export const meta = {
 // args is the JSON of the section "Workflow input" of the plan.
 const { slice, checkout, plan, scope, testGroups, tasks } = args
 const maxPasses = args.maxPasses ?? 5
+// Answers to the questions of an earlier stop (D-595): { for: 'all' | <task ID>, text }.
+// An answer for one task leaves the prompts of the others alone, so a resume reuses their results.
+const answers = args.answers ?? []
+const answersFor = id => {
+  const own = answers.filter(a => a.for === 'all' || a.for === id || id === 'all')
+  return own.length ? `\nThese answers hold beside the plan:\n${own.map(a => `- ${a.text}`).join('\n')}\n` : ''
+}
 const maxAgentsPerPass = 20 // D-565
 
 // Mechanical checks of the plan. A violation stops the run before any agent starts.
@@ -86,7 +93,8 @@ Return the files you wrote and every question about the spec.`,
   { label: `tests:${g.id}`, phase: 'Tests', schema: TESTS_SCHEMA, model: 'opus' })))
 
 const testQuestions = written.filter(Boolean).flatMap(r => r.questions)
-if (written.some(r => !r) || testQuestions.length) {
+// The orchestrator reviews and corrects the tests itself, so answers never reach the test agents.
+if (written.some(r => !r) || (testQuestions.length && !answers.length)) {
   return { stage: 'tests', questions: testQuestions, failedGroups: testGroups.filter((g, i) => !written[i]).map(g => g.id) }
 }
 
@@ -96,14 +104,14 @@ Commit the test files of the slice, and nothing else.
 Files: ${written.flatMap(r => r.files).join(', ')}.
 Run: git -C ${checkout} add <those files>, then git -C ${checkout} commit -m "test(${scope}): failing tests for ${slice}".
 Add no trailer to the message. Return the commit ID.`,
-  { label: 'tests:commit', phase: 'Tests', model: 'haiku', effort: 'low' })
+  { label: 'tests:commit', phase: 'Tests', model: 'sonnet', effort: 'low' })
 
 phase('Implement')
 const blocked = []
 for (const [i, wave] of waves.entries()) {
   log(`wave ${i + 1} of ${waves.length}: ${wave.map(t => t.id).join(', ')}`)
   const results = await parallel(wave.map(t => () => agent(`${RULES}
-
+${answersFor(t.id)}
 Implement task ${t.id} of the plan.
 Write only these files: ${t.files.join(', ')}.
 Specs: ${t.specs.join(', ')}. Rules: ${t.rules}
@@ -140,7 +148,7 @@ Return your status, the files you changed, and every question.`
 
 let gate = null
 for (let pass = 0; pass <= maxPasses; pass++) {
-  gate = await agent(gatePrompt, { label: `gate:${pass}`, phase: 'Gate', schema: GATE_SCHEMA, model: 'haiku', effort: 'low' })
+  gate = await agent(gatePrompt, { label: `gate:${pass}`, phase: 'Gate', schema: GATE_SCHEMA, model: 'sonnet', effort: 'low' })
   if (!gate) return { stage: 'gate', pass, error: 'the gate agent died' }
   if (gate.passed) return { stage: 'done', passes: pass, gate }
   if (gate.forbiddenEdits.length) return { stage: 'gate', pass, gate, error: 'an agent edited a test, a spec, or a design file' }
@@ -159,7 +167,7 @@ for (let pass = 0; pass <= maxPasses; pass++) {
     // An unowned failure may need any file, so its fixer runs alone and sees every failure.
     log(`pass ${pass + 1}: ${loose.length} failures outside the task files, one fixer`)
     fixes = [await agent(`${RULES}
-
+${answersFor('all')}
 The gate failed. Fix these failures in production code:
 ${gate.failures.join('\n')}${fixRules}`,
       { label: `fix:${pass + 1}:all`, phase: 'Fix', schema: TASK_SCHEMA, model: 'sonnet', effort: 'low' })]
@@ -169,7 +177,7 @@ ${gate.failures.join('\n')}${fixRules}`,
     fixes = await parallel(owners.map(([id, failures]) => () => {
       const t = tasks.find(t => t.id === id)
       return agent(`${RULES}
-
+${answersFor(id)}
 The gate failed in task ${id}. Fix these failures:
 ${failures.join('\n')}
 Write only these files: ${t.files.join(', ')}.${fixRules}`,
