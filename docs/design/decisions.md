@@ -7042,3 +7042,14 @@ Without a session, the link opens the login of that organisation first and then 
 - Decision: The list of organisations shows the name, the administrators, and the status. The usage follows once the installation has something to count.
 - Rejected: A column without a defined number.
 - Replaces: D-393 in part
+
+## D-642 lets a second setup wait for the commit of the first
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `FinishSetup` and `CreateLink` take one advisory lock of PostgreSQL before any other statement of their transaction. A second setup then waits until the first is visible, and its retry answers `SETUP_CLOSED`.
+- Rejected: More retries or longer waits, because a slow commit can outlast any fixed number. The answer `SETUP_CLOSED` after the last failed retry, because the first setup may still fail.
+- Replaces: none
+
+D-610 and D-617 stay. The retry rule of the database spec stays too.
+CI run 50044373836 failed because the commit of the first setup outlasted all three retries.

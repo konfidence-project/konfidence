@@ -9,6 +9,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A setup link lives 24 hours. The first finished setup ends every live setup link.
 - A passkey challenge lives 5 minutes. A unique `link_id` keeps one per link; a new one replaces the old in one statement, and the later commit wins.
 - A finished setup deletes every challenge of every setup link.
+- `LockSetup` serialises the transactions that finish a setup or create a setup link.
 - Compare every expiry with `now()` of PostgreSQL, so every replica agrees.
 - The e-mail address of a superadmin is unique among superadmins only, and nobody verifies it.
 - Test outcomes through the setup flow and the ownership test, as section 10 lists.

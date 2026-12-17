@@ -1,6 +1,6 @@
 # Setup specification
 
-**Version:** 0.2.4 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612, D-616 to D-618
+**Version:** 0.2.5 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612, D-616 to D-618, D-642
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `setup` lets the first superadmin create an account and a passkey from a setup link.
@@ -142,7 +142,7 @@ enum SetupErrorReason {
 2. Find the live setup link of the token, or answer `SETUP_LINK_INVALID`.
 3. Find the live challenge of the link, or answer `SETUP_PASSKEY_INVALID`.
 4. Call `FinishRegistration` with the ceremony, the user handle, and `response_json`.
-5. Open one Serializable transaction and run the steps 6 to 9 in it (D-610).
+5. Open one Serializable transaction, take the setup lock, and run the steps 6 to 9 in it (D-610, D-642).
 6. Answer `SETUP_CLOSED` while a superadmin exists.
 7. Find the link again, or answer `SETUP_LINK_INVALID`. Find the same challenge again, or answer `SETUP_PASSKEY_INVALID`.
 8. Create the superadmin with the name, the address, the user handle, and the verified passkey.
@@ -179,7 +179,9 @@ enum SetupErrorReason {
 - After the setup, the database MUST hold no name and no address of another attempt (D-617).
 - That transaction MUST check again that no superadmin exists.
 - Of two setups at once, exactly one MUST create the superadmin. The other MUST answer `SETUP_CLOSED`.
-- `db.InTx` retries a serialization failure (database spec §5). The retry then finds the superadmin and answers `SETUP_CLOSED`.
+- `FinishSetup` and `CreateLink` MUST call `account.LockSetup` before any other statement of their transaction (D-642).
+- The second setup therefore waits until the first one is committed and visible, however slow the commit is.
+- `db.InTx` then retries its serialization failure (database spec §5). The retry finds the superadmin and answers `SETUP_CLOSED`.
 - Several setup links MAY be live at once. Any of them MAY finish the setup (D-603).
 - A second `BeginSetup` with the same link MUST replace the challenge of the first. A `FinishSetup` of the first then answers `SETUP_PASSKEY_INVALID`.
 - A link MUST hold at most one challenge. A unique constraint on `link_id` enforces it (account spec §4, D-616).
@@ -231,6 +233,7 @@ The tests drive the passkey with `github.com/descope/virtualwebauthn` v1.0.5 (D-
 | An invite after the setup fails | finish a setup, run `konfidence superadmin invite`, expect a refusal that says a superadmin exists, and no link |
 | A malformed token is refused before any lookup | call `BeginSetup` with a token of 10 characters, expect `INVALID_REQUEST` |
 | Two browsers finish at once | finish two setups with two links and two addresses at the same time, expect one success, one `SETUP_CLOSED`, and one superadmin |
+| A second setup and an invite wait for a slow commit | hold the commit of a finishing setup, finish another one and run `konfidence superadmin invite`, release the commit, expect one success, one `SETUP_CLOSED`, and a refusal that says a superadmin exists |
 | Two browsers begin with one link at once | call `BeginSetup` twice with one link at the same time, expect both to answer, one challenge for the link, and a finish that succeeds |
 | A finished setup keeps no data of another attempt | begin with a second link as another person, finish with the first link, expect no name or address of the other person in the database |
 | A failing issuer shows the client no cause | let the issuer fail, call `BeginSetup`, expect `internal` and `INTERNAL` without the cause, and a log line that names the cause and the procedure (public API spec §10) |
@@ -258,7 +261,7 @@ The exit check of P2 is one Playwright flow, and CI runs it (D-612):
 | Add a reason | yes | Add it to `SetupErrorReason`. An old UI shows its generic error. |
 | Change a validation rule | no | Loosen it first, then tighten it after the UI follows. |
 
-## 12. Version 0.2.4 does not cover these cases
+## 12. Version 0.2.5 does not cover these cases
 
 - The login after the setup. P3 adds the link to `/login` (D-604).
 - The reset of a superadmin and invites of further superadmins (D-605). P3 and later slices add them.

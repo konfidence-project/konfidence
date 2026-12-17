@@ -1,6 +1,6 @@
 # Account specification
 
-**Version:** 0.1.2 · **Status:** draft · **Decisions:** D-287, D-296, D-302, D-306, D-393, D-438, D-472, D-475. Also D-486, D-601, D-603, D-605, D-607, D-608, D-616, D-617
+**Version:** 0.1.3 · **Status:** draft · **Decisions:** D-287, D-296, D-302, D-306, D-393, D-438, D-472, D-475. Also D-486, D-601, D-603, D-605, D-607, D-608, D-616, D-617, D-642
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `account` owns the accounts of an installation, their passkeys, their links, and the challenges of a passkey registration.
@@ -36,7 +36,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 setup.BeginSetup (opener)                      setup.FinishSetup (opener)
   │ pool: SuperadminExists, FindLink              │ pool: SuperadminExists, FindLink, FindChallenge
   │ issuer: BeginRegistration (no transaction)    │ issuer: FinishRegistration (no transaction)
-  │ InTx(Read Committed)                          │ InTx(Serializable)
+  │ InTx(Read Committed)                          │ InTx(Serializable): LockSetup
   ▼                                               ▼
 account.CreateChallenge ──► account.passkey_challenge    account.SuperadminExists, FindLink, FindChallenge
                                                   account.CreateSuperadmin ──► account.account, account.passkey
@@ -185,11 +185,14 @@ func CreateChallenge(ctx context.Context, tx db.Tx, c Challenge) (Challenge, err
 func FindChallenge(ctx context.Context, r db.Reader, linkID uuid.UUID) (Challenge, error)
 func DeleteChallenges(ctx context.Context, tx db.Tx, kind LinkKind) error
 
+func LockSetup(ctx context.Context, tx db.Tx) error
 func SuperadminExists(ctx context.Context, r db.Reader) (bool, error)
 func CreateSuperadmin(ctx context.Context, tx db.Tx, s NewSuperadmin) (uuid.UUID, error)
 ```
 
 - `NewUserHandle` MUST return 32 bytes from `crypto/rand`.
+- `LockSetup` MUST take one transaction-level advisory lock of PostgreSQL, the same in every replica (D-642).
+  PostgreSQL releases it once the transaction ends and its rows are visible to others.
 - Every expiry MUST compare against `now()` of PostgreSQL, so every replica judges a link alike (D-603).
 
 ## 7. A link works once and lives 24 hours
@@ -241,7 +244,7 @@ The flow tests live in the setup spec §10. They cover every function of this sp
 | Change the lifetime of a kind of link | yes | Change the code. Live links keep their `expires_at`. |
 | Change the format of a token | no | Accept both formats in `FindLink` for one release, then create only the new one. |
 
-## 12. Version 0.1.2 does not cover these cases
+## 12. Version 0.1.3 does not cover these cases
 
 - Members, memberships, sessions, passwords, TOTP, and recovery codes. P3 and P4 add them.
 - Invites, resets, and passkey logins. P3 and later slices add them.
