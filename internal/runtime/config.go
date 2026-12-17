@@ -375,7 +375,9 @@ func checkKnown(n *yaml.Node, t reflect.Type, path string) error {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	if reflect.PointerTo(t).Implements(unmarshalerType) {
+	// The two types that also take "disabled" still hold known keys as a mapping.
+	ownKeys := t == reflect.TypeFor[tlsConfig]() || t == reflect.TypeFor[identityConfig]()
+	if !ownKeys && reflect.PointerTo(t).Implements(unmarshalerType) {
 		return nil
 	}
 	switch {
