@@ -1,7 +1,7 @@
 # Superadmin specification
 
-**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-393, D-486, D-600, D-605, D-632, D-646 to D-648, D-651, D-652. Also D-656 to D-659, D-666
-**Implementation plan:** `docs/plans/04-superadmin-console.md`
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-393, D-486, D-600, D-605, D-632, D-646 to D-648, D-651, D-652. Also D-656 to D-659, D-666, D-679
+**Implementation plan:** `docs/plans/05-member-login.md`
 
 The capability `superadmin` lets a superadmin invite another one and replace a lost passkey.
 Engineers and AI agents read this spec before they change these flows.
@@ -66,7 +66,7 @@ message CreateResetLinkResponse { SuperadminLink link = 1; }
 // token: the pattern of setup spec §5. name, email, and response_json: the rules of BeginSetup and FinishSetup.
 message CheckLinkRequest { string token = 1; }
 message CheckLinkResponse { LinkKind kind = 1; string email = 2; }         // email only for a reset
-enum LinkKind { LINK_KIND_UNSPECIFIED = 0; LINK_KIND_SETUP = 1; LINK_KIND_SUPERADMIN = 2; LINK_KIND_RESET = 3; }
+enum LinkKind { LINK_KIND_UNSPECIFIED = 0; LINK_KIND_SETUP = 1; LINK_KIND_SUPERADMIN = 2; LINK_KIND_RESET = 3; LINK_KIND_MEMBER_RESET = 4; }
 message BeginSuperadminRequest { string token = 1; string name = 2; string email = 3; }
 message BeginSuperadminResponse { string creation_options_json = 1; }
 message FinishSuperadminRequest { string token = 1; string response_json = 2; }
@@ -86,6 +86,7 @@ enum SuperadminErrorReason {
 
 - `CheckLink` MUST answer `LINK_KIND_SETUP` for every setup link, also for a used one. The UI then says that the installation is set up (D-632).
 - `CheckLink` MUST answer the other kinds only for a live link.
+- `CheckLink` MUST answer `LINK_KIND_MEMBER_RESET` without an address. `/reset` then goes on with the member spec.
 - `CheckLink` MUST answer the address of the account for a reset link, because the page names it.
 - Each flow MUST accept only a link of its own kind.
 - The token MUST travel in the body, never in the path or the query.
@@ -164,6 +165,7 @@ The tests use the test issuer of setup spec §10.
 | an expired link fails | move the expiry into the past, expect `SUPERADMIN_LINK_INVALID` |
 | a reset link creates no second superadmin | call `BeginSuperadmin` with a reset link, expect `SUPERADMIN_LINK_INVALID` |
 | an old setup link is told apart from a dead link | check a used setup link and a random token, expect `LINK_KIND_SETUP` and `SUPERADMIN_LINK_INVALID` |
+| a member with a reset link reaches the right page | check a live member reset link, expect `LINK_KIND_MEMBER_RESET` |
 | nobody without a session creates a link | call both link calls without a session, expect `unauthenticated` and no link |
 | the only superadmin gets back in from the server | run `konfidence superadmin reset <email>`, finish the link, expect a session |
 | an operator who mistypes the address learns it | run `konfidence superadmin reset` with an unknown address, expect `no superadmin has this address` and no link |
@@ -177,8 +179,8 @@ The tests use the test issuer of setup spec §10.
 | Add a link kind | yes | Add it to `LinkKind`. An old UI treats it as an invalid link. |
 | Add a reason | yes | An old UI shows its generic error. |
 
-## 10. Version 0.1.1 does not cover these cases
+## 10. Version 0.2.0 does not cover these cases
 
 - The removal of a superadmin or of a passkey (D-646, D-651).
 - A fresh passkey before a superadmin creates a link (D-659).
-- The reset of an administrator of an organisation (D-410). P4 and later slices add it.
+- The reset of an administrator of an organisation (D-410). The [member spec](../member/SPEC.md) fixes it.
