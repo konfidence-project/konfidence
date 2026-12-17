@@ -365,6 +365,39 @@ checksum_source = "mise-versions"
 url = "https://github.com/protocolbuffers/protobuf-go/releases/download/v1.36.12/protoc-gen-go.v1.36.12.windows.amd64.zip"
 url_api = "https://api.github.com/repos/protocolbuffers/protobuf-go/releases/assets/508915486"
 
+[[tools.sqlc]]
+version = "1.31.1"
+backend = "aqua:sqlc-dev/sqlc"
+specifiers = ["1.31.1"]
+
+[tools.sqlc."platforms.linux-arm64"]
+checksum = "sha256:b7cae247740d0c51a1e657479e5b2d21e6fef428f596682a01bc55bf4ab8a23d"
+url = "https://downloads.sqlc.dev/sqlc_1.31.1_linux_arm64.tar.gz"
+
+[tools.sqlc."platforms.linux-arm64-musl"]
+checksum = "sha256:b7cae247740d0c51a1e657479e5b2d21e6fef428f596682a01bc55bf4ab8a23d"
+url = "https://downloads.sqlc.dev/sqlc_1.31.1_linux_arm64.tar.gz"
+
+[tools.sqlc."platforms.linux-x64"]
+checksum = "sha256:497ae4fcdfa64c5b0c311ffe4c2bd991e43991e82e5367792ed78bc2dca27354"
+url = "https://downloads.sqlc.dev/sqlc_1.31.1_linux_amd64.tar.gz"
+
+[tools.sqlc."platforms.linux-x64-musl"]
+checksum = "sha256:497ae4fcdfa64c5b0c311ffe4c2bd991e43991e82e5367792ed78bc2dca27354"
+url = "https://downloads.sqlc.dev/sqlc_1.31.1_linux_amd64.tar.gz"
+
+[tools.sqlc."platforms.macos-arm64"]
+checksum = "sha256:21602158c99eb1f2bae197a66abfb1941d1e9e50b23125bb193349c6b1acc71e"
+url = "https://downloads.sqlc.dev/sqlc_1.31.1_darwin_arm64.tar.gz"
+
+[tools.sqlc."platforms.macos-x64"]
+checksum = "sha256:c5af76772e3785d21663a62697056b383f07629979b1bd25b93872e73dbd519b"
+url = "https://downloads.sqlc.dev/sqlc_1.31.1_darwin_amd64.tar.gz"
+
+[tools.sqlc."platforms.windows-x64"]
+checksum = "sha256:40d138ec18b1cc80d2be7305917fd4deceda4e0c32d78ba5d8faa4bfa3bc0fc0"
+url = "https://downloads.sqlc.dev/sqlc_1.31.1_windows_amd64.tar.gz"
+
 [[tools.task]]
 version = "3.55.0"
 backend = "aqua:go-task/task"

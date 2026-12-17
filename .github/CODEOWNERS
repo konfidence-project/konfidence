@@ -35,6 +35,10 @@
 /controlplane/keyring/ @konfidence-project/kden-maintainer
 /controlplane/issuer/ @konfidence-project/kden-maintainer
 
+# Migrations and the exported schema
+**/exports.sql @konfidence-project/kden-maintainer
+/controlplane/core/migrations/ @konfidence-project/kden-maintainer
+
 # Deployment and licensing
 /helm/ @konfidence-project/kden-maintainer
 /REUSE.toml @konfidence-project/kden-maintainer

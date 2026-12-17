@@ -13,6 +13,7 @@ protoc-gen-go = "1.36.12"
 "go:connectrpc.com/connect/v2/cmd/protoc-gen-connect-go" = "2.1.0"
 "go:connectrpc.com/protoc-gen-connect-openapi" = "0.30.0"
 kind = "0.33.0"
+sqlc = "1.31.1"
 
 [env]
 # The pinned Go must build everything; a silent toolchain download would
