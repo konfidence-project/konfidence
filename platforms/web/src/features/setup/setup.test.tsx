@@ -102,6 +102,12 @@ function button(name: string): HTMLButtonElement {
   return found;
 }
 
+// The page shows its heading while it still loads, so a person can type only once the form is there.
+async function formIsOpen(): Promise<void> {
+  await eventually(() => expect(mainHeading()).toBe("Set up Konfidence"));
+  await eventually(() => textbox("Name"));
+}
+
 // React tracks the value of an input itself, so the value goes through the native setter
 // before the input event, as a browser does when a person types.
 function type(input: HTMLInputElement, value: string): void {
@@ -149,7 +155,7 @@ describe("the setup page", () => {
       }),
     );
 
-    await eventually(() => expect(mainHeading()).toBe("Set up Konfidence"));
+    await formIsOpen();
     type(textbox("Name"), "Ada Lovelace");
     type(textbox("E-mail address"), "ada@example.com");
     act(() => button("Create passkey").click());
@@ -177,7 +183,7 @@ describe("the setup page", () => {
       }),
     );
 
-    await eventually(() => expect(mainHeading()).toBe("Set up Konfidence"));
+    await formIsOpen();
     expect(history.location.href).toBe("/setup");
     expect(history.location.hash).toBe("");
 
