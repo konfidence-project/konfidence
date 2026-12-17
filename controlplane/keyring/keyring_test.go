@@ -277,7 +277,7 @@ func secretsIn(file string) []string {
 		raw, err := base64.StdEncoding.DecodeString(k.Secret)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(raw).To(HaveLen(32))
-		forms = append(forms, k.Secret, base64.RawURLEncoding.EncodeToString(raw), hex.EncodeToString(raw), fmt.Sprint(raw))
+		forms = append(forms, k.Secret, base64.RawURLEncoding.EncodeToString(raw), hex.EncodeToString(raw), fmt.Sprintf("%d", raw))
 	}
 	return forms
 }
