@@ -1,7 +1,7 @@
 # Issuer specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634, D-644 to D-659
-**Implementation plan:** `docs/design/build-plan.md`: phase 6
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688
+**Implementation plan:** `docs/plans/05-member-login.md`
 
 The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
 It also signs the statements that prove an action of a person to the signer.
@@ -53,17 +53,19 @@ issuer ──── internal API of the core ──► core ──┬─► sche
 - The issuer MUST reach accounts, memberships, credentials, and sessions only through the internal API of the core (D-472).
 - The issuer MUST hold no private key. The keyring, or the KMS when configured, signs and applies the pepper (D-488).
 - The issuer MUST reach the keyring and the notifier only through the core (D-117). It calls no component directly.
-- The core MUST call the passkey registration of section 5.1 through `CoreEnv.Dial`, outside every transaction (D-300, D-600).
+- The core MUST call `PasskeyService` and `CredentialService` (internal API spec §7a) through `CoreEnv.Dial`, outside every transaction (D-300, D-600).
 - The internal API spec §7b fixes `IssuerService` and the headers of a forwarded call (D-653).
-- Version 0.3.0 runs the issuer only in the process of the core (runtime spec §8.1).
+- Version 0.4.0 runs the issuer only in the process of the core (runtime spec §8.1).
 
 ## 4. Discovery answers from the verified domain only
 
 ```proto
 service AuthService {
   rpc Discover(DiscoverRequest) returns (DiscoverResponse);          // OPEN_ANONYMOUS
-  rpc LoginPassword(LoginPasswordRequest) returns (LoginPasswordResponse);
-  rpc VerifyCode(VerifyCodeRequest) returns (VerifyCodeResponse);
+  rpc LoginPassword(LoginPasswordRequest) returns (LoginPasswordResponse);  // OPEN_ANONYMOUS
+  rpc VerifyCode(VerifyCodeRequest) returns (VerifyCodeResponse);    // OPEN_ANONYMOUS
+  rpc UseRecoveryCode(UseRecoveryCodeRequest) returns (UseRecoveryCodeResponse);                 // OPEN_ANONYMOUS
+  rpc ConfirmAuthenticator(ConfirmAuthenticatorRequest) returns (ConfirmAuthenticatorResponse);  // OPEN_ANONYMOUS
   rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse);     // OPEN_ANONYMOUS
   rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse);  // OPEN_ANONYMOUS
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse);    // OPEN_AUTHENTICATED
@@ -72,7 +74,7 @@ service AuthService {
 ```
 
 - The comment of each RPC names its access rule (access spec §4).
-- Version 0.3.0 MUST hold only `BeginPasskey`, `FinishPasskey`, `GetSession`, and `Logout`. P4 adds the others (D-633).
+- Version 0.4.0 MUST hold every method but `Discover`. The slice of single sign-on adds it (D-685).
 
 - `Discover` MUST read only the domain of the address and the verified domains of all organisations (D-399).
 - A verified domain of an organisation with single sign-on MUST yield the redirect to its provider.
@@ -87,7 +89,7 @@ service AuthService {
 - An account MAY hold several passkeys. The relying party ID MUST be the host of the public URL (D-602).
 - A passkey MUST be accepted only from the origin of the public URL.
 - One-time codes MUST follow RFC 6238: HMAC-SHA-1, 6 digits, 30 s steps, one step of tolerance (D-474).
-- The issuer MUST refuse a code that already passed for this account in its step.
+- The issuer MUST refuse a code unless its step is later than the last used step of the account.
 - Each account with a password MUST get 10 recovery codes. Each works once, and the core stores only their hashes.
 - An account without a password, such as a superadmin, MUST NOT get recovery codes (D-599). A reset link replaces them (D-605).
 - Once single sign-on is on, built-in logins MUST work only for administrators who already had both factors (D-397).
@@ -160,6 +162,7 @@ A person tells the passkeys of two accounts apart by their label (D-607):
 
 - For a superadmin, `user_name` MUST be the e-mail address followed by ` (superadmin)`.
 - For a superadmin, `user_display_name` MUST be the name followed by ` (superadmin)`.
+- For a member, `user_name` MUST be the plain e-mail address, and `user_display_name` the plain name (D-687).
 - The core sets both fields. The issuer passes them on unchanged.
 
 ### 5.2 A passkey login needs no address
@@ -171,6 +174,10 @@ package konfidence.auth.v1alpha1;
 service AuthService {
   rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse);     // POST /api/v1alpha1/session:beginPasskey
   rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse);  // POST /api/v1alpha1/session:finishPasskey
+  rpc LoginPassword(LoginPasswordRequest) returns (LoginPasswordResponse);  // POST /api/v1alpha1/session:loginPassword
+  rpc VerifyCode(VerifyCodeRequest) returns (VerifyCodeResponse);           // POST /api/v1alpha1/session:verifyCode
+  rpc UseRecoveryCode(UseRecoveryCodeRequest) returns (UseRecoveryCodeResponse);                 // POST /api/v1alpha1/session:useRecoveryCode
+  rpc ConfirmAuthenticator(ConfirmAuthenticatorRequest) returns (ConfirmAuthenticatorResponse);  // POST /api/v1alpha1/session:confirmAuthenticator
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse);           // GET  /api/v1alpha1/session
   rpc Logout(LogoutRequest) returns (LogoutResponse);                       // POST /api/v1alpha1/session:logout
 }
@@ -188,6 +195,28 @@ message FinishPasskeyRequest {
 }
 message FinishPasskeyResponse {}
 
+// Section 5.4 states the rules of these four calls.
+message LoginPasswordRequest {
+  string email = 1;                 // an address of up to 254 characters
+  string password = 2;              // 1 to 1024 bytes
+}
+message LoginPasswordResponse { string challenge_id = 1; }
+message VerifyCodeRequest {
+  string challenge_id = 1;          // a UUID
+  string code = 2;                  // 6 digits
+}
+message VerifyCodeResponse {}
+message UseRecoveryCodeRequest {
+  string challenge_id = 1;
+  string recovery_code = 2;         // 1 to 64 bytes
+}
+message UseRecoveryCodeResponse {
+  string key = 1;                   // the key of the new authenticator
+  string otpauth_uri = 2;
+}
+message ConfirmAuthenticatorRequest { string challenge_id = 1; string code = 2; }
+message ConfirmAuthenticatorResponse { repeated string recovery_codes = 1; }  // 10
+
 message GetSessionRequest {}
 message GetSessionResponse { Session session = 1; }
 message Session {
@@ -197,12 +226,19 @@ message Session {
   string email = 4;
   google.protobuf.Timestamp expire_time = 5;
 }
-enum AccountKind { ACCOUNT_KIND_UNSPECIFIED = 0; ACCOUNT_KIND_SUPERADMIN = 1; }
+enum AccountKind { ACCOUNT_KIND_UNSPECIFIED = 0; ACCOUNT_KIND_SUPERADMIN = 1; ACCOUNT_KIND_MEMBER = 2; }
 
 message LogoutRequest {}
 message LogoutResponse {}
 
-enum AuthErrorReason { AUTH_ERROR_REASON_UNSPECIFIED = 0; LOGIN_FAILED = 1; }
+enum AuthErrorReason {
+  AUTH_ERROR_REASON_UNSPECIFIED = 0;
+  LOGIN_FAILED = 1;
+  LOGIN_DELAYED = 2;
+  LOGIN_BUSY = 3;
+  LOGIN_EXPIRED = 4;
+  NEW_AUTHENTICATOR_CODE_INVALID = 5;
+}
 ```
 
 - `BeginPasskey` MUST create options without a credential list, with user verification `required`.
@@ -212,14 +248,16 @@ enum AuthErrorReason { AUTH_ERROR_REASON_UNSPECIFIED = 0; LOGIN_FAILED = 1; }
 - `FinishPasskey` MUST refuse a response whose own credential ID or user handle differs from that passkey.
 - `FinishPasskey` MUST refuse a wrong origin, a wrong relying party ID, and a missing user verification.
 - Each refusal MUST answer `unauthenticated` with the reason `LOGIN_FAILED` and the same message (D-627).
-- A failed login MUST log `login failed` at INFO with the attribute `cause`: `challenge`, `passkey`, or `verification`.
+- A failed passkey login MUST log `login failed` at INFO with the attribute `cause`: `challenge`, `passkey`, or `verification`.
   The line MUST hold no account, no text of the WebAuthn library, and nothing of the request (D-652).
 - A sign count that does not grow MUST log a warning with the account ID. It MUST NOT refuse the login (D-644).
 - A success MUST create the session through `CreateSession`, with the ID of the session that the browser held before.
 - `GetSession` MUST answer the account and the expiry of the session of the caller.
 - `GetSession` MUST answer `unauthenticated` with the reason `UNAUTHENTICATED` when the session has ended in the meantime.
-- `account_kind` MUST be `ACCOUNT_KIND_SUPERADMIN` in version 0.3.0, because only superadmins hold a passkey.
+- `account_kind` MUST be the kind that the core returns for the session.
 - `Logout` MUST end the session of the caller through `EndSession`.
+
+### 5.3 The issuer hashes passwords and creates authenticators
 
 Passwords follow D-489:
 
@@ -227,13 +265,56 @@ Passwords follow D-489:
 | --- | --- |
 | Hash | Argon2id, 64 MiB, 3 passes, 4 lanes, 16-byte salt, 32-byte output (RFC 9106, section 4) |
 | Pepper | HMAC-SHA-256 over the Argon2id output, with a 256-bit key in the keyring |
-| Stored form | PHC string with the parameters, plus the ID of the pepper key |
+| Stored form | PHC string `$argon2id$v=19$m=65536,t=3,p=4,keyid=<ID of the pepper key>$<salt>$<MAC>` |
 | Length | 15 to 128 Unicode code points, after NFC normalisation, never truncated |
 | Composition | none |
-| Blocklist | an offline list of common and breached passwords, plus the service name and the address |
+| Blocklist | none yet (D-683) |
 
-- A login MUST rehash a password whose stored parameters or pepper key differ from the current ones.
-- The issuer MUST limit parallel hashing, so logins cannot exhaust its memory.
+- The salt, the MAC, and the key ID MUST be base64 without padding.
+- A password outside the length MUST answer `invalid_argument` with the reason `INVALID_REQUEST` from `HashPassword`.
+- `issuer.passwordHashing.maxParallel` MUST limit parallel hashing. Its default is 4, and a value below 1 stops the start (D-682).
+- A call MUST wait up to 2 s for its turn. It then answers `unavailable` with the reason `LOGIN_BUSY`.
+
+Authenticators and recovery codes follow D-673 and D-684:
+
+- `CreateAuthenticator` MUST draw a secret of 20 bytes from `crypto/rand`.
+- `CreateAuthenticator` MUST encrypt the secret through the keyring with the purpose `AUTHENTICATOR` and the account ID as context.
+- `key` MUST be the secret in base32 without padding: 32 characters.
+- `otpauth_uri` MUST be `otpauth://totp/Konfidence:<email>?secret=<key>&issuer=Konfidence`, with the address percent-encoded.
+- `ConfirmAuthenticator` MUST draw 10 recovery codes of 8 characters from `crypto/rand`.
+  Their alphabet is `23456789abcdefghjkmnpqrstuvwxyz`. The shown form is `xxxx-xxxx`.
+- The stored hash of a recovery code MUST be the MAC of the keyring with the purpose `RECOVERY_CODE`.
+  Its data is the account ID, a zero byte, and the 8 characters.
+- The check of a recovery code MUST ignore letter case, spaces, and hyphens.
+
+### 5.4 A password login opens a session only after the second factor
+
+```text
+LoginPassword(email, password) ──► StartPasswordLogin ── hash ── AcceptPassword ──► challenge_id
+  ├─ VerifyCode(challenge_id, code) ──► StartCodeLogin ── check ── FinishCodeLogin ──► cookie
+  └─ UseRecoveryCode(challenge_id, recovery_code) ──► StartCodeLogin ── UseRecoveryCode ──► key of a new authenticator
+       └─ ConfirmAuthenticator(challenge_id, code) ──► FindNewAuthenticator ── check ── FinishNewAuthenticator ──► cookie, 10 codes
+```
+
+- `LoginPassword` MUST take its turn for hashing before `StartPasswordLogin`. A busy installation then counts no attempt.
+- `UseRecoveryCode` MUST create the new secret as section 5.3 states. Only `ConfirmAuthenticator` makes it valid (D-680).
+- `ConfirmAuthenticator` MUST return the recovery codes once, and only together with the cookie.
+
+| Failure | Code | Reason | `cause` in the log |
+| --- | --- | --- | --- |
+| a wrong password, an address without an account, or an account without a password | `unauthenticated` | `LOGIN_FAILED` | `password` |
+| a wrong or used one-time code | `unauthenticated` | `LOGIN_FAILED` | `code` |
+| a wrong or used recovery code | `unauthenticated` | `LOGIN_FAILED` | `recovery_code` |
+| the address waits | `resource_exhausted`, with `RetryInfo` | `LOGIN_DELAYED` | `delayed` |
+| the password login is unknown, expired, or in another state | `failed_precondition` | `LOGIN_EXPIRED` | `challenge` |
+| a wrong code of the new authenticator | `failed_precondition` | `NEW_AUTHENTICATOR_CODE_INVALID` | none |
+| no turn for hashing within 2 s | `unavailable` | `LOGIN_BUSY` | none |
+
+- Each failure with a cause MUST log `login failed` at INFO with that cause. The line MUST hold nothing about the person (D-688).
+- The issuer MUST NOT log a password, a code, a key, a URI, or a hash.
+
+These rules hold for the count of attempts:
+
 - After 5 failed attempts for an address, each further attempt MUST wait (D-478, D-627).
 - The wait MUST start at 1 s and double up to 5 minutes (D-478).
 - The count MUST belong to the submitted address, whether or not an account exists (D-627).
@@ -244,7 +325,7 @@ Passwords follow D-489:
 - Without an account or a password, the issuer MUST hash against a fixed dummy hash (D-630).
 - That work MUST count against the limit of parallel hashing (D-630).
 - A success MUST reset the delay. No number of failures locks the account.
-- Every failure MUST answer with the same message, whatever failed.
+- Every `LOGIN_FAILED` MUST carry the same message, whatever failed.
 
 ## 6. Single sign-on starts at Konfidence and links by subject
 
@@ -256,6 +337,7 @@ Passwords follow D-489:
 - The issuer MUST accept each assertion ID once.
 - The first login MUST store the issuer and the subject of the provider and link the account by them (D-480).
 - On that first login only, the e-mail address MAY link an existing account, within a verified domain.
+- Single sign-on MUST NOT link an account whose own address is unverified. Version 0.4.0 verifies no address (D-674).
 - Without a link, the issuer MUST create the account only when the organisation allows it (D-398).
 - The issuer MUST trust the second factor of the provider (D-390).
 - The issuer MUST read the groups from the configured claim or attribute, `groups` by default (D-481).
@@ -290,7 +372,7 @@ Passwords follow D-489:
 | Link | Lifetime | Sent by | Decision |
 | --- | --- | --- | --- |
 | Invite | 7 days | an administrator, or a superadmin for the first administrator | D-394, D-477, D-648 |
-| Reset of a second factor | 24 hours | an administrator for a member, a superadmin for an administrator | D-410, D-476 |
+| Reset of the login data of a member | 24 hours | a superadmin for an administrator. P4b decides who resets the others (D-672) | D-410, D-476, D-679 |
 | Setup of the first superadmin | 24 hours | `konfidence superadmin invite`, or the start of a core with `core.setup.logLink` | D-393, D-486, D-603 |
 | Further superadmin | 24 hours | another superadmin | D-486, D-647 |
 | Reset of a superadmin passkey | 24 hours | another superadmin, or `konfidence superadmin reset <email>` | D-605 |
@@ -376,22 +458,24 @@ message Statement {                 // application/vnd.konfidence.statement.v1+p
 - A superadmin who lost the passkey MUST get a reset link. It registers a new passkey on the same account (D-605).
 - A reset MUST keep the setup closed.
 - A reset MUST keep the earlier passkeys and sessions of the account (D-646).
-- Nothing MUST remove a superadmin in version 0.3.0 (D-651).
+- Nothing MUST remove a superadmin in version 0.4.0 (D-651).
 - A superadmin account MUST NOT hold a membership (D-438).
 
-## 14. The keyring holds three kinds of keys for the issuer
+## 14. The keyring holds five kinds of keys for the issuer
 
 | Key | Purpose | Algorithm |
 | --- | --- | --- |
 | Token key | signs access tokens and bridge tokens | ML-DSA-65 |
 | Statement key | signs statements for the signer | ML-DSA-65 |
 | Pepper key | HMAC over password hashes | HMAC-SHA-256, 256 bits |
+| Recovery code key | HMAC over recovery codes | HMAC-SHA-256, 256 bits |
+| Authenticator key | encrypts authenticator secrets | AES-256-GCM |
 
-- Each organisation has its own token key and statement key. The pepper key exists once (D-663).
+- Each organisation has its own token key and statement key. The other keys exist once (D-663, D-673, D-684).
 - A key of this table MUST NOT reach the issuer, the core, or PostgreSQL (D-079, D-488).
 - The core MUST read the public keys from the keyring and hand them to the signer.
 
-## 15. The issuer builds on four libraries
+## 15. The issuer builds on five libraries
 
 | Concern | Library |
 | --- | --- |
@@ -399,6 +483,7 @@ message Statement {                 // application/vnd.konfidence.statement.v1+p
 | SAML | `github.com/crewjam/saml` |
 | Passkeys | `github.com/go-webauthn/webauthn` v0.18.2 |
 | Argon2id | `golang.org/x/crypto/argon2` (D-489) |
+| NFC normalisation | `golang.org/x/text/unicode/norm` |
 
 One-time codes need only `crypto/hmac` and follow RFC 6238 directly.
 
@@ -410,7 +495,14 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | --- | --- |
 | An address of an unverified domain asks for discovery | the password field appears, exactly as for an unknown address |
 | An address of a verified domain with single sign-on | the browser goes to the provider of that organisation |
-| A password login without the one-time code | no session exists |
+| A password login without the one-time code | no cookie, and no session exists |
+| A login with a recovery code, without the new authenticator | no cookie, and no session exists |
+| A code that already logged somebody in | the login fails |
+| A code of the step before or after | the login works |
+| A password typed in another Unicode form | the login works |
+| A new password of 14 characters | the issuer refuses it, and 15 characters pass |
+| More logins at once than the limit allows, for longer than 2 s | the surplus one gets `LOGIN_BUSY`, and no attempt counts |
+| A known and an unknown address with a wrong password | both get the same code, reason, and message, after the same hashing work |
 | A correct password and code | a session exists, and the cookie carries no readable data |
 | Six wrong passwords in a row | the sixth attempt waits, and the account stays usable |
 | Six attempts for an address without an account | the sixth attempt waits, exactly as for a known address |
@@ -429,6 +521,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | A superadmin logs in with the passkey of the setup | a session exists, and the next call knows the account |
 | A response used twice | the second login fails |
 | A login finished after 5 minutes | the login fails, and the person starts it again |
+| A log of every kind of failed login | it names the cause, and no address, password, or code |
 | A passkey that no account holds | the login fails with the message of every other failure |
 | A response signed for another origin | the login fails, and no session exists |
 | A response without user verification | the login fails, and no session exists |
@@ -443,15 +536,19 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 
 | Change | Safe in one deploy | How |
 | --- | --- | --- |
-| Raise the Argon2id parameters | yes | Logins rehash on their next success. |
-| Rotate the pepper key | yes | Add the new key, hash new logins with it, keep the old key until no hash names it. |
+| Raise the Argon2id parameters | yes | Old hashes name their parameters and still work. The same change builds the new hash at the next login (section 18). |
+| Rotate the recovery code or the authenticator key | no | Version 0.4.0 has no path for it. Keep the old key while a row names it. |
+| Rotate the pepper key | yes | Add the new key and build the new hash at the next login (section 18). Keep the old key until no hash names it. |
 | Rotate the token or statement key | no | Publish the new public key first, then sign with it, then drop the old key after one hour. |
 | Add a field to a token or a statement | no | Add a payload type version, and let verifiers accept both. |
 | Add a provider type | yes | Add it behind the discovery answer. |
 
-## 18. Version 0.3.0 does not cover these cases
+## 18. Version 0.4.0 does not cover these cases
 
-- The discovery, passwords, TOTP, recovery codes, and accepted invites. P4 builds them (D-633).
+- The discovery (D-685).
+- A blocklist of common and breached passwords (D-683).
+- The new hash of a password after a change of parameters or of the pepper key. The first such change builds it.
+- What a person gets when an unverified account holds the address of their single sign-on (D-674).
 - The removal of a passkey or of a superadmin (D-646, D-651).
 - A fresh passkey before a superadmin creates a link (D-659).
 - How the Helm install prints the setup link of D-486. The Helm chart spec decides it.
