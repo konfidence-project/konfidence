@@ -18,22 +18,32 @@ managed:
   override:
     - file_option: go_package_prefix
       value: konfidence.cloud/api
+    # Go forbids the core and the issuer to import a path with /internal/, so
+    # the internal package lives under internalapi in Go (internal API spec §4).
+    - file_option: go_package
+      path: konfidence/internal/issuer/v1
+      value: konfidence.cloud/api/konfidence/internalapi/issuer/v1;issuerv1
 plugins:
   - local: protoc-gen-go
     out: api
-    opt: paths=source_relative
+    opt: module=konfidence.cloud/api
   - local: protoc-gen-connect-go
     out: api
-    opt: paths=source_relative
+    opt: module=konfidence.cloud/api
   - local: platforms/kden-api/node_modules/.bin/protoc-gen-es
     out: platforms/kden-api/src
     opt: target=ts
     include_imports: true
+    # The internal PasskeyService stays out of kden-api.
+    exclude_types:
+      - konfidence.internal.issuer.v1
   # One merged OpenAPI document, which the core serves at /api/openapi.json
   # (D-544, D-590).
   - local: protoc-gen-connect-openapi
     # One run over all packages, or each run writes its own openapi.json.
     strategy: all
+    exclude_types:
+      - konfidence.internal.issuer.v1
     out: controlplane/core/internal/apidoc
     opt:
       - format=json

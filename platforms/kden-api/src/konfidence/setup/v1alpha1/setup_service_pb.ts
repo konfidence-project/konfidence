@@ -4,6 +4,7 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import { file_google_api_annotations } from "../../../google/api/annotations_pb";
 import { file_konfidence_access_v1alpha1_access } from "../../access/v1alpha1/access_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file konfidence/setup/v1alpha1/setup_service.proto.
  */
 export const file_konfidence_setup_v1alpha1_setup_service: GenFile = /*@__PURE__*/
-  fileDesc("Ci1rb25maWRlbmNlL3NldHVwL3YxYWxwaGExL3NldHVwX3NlcnZpY2UucHJvdG8SGWtvbmZpZGVuY2Uuc2V0dXAudjFhbHBoYTEiFgoUR2V0U2V0dXBTdGF0ZVJlcXVlc3QiUwoVR2V0U2V0dXBTdGF0ZVJlc3BvbnNlEjoKC3NldHVwX3N0YXRlGAEgASgLMiUua29uZmlkZW5jZS5zZXR1cC52MWFscGhhMS5TZXR1cFN0YXRlIkIKClNldHVwU3RhdGUSNAoFcGhhc2UYASABKA4yJS5rb25maWRlbmNlLnNldHVwLnYxYWxwaGExLlNldHVwUGhhc2UqQwoKU2V0dXBQaGFzZRIbChdTRVRVUF9QSEFTRV9VTlNQRUNJRklFRBAAEhgKFFNFVFVQX1BIQVNFX1JFUVVJUkVEEAEqSAoQU2V0dXBFcnJvclJlYXNvbhIiCh5TRVRVUF9FUlJPUl9SRUFTT05fVU5TUEVDSUZJRUQQABIQCgxTRVRVUF9DTE9TRUQQATKmAQoMU2V0dXBTZXJ2aWNlEpUBCg1HZXRTZXR1cFN0YXRlEi8ua29uZmlkZW5jZS5zZXR1cC52MWFscGhhMS5HZXRTZXR1cFN0YXRlUmVxdWVzdBowLmtvbmZpZGVuY2Uuc2V0dXAudjFhbHBoYTEuR2V0U2V0dXBTdGF0ZVJlc3BvbnNlIiHC8xgCEAGC0+STAhUSEy9hcGkvdjFhbHBoYTEvc2V0dXBC9gEKHWNvbS5rb25maWRlbmNlLnNldHVwLnYxYWxwaGExQhFTZXR1cFNlcnZpY2VQcm90b1ABWjxrb25maWRlbmNlLmNsb3VkL2FwaS9rb25maWRlbmNlL3NldHVwL3YxYWxwaGExO3NldHVwdjFhbHBoYTGiAgNLU1iqAhlLb25maWRlbmNlLlNldHVwLlYxYWxwaGExygIZS29uZmlkZW5jZVxTZXR1cFxWMWFscGhhMeICJUtvbmZpZGVuY2VcU2V0dXBcVjFhbHBoYTFcR1BCTWV0YWRhdGHqAhtLb25maWRlbmNlOjpTZXR1cDo6VjFhbHBoYTFiBnByb3RvMw", [file_google_api_annotations, file_konfidence_access_v1alpha1_access]);
+  fileDesc("Ci1rb25maWRlbmNlL3NldHVwL3YxYWxwaGExL3NldHVwX3NlcnZpY2UucHJvdG8SGWtvbmZpZGVuY2Uuc2V0dXAudjFhbHBoYTEiFgoUR2V0U2V0dXBTdGF0ZVJlcXVlc3QiUwoVR2V0U2V0dXBTdGF0ZVJlc3BvbnNlEjoKC3NldHVwX3N0YXRlGAEgASgLMiUua29uZmlkZW5jZS5zZXR1cC52MWFscGhhMS5TZXR1cFN0YXRlIkIKClNldHVwU3RhdGUSNAoFcGhhc2UYASABKA4yJS5rb25maWRlbmNlLnNldHVwLnYxYWxwaGExLlNldHVwUGhhc2UidgoRQmVnaW5TZXR1cFJlcXVlc3QSKQoFdG9rZW4YASABKAlCGrpIF3IVMhNeW0EtWmEtejAtOV8tXXs0M30kEhsKBG5hbWUYAiABKAlCDbpICnIIEAEYZDICXFMSGQoFZW1haWwYAyABKAlCCrpIB3IFGP4BYAEiMwoSQmVnaW5TZXR1cFJlc3BvbnNlEh0KFWNyZWF0aW9uX29wdGlvbnNfanNvbhgBIAEoCSJjChJGaW5pc2hTZXR1cFJlcXVlc3QSKQoFdG9rZW4YASABKAlCGrpIF3IVMhNeW0EtWmEtejAtOV8tXXs0M30kEiIKDXJlc3BvbnNlX2pzb24YAiABKAlCC7pICHIGEAEogIAEIhUKE0ZpbmlzaFNldHVwUmVzcG9uc2UqQwoKU2V0dXBQaGFzZRIbChdTRVRVUF9QSEFTRV9VTlNQRUNJRklFRBAAEhgKFFNFVFVQX1BIQVNFX1JFUVVJUkVEEAEqewoQU2V0dXBFcnJvclJlYXNvbhIiCh5TRVRVUF9FUlJPUl9SRUFTT05fVU5TUEVDSUZJRUQQABIQCgxTRVRVUF9DTE9TRUQQARIWChJTRVRVUF9MSU5LX0lOVkFMSUQQAhIZChVTRVRVUF9QQVNTS0VZX0lOVkFMSUQQAzLaAwoMU2V0dXBTZXJ2aWNlEpUBCg1HZXRTZXR1cFN0YXRlEi8ua29uZmlkZW5jZS5zZXR1cC52MWFscGhhMS5HZXRTZXR1cFN0YXRlUmVxdWVzdBowLmtvbmZpZGVuY2Uuc2V0dXAudjFhbHBoYTEuR2V0U2V0dXBTdGF0ZVJlc3BvbnNlIiHC8xgCEAGC0+STAhUSEy9hcGkvdjFhbHBoYTEvc2V0dXASlQEKCkJlZ2luU2V0dXASLC5rb25maWRlbmNlLnNldHVwLnYxYWxwaGExLkJlZ2luU2V0dXBSZXF1ZXN0Gi0ua29uZmlkZW5jZS5zZXR1cC52MWFscGhhMS5CZWdpblNldHVwUmVzcG9uc2UiKsLzGAIQAYLT5JMCHjoBKiIZL2FwaS92MWFscGhhMS9zZXR1cDpiZWdpbhKZAQoLRmluaXNoU2V0dXASLS5rb25maWRlbmNlLnNldHVwLnYxYWxwaGExLkZpbmlzaFNldHVwUmVxdWVzdBouLmtvbmZpZGVuY2Uuc2V0dXAudjFhbHBoYTEuRmluaXNoU2V0dXBSZXNwb25zZSIrwvMYAhABgtPkkwIfOgEqIhovYXBpL3YxYWxwaGExL3NldHVwOmZpbmlzaEL2AQodY29tLmtvbmZpZGVuY2Uuc2V0dXAudjFhbHBoYTFCEVNldHVwU2VydmljZVByb3RvUAFaPGtvbmZpZGVuY2UuY2xvdWQvYXBpL2tvbmZpZGVuY2Uvc2V0dXAvdjFhbHBoYTE7c2V0dXB2MWFscGhhMaICA0tTWKoCGUtvbmZpZGVuY2UuU2V0dXAuVjFhbHBoYTHKAhlLb25maWRlbmNlXFNldHVwXFYxYWxwaGEx4gIlS29uZmlkZW5jZVxTZXR1cFxWMWFscGhhMVxHUEJNZXRhZGF0YeoCG0tvbmZpZGVuY2U6OlNldHVwOjpWMWFscGhhMWIGcHJvdG8z", [file_buf_validate_validate, file_google_api_annotations, file_konfidence_access_v1alpha1_access]);
 
 /**
  * @generated from message konfidence.setup.v1alpha1.GetSetupStateRequest
@@ -62,6 +63,89 @@ export const SetupStateSchema: GenMessage<SetupState> = /*@__PURE__*/
   messageDesc(file_konfidence_setup_v1alpha1_setup_service, 2);
 
 /**
+ * @generated from message konfidence.setup.v1alpha1.BeginSetupRequest
+ */
+export type BeginSetupRequest = Message<"konfidence.setup.v1alpha1.BeginSetupRequest"> & {
+  /**
+   * @generated from field: string token = 1;
+   */
+  token: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string email = 3;
+   */
+  email: string;
+};
+
+/**
+ * Describes the message konfidence.setup.v1alpha1.BeginSetupRequest.
+ * Use `create(BeginSetupRequestSchema)` to create a new message.
+ */
+export const BeginSetupRequestSchema: GenMessage<BeginSetupRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_setup_v1alpha1_setup_service, 3);
+
+/**
+ * @generated from message konfidence.setup.v1alpha1.BeginSetupResponse
+ */
+export type BeginSetupResponse = Message<"konfidence.setup.v1alpha1.BeginSetupResponse"> & {
+  /**
+   * The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3.
+   *
+   * @generated from field: string creation_options_json = 1;
+   */
+  creationOptionsJson: string;
+};
+
+/**
+ * Describes the message konfidence.setup.v1alpha1.BeginSetupResponse.
+ * Use `create(BeginSetupResponseSchema)` to create a new message.
+ */
+export const BeginSetupResponseSchema: GenMessage<BeginSetupResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_setup_v1alpha1_setup_service, 4);
+
+/**
+ * @generated from message konfidence.setup.v1alpha1.FinishSetupRequest
+ */
+export type FinishSetupRequest = Message<"konfidence.setup.v1alpha1.FinishSetupRequest"> & {
+  /**
+   * @generated from field: string token = 1;
+   */
+  token: string;
+
+  /**
+   * RegistrationResponseJSON of WebAuthn Level 3.
+   *
+   * @generated from field: string response_json = 2;
+   */
+  responseJson: string;
+};
+
+/**
+ * Describes the message konfidence.setup.v1alpha1.FinishSetupRequest.
+ * Use `create(FinishSetupRequestSchema)` to create a new message.
+ */
+export const FinishSetupRequestSchema: GenMessage<FinishSetupRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_setup_v1alpha1_setup_service, 5);
+
+/**
+ * @generated from message konfidence.setup.v1alpha1.FinishSetupResponse
+ */
+export type FinishSetupResponse = Message<"konfidence.setup.v1alpha1.FinishSetupResponse"> & {
+};
+
+/**
+ * Describes the message konfidence.setup.v1alpha1.FinishSetupResponse.
+ * Use `create(FinishSetupResponseSchema)` to create a new message.
+ */
+export const FinishSetupResponseSchema: GenMessage<FinishSetupResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_setup_v1alpha1_setup_service, 6);
+
+/**
  * @generated from enum konfidence.setup.v1alpha1.SetupPhase
  */
 export enum SetupPhase {
@@ -97,6 +181,20 @@ export enum SetupErrorReason {
    * @generated from enum value: SETUP_CLOSED = 1;
    */
   SETUP_CLOSED = 1,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: SETUP_LINK_INVALID = 2;
+   */
+  SETUP_LINK_INVALID = 2,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: SETUP_PASSKEY_INVALID = 3;
+   */
+  SETUP_PASSKEY_INVALID = 3,
 }
 
 /**
@@ -116,6 +214,22 @@ export const SetupService: GenService<{
     methodKind: "unary";
     input: typeof GetSetupStateRequestSchema;
     output: typeof GetSetupStateResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.setup.v1alpha1.SetupService.BeginSetup
+   */
+  beginSetup: {
+    methodKind: "unary";
+    input: typeof BeginSetupRequestSchema;
+    output: typeof BeginSetupResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.setup.v1alpha1.SetupService.FinishSetup
+   */
+  finishSetup: {
+    methodKind: "unary";
+    input: typeof FinishSetupRequestSchema;
+    output: typeof FinishSetupResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_konfidence_setup_v1alpha1_setup_service, 0);

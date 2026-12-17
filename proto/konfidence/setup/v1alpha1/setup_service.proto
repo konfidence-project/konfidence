@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package konfidence.setup.v1alpha1;
 
+import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "konfidence/access/v1alpha1/access.proto";
 
@@ -9,6 +10,20 @@ service SetupService {
   rpc GetSetupState(GetSetupStateRequest) returns (GetSetupStateResponse) {
     option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
     option (google.api.http) = {get: "/api/v1alpha1/setup"};
+  }
+  rpc BeginSetup(BeginSetupRequest) returns (BeginSetupResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/setup:begin"
+      body: "*"
+    };
+  }
+  rpc FinishSetup(FinishSetupRequest) returns (FinishSetupResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/setup:finish"
+      body: "*"
+    };
   }
 }
 
@@ -22,6 +37,35 @@ message SetupState {
   SetupPhase phase = 1;
 }
 
+message BeginSetupRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "\\S"
+  }];
+  string email = 3 [(buf.validate.field).string = {
+    email: true
+    max_len: 254
+  }];
+}
+
+message BeginSetupResponse {
+  // The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3.
+  string creation_options_json = 1;
+}
+
+message FinishSetupRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  // RegistrationResponseJSON of WebAuthn Level 3.
+  string response_json = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_bytes: 65536
+  }];
+}
+
+message FinishSetupResponse {}
+
 enum SetupPhase {
   SETUP_PHASE_UNSPECIFIED = 0;
   SETUP_PHASE_REQUIRED = 1;
@@ -31,4 +75,8 @@ enum SetupErrorReason {
   SETUP_ERROR_REASON_UNSPECIFIED = 0;
   // buf:lint:ignore ENUM_VALUE_PREFIX
   SETUP_CLOSED = 1;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  SETUP_LINK_INVALID = 2;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  SETUP_PASSKEY_INVALID = 3;
 }

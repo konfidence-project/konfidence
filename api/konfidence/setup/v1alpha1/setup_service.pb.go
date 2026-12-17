@@ -7,6 +7,7 @@
 package setupv1alpha1
 
 import (
+	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -75,6 +76,10 @@ const (
 	SetupErrorReason_SETUP_ERROR_REASON_UNSPECIFIED SetupErrorReason = 0
 	// buf:lint:ignore ENUM_VALUE_PREFIX
 	SetupErrorReason_SETUP_CLOSED SetupErrorReason = 1
+	// buf:lint:ignore ENUM_VALUE_PREFIX
+	SetupErrorReason_SETUP_LINK_INVALID SetupErrorReason = 2
+	// buf:lint:ignore ENUM_VALUE_PREFIX
+	SetupErrorReason_SETUP_PASSKEY_INVALID SetupErrorReason = 3
 )
 
 // Enum value maps for SetupErrorReason.
@@ -82,10 +87,14 @@ var (
 	SetupErrorReason_name = map[int32]string{
 		0: "SETUP_ERROR_REASON_UNSPECIFIED",
 		1: "SETUP_CLOSED",
+		2: "SETUP_LINK_INVALID",
+		3: "SETUP_PASSKEY_INVALID",
 	}
 	SetupErrorReason_value = map[string]int32{
 		"SETUP_ERROR_REASON_UNSPECIFIED": 0,
 		"SETUP_CLOSED":                   1,
+		"SETUP_LINK_INVALID":             2,
+		"SETUP_PASSKEY_INVALID":          3,
 	}
 )
 
@@ -240,27 +249,238 @@ func (x *SetupState) GetPhase() SetupPhase {
 	return SetupPhase_SETUP_PHASE_UNSPECIFIED
 }
 
+type BeginSetupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Email         string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginSetupRequest) Reset() {
+	*x = BeginSetupRequest{}
+	mi := &file_konfidence_setup_v1alpha1_setup_service_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginSetupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginSetupRequest) ProtoMessage() {}
+
+func (x *BeginSetupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_setup_v1alpha1_setup_service_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginSetupRequest.ProtoReflect.Descriptor instead.
+func (*BeginSetupRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_setup_v1alpha1_setup_service_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *BeginSetupRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *BeginSetupRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *BeginSetupRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+type BeginSetupResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3.
+	CreationOptionsJson string `protobuf:"bytes,1,opt,name=creation_options_json,json=creationOptionsJson,proto3" json:"creation_options_json,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *BeginSetupResponse) Reset() {
+	*x = BeginSetupResponse{}
+	mi := &file_konfidence_setup_v1alpha1_setup_service_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginSetupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginSetupResponse) ProtoMessage() {}
+
+func (x *BeginSetupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_setup_v1alpha1_setup_service_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginSetupResponse.ProtoReflect.Descriptor instead.
+func (*BeginSetupResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_setup_v1alpha1_setup_service_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *BeginSetupResponse) GetCreationOptionsJson() string {
+	if x != nil {
+		return x.CreationOptionsJson
+	}
+	return ""
+}
+
+type FinishSetupRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Token string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	// RegistrationResponseJSON of WebAuthn Level 3.
+	ResponseJson  string `protobuf:"bytes,2,opt,name=response_json,json=responseJson,proto3" json:"response_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishSetupRequest) Reset() {
+	*x = FinishSetupRequest{}
+	mi := &file_konfidence_setup_v1alpha1_setup_service_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishSetupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishSetupRequest) ProtoMessage() {}
+
+func (x *FinishSetupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_setup_v1alpha1_setup_service_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishSetupRequest.ProtoReflect.Descriptor instead.
+func (*FinishSetupRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_setup_v1alpha1_setup_service_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *FinishSetupRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *FinishSetupRequest) GetResponseJson() string {
+	if x != nil {
+		return x.ResponseJson
+	}
+	return ""
+}
+
+type FinishSetupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishSetupResponse) Reset() {
+	*x = FinishSetupResponse{}
+	mi := &file_konfidence_setup_v1alpha1_setup_service_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishSetupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishSetupResponse) ProtoMessage() {}
+
+func (x *FinishSetupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_setup_v1alpha1_setup_service_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishSetupResponse.ProtoReflect.Descriptor instead.
+func (*FinishSetupResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_setup_v1alpha1_setup_service_proto_rawDescGZIP(), []int{6}
+}
+
 var File_konfidence_setup_v1alpha1_setup_service_proto protoreflect.FileDescriptor
 
 const file_konfidence_setup_v1alpha1_setup_service_proto_rawDesc = "" +
 	"\n" +
-	"-konfidence/setup/v1alpha1/setup_service.proto\x12\x19konfidence.setup.v1alpha1\x1a\x1cgoogle/api/annotations.proto\x1a'konfidence/access/v1alpha1/access.proto\"\x16\n" +
+	"-konfidence/setup/v1alpha1/setup_service.proto\x12\x19konfidence.setup.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a'konfidence/access/v1alpha1/access.proto\"\x16\n" +
 	"\x14GetSetupStateRequest\"_\n" +
 	"\x15GetSetupStateResponse\x12F\n" +
 	"\vsetup_state\x18\x01 \x01(\v2%.konfidence.setup.v1alpha1.SetupStateR\n" +
 	"setupState\"I\n" +
 	"\n" +
 	"SetupState\x12;\n" +
-	"\x05phase\x18\x01 \x01(\x0e2%.konfidence.setup.v1alpha1.SetupPhaseR\x05phase*C\n" +
+	"\x05phase\x18\x01 \x01(\x0e2%.konfidence.setup.v1alpha1.SetupPhaseR\x05phase\"\x8a\x01\n" +
+	"\x11BeginSetupRequest\x120\n" +
+	"\x05token\x18\x01 \x01(\tB\x1a\xbaH\x17r\x152\x13^[A-Za-z0-9_-]{43}$R\x05token\x12!\n" +
+	"\x04name\x18\x02 \x01(\tB\r\xbaH\n" +
+	"r\b\x10\x01\x18d2\x02\\SR\x04name\x12 \n" +
+	"\x05email\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x18\xfe\x01`\x01R\x05email\"H\n" +
+	"\x12BeginSetupResponse\x122\n" +
+	"\x15creation_options_json\x18\x01 \x01(\tR\x13creationOptionsJson\"x\n" +
+	"\x12FinishSetupRequest\x120\n" +
+	"\x05token\x18\x01 \x01(\tB\x1a\xbaH\x17r\x152\x13^[A-Za-z0-9_-]{43}$R\x05token\x120\n" +
+	"\rresponse_json\x18\x02 \x01(\tB\v\xbaH\br\x06\x10\x01(\x80\x80\x04R\fresponseJson\"\x15\n" +
+	"\x13FinishSetupResponse*C\n" +
 	"\n" +
 	"SetupPhase\x12\x1b\n" +
 	"\x17SETUP_PHASE_UNSPECIFIED\x10\x00\x12\x18\n" +
-	"\x14SETUP_PHASE_REQUIRED\x10\x01*H\n" +
+	"\x14SETUP_PHASE_REQUIRED\x10\x01*{\n" +
 	"\x10SetupErrorReason\x12\"\n" +
 	"\x1eSETUP_ERROR_REASON_UNSPECIFIED\x10\x00\x12\x10\n" +
-	"\fSETUP_CLOSED\x10\x012\xa6\x01\n" +
+	"\fSETUP_CLOSED\x10\x01\x12\x16\n" +
+	"\x12SETUP_LINK_INVALID\x10\x02\x12\x19\n" +
+	"\x15SETUP_PASSKEY_INVALID\x10\x032\xda\x03\n" +
 	"\fSetupService\x12\x95\x01\n" +
-	"\rGetSetupState\x12/.konfidence.setup.v1alpha1.GetSetupStateRequest\x1a0.konfidence.setup.v1alpha1.GetSetupStateResponse\"!\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02\x15\x12\x13/api/v1alpha1/setupB\xf6\x01\n" +
+	"\rGetSetupState\x12/.konfidence.setup.v1alpha1.GetSetupStateRequest\x1a0.konfidence.setup.v1alpha1.GetSetupStateResponse\"!\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02\x15\x12\x13/api/v1alpha1/setup\x12\x95\x01\n" +
+	"\n" +
+	"BeginSetup\x12,.konfidence.setup.v1alpha1.BeginSetupRequest\x1a-.konfidence.setup.v1alpha1.BeginSetupResponse\"*\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/api/v1alpha1/setup:begin\x12\x99\x01\n" +
+	"\vFinishSetup\x12-.konfidence.setup.v1alpha1.FinishSetupRequest\x1a..konfidence.setup.v1alpha1.FinishSetupResponse\"+\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/api/v1alpha1/setup:finishB\xf6\x01\n" +
 	"\x1dcom.konfidence.setup.v1alpha1B\x11SetupServiceProtoP\x01Z<konfidence.cloud/api/konfidence/setup/v1alpha1;setupv1alpha1\xa2\x02\x03KSX\xaa\x02\x19Konfidence.Setup.V1alpha1\xca\x02\x19Konfidence\\Setup\\V1alpha1\xe2\x02%Konfidence\\Setup\\V1alpha1\\GPBMetadata\xea\x02\x1bKonfidence::Setup::V1alpha1b\x06proto3"
 
 var (
@@ -276,21 +496,29 @@ func file_konfidence_setup_v1alpha1_setup_service_proto_rawDescGZIP() []byte {
 }
 
 var file_konfidence_setup_v1alpha1_setup_service_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_konfidence_setup_v1alpha1_setup_service_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_konfidence_setup_v1alpha1_setup_service_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_konfidence_setup_v1alpha1_setup_service_proto_goTypes = []any{
 	(SetupPhase)(0),               // 0: konfidence.setup.v1alpha1.SetupPhase
 	(SetupErrorReason)(0),         // 1: konfidence.setup.v1alpha1.SetupErrorReason
 	(*GetSetupStateRequest)(nil),  // 2: konfidence.setup.v1alpha1.GetSetupStateRequest
 	(*GetSetupStateResponse)(nil), // 3: konfidence.setup.v1alpha1.GetSetupStateResponse
 	(*SetupState)(nil),            // 4: konfidence.setup.v1alpha1.SetupState
+	(*BeginSetupRequest)(nil),     // 5: konfidence.setup.v1alpha1.BeginSetupRequest
+	(*BeginSetupResponse)(nil),    // 6: konfidence.setup.v1alpha1.BeginSetupResponse
+	(*FinishSetupRequest)(nil),    // 7: konfidence.setup.v1alpha1.FinishSetupRequest
+	(*FinishSetupResponse)(nil),   // 8: konfidence.setup.v1alpha1.FinishSetupResponse
 }
 var file_konfidence_setup_v1alpha1_setup_service_proto_depIdxs = []int32{
 	4, // 0: konfidence.setup.v1alpha1.GetSetupStateResponse.setup_state:type_name -> konfidence.setup.v1alpha1.SetupState
 	0, // 1: konfidence.setup.v1alpha1.SetupState.phase:type_name -> konfidence.setup.v1alpha1.SetupPhase
 	2, // 2: konfidence.setup.v1alpha1.SetupService.GetSetupState:input_type -> konfidence.setup.v1alpha1.GetSetupStateRequest
-	3, // 3: konfidence.setup.v1alpha1.SetupService.GetSetupState:output_type -> konfidence.setup.v1alpha1.GetSetupStateResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
+	5, // 3: konfidence.setup.v1alpha1.SetupService.BeginSetup:input_type -> konfidence.setup.v1alpha1.BeginSetupRequest
+	7, // 4: konfidence.setup.v1alpha1.SetupService.FinishSetup:input_type -> konfidence.setup.v1alpha1.FinishSetupRequest
+	3, // 5: konfidence.setup.v1alpha1.SetupService.GetSetupState:output_type -> konfidence.setup.v1alpha1.GetSetupStateResponse
+	6, // 6: konfidence.setup.v1alpha1.SetupService.BeginSetup:output_type -> konfidence.setup.v1alpha1.BeginSetupResponse
+	8, // 7: konfidence.setup.v1alpha1.SetupService.FinishSetup:output_type -> konfidence.setup.v1alpha1.FinishSetupResponse
+	5, // [5:8] is the sub-list for method output_type
+	2, // [2:5] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
 	2, // [2:2] is the sub-list for extension extendee
 	0, // [0:2] is the sub-list for field type_name
@@ -307,7 +535,7 @@ func file_konfidence_setup_v1alpha1_setup_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_konfidence_setup_v1alpha1_setup_service_proto_rawDesc), len(file_konfidence_setup_v1alpha1_setup_service_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   3,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
