@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.10.1 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, and D-470.
+**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, and D-590.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -50,6 +50,7 @@ engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise 
 | buf | Lints the protobuf schema, checks it for breaking changes, and generates Go and TypeScript code. |
 | Vanguard | Serves REST paths on the public port (D-171). |
 | sqlc | Generates the typed Go queries of the core from `controlplane/core/sqlc.yaml` (D-291). |
+| protoc-gen-connect-openapi | Generates the OpenAPI description of the public API (D-544, D-590). |
 
 ## 5. mise pins every tool
 
@@ -92,6 +93,10 @@ engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise 
 - TC-30: Every Go test MUST use Ginkgo v2 and Gomega.
 - TC-31: Each Go package with tests MUST have one suite file.
 - TC-32: `task test` MUST run every Go suite through the Ginkgo CLI.
+- TC-32a: `task test` and `task controlplane:test` MUST start the Postgres of the checkout first (D-585).
+- TC-32b: Go tests MUST read the URL of their database from `KONFIDENCE_TEST_DATABASE_URL`.
+- TC-32c: CI MUST run Postgres as a service of the control plane jobs, from the image and digest of `compose.yaml`.
+- TC-32d: Jobs of the bridge and the CLI MUST run without Postgres.
 
 ## 9. Every test states a business outcome
 
@@ -111,17 +116,21 @@ These rules hold for Go tests and UI tests alike (D-204).
 
 - TC-40: The control plane and the bridge MUST each have their own Air configuration: `.air.controlplane.toml` and `.air.bridge.toml`.
 - TC-41: `task dev` MUST start Postgres, then the control plane and the bridge under Air, and the UI under Vite.
+- TC-41a: The control plane under `task dev` MUST run `konfidence run all --config konfidence.dev.yaml` (D-586).
+- TC-41b: Task MUST derive the public, bridge, internal, operations, and Vite ports from the checkout, as for Postgres.
 - TC-42: The bridge under `task dev` MUST run the fake engine adapter (D-160).
 - TC-43: Air MUST build through the namespace of its end, such as `task controlplane:build`, and start the binary from `bin/`.
 - TC-44: Air MUST keep the last good process when a build fails.
 - TC-45: Air MUST stop a process with SIGINT, so the runtime drains.
+- TC-46: Air MUST run `konfidence schema migrate` before `konfidence run all` (D-583).
 
 ## 11. Vite builds the UI
 
 - TC-50: The UI MUST build with Vite and React and render in the browser only (D-161).
-- TC-51: Under `task dev`, the core MUST serve the public API and `/auth/`, and forward every other path to Vite (D-469).
-- The public API covers its Connect, gRPC, and REST paths (TC-66).
-- TC-51a: `task web:build` MUST copy `platforms/web/dist` into `controlplane/core/internal/webui` (D-470).
+- TC-51: Under `task dev`, the core MUST forward every path of the UI to Vite (D-469).
+- The core spec lists the paths that never reach the UI: the public API, `/auth/`, `/.well-known/`, and `/mcp`.
+- TC-51a: `task web:build` MUST copy `platforms/web/dist` into `controlplane/core/internal/webui/dist` (D-470, D-582).
+- TC-51b: The root `task build` MUST run `web:build` before it builds the Go binaries (D-582).
 - TC-52: pnpm MUST install the packages of the UI from a committed lockfile.
 - TC-53: Every UI test MUST use Vitest, and `task web:test` runs them.
 - TC-54: `task web:lint` MUST run ESLint with `eslint-plugin-react-hooks` and check the format with Prettier (D-406).
@@ -133,6 +142,7 @@ These rules hold for Go tests and UI tests alike (D-204).
 
 - TC-60: `buf.yaml` MUST use config version v2, lint every protobuf file, and set `ignore_unstable_packages` (D-261).
 - TC-61: `buf.gen.yaml` MUST generate Go messages, connect-go v2 code, and TypeScript types for the UI (D-165, D-170).
+- TC-61a: `buf.gen.yaml` MUST also generate the OpenAPI description that the core serves (D-544, D-590).
 - TC-62: Every code generator MUST run locally at a pinned version. No build runs a remote plugin.
 - TC-63: `task lint` MUST run `buf breaking` against the base ref (D-128).
 - TC-64: connect-go v2 MUST serve every API. The public, the bridge, and the internal API each listen on a port of their own (D-170, D-172).
@@ -168,9 +178,10 @@ A missing base ref fails the task, so a check never passes by accident.
 | TC-15 to TC-18 | A pull request with one failing job shows a failed `CI Gate / CI Gate`, and the merge queue holds it back. |
 | TC-23 | golangci-lint rejects database drivers, connect servers, and packages under a component's `internal/` in `cmd/` (D-166). |
 | TC-30 to TC-32 | `task test` reports every suite, and the repository holds no Go test without Ginkgo. |
+| TC-32a to TC-32d | With Postgres stopped, `task test` starts it and the suites of the core pass. CI passes the same suites. |
 | TC-33 to TC-39b | A reviewer reads only the descriptions of a suite and can state what the product does. |
-| TC-40 to TC-45 | A change to a Go file of the core restarts the control plane, and the bridge keeps running. |
-| TC-50 to TC-53 | `task web:build` produces static files, and `task dev` serves the UI with live API calls. |
+| TC-40 to TC-46 | A change to a Go file of the core restarts the control plane, and the bridge keeps running. |
+| TC-50 to TC-53, TC-51b | `task web:build` produces static files, and `task dev` serves the UI with live API calls. |
 | TC-54 to TC-57 | A hook that breaks a React Compiler rule fails `task web:lint`. `task web:e2e` logs in through Hydra. |
 | TC-60 to TC-67, TC-65a | `task generate` followed by `git diff --exit-code` passes on a clean tree. |
 | TC-63, TC-68 | A changed field type in a stable package fails `task lint`. The same change in `v1alpha1` passes. |
@@ -187,9 +198,8 @@ A missing base ref fails the task, so a check never passes by accident.
 | Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
 | Change the base ref | no | Change TC-68 first, then the task and CI together. |
 
-## 16. Version 0.10.1 does not cover these cases
+## 16. Version 0.11.0 does not cover these cases
 
-- The configuration file that `task dev` hands to `konfidence run all`. The runtime brings it.
 - A tool outside mise that shadows a pinned tool on `PATH`, such as an `air` in `~/go/bin`.
 - Release builds, image builds, and their signatures.
 
