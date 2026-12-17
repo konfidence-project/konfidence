@@ -1,7 +1,9 @@
 package core
 
 import (
+	"context"
 	"io/fs"
+	"time"
 
 	"connectrpc.com/connect/v2"
 
@@ -21,4 +23,10 @@ func NewTestComponent(publicMethods []connect.Method, ui fs.FS) runtime.Componen
 		ui:            ui,
 		queryTracer:   dbtest.Tracer(GinkgoTB(), "."),
 	})
+}
+
+// InviteSuperadminTraced creates a setup link as InviteSuperadmin does, with
+// every statement under the query tracer of db spec §12 (D-619).
+func InviteSuperadminTraced(ctx context.Context, configPath string) (link string, expiresAt time.Time, err error) {
+	return inviteSuperadmin(ctx, configPath, dbtest.Tracer(GinkgoTB(), "."))
 }

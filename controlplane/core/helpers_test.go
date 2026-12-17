@@ -456,7 +456,7 @@ func outcome(err error) string {
 // invite asks for a setup link as `konfidence superadmin invite` does, and
 // returns the token of the link.
 func (p *process) invite() string {
-	link, _, err := core.InviteSuperadmin(context.Background(), p.configPath)
+	link, _, err := core.InviteSuperadminTraced(context.Background(), p.configPath)
 	Expect(err).NotTo(HaveOccurred())
 	token, found := strings.CutPrefix(link, p.origin+"/setup#")
 	Expect(found).To(BeTrue(), "the link %q opens no setup page of %s", link, p.origin)
