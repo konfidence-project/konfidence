@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544, D-572 to D-592, D-596
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603
 **Implementation plan:** `docs/plans/01-core-skeleton.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -26,6 +26,8 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Placeholder | The page that the core serves when the binary holds no built UI. |
 | Dev server | The Vite dev server that `task dev` runs, named in `core.ui.devServer` (D-469). |
 | Setup | The time before the first superadmin exists (D-573, D-574). |
+| Public URL | The top-level key `publicURL`: the address under which people reach the installation (D-602). |
+| Setup link | A URL `<publicURL>/setup#<token>` that opens the setup of the first superadmin (D-603). |
 
 ## 3. The public port routes every path to one owner
 
@@ -127,12 +129,16 @@ controlplane/core/internal/webui/
 | `core.database.url` | PostgreSQL URL | none | Required. The start stops while it is empty. |
 | `core.database.maxConns` | integer | `0` | `0` keeps the pgxpool default. A negative value stops the start. |
 | `core.ui.devServer` | URL | empty | Empty serves the embedded UI. Otherwise `http` or `https` with a host. |
+| `core.setup.logLink` | boolean | `false` | `true` logs a setup link at each start while no superadmin exists (D-603). |
+| `publicURL` | URL | empty | Top-level key of the runtime, runtime spec §11.3. Required by the core. |
 
 - The runtime owns `address`, `listen`, and `upstreams`, and strips them before it decodes the section (runtime §11).
 - `Validate` of the core MUST reject an empty `database.url`, a negative `maxConns`, and a `devServer` that is no HTTP URL.
 - Each refusal MUST name the full key, such as `core.database.url`.
 - A listener MUST hold `tls: disabled` or a `tls` with `cert` and `key` (runtime §10).
 - The single binary MUST accept certificates on every port (D-587).
+- The core MUST stop at start while `publicURL` is empty, with an error that names `publicURL` (D-602).
+- `core.setup.logLink` MUST stay off in every example but `konfidence.dev.yaml` (D-603).
 
 ## 8. The core is ready when its database is reachable and migrated
 
@@ -144,10 +150,23 @@ controlplane/core/internal/webui/
 
 An upgrade then runs `schema migrate` first, and new replicas turn ready once it finishes.
 
-## 9. Setup is a capability of the core
+- With `core.setup.logLink` on, the core MUST create and log one setup link once the migrations arrive (setup spec §9).
+
+## 9. Setup and account are capabilities of the core, and the issuer runs beside them
+
+```text
+process: konfidence run all
+  core ── setup ── account ── schema account
+    │
+    └── CoreEnv.Dial("issuer"), in process ──► issuer: PasskeyService
+```
 
 - `controlplane/core/internal/setup` MUST implement `konfidence.setup.v1alpha1.SetupService`.
 - Its spec, [`internal/setup/SPEC.md`](internal/setup/SPEC.md), fixes its methods and its states.
+- `controlplane/core/internal/account` MUST own the accounts, passkeys, links, and challenges (D-601).
+- Its spec, [`internal/account/SPEC.md`](internal/account/SPEC.md), fixes the tables and the functions.
+- The registry of `cmd/konfidence` MUST hold `core` and `issuer` from P2 on (D-588, D-600).
+- The core MUST reach the issuer only through `CoreEnv.Dial("issuer")`. In P2 the issuer runs in the process of the core (runtime spec §8.1).
 
 ## 10. Conformance is tested through the binary
 
@@ -187,6 +206,8 @@ An upgrade then runs `schema migrate` first, and new replicas turn ready once it
 | the core waits for its migrations | start on an empty database, expect 503 on `/readyz` and the log line |
 | the core turns ready after the migration | run `schema migrate`, expect 200 on `/readyz` |
 | the public port serves TLS from files | start with a certificate, call over HTTPS, expect the certificate |
+| a core without a public URL stops the start | leave `publicURL` empty, expect exit 1 and the key |
+| a development start shows a setup link | start with `konfidence.dev.yaml`, expect the `setup link` line on stderr |
 
 The test of the handler call counts no calls. It reads a value that only the handler writes.
 
@@ -201,13 +222,13 @@ The test of the handler call counts no calls. It reads a value that only the han
 | Add a migration | yes | Run `schema migrate` before the new replicas. Old replicas stay ready. |
 | Rename a key | no | Accept both for one release with a warning, then drop the old one. |
 
-## 12. Version 0.2.0 does not cover these cases
+## 12. Version 0.3.0 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
-- The internal port. It opens without a service until the keyring arrives (D-589).
+- The internal port. It opens without a service until P3 brings the keyring and the access table (D-598).
 - The content of `/auth/`, of the OIDC metadata, and of Client ID Metadata Documents. The issuer spec adds them.
 - The MCP server and its protected resource metadata (D-576).
-- Network clients of the core and `CoreEnv.Dial`. They follow with split mode (D-587).
+- Network clients of the core and `CoreEnv.Dial` over the network. They follow with split mode (D-587).
 - The job broker. The jobs spec fixes it.
 - The check of `Konfidence-Client-Version` of public API spec §13.
 
@@ -216,6 +237,7 @@ The test of the handler call counts no calls. It reads a value that only the han
 The binary serves TLS itself, without an ingress (D-587).
 
 ```yaml
+publicURL: https://konfidence.example.com
 identity: disabled
 operations: { address: ":9090" }
 telemetry:
@@ -234,8 +256,10 @@ core:
 ## Appendix B. Example: the configuration of task dev
 
 `konfidence.dev.yaml` at the repository root (D-586). Task sets each variable from the checkout, so worktrees run side by side.
+The public URL names `localhost`, because a passkey refuses an IP address. The listeners stay on 127.0.0.1 (D-602).
 
 ```yaml
+publicURL: "http://localhost:${KONFIDENCE_PUBLIC_PORT}"
 identity: disabled
 operations: { address: "127.0.0.1:${KONFIDENCE_OPERATIONS_PORT}" }
 
@@ -248,4 +272,6 @@ core:
     url: "${KONFIDENCE_DATABASE_URL}"
   ui:
     devServer: "http://127.0.0.1:${KONFIDENCE_VITE_PORT}"
+  setup:
+    logLink: true
 ```
