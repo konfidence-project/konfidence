@@ -1,6 +1,6 @@
 # Setup specification
 
-**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612
+**Version:** 0.2.3 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `setup` lets the first superadmin create an account and a passkey from a setup link.
@@ -220,6 +220,7 @@ The tests drive the passkey with `github.com/descope/virtualwebauthn` v1.0.5 (D-
 | A retried finish after success fails safely | repeat the successful `FinishSetup`, expect `SETUP_CLOSED` and one superadmin |
 | An expired link fails | create a link, move its expiry into the past, call `BeginSetup`, expect `SETUP_LINK_INVALID` |
 | A wrong link fails | call `BeginSetup` with a random token of 43 characters, expect `SETUP_LINK_INVALID` |
+| An invite after the setup fails | finish a setup, run `konfidence superadmin invite`, expect a refusal that says a superadmin exists, and no link |
 | A malformed token is refused before any lookup | call `BeginSetup` with a token of 10 characters, expect `INVALID_REQUEST` |
 | Two browsers finish at once | finish two setups with two links at the same time, expect one success, one `SETUP_CLOSED`, and one superadmin |
 | A link from one replica works on another | start two cores on one database, begin on the first, finish on the second, expect success |
@@ -246,7 +247,7 @@ The exit check of P2 is one Playwright flow, and CI runs it (D-612):
 | Add a reason | yes | Add it to `SetupErrorReason`. An old UI shows its generic error. |
 | Change a validation rule | no | Loosen it first, then tighten it after the UI follows. |
 
-## 12. Version 0.2.2 does not cover these cases
+## 12. Version 0.2.3 does not cover these cases
 
 - The login after the setup. P3 adds the link to `/login` (D-604).
 - The reset of a superadmin and invites of further superadmins (D-605). P3 and later slices add them.
