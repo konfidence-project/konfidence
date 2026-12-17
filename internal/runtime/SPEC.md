@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.9.1 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602
+**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-654
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -134,6 +134,16 @@ func InTransaction(ctx context.Context) bool
 - `db.InTx` of the core MUST mark its context with `MarkTransaction` (D-300).
 - A client from `Dial` MUST refuse a call with a marked context, with `failed_precondition`, before it sends anything.
 
+```go
+// CallerComponent returns the component that calls an internal service of the core.
+// It returns false for a caller that the runtime cannot name.
+func CallerComponent(ctx context.Context) (name string, ok bool)
+```
+
+- `CallerComponent` MUST return the registered name for a call through `Env.Core` in the same process (D-653).
+- `CallerComponent` MUST return false for every call that arrives on the internal port over the network (D-654).
+- No header and no field of a request MUST change its answer.
+
 ## 6. A component listens only for the core
 
 - A component MUST NOT accept a call from any caller but the core (D-117).
@@ -158,6 +168,9 @@ func InTransaction(ctx context.Context) bool
 - A request-path component beside the core MUST NOT open a port. The core reaches it in the process.
 - Two request-path components in one process without the core MUST NOT share a listen address.
 - `connecthttp.Mount` MUST serve each server, so each port speaks Connect, gRPC, and gRPC-Web (D-170).
+- The public port MUST pass every request through `http.CrossOriginProtection` of the Go standard library (D-645).
+- The origin of `publicURL` MUST be its only trusted origin, when the key is set.
+- A refused request MUST answer 403 and reach no handler.
 - Every port MUST close a connection that carries no call for 2 minutes (D-597).
 - Every port MUST close a connection whose request headers take longer than 10 s.
 
@@ -168,7 +181,7 @@ func InTransaction(ctx context.Context) bool
 - A process that runs the core MUST require an upstream for each request-path component outside it.
 - One shared file then forbids a request-path component beside one core replica only (D-227).
 
-### 8.1 Version 0.9.1 runs request-path components in the process of the core only
+### 8.1 Version 0.10.0 runs request-path components in the process of the core only
 
 P2 builds the issuer as the first request-path component (D-600).
 Network clients and `Dial` over the network follow with split mode (D-587).
@@ -219,7 +232,8 @@ Network clients and `Dial` over the network follow with split mode (D-587).
 - The process MUST log a warning for each disabled certificate.
 - The operations port MAY run without TLS. It serves no data of a project.
 
-The core authorizes each internal call by the component of its caller (D-277):
+The core authorizes each internal call by the component of its caller (D-277).
+Version 0.10.0 builds only the rule for in-process callers. The rules for network callers follow with split mode (D-654):
 
 - The core MUST read the components of a network caller from the URI SANs of its peer certificate.
 - The runtime MUST put the component of an in-process caller into the context of the call.
@@ -389,6 +403,9 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | a renewed certificate reaches new connections | replace the files, open a call, read the peer certificate |
 | an IP address in `publicURL` stops the start | set `publicURL: https://10.0.0.1`, expect exit 1 and the key |
 | `run core` without the issuer stops before split mode | start `run core` with core and issuer in the registry, expect exit 1 and the name `issuer` |
+| a foreign web page cannot act for a logged-in person | POST to the public port with `Sec-Fetch-Site: cross-site`, expect 403 and no change |
+| a tool without a browser still calls the API | POST to the public port without `Origin` and `Sec-Fetch-Site`, expect the answer of the handler |
+| nobody creates a session over the internal port | call `IssuerService` on the internal port with the header `Konfidence-Component: issuer`, expect `permission_denied` |
 | a slow issuer cannot hold a database transaction of the core open | call the issuer inside `InTx`, expect `failed_precondition` and no request at the issuer |
 
 ## 17. The runtime changes safely in these steps
@@ -402,9 +419,10 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.9.1 does not cover these cases
+## 18. Version 0.10.0 does not cover these cases
 
 - Network clients of the core, `Dial` over the network, and request-path components outside the core process. They follow with split mode (D-587).
+- The component of a network caller, from its certificate or the header of section 10. The build plan holds this item (D-654).
 
 - A time limit for a slow request body. It must not end a stream (D-597).
 - The values and templates of the Helm chart. Its own spec decides them.

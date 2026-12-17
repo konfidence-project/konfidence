@@ -11,6 +11,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The core section holds `address`, `listen`, and `upstreams.<component>.address`. A request-path section holds `listen`. `identity` names the certificate of the pod.
 - The runtime refuses `core.upstreams` and `listen` of a request-path section until split mode exists (section 8.1).
 - `identity` names each component of the pod in a URI SAN. The core authorizes internal calls through its compiled access table.
+- `CallerComponent` names an in-process caller. A call over the network has no name until split mode, so the core refuses it.
+- The public port refuses cross-origin calls that change data, through `http.CrossOriginProtection`.
 - A process expands and checks only its own sections. `konfidence config validate` checks all of them.
 - The top-level key `publicURL` names the address of the installation. The runtime checks it and hands it to every component. Commands read it with `LoadPublicURL`.
 - Until split mode, a request-path component runs only in the process of the core, and `Dial` is in-process.
