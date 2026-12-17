@@ -5317,3 +5317,15 @@ D-466 changes the `SlotIntent` of the sample.
 
 10 000 slots of D-466 take about 2.2 MiB before compression and 1.3 MiB with gzip.
 D-467 answers Q-467.
+
+## D-468 ships the UI inside the core binary
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: In production, the core serves the built UI from an `embed.FS` on its public port.
+- Rejected: A separate web server or a CDN for the UI.
+- Replaces: none
+
+The UI, the API, and the login callbacks then share one origin, so the session cookie needs no cross-origin rules.
+Q-496 asks which way the development servers forward, and Q-497 asks where the embedded files live.
+D-468 completes D-165.

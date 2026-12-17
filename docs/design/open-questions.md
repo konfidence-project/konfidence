@@ -223,6 +223,8 @@ D-466 and D-467 answered Q-467 on the same day.
 | Q-493 | How does the issuer slow down guessed passwords and codes? | prose |
 | Q-494 | May a superadmin invite another superadmin, and how long does the setup link of the install live (D-393)? | yes or no and duration |
 | Q-495 | Does the notifier deliver invites and reset links, through the e-mail delivery spec (D-139, D-394)? | yes or no |
+| Q-496 | During development, does Vite forward API calls to the core (TC-51), or does the core forward UI paths to Vite? | choice |
+| Q-497 | Which Go package embeds the built UI, given that `platforms/` holds no Go module (D-468)? | path |
 
 The design owner opened this topic on 2026-12-17.
 D-012, D-025, D-027, D-052, D-069, D-079, D-120, D-129, D-142, and D-386 to D-410 already decide parts of it.
