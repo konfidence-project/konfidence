@@ -1,7 +1,7 @@
 # Plan 02: the first superadmin sets up an installation with a passkey from a setup link
 
 **Slice:** superadmin-setup · **Branch:** `nirnanaaa/superadmin-feature` (D-613) · **Status:** approved
-**Specs:** the thirteen of the table below. **Decisions:** D-079, D-221, D-287 to D-323, D-393, D-438, D-472, D-475, D-476, D-486. Also D-573, D-574, D-579 to D-589, D-594, D-598 to D-613
+**Specs:** the thirteen of the table below. **Decisions:** D-079, D-221, D-287 to D-323, D-393, D-438, D-472, D-475, D-476, D-486. Also D-573, D-574, D-579 to D-589, D-594, D-598 to D-613, D-616 to D-619
 
 Status values: draft, approved, built, merged.
 
@@ -27,17 +27,17 @@ T-X1 gets its database, its link, and its browser the same way locally and in CI
 
 | Spec | Version | Sections |
 | --- | --- | --- |
-| `controlplane/core/internal/setup/SPEC.md` | 0.2.3 | §3 to §10 |
-| `controlplane/core/internal/account/SPEC.md` | 0.1.1 | §3 to §10 |
+| `controlplane/core/internal/setup/SPEC.md` | 0.2.4 | §3 to §10 |
+| `controlplane/core/internal/account/SPEC.md` | 0.1.2 | §3 to §10 |
 | `controlplane/core/SPEC.md` | 0.3.1 | §7, §8 (log link), §9, §10 new rows, appendix B |
-| `controlplane/core/internal/db/SPEC.md` | 0.4.0 | §2, §4 without `ErrStale`, §7, §10 (`00002`), §12 ownership test and query tracer |
+| `controlplane/core/internal/db/SPEC.md` | 0.4.1 | §2, §4 without `ErrStale`, §7, §10 (`00002`), §12 ownership test and query tracer |
 | `controlplane/issuer/SPEC.md` | 0.2.0 | §3 (core calls), §5 (relying party), §5.1, §16 rows of §5.1 |
 | `docs/specs/internal-api/SPEC.md` | 0.2.1 | §4 (with the Go import path), §7a, §8 (5 s deadline) |
 | `internal/runtime/SPEC.md` | 0.9.1 | §4 `DefineRequestPath`, §5, §8.1, §11 `publicURL`, §11.2 `LoadPublicURL`, §11.3, §16 new rows |
-| `internal/runtime/runtimetest/SPEC.md` | 0.4.0 | §4 `NewCore`, `Env`, `RequestPathEnv`, `Dial`, `Start`; §5 `WithPublicURL` |
+| `internal/runtime/runtimetest/SPEC.md` | 0.4.1 | §4 `NewCore`, `Env`, `RequestPathEnv`, `Dial`, `Start`; §5 `WithPublicURL` |
 | `docs/specs/public-api/SPEC.md` | 0.4.0 | §5 (setup paths), §9 (no `request_id`), §10, §11 for the setup form |
 | `docs/specs/commands/SPEC.md` | 0.7.0 | §5 `superadmin invite` |
-| `platforms/web/SPEC.md` | 0.3.2 | §4 libraries of P2, §5, §6 (`/`, `/setup`), §9a, §11 setup rows |
+| `platforms/web/SPEC.md` | 0.3.3 | §4 libraries of P2, §5, §6 (`/`, `/setup`), §9a, §11 setup rows |
 | `docs/specs/layout/SPEC.md` | 0.11.3 | §6 and §7 for `account`, `superadmin`, and the issuer |
 | `docs/specs/toolchain/SPEC.md` | 0.11.1 | TC-03, TC-55, TC-65a, and the `task generate` check of §14 |
 

@@ -6801,3 +6801,43 @@ An Opus agent proved it during the build of P2 (D-595). The internal API spec 0.
 - Replaces: none
 
 An Opus agent proved it during the build of P2 (D-595).
+
+## D-616 keeps one passkey challenge per setup link
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: A unique constraint on `account.passkey_challenge.link_id` allows one challenge per link. `CreateChallenge` inserts or replaces it in one statement, with a new ID. Of two `BeginSetup` calls with one link at once, both succeed, the later commit wins, and its finish succeeds.
+- Rejected: A delete followed by an insert under Read Committed, because two calls at once leave two challenges. A unique constraint with that pair, because the later call then fails.
+- Replaces: none
+
+Migration `00003` is not released yet, so the constraint goes into it in place. D-608 stays.
+
+## D-617 leaves no live link and no other attempt after the setup
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `konfidence superadmin invite` and `core.setup.logLink` create a setup link in a Serializable transaction. `FinishSetup` deletes every challenge of every setup link in its own transaction.
+- Rejected: Read Committed for a new link, because a link that commits beside a finishing setup outlives it. Deleting only the used challenge, because the names and addresses of other attempts then stay without a cleanup.
+- Replaces: none
+
+D-603 and D-610 stay.
+
+## D-618 keeps the setup token out of the address bar
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The setup page reads the token once from the location of the router and keeps it in memory. It then replaces the history entry with `/setup` without a fragment. A reload needs the link again. The `setup link` line of a development start is the only log line with a token.
+- Rejected: The token in the fragment for the whole visit, because the history and a shared screen show it.
+- Replaces: none
+
+D-606 stays. This entry adds to it.
+
+## D-619 fits the test tools and the page rules of P2 to what they guard
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The query tracer collects violations and fails the spec at its end. It allows only `begin`, `commit`, and `rollback` as pgx v5 sends them, and it covers `InviteSuperadmin`. Runtimetest sets the caller on `Env.Core` once runtime §10 checks callers. Pages before login need no breadcrumbs. Web tests use helpers of their own instead of Testing Library.
+- Rejected: A failure from the goroutine of the statement. It panics outside the spec and hangs the drain for 35 s. Every `SET` as an exception, because `db` sends none.
+- Replaces: D-102 in part, for pages before login
+
+The runtime refuses `listen` of a request-path section until split mode exists (runtime spec §8.1).
