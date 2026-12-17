@@ -1,6 +1,6 @@
 import { BinaryWriter, WireType } from "@bufbuild/protobuf/wire";
 import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
-import { createMemoryHistory } from "@tanstack/react-router";
+import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import {
   SetupErrorReason,
   SetupPhase,
@@ -34,7 +34,8 @@ function setupError(code: Code, reason: SetupErrorReason): ConnectError {
 
 let root: Root | undefined;
 
-function open(url: string, transport: Transport): void {
+// open returns the history, whose location is what the address bar of a browser shows.
+function open(url: string, transport: Transport): RouterHistory {
   const history = createMemoryHistory({ initialEntries: [url] });
   const container = document.createElement("div");
   document.body.append(container);
@@ -42,6 +43,7 @@ function open(url: string, transport: Transport): void {
     root = createRoot(container);
     root.render(<App transport={transport} history={history} />);
   });
+  return history;
 }
 
 async function eventually(check: () => void, timeoutMs = 3000): Promise<void> {
@@ -154,6 +156,37 @@ describe("the setup page", () => {
 
     await eventually(() => expect(mainHeading()).toBe("This setup link does not work"));
     expect(pageText()).toContain("konfidence superadmin invite");
+  });
+
+  it("takes the token out of the address bar of a person who opens a setup link, and still finishes the setup with it", async () => {
+    const sentTokens: string[] = [];
+    const history = open(
+      `/setup#${token}`,
+      createRouterTransport(({ service }) => {
+        service(SetupService, {
+          getSetupState: () => ({ setupState: { phase: SetupPhase.REQUIRED } }),
+          beginSetup: (request) => {
+            sentTokens.push(request.token);
+            return { creationOptionsJson: "{}" };
+          },
+          finishSetup: (request) => {
+            sentTokens.push(request.token);
+            return {};
+          },
+        });
+      }),
+    );
+
+    await eventually(() => expect(mainHeading()).toBe("Set up Konfidence"));
+    expect(history.location.href).toBe("/setup");
+    expect(history.location.hash).toBe("");
+
+    type(textbox("Name"), "Ada Lovelace");
+    type(textbox("E-mail address"), "ada@example.com");
+    act(() => button("Create passkey").click());
+
+    await eventually(() => expect(mainHeading()).toBe("Konfidence is set up"));
+    expect(sentTokens).toEqual([token, token]);
   });
 
   it("tells a person who opens a setup link after the setup that the installation is set up", async () => {
