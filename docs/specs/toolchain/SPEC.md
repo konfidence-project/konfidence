@@ -118,6 +118,8 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-41: `task dev` MUST start Postgres, then the control plane and the bridge under Air, and the UI under Vite.
 - TC-41a: The control plane under `task dev` MUST run `konfidence run all --config konfidence.dev.yaml` (D-586).
 - TC-41b: Task MUST derive the public, bridge, internal, operations, and Vite ports from the checkout, as for Postgres.
+- TC-41c: `konfidence.dev.yaml` MUST set `keyring.file` to `tmp/keyring.json` of the checkout, so two checkouts never share keys (D-662).
+- TC-41d: `task web:e2e` MUST start with an empty key file of its own under `tmp/`, like its database.
 - TC-42: The bridge under `task dev` MUST run the fake engine adapter (D-160).
 - TC-43: Air MUST build through the namespace of its end, such as `task controlplane:build`, and start the binary from `bin/`.
 - TC-44: Air MUST keep the last good process when a build fails.
