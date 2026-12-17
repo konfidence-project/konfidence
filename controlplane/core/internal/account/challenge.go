@@ -79,3 +79,38 @@ func DeleteChallenges(ctx context.Context, tx db.Tx, kind LinkKind) error {
 	}
 	return nil
 }
+
+// DeleteChallenge deletes the challenge of one link.
+func DeleteChallenge(ctx context.Context, tx db.Tx, linkID uuid.UUID) error {
+	if err := New(tx).DeleteChallenge(ctx, linkID); err != nil {
+		return fmt.Errorf("account: delete challenge: %w", err)
+	}
+	return nil
+}
+
+// CreateLoginChallenge stores the ceremony of a login for 5 minutes and deletes
+// up to 100 expired ones (D-644).
+func CreateLoginChallenge(ctx context.Context, tx db.Tx, ceremony []byte) (uuid.UUID, error) {
+	q := New(tx)
+	if err := q.DeleteExpiredLoginChallenges(ctx); err != nil {
+		return uuid.Nil, fmt.Errorf("account: delete expired login challenges: %w", err)
+	}
+	id, err := q.CreateLoginChallenge(ctx, ceremony)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("account: create login challenge: %w", err)
+	}
+	return id, nil
+}
+
+// TakeLoginChallenge deletes the challenge and returns its ceremony, or
+// ErrChallengeInvalid when it is unknown, taken, or expired.
+func TakeLoginChallenge(ctx context.Context, tx db.Tx, id uuid.UUID) ([]byte, error) {
+	ceremony, err := New(tx).TakeLoginChallenge(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrChallengeInvalid
+	}
+	if err != nil {
+		return nil, fmt.Errorf("account: take login challenge: %w", err)
+	}
+	return ceremony, nil
+}

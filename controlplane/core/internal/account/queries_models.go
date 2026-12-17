@@ -56,7 +56,10 @@ func (ns NullAccountAccountKind) Value() (driver.Value, error) {
 type AccountLinkKind string
 
 const (
-	AccountLinkKindSetup AccountLinkKind = "setup"
+	AccountLinkKindSetup      AccountLinkKind = "setup"
+	AccountLinkKindSuperadmin AccountLinkKind = "superadmin"
+	AccountLinkKindReset      AccountLinkKind = "reset"
+	AccountLinkKindInvite     AccountLinkKind = "invite"
 )
 
 func (e *AccountLinkKind) Scan(src interface{}) error {
@@ -106,15 +109,26 @@ type AccountAccount struct {
 }
 
 type AccountLink struct {
+	ID             uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	Version        int64
+	Kind           AccountLinkKind
+	TokenHash      []byte
+	ExpiresAt      pgtype.Timestamptz
+	UsedAt         pgtype.Timestamptz
+	EndedAt        pgtype.Timestamptz
+	AccountID      uuid.NullUUID
+	OrganisationID uuid.NullUUID
+	Email          pgtype.Text
+}
+
+type AccountLoginChallenge struct {
 	ID        uuid.UUID
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
-	Version   int64
-	Kind      AccountLinkKind
-	TokenHash []byte
+	Ceremony  []byte
 	ExpiresAt pgtype.Timestamptz
-	UsedAt    pgtype.Timestamptz
-	EndedAt   pgtype.Timestamptz
 }
 
 type AccountPasskey struct {
@@ -142,4 +156,22 @@ type AccountPasskeyChallenge struct {
 	Name       string
 	Email      string
 	ExpiresAt  pgtype.Timestamptz
+}
+
+type AccountSession struct {
+	ID        uuid.UUID
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+	AccountID uuid.UUID
+	ValueHash []byte
+	ExpiresAt pgtype.Timestamptz
+}
+
+type OrganisationOrganisation struct {
+	ID        uuid.UUID
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+	Version   int64
+	Name      string
+	Slug      string
 }

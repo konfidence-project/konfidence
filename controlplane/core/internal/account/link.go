@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"konfidence.cloud/controlplane/core/internal/db"
 )
@@ -18,8 +19,18 @@ import (
 // LinkKind is the kind of a link.
 type LinkKind string
 
-// LinkSetup is the link of the first superadmin (D-603).
-const LinkSetup LinkKind = "setup"
+// The kinds of link (D-603, D-647, D-605, D-568).
+const (
+	LinkSetup      LinkKind = "setup"
+	LinkSuperadmin LinkKind = "superadmin"
+	LinkReset      LinkKind = "reset"
+	LinkInvite     LinkKind = "invite"
+)
+
+const (
+	shortLifetime = 24 * time.Hour
+	inviteLife    = 7 * 24 * time.Hour
+)
 
 // Token is the secret of a link URL. It never reaches the database.
 type Token string
@@ -28,6 +39,7 @@ type Token string
 type Link struct {
 	ID        uuid.UUID
 	Kind      LinkKind
+	AccountID uuid.UUID // zero unless Kind is LinkReset
 	ExpiresAt time.Time
 }
 
@@ -44,25 +56,66 @@ func hashToken(raw []byte) []byte {
 	return h[:]
 }
 
-// CreateLink stores the hash of a fresh token and returns the token. The link
-// expires 24 hours after now() of PostgreSQL.
+func interval(d time.Duration) pgtype.Interval {
+	return pgtype.Interval{Microseconds: d.Microseconds(), Valid: true}
+}
+
+func toLink(id uuid.UUID, kind AccountLinkKind, accountID uuid.NullUUID, expires pgtype.Timestamptz) Link {
+	return Link{ID: id, Kind: LinkKind(kind), AccountID: accountID.UUID, ExpiresAt: expires.Time}
+}
+
+// CreateLink stores the hash of a fresh token and returns the token. A setup or
+// superadmin link expires 24 hours after now() of PostgreSQL. Use
+// CreateResetLink and CreateInvite for the other kinds.
 func CreateLink(ctx context.Context, tx db.Tx, kind LinkKind) (Token, Link, error) {
+	if kind != LinkSetup && kind != LinkSuperadmin {
+		return "", Link{}, fmt.Errorf("account: create link: kind %q needs its own function", kind)
+	}
+	return insertLink(ctx, tx, CreateLinkParams{Kind: AccountLinkKind(kind), Lifetime: interval(shortLifetime)})
+}
+
+func insertLink(ctx context.Context, tx db.Tx, p CreateLinkParams) (Token, Link, error) {
 	raw := make([]byte, tokenBytes)
 	if _, err := rand.Read(raw); err != nil {
 		return "", Link{}, fmt.Errorf("account: draw token: %w", err)
 	}
-	row, err := New(tx).CreateLink(ctx, CreateLinkParams{
-		Kind:      AccountLinkKind(kind),
-		TokenHash: hashToken(raw),
-	})
+	p.TokenHash = hashToken(raw)
+	row, err := New(tx).CreateLink(ctx, p)
 	if err != nil {
 		return "", Link{}, fmt.Errorf("account: create link: %w", err)
 	}
-	return Token(tokenEnc.EncodeToString(raw)), Link{
-		ID:        row.ID,
-		Kind:      LinkKind(row.Kind),
-		ExpiresAt: row.ExpiresAt.Time,
-	}, nil
+	return Token(tokenEnc.EncodeToString(raw)), toLink(row.ID, row.Kind, row.AccountID, row.ExpiresAt), nil
+}
+
+// CreateResetLink locks the account, ends its earlier reset links, and creates
+// a new one (D-648).
+func CreateResetLink(ctx context.Context, tx db.Tx, accountID uuid.UUID) (Token, Link, error) {
+	q := New(tx)
+	if _, err := q.LockAccount(ctx, accountID); errors.Is(err, pgx.ErrNoRows) {
+		return "", Link{}, ErrAccountNotFound
+	} else if err != nil {
+		return "", Link{}, fmt.Errorf("account: lock account: %w", err)
+	}
+	acc := uuid.NullUUID{UUID: accountID, Valid: true}
+	if err := q.EndResetLinks(ctx, acc); err != nil {
+		return "", Link{}, fmt.Errorf("account: end reset links: %w", err)
+	}
+	return insertLink(ctx, tx, CreateLinkParams{Kind: AccountLinkKind(LinkReset), Lifetime: interval(shortLifetime), AccountID: acc})
+}
+
+// CreateInvite ends the earlier invites of the organisation and the address,
+// and creates a new one. The caller holds the lock on the organisation row.
+func CreateInvite(ctx context.Context, tx db.Tx, organisationID uuid.UUID, email string) (Token, Link, error) {
+	org := uuid.NullUUID{UUID: organisationID, Valid: true}
+	if err := New(tx).EndInvites(ctx, EndInvitesParams{OrganisationID: org, Email: email}); err != nil {
+		return "", Link{}, fmt.Errorf("account: end invites: %w", err)
+	}
+	return insertLink(ctx, tx, CreateLinkParams{
+		Kind:           AccountLinkKind(LinkInvite),
+		Lifetime:       interval(inviteLife),
+		OrganisationID: org,
+		Email:          pgtype.Text{String: email, Valid: true},
+	})
 }
 
 // FindLink returns the live link of kind that token opens, or ErrLinkInvalid.
@@ -81,11 +134,35 @@ func FindLink(ctx context.Context, r db.Reader, kind LinkKind, token Token) (Lin
 	if err != nil {
 		return Link{}, fmt.Errorf("account: find link: %w", err)
 	}
-	return Link{
-		ID:        row.ID,
-		Kind:      LinkKind(row.Kind),
-		ExpiresAt: row.ExpiresAt.Time,
-	}, nil
+	return toLink(row.ID, row.Kind, row.AccountID, row.ExpiresAt), nil
+}
+
+// UseLink marks a live link used and ended. Of two calls at once, one succeeds.
+func UseLink(ctx context.Context, tx db.Tx, id uuid.UUID) error {
+	n, err := New(tx).UseLink(ctx, id)
+	if err != nil {
+		return fmt.Errorf("account: use link: %w", err)
+	}
+	if n == 0 {
+		return ErrLinkInvalid
+	}
+	return nil
+}
+
+// FindLinkKind answers the kind of every known link, live or not.
+func FindLinkKind(ctx context.Context, r db.Reader, token Token) (LinkKind, error) {
+	raw, err := tokenEnc.DecodeString(string(token))
+	if err != nil || len(raw) != tokenBytes {
+		return "", ErrLinkInvalid
+	}
+	kind, err := New(r).FindLinkKind(ctx, hashToken(raw))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrLinkInvalid
+	}
+	if err != nil {
+		return "", fmt.Errorf("account: find link kind: %w", err)
+	}
+	return LinkKind(kind), nil
 }
 
 // EndLinks marks the link used as used and ended, and ends every other live

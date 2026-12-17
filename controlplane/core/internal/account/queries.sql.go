@@ -12,6 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countSuperadmins = `-- name: CountSuperadmins :one
+SELECT count(*) FROM account.account WHERE kind = 'superadmin'
+`
+
+func (q *Queries) CountSuperadmins(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countSuperadmins)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAccount = `-- name: CreateAccount :one
 INSERT INTO account.account (kind, name, email, user_handle)
 VALUES ($1, $2, $3, $4)
@@ -92,27 +103,57 @@ func (q *Queries) CreateChallenge(ctx context.Context, arg CreateChallengeParams
 }
 
 const createLink = `-- name: CreateLink :one
-INSERT INTO account.link (kind, token_hash, expires_at)
-VALUES ($1, $2, now() + interval '24 hours')
-RETURNING id, kind, expires_at
+INSERT INTO account.link (kind, token_hash, expires_at, account_id, organisation_id, email)
+VALUES ($1, $2, now() + $3::interval, $4, $5, $6)
+RETURNING id, kind, account_id, expires_at
 `
 
 type CreateLinkParams struct {
-	Kind      AccountLinkKind
-	TokenHash []byte
+	Kind           AccountLinkKind
+	TokenHash      []byte
+	Lifetime       pgtype.Interval
+	AccountID      uuid.NullUUID
+	OrganisationID uuid.NullUUID
+	Email          pgtype.Text
 }
 
 type CreateLinkRow struct {
 	ID        uuid.UUID
 	Kind      AccountLinkKind
+	AccountID uuid.NullUUID
 	ExpiresAt pgtype.Timestamptz
 }
 
 func (q *Queries) CreateLink(ctx context.Context, arg CreateLinkParams) (CreateLinkRow, error) {
-	row := q.db.QueryRow(ctx, createLink, arg.Kind, arg.TokenHash)
+	row := q.db.QueryRow(ctx, createLink,
+		arg.Kind,
+		arg.TokenHash,
+		arg.Lifetime,
+		arg.AccountID,
+		arg.OrganisationID,
+		arg.Email,
+	)
 	var i CreateLinkRow
-	err := row.Scan(&i.ID, &i.Kind, &i.ExpiresAt)
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.AccountID,
+		&i.ExpiresAt,
+	)
 	return i, err
+}
+
+const createLoginChallenge = `-- name: CreateLoginChallenge :one
+INSERT INTO account.login_challenge (ceremony, expires_at)
+VALUES ($1, now() + interval '5 minutes')
+RETURNING id
+`
+
+func (q *Queries) CreateLoginChallenge(ctx context.Context, ceremony []byte) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createLoginChallenge, ceremony)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const createPasskey = `-- name: CreatePasskey :exec
@@ -145,6 +186,39 @@ func (q *Queries) CreatePasskey(ctx context.Context, arg CreatePasskeyParams) er
 	return err
 }
 
+const createSession = `-- name: CreateSession :one
+INSERT INTO account.session (account_id, value_hash, expires_at)
+VALUES ($1, $2, now() + interval '12 hours')
+RETURNING id, expires_at
+`
+
+type CreateSessionParams struct {
+	AccountID uuid.UUID
+	ValueHash []byte
+}
+
+type CreateSessionRow struct {
+	ID        uuid.UUID
+	ExpiresAt pgtype.Timestamptz
+}
+
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (CreateSessionRow, error) {
+	row := q.db.QueryRow(ctx, createSession, arg.AccountID, arg.ValueHash)
+	var i CreateSessionRow
+	err := row.Scan(&i.ID, &i.ExpiresAt)
+	return i, err
+}
+
+const deleteChallenge = `-- name: DeleteChallenge :exec
+DELETE FROM account.passkey_challenge
+WHERE link_id = $1
+`
+
+func (q *Queries) DeleteChallenge(ctx context.Context, linkID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteChallenge, linkID)
+	return err
+}
+
 const deleteChallenges = `-- name: DeleteChallenges :exec
 DELETE FROM account.passkey_challenge
 WHERE link_id IN (SELECT id FROM account.link WHERE kind = $1)
@@ -152,6 +226,82 @@ WHERE link_id IN (SELECT id FROM account.link WHERE kind = $1)
 
 func (q *Queries) DeleteChallenges(ctx context.Context, kind AccountLinkKind) error {
 	_, err := q.db.Exec(ctx, deleteChallenges, kind)
+	return err
+}
+
+const deleteExpiredLoginChallenges = `-- name: DeleteExpiredLoginChallenges :exec
+DELETE FROM account.login_challenge
+WHERE id IN (
+    SELECT c.id
+    FROM account.login_challenge AS c
+    WHERE c.expires_at <= now()
+    ORDER BY c.expires_at
+    LIMIT 100
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+func (q *Queries) DeleteExpiredLoginChallenges(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredLoginChallenges)
+	return err
+}
+
+const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
+DELETE FROM account.session
+WHERE id IN (
+    SELECT s.id
+    FROM account.session AS s
+    WHERE s.expires_at <= now()
+    ORDER BY s.expires_at
+    LIMIT 100
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredSessions)
+	return err
+}
+
+const deleteSession = `-- name: DeleteSession :exec
+DELETE FROM account.session WHERE id = $1
+`
+
+func (q *Queries) DeleteSession(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSession, id)
+	return err
+}
+
+const emailTaken = `-- name: EmailTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM account.account
+    WHERE kind = 'superadmin' AND lower(email) = lower($1::text)
+)
+`
+
+func (q *Queries) EmailTaken(ctx context.Context, email string) (bool, error) {
+	row := q.db.QueryRow(ctx, emailTaken, email)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const endInvites = `-- name: EndInvites :exec
+UPDATE account.link
+SET ended_at = now(), updated_at = now(), version = version + 1
+WHERE kind = 'invite'
+  AND organisation_id = $1
+  AND lower(email) = lower($2::text)
+  AND ended_at IS NULL
+`
+
+type EndInvitesParams struct {
+	OrganisationID uuid.NullUUID
+	Email          string
+}
+
+func (q *Queries) EndInvites(ctx context.Context, arg EndInvitesParams) error {
+	_, err := q.db.Exec(ctx, endInvites, arg.OrganisationID, arg.Email)
 	return err
 }
 
@@ -168,6 +318,17 @@ type EndOtherLinksParams struct {
 
 func (q *Queries) EndOtherLinks(ctx context.Context, arg EndOtherLinksParams) error {
 	_, err := q.db.Exec(ctx, endOtherLinks, arg.Kind, arg.Used)
+	return err
+}
+
+const endResetLinks = `-- name: EndResetLinks :exec
+UPDATE account.link
+SET ended_at = now(), updated_at = now(), version = version + 1
+WHERE kind = 'reset' AND account_id = $1 AND ended_at IS NULL
+`
+
+func (q *Queries) EndResetLinks(ctx context.Context, accountID uuid.NullUUID) error {
+	_, err := q.db.Exec(ctx, endResetLinks, accountID)
 	return err
 }
 
@@ -219,7 +380,7 @@ func (q *Queries) FindChallenge(ctx context.Context, linkID uuid.UUID) (FindChal
 }
 
 const findLink = `-- name: FindLink :one
-SELECT id, kind, expires_at
+SELECT id, kind, account_id, expires_at
 FROM account.link
 WHERE token_hash = $1
   AND kind = $2
@@ -235,14 +396,255 @@ type FindLinkParams struct {
 type FindLinkRow struct {
 	ID        uuid.UUID
 	Kind      AccountLinkKind
+	AccountID uuid.NullUUID
 	ExpiresAt pgtype.Timestamptz
 }
 
 func (q *Queries) FindLink(ctx context.Context, arg FindLinkParams) (FindLinkRow, error) {
 	row := q.db.QueryRow(ctx, findLink, arg.TokenHash, arg.Kind)
 	var i FindLinkRow
-	err := row.Scan(&i.ID, &i.Kind, &i.ExpiresAt)
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.AccountID,
+		&i.ExpiresAt,
+	)
 	return i, err
+}
+
+const findLinkKind = `-- name: FindLinkKind :one
+SELECT kind
+FROM account.link
+WHERE token_hash = $1
+`
+
+func (q *Queries) FindLinkKind(ctx context.Context, tokenHash []byte) (AccountLinkKind, error) {
+	row := q.db.QueryRow(ctx, findLinkKind, tokenHash)
+	var kind AccountLinkKind
+	err := row.Scan(&kind)
+	return kind, err
+}
+
+const findPasskey = `-- name: FindPasskey :one
+SELECT p.credential_id, p.public_key, p.sign_count, p.aaguid, p.transports, p.backup_eligible, p.backup_state,
+       a.id AS account_id, a.name, a.email, a.user_handle, a.created_at
+FROM account.passkey AS p
+JOIN account.account AS a ON a.id = p.account_id
+WHERE p.credential_id = $1 AND a.kind = 'superadmin'
+`
+
+type FindPasskeyRow struct {
+	CredentialID   []byte
+	PublicKey      []byte
+	SignCount      int64
+	Aaguid         []byte
+	Transports     []string
+	BackupEligible bool
+	BackupState    bool
+	AccountID      uuid.UUID
+	Name           string
+	Email          string
+	UserHandle     []byte
+	CreatedAt      pgtype.Timestamptz
+}
+
+func (q *Queries) FindPasskey(ctx context.Context, credentialID []byte) (FindPasskeyRow, error) {
+	row := q.db.QueryRow(ctx, findPasskey, credentialID)
+	var i FindPasskeyRow
+	err := row.Scan(
+		&i.CredentialID,
+		&i.PublicKey,
+		&i.SignCount,
+		&i.Aaguid,
+		&i.Transports,
+		&i.BackupEligible,
+		&i.BackupState,
+		&i.AccountID,
+		&i.Name,
+		&i.Email,
+		&i.UserHandle,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const findSession = `-- name: FindSession :one
+SELECT s.id, s.expires_at, a.id AS account_id, a.name, a.email, a.user_handle, a.created_at
+FROM account.session AS s
+JOIN account.account AS a ON a.id = s.account_id
+WHERE s.value_hash = $1 AND s.expires_at > now()
+`
+
+type FindSessionRow struct {
+	ID         uuid.UUID
+	ExpiresAt  pgtype.Timestamptz
+	AccountID  uuid.UUID
+	Name       string
+	Email      string
+	UserHandle []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) FindSession(ctx context.Context, valueHash []byte) (FindSessionRow, error) {
+	row := q.db.QueryRow(ctx, findSession, valueHash)
+	var i FindSessionRow
+	err := row.Scan(
+		&i.ID,
+		&i.ExpiresAt,
+		&i.AccountID,
+		&i.Name,
+		&i.Email,
+		&i.UserHandle,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const findSessionByID = `-- name: FindSessionByID :one
+SELECT s.id, s.expires_at, a.id AS account_id, a.name, a.email, a.user_handle, a.created_at
+FROM account.session AS s
+JOIN account.account AS a ON a.id = s.account_id
+WHERE s.id = $1 AND s.expires_at > now()
+`
+
+type FindSessionByIDRow struct {
+	ID         uuid.UUID
+	ExpiresAt  pgtype.Timestamptz
+	AccountID  uuid.UUID
+	Name       string
+	Email      string
+	UserHandle []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) FindSessionByID(ctx context.Context, id uuid.UUID) (FindSessionByIDRow, error) {
+	row := q.db.QueryRow(ctx, findSessionByID, id)
+	var i FindSessionByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.ExpiresAt,
+		&i.AccountID,
+		&i.Name,
+		&i.Email,
+		&i.UserHandle,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const findSuperadmin = `-- name: FindSuperadmin :one
+SELECT id, name, email, user_handle, created_at
+FROM account.account
+WHERE id = $1 AND kind = 'superadmin'
+`
+
+type FindSuperadminRow struct {
+	ID         uuid.UUID
+	Name       string
+	Email      string
+	UserHandle []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) FindSuperadmin(ctx context.Context, id uuid.UUID) (FindSuperadminRow, error) {
+	row := q.db.QueryRow(ctx, findSuperadmin, id)
+	var i FindSuperadminRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.UserHandle,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const findSuperadminByEmail = `-- name: FindSuperadminByEmail :one
+SELECT id, name, email, user_handle, created_at
+FROM account.account
+WHERE kind = 'superadmin' AND lower(email) = lower($1::text)
+`
+
+type FindSuperadminByEmailRow struct {
+	ID         uuid.UUID
+	Name       string
+	Email      string
+	UserHandle []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) FindSuperadminByEmail(ctx context.Context, email string) (FindSuperadminByEmailRow, error) {
+	row := q.db.QueryRow(ctx, findSuperadminByEmail, email)
+	var i FindSuperadminByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.UserHandle,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listSuperadmins = `-- name: ListSuperadmins :many
+SELECT id, name, email, user_handle, created_at
+FROM account.account
+WHERE kind = 'superadmin' AND id > $1
+ORDER BY id
+LIMIT $2
+`
+
+type ListSuperadminsParams struct {
+	After uuid.UUID
+	N     int32
+}
+
+type ListSuperadminsRow struct {
+	ID         uuid.UUID
+	Name       string
+	Email      string
+	UserHandle []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) ListSuperadmins(ctx context.Context, arg ListSuperadminsParams) ([]ListSuperadminsRow, error) {
+	rows, err := q.db.Query(ctx, listSuperadmins, arg.After, arg.N)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSuperadminsRow
+	for rows.Next() {
+		var i ListSuperadminsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.UserHandle,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAccount = `-- name: LockAccount :one
+SELECT id
+FROM account.account
+WHERE id = $1 AND kind = 'superadmin'
+FOR UPDATE
+`
+
+func (q *Queries) LockAccount(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockAccount, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const lockSetup = `-- name: LockSetup :exec
@@ -263,4 +665,51 @@ func (q *Queries) SuperadminExists(ctx context.Context) (bool, error) {
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const takeLoginChallenge = `-- name: TakeLoginChallenge :one
+DELETE FROM account.login_challenge
+WHERE id = $1 AND expires_at > now()
+RETURNING ceremony
+`
+
+func (q *Queries) TakeLoginChallenge(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, takeLoginChallenge, id)
+	var ceremony []byte
+	err := row.Scan(&ceremony)
+	return ceremony, err
+}
+
+const useLink = `-- name: UseLink :execrows
+UPDATE account.link
+SET used_at = now(), ended_at = now(), updated_at = now(), version = version + 1
+WHERE id = $1 AND ended_at IS NULL AND expires_at > now()
+`
+
+func (q *Queries) UseLink(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, useLink, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const usePasskey = `-- name: UsePasskey :execrows
+UPDATE account.passkey
+SET sign_count = $1, backup_state = $2, updated_at = now(), version = version + 1
+WHERE credential_id = $3
+`
+
+type UsePasskeyParams struct {
+	SignCount    int64
+	BackupState  bool
+	CredentialID []byte
+}
+
+func (q *Queries) UsePasskey(ctx context.Context, arg UsePasskeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, usePasskey, arg.SignCount, arg.BackupState, arg.CredentialID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
