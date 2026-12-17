@@ -41,6 +41,8 @@ const (
 	ApiErrorReason_REQUEST_ID_REUSED ApiErrorReason = 6
 	// buf:lint:ignore ENUM_VALUE_PREFIX
 	ApiErrorReason_CLIENT_TOO_OLD ApiErrorReason = 7
+	// buf:lint:ignore ENUM_VALUE_PREFIX
+	ApiErrorReason_INTERNAL ApiErrorReason = 8
 )
 
 // Enum value maps for ApiErrorReason.
@@ -54,6 +56,7 @@ var (
 		5: "STALE_ETAG",
 		6: "REQUEST_ID_REUSED",
 		7: "CLIENT_TOO_OLD",
+		8: "INTERNAL",
 	}
 	ApiErrorReason_value = map[string]int32{
 		"API_ERROR_REASON_UNSPECIFIED": 0,
@@ -64,6 +67,7 @@ var (
 		"STALE_ETAG":                   5,
 		"REQUEST_ID_REUSED":            6,
 		"CLIENT_TOO_OLD":               7,
+		"INTERNAL":                     8,
 	}
 )
 
@@ -98,7 +102,7 @@ var File_konfidence_api_v1alpha1_error_reason_proto protoreflect.FileDescriptor
 
 const file_konfidence_api_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\n" +
-	"*konfidence/api/v1alpha1/error_reason.proto\x12\x17konfidence.api.v1alpha1*\xbd\x01\n" +
+	"*konfidence/api/v1alpha1/error_reason.proto\x12\x17konfidence.api.v1alpha1*\xcb\x01\n" +
 	"\x0eApiErrorReason\x12 \n" +
 	"\x1cAPI_ERROR_REASON_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fINVALID_REQUEST\x10\x01\x12\x13\n" +
@@ -108,7 +112,8 @@ const file_konfidence_api_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\n" +
 	"STALE_ETAG\x10\x05\x12\x15\n" +
 	"\x11REQUEST_ID_REUSED\x10\x06\x12\x12\n" +
-	"\x0eCLIENT_TOO_OLD\x10\aB\xe7\x01\n" +
+	"\x0eCLIENT_TOO_OLD\x10\a\x12\f\n" +
+	"\bINTERNAL\x10\bB\xe7\x01\n" +
 	"\x1bcom.konfidence.api.v1alpha1B\x10ErrorReasonProtoP\x01Z8konfidence.cloud/api/konfidence/api/v1alpha1;apiv1alpha1\xa2\x02\x03KAX\xaa\x02\x17Konfidence.Api.V1alpha1\xca\x02\x17Konfidence\\Api\\V1alpha1\xe2\x02#Konfidence\\Api\\V1alpha1\\GPBMetadata\xea\x02\x19Konfidence::Api::V1alpha1b\x06proto3"
 
 var (

@@ -344,6 +344,166 @@ func (*UnguardedResponse) Descriptor() ([]byte, []int) {
 	return file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDescGZIP(), []int{7}
 }
 
+type FailingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FailingRequest) Reset() {
+	*x = FailingRequest{}
+	mi := &file_konfidence_chaintest_v1alpha1_chaintest_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FailingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FailingRequest) ProtoMessage() {}
+
+func (x *FailingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_chaintest_v1alpha1_chaintest_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FailingRequest.ProtoReflect.Descriptor instead.
+func (*FailingRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *FailingRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type FailingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FailingResponse) Reset() {
+	*x = FailingResponse{}
+	mi := &file_konfidence_chaintest_v1alpha1_chaintest_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FailingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FailingResponse) ProtoMessage() {}
+
+func (x *FailingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_chaintest_v1alpha1_chaintest_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FailingResponse.ProtoReflect.Descriptor instead.
+func (*FailingResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDescGZIP(), []int{9}
+}
+
+type NamelessRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NamelessRequest) Reset() {
+	*x = NamelessRequest{}
+	mi := &file_konfidence_chaintest_v1alpha1_chaintest_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NamelessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NamelessRequest) ProtoMessage() {}
+
+func (x *NamelessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_chaintest_v1alpha1_chaintest_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NamelessRequest.ProtoReflect.Descriptor instead.
+func (*NamelessRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *NamelessRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type NamelessResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NamelessResponse) Reset() {
+	*x = NamelessResponse{}
+	mi := &file_konfidence_chaintest_v1alpha1_chaintest_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NamelessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NamelessResponse) ProtoMessage() {}
+
+func (x *NamelessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_chaintest_v1alpha1_chaintest_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NamelessResponse.ProtoReflect.Descriptor instead.
+func (*NamelessResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDescGZIP(), []int{11}
+}
+
 var File_konfidence_chaintest_v1alpha1_chaintest_proto protoreflect.FileDescriptor
 
 const file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDesc = "" +
@@ -360,14 +520,23 @@ const file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDesc = "" +
 	"\x12SuperadminResponse\"/\n" +
 	"\x10UnguardedRequest\x12\x1b\n" +
 	"\x04text\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04text\"\x13\n" +
-	"\x11UnguardedResponse2\x95\x04\n" +
+	"\x11UnguardedResponse\"-\n" +
+	"\x0eFailingRequest\x12\x1b\n" +
+	"\x04text\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04text\"\x11\n" +
+	"\x0fFailingResponse\".\n" +
+	"\x0fNamelessRequest\x12\x1b\n" +
+	"\x04text\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04text\"\x12\n" +
+	"\x10NamelessResponse2\xb2\x05\n" +
 	"\x10ChainTestService\x12\xa2\x01\n" +
 	"\tAnonymous\x12/.konfidence.chaintest.v1alpha1.AnonymousRequest\x1a0.konfidence.chaintest.v1alpha1.AnonymousResponse\"2\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02&:\x01*\"!/api/v1alpha1/chaintest/anonymous\x12\xb2\x01\n" +
 	"\rAuthenticated\x123.konfidence.chaintest.v1alpha1.AuthenticatedRequest\x1a4.konfidence.chaintest.v1alpha1.AuthenticatedResponse\"6\xc2\xf3\x18\x02\x10\x02\x82\xd3\xe4\x93\x02*:\x01*\"%/api/v1alpha1/chaintest/authenticated\x12\xa6\x01\n" +
 	"\n" +
-	"Superadmin\x120.konfidence.chaintest.v1alpha1.SuperadminRequest\x1a1.konfidence.chaintest.v1alpha1.SuperadminResponse\"3\xc2\xf3\x18\x02\x10\x03\x82\xd3\xe4\x93\x02':\x01*\"\"/api/v1alpha1/chaintest/superadmin2\xae\x01\n" +
+	"Superadmin\x120.konfidence.chaintest.v1alpha1.SuperadminRequest\x1a1.konfidence.chaintest.v1alpha1.SuperadminResponse\"3\xc2\xf3\x18\x02\x10\x03\x82\xd3\xe4\x93\x02':\x01*\"\"/api/v1alpha1/chaintest/superadmin\x12\x9a\x01\n" +
+	"\aFailing\x12-.konfidence.chaintest.v1alpha1.FailingRequest\x1a..konfidence.chaintest.v1alpha1.FailingResponse\"0\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/api/v1alpha1/chaintest/failing2\xcf\x02\n" +
 	"\rNoRuleService\x12\x9c\x01\n" +
-	"\tUnguarded\x12/.konfidence.chaintest.v1alpha1.UnguardedRequest\x1a0.konfidence.chaintest.v1alpha1.UnguardedResponse\",\x82\xd3\xe4\x93\x02&:\x01*\"!/api/v1alpha1/chaintest/unguardedB\xb4\x02\n" +
+	"\tUnguarded\x12/.konfidence.chaintest.v1alpha1.UnguardedRequest\x1a0.konfidence.chaintest.v1alpha1.UnguardedResponse\",\x82\xd3\xe4\x93\x02&:\x01*\"!/api/v1alpha1/chaintest/unguarded\x12\x9e\x01\n" +
+	"\bNameless\x12..konfidence.chaintest.v1alpha1.NamelessRequest\x1a/.konfidence.chaintest.v1alpha1.NamelessResponse\"1\xc2\xf3\x18\x02\n" +
+	"\x00\x82\xd3\xe4\x93\x02%:\x01*\" /api/v1alpha1/chaintest/namelessB\xb4\x02\n" +
 	"!com.konfidence.chaintest.v1alpha1B\x0eChaintestProtoP\x01Zikonfidence.cloud/controlplane/core/internal/chaintest/gen/konfidence/chaintest/v1alpha1;chaintestv1alpha1\xa2\x02\x03KCX\xaa\x02\x1dKonfidence.Chaintest.V1alpha1\xca\x02\x1dKonfidence\\Chaintest\\V1alpha1\xe2\x02)Konfidence\\Chaintest\\V1alpha1\\GPBMetadata\xea\x02\x1fKonfidence::Chaintest::V1alpha1b\x06proto3"
 
 var (
@@ -382,7 +551,7 @@ func file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDescGZIP() []byte {
 	return file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDescData
 }
 
-var file_konfidence_chaintest_v1alpha1_chaintest_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_konfidence_chaintest_v1alpha1_chaintest_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_konfidence_chaintest_v1alpha1_chaintest_proto_goTypes = []any{
 	(*AnonymousRequest)(nil),      // 0: konfidence.chaintest.v1alpha1.AnonymousRequest
 	(*AnonymousResponse)(nil),     // 1: konfidence.chaintest.v1alpha1.AnonymousResponse
@@ -392,21 +561,29 @@ var file_konfidence_chaintest_v1alpha1_chaintest_proto_goTypes = []any{
 	(*SuperadminResponse)(nil),    // 5: konfidence.chaintest.v1alpha1.SuperadminResponse
 	(*UnguardedRequest)(nil),      // 6: konfidence.chaintest.v1alpha1.UnguardedRequest
 	(*UnguardedResponse)(nil),     // 7: konfidence.chaintest.v1alpha1.UnguardedResponse
+	(*FailingRequest)(nil),        // 8: konfidence.chaintest.v1alpha1.FailingRequest
+	(*FailingResponse)(nil),       // 9: konfidence.chaintest.v1alpha1.FailingResponse
+	(*NamelessRequest)(nil),       // 10: konfidence.chaintest.v1alpha1.NamelessRequest
+	(*NamelessResponse)(nil),      // 11: konfidence.chaintest.v1alpha1.NamelessResponse
 }
 var file_konfidence_chaintest_v1alpha1_chaintest_proto_depIdxs = []int32{
-	0, // 0: konfidence.chaintest.v1alpha1.ChainTestService.Anonymous:input_type -> konfidence.chaintest.v1alpha1.AnonymousRequest
-	2, // 1: konfidence.chaintest.v1alpha1.ChainTestService.Authenticated:input_type -> konfidence.chaintest.v1alpha1.AuthenticatedRequest
-	4, // 2: konfidence.chaintest.v1alpha1.ChainTestService.Superadmin:input_type -> konfidence.chaintest.v1alpha1.SuperadminRequest
-	6, // 3: konfidence.chaintest.v1alpha1.NoRuleService.Unguarded:input_type -> konfidence.chaintest.v1alpha1.UnguardedRequest
-	1, // 4: konfidence.chaintest.v1alpha1.ChainTestService.Anonymous:output_type -> konfidence.chaintest.v1alpha1.AnonymousResponse
-	3, // 5: konfidence.chaintest.v1alpha1.ChainTestService.Authenticated:output_type -> konfidence.chaintest.v1alpha1.AuthenticatedResponse
-	5, // 6: konfidence.chaintest.v1alpha1.ChainTestService.Superadmin:output_type -> konfidence.chaintest.v1alpha1.SuperadminResponse
-	7, // 7: konfidence.chaintest.v1alpha1.NoRuleService.Unguarded:output_type -> konfidence.chaintest.v1alpha1.UnguardedResponse
-	4, // [4:8] is the sub-list for method output_type
-	0, // [0:4] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	0,  // 0: konfidence.chaintest.v1alpha1.ChainTestService.Anonymous:input_type -> konfidence.chaintest.v1alpha1.AnonymousRequest
+	2,  // 1: konfidence.chaintest.v1alpha1.ChainTestService.Authenticated:input_type -> konfidence.chaintest.v1alpha1.AuthenticatedRequest
+	4,  // 2: konfidence.chaintest.v1alpha1.ChainTestService.Superadmin:input_type -> konfidence.chaintest.v1alpha1.SuperadminRequest
+	8,  // 3: konfidence.chaintest.v1alpha1.ChainTestService.Failing:input_type -> konfidence.chaintest.v1alpha1.FailingRequest
+	6,  // 4: konfidence.chaintest.v1alpha1.NoRuleService.Unguarded:input_type -> konfidence.chaintest.v1alpha1.UnguardedRequest
+	10, // 5: konfidence.chaintest.v1alpha1.NoRuleService.Nameless:input_type -> konfidence.chaintest.v1alpha1.NamelessRequest
+	1,  // 6: konfidence.chaintest.v1alpha1.ChainTestService.Anonymous:output_type -> konfidence.chaintest.v1alpha1.AnonymousResponse
+	3,  // 7: konfidence.chaintest.v1alpha1.ChainTestService.Authenticated:output_type -> konfidence.chaintest.v1alpha1.AuthenticatedResponse
+	5,  // 8: konfidence.chaintest.v1alpha1.ChainTestService.Superadmin:output_type -> konfidence.chaintest.v1alpha1.SuperadminResponse
+	9,  // 9: konfidence.chaintest.v1alpha1.ChainTestService.Failing:output_type -> konfidence.chaintest.v1alpha1.FailingResponse
+	7,  // 10: konfidence.chaintest.v1alpha1.NoRuleService.Unguarded:output_type -> konfidence.chaintest.v1alpha1.UnguardedResponse
+	11, // 11: konfidence.chaintest.v1alpha1.NoRuleService.Nameless:output_type -> konfidence.chaintest.v1alpha1.NamelessResponse
+	6,  // [6:12] is the sub-list for method output_type
+	0,  // [0:6] is the sub-list for method input_type
+	0,  // [0:0] is the sub-list for extension type_name
+	0,  // [0:0] is the sub-list for extension extendee
+	0,  // [0:0] is the sub-list for field type_name
 }
 
 func init() { file_konfidence_chaintest_v1alpha1_chaintest_proto_init() }
@@ -420,7 +597,7 @@ func file_konfidence_chaintest_v1alpha1_chaintest_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDesc), len(file_konfidence_chaintest_v1alpha1_chaintest_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

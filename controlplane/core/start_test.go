@@ -74,6 +74,17 @@ var _ = Describe("the start of the core", func() {
 		Expect(err.Error() + logs).To(ContainSubstring("core.databse"))
 	})
 
+	It("stops at a typo in the certificate of a port and names its key path", func() {
+		files, _ := selfSignedCertificate()
+		config := configFile(freePorts(), settings{databaseURL: "postgres://konfidence@127.0.0.1:5432/konfidence", publicTLS: &files})
+		configPath := writeConfig(strings.Replace(config, ", key: ", ", kye: ", 1))
+
+		logs, err := runUntilExit(core.Component(), configPath)
+
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error() + logs).To(ContainSubstring("core.listen.public.tls.kye"))
+	})
+
 	It("stops without a database URL and names the key", func() {
 		configPath := writeConfig(configFile(freePorts(), settings{databaseURL: ""}))
 

@@ -133,7 +133,8 @@
           "NOT_FOUND",
           "STALE_ETAG",
           "REQUEST_ID_REUSED",
-          "CLIENT_TOO_OLD"
+          "CLIENT_TOO_OLD",
+          "INTERNAL"
         ],
         "description": "ApiErrorReason holds the reasons that no single area owns (public API §10).\n The reason string of an error is the name of the value."
       },

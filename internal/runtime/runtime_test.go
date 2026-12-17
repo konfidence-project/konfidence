@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -53,10 +54,10 @@ var _ = Describe("A konfidence process", func() {
 			var err error
 			Eventually(done).WithTimeout(drainTimeout).Should(Receive(&err))
 			Expect(err).To(HaveOccurred())
-			Expect(logs.String()).To(And(
-				ContainSubstring("core"),
+			Expect(strings.Split(logs.String(), "\n")).To(ContainElement(And(
+				ContainSubstring("component=core"),
 				ContainSubstring("lost the connection to the database"),
-			))
+			)))
 		})
 	})
 
