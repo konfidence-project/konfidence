@@ -247,7 +247,7 @@ type Sessions interface {
 - The runtime spec fixes how the core learns the component of a caller.
 - Version 0.4.0 of the table MUST hold one row. `issuer` may call every method of `IssuerService`, and `Sign` and `Hmac` of `KeyringService` (D-653, D-661).
 - A call without a component MUST answer `permission_denied`. A caller that names several passes when the table allows one of them.
-- The core MUST stop at start when an internal service has no row in the table.
+- The core MUST stop at start when the table names no method of an internal service. A single method without a row answers `permission_denied`.
 
 ## 15. The landscape keeps its own access
 
@@ -284,7 +284,7 @@ Each states an outcome that a person or an operator notices.
 | A superadmin reads a project | `not_found` |
 | A superadmin logs out | the next call with the old cookie answers `unauthenticated` |
 | A person without a session lists the organisations | `unauthenticated` |
-| Someone calls `IssuerService` on the internal port | `permission_denied`, and no session exists |
+| A caller that names no component calls `IssuerService` on the internal port | `permission_denied`, and no session exists |
 | A browser with an expired session cookie opens the login | the anonymous discovery call answers |
 | A custom role with `gate.override` on the group `edge` overrides a gate outside `edge` | `permission_denied` |
 
