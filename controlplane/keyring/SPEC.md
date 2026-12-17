@@ -79,7 +79,15 @@ keyring:
 - Without `XDG_CONFIG_HOME`, or with a relative value, the folder MUST be `$HOME/.config`, as the XDG specification states.
 - Without both variables, the start MUST fail with an error that names the key `keyring.file`.
 - `konfidence config defaults` MUST print `file` as empty, never the path of the person who runs it.
-- `secret` MUST hold the 32-byte seed of ML-DSA-65, or the 32 bytes of the pepper.
+- `secret` MUST hold 32 bytes in standard base64 with padding: the seed of ML-DSA-65, or the pepper.
+- `purpose` and `algorithm` MUST hold one of these pairs:
+
+| `purpose` | `algorithm` |
+| --- | --- |
+| `token` | `ML-DSA-65` |
+| `statement` | `ML-DSA-65` |
+| `pepper` | `HMAC-SHA-256` |
+
 - A key of the installation MUST have no `organisation_id`.
 
 ### 5.1 The first start creates the file
@@ -87,9 +95,10 @@ keyring:
 - Without a file, the start MUST create it with the mode `0600`, and missing folders with `0700`.
 - It MUST then log `keyring file created` at WARN with the attribute `path`, because the operator has to back the file up.
 - The start MUST log `keyring file opened` at INFO with the attribute `path` for an existing file.
-- Every write MUST go to a new file in the same folder and sync it.
+- Every write MUST go to a new file in the same folder and sync it. The new file MUST have the mode `0600` from its creation.
 - It MUST then rename the new file over the old one and sync the folder.
 - A failed write MUST leave the old file as it was, and the call MUST fail.
+- A failed write and the next start MUST remove the new files that a write left behind.
 
 ### 5.2 A doubtful file stops the start
 
@@ -99,13 +108,15 @@ keyring:
 | has another `version` | fails |
 | has no pepper key | fails |
 | is readable or writable by others | fails, and the error names the mode |
+| lies in a folder that others can write | fails, because they could replace the file |
 | cannot be read | fails |
 | belongs to another running keyring | fails |
 
 - The keyring MUST NOT change or replace the file in any of these cases.
 - The error MUST name the path and the reason, and no content of the file.
 - The keyring MUST accept access of the group. Kubernetes adds it to the files of a volume with `fsGroup`.
-- The keyring MUST hold an exclusive lock on `<file>.lock` from its start to its end. The kernel releases the lock when the process dies.
+- The keyring MUST hold an exclusive `flock` on `<file>.lock` from its start to its end.
+- It MUST create the lock file with the mode `0600` and MUST NOT delete it. Two processes could otherwise lock two different files. The kernel releases the lock when the process dies.
 - One keyring process MUST own a key file. Several replicas need the KMS or Vault, which a later version adds.
 
 ## 6. Three calls use the keys
@@ -165,6 +176,7 @@ message PublicKey {
 
 - `Hmac` MUST return HMAC-SHA-256 over `data` with the pepper, and the ID of the key.
 - `PublicKeys` MUST return an empty list for a scope without a key.
+- The keyring MUST check each field itself, because no interceptor validates an internal call.
 
 | Failure | Code | Reason |
 | --- | --- | --- |
@@ -176,12 +188,13 @@ message PublicKey {
 
 ```go
 // Package keyring of the core: konfidence.cloud/controlplane/core/internal/keyring
-func NewForwarder(pool *db.Pool, c keyringv1connect.KeyringServiceClient) *Forwarder // KeyringServiceHandler
+func NewForwarder(r db.Reader, c keyringv1connect.KeyringServiceClient) *Forwarder // KeyringServiceHandler
 ```
 
 - The core MUST reach the keyring only through `CoreEnv.Dial("keyring")`, outside every transaction (D-300).
 - The core MUST serve `KeyringService` on the internal port and forward `Sign` and `Hmac`, after the access table.
 - The table MUST allow `Sign` and `Hmac` to `issuer`, and `PublicKeys` to nobody. The core reads public keys itself.
+- An `organisation_id` that is no public ID MUST answer `invalid_argument`, before any lookup.
 - A `Sign` for an organisation that does not exist MUST end in `not_found` before it reaches the keyring. Otherwise a wrong ID would fill the key file.
 - A forwarded call MUST carry a deadline of 5 s, and the core MUST NOT retry it (D-557).
 - An error of the keyring MUST reach the issuer through `apierror.Forward` (login spec §4.1).
