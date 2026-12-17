@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -70,7 +70,7 @@ package konfidence.internal.<component>.v1;
 | `promoter` | `JobService` on its queues, `PromoterService` | none |
 | `signer` | `JobService` on its queues, `SignerService` | none |
 | `notifier` | `JobService` on its queues, `NotifierService` | none |
-| `issuer` | `IssuerService`, and `Sign` and `Hmac` of `KeyringService` | `konfidence.auth.v1alpha1.AuthService`, `/auth/`, `PasskeyService` |
+| `issuer` | `IssuerService`, and `Sign`, `Hmac`, `Encrypt`, and `Decrypt` of `KeyringService` | `konfidence.auth.v1alpha1.AuthService`, `/auth/`, `PasskeyService`, `CredentialService` |
 | `keyring` | none | `KeyringService` |
 
 - The code of `controlplane/core/internal/access` MUST mirror this table (D-559).
@@ -98,7 +98,7 @@ package konfidence.internal.<component>.v1;
 
 The specs of the promoter, the signer, and the notifier add their rows.
 
-## 7. The keyring signs, computes MACs, and decrypts
+## 7. The keyring signs, computes MACs, encrypts, and decrypts
 
 ```proto
 package konfidence.internal.keyring.v1;
@@ -106,6 +106,7 @@ package konfidence.internal.keyring.v1;
 service KeyringService {
   rpc Sign(SignRequest) returns (SignResponse);
   rpc Hmac(HmacRequest) returns (HmacResponse);
+  rpc Encrypt(EncryptRequest) returns (EncryptResponse);
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
   rpc PublicKeys(PublicKeysRequest) returns (PublicKeysResponse);
 }
@@ -122,17 +123,19 @@ message SignResponse { bytes signature = 1; string key_id = 2; }
 | Operation | Purpose | The core forwards it for |
 | --- | --- | --- |
 | `Sign` | token key, statement key | the issuer (D-488) |
-| `Hmac` | pepper key | the issuer (D-489) |
+| `Hmac` | pepper key, recovery code key | the issuer (D-489, D-684) |
+| `Hmac` | login address key | the core itself (D-675) |
+| `Encrypt`, `Decrypt` | authenticator key | the issuer (D-673) |
 | `Hmac` | webhook secret of a project | the core itself (scanner spec) |
 | `Decrypt` | Git and registry credentials | the builder and the scanner, for the credential of their job |
 | `PublicKeys` | token key, statement key | the core itself |
 
-- The keyring MUST serve these four calls and nothing else (D-556). Its first version leaves out `Decrypt` and the webhook secret (D-661).
+- The keyring MUST serve these five calls and nothing else (D-556, D-673). Version 0.2.0 leaves out the webhook secrets and stored credentials.
 - The keyring spec, [`controlplane/keyring/SPEC.md`](../../../controlplane/keyring/SPEC.md), fixes the messages, the keys, and the key file.
-- The keyring MUST NOT return a private key or a pepper key.
+- The keyring MUST NOT return any of its keys.
 - The keyring MUST refuse a `Sign` whose payload type does not belong to the purpose.
 - The core MUST forward an operation only for the callers of this table.
-- `Decrypt` MUST return a credential only to the worker whose job names it.
+- `Decrypt` of a Git or registry credential MUST return it only to the worker whose job names it.
 - The keyring MUST use the KMS when one is configured (D-488).
 
 ## 7a. The issuer registers passkeys for the core
@@ -148,13 +151,62 @@ service PasskeyService {
 
 | Method | The core calls it for |
 | --- | --- |
-| `BeginRegistration` | `SetupService.BeginSetup` (setup spec) |
-| `FinishRegistration` | `SetupService.FinishSetup` (setup spec) |
+| `BeginRegistration` | the begin calls of `SetupService`, `SuperadminService`, and `MemberService` |
+| `FinishRegistration` | the finish calls of the same services |
 
 - The issuer spec §5.1 fixes the messages and the rules of both methods (D-600).
 - `PasskeyService` MUST hold no state. The core stores the ceremony and the passkey.
 - The core MUST call `PasskeyService` outside every transaction (D-300).
 - `PasskeyService` itself calls nothing on the core.
+
+### 7a.1 The issuer prepares passwords and authenticators for the core
+
+```proto
+package konfidence.internal.issuer.v1;
+
+// proto/konfidence/internal/issuer/v1/credential_service.proto
+service CredentialService {
+  rpc HashPassword(HashPasswordRequest) returns (HashPasswordResponse);
+  rpc CreateAuthenticator(CreateAuthenticatorRequest) returns (CreateAuthenticatorResponse);
+  rpc ConfirmAuthenticator(ConfirmAuthenticatorRequest) returns (ConfirmAuthenticatorResponse);
+}
+
+message HashPasswordRequest { string password = 1; }
+message HashPasswordResponse { string password_hash = 1; }   // issuer spec §5.3
+
+message CreateAuthenticatorRequest {
+  string account_id = 1;            // acc_…, also of a future account
+  string email = 2;                 // the label in the authenticator app
+}
+message CreateAuthenticatorResponse {
+  EncryptedSecret secret = 1;       // for the database
+  string key = 2;                   // base32, for the person
+  string otpauth_uri = 3;           // for the QR code
+}
+message EncryptedSecret { bytes ciphertext = 1; string key_id = 2; }
+
+message ConfirmAuthenticatorRequest {
+  string account_id = 1;
+  EncryptedSecret secret = 2;
+  string code = 3;
+}
+message ConfirmAuthenticatorResponse {
+  int64 step = 1;                   // the time step of the code
+  repeated string recovery_codes = 2;        // 10, for the person
+  repeated RecoveryCodeHash recovery_code_hashes = 3;  // 10, for the database
+}
+message RecoveryCodeHash { bytes hash = 1; string key_id = 2; }
+```
+
+| Method | The core calls it for |
+| --- | --- |
+| `HashPassword`, `CreateAuthenticator` | `MemberService.BeginPassword` (member spec) |
+| `ConfirmAuthenticator` | `MemberService.FinishPassword` (member spec) |
+
+- `CredentialService` MUST hold no state. The core stores the hash, the encrypted secret, and the hashes of the codes.
+- The core MUST call `CredentialService` outside every transaction (D-300).
+- `ConfirmAuthenticator` MUST answer `invalid_argument` with the reason `INVALID_REQUEST` for a wrong code.
+- Neither side MUST log a password, a hash, a secret, a key, a URI, or a code.
 
 ## 7b. The core keeps the logins of the issuer
 
@@ -167,6 +219,13 @@ service IssuerService {
   rpc TakeLoginChallenge(TakeLoginChallengeRequest) returns (TakeLoginChallengeResponse);
   rpc FindPasskey(FindPasskeyRequest) returns (FindPasskeyResponse);
   rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  rpc StartPasswordLogin(StartPasswordLoginRequest) returns (StartPasswordLoginResponse);
+  rpc AcceptPassword(AcceptPasswordRequest) returns (AcceptPasswordResponse);
+  rpc StartCodeLogin(StartCodeLoginRequest) returns (StartCodeLoginResponse);
+  rpc FinishCodeLogin(FinishCodeLoginRequest) returns (FinishCodeLoginResponse);
+  rpc UseRecoveryCode(UseRecoveryCodeRequest) returns (UseRecoveryCodeResponse);
+  rpc FindNewAuthenticator(FindNewAuthenticatorRequest) returns (FindNewAuthenticatorResponse);
+  rpc FinishNewAuthenticator(FinishNewAuthenticatorRequest) returns (FinishNewAuthenticatorResponse);
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
   rpc EndSession(EndSessionRequest) returns (EndSessionResponse);
 }
@@ -195,13 +254,53 @@ message CreateSessionRequest {
 }
 message CreateSessionResponse { string set_cookie = 1; }
 
+message StartPasswordLoginRequest { string email = 1; }
+message StartPasswordLoginResponse {
+  string account_id = 1;            // empty without an account that has a password
+  string password_hash = 2;         // empty without an account that has a password
+}
+message AcceptPasswordRequest { string email = 1; string account_id = 2; }
+message AcceptPasswordResponse { string challenge_id = 1; }
+
+message StartCodeLoginRequest { string challenge_id = 1; }
+message StartCodeLoginResponse {
+  string account_id = 1;
+  string email = 2;
+  EncryptedSecret secret = 3;
+}
+message FinishCodeLoginRequest {
+  string challenge_id = 1;
+  int64 step = 2;                   // the time step of the code
+  string replaced_session_id = 3;
+}
+message FinishCodeLoginResponse { string set_cookie = 1; }
+
+message UseRecoveryCodeRequest {
+  string challenge_id = 1;
+  RecoveryCodeHash code = 2;
+  EncryptedSecret new_secret = 3;   // the authenticator that the person adds next
+}
+message UseRecoveryCodeResponse {}
+
+message FindNewAuthenticatorRequest { string challenge_id = 1; }
+message FindNewAuthenticatorResponse { string account_id = 1; EncryptedSecret secret = 2; }
+message FinishNewAuthenticatorRequest {
+  string challenge_id = 1;
+  int64 step = 2;
+  repeated RecoveryCodeHash recovery_code_hashes = 3;  // 10
+  string replaced_session_id = 4;
+}
+message FinishNewAuthenticatorResponse { string set_cookie = 1; }
+
 message GetSessionRequest { string session_id = 1; }
 message GetSessionResponse {
   string account_id = 1;
   string name = 2;
   string email = 3;
   google.protobuf.Timestamp expires_at = 4;
+  AccountKind account_kind = 5;
 }
+enum AccountKind { ACCOUNT_KIND_UNSPECIFIED = 0; ACCOUNT_KIND_SUPERADMIN = 1; ACCOUNT_KIND_MEMBER = 2; }
 
 message EndSessionRequest { string session_id = 1; }
 message EndSessionResponse { string set_cookie = 1; }
@@ -213,6 +312,13 @@ message EndSessionResponse { string set_cookie = 1; }
 | `TakeLoginChallenge` | returns the ceremony and deletes it, so it works once |
 | `FindPasskey` | returns the passkey of a credential ID |
 | `CreateSession` | updates the passkey, ends the replaced session, and creates a session, in one transaction |
+| `StartPasswordLogin` | adds an attempt for the address, and returns the stored hash (login spec §4.2) |
+| `AcceptPassword` | takes back that attempt, and creates a login challenge for the account |
+| `StartCodeLogin` | adds an attempt for the address of the challenge, and returns the encrypted secret |
+| `FinishCodeLogin` | uses the time step and the challenge, resets the count, and creates a session, in one transaction |
+| `UseRecoveryCode` | uses the code, takes back the attempt, and stores the new secret in the challenge, in one transaction |
+| `FindNewAuthenticator` | returns the new secret of a challenge whose recovery code passed |
+| `FinishNewAuthenticator` | replaces the authenticator and the recovery codes, uses the challenge, resets the count, and creates a session, in one transaction |
 | `GetSession` | returns the account behind a live session |
 | `EndSession` | ends the session |
 
@@ -220,8 +326,15 @@ message EndSessionResponse { string set_cookie = 1; }
 - `challenge_id`, `session_id`, and `replaced_session_id` MUST be plain UUIDs.
 - The core MUST build the whole `Set-Cookie` value. The issuer passes it on unchanged (issuer spec §7).
 - `TakeLoginChallenge`, `FindPasskey`, and `GetSession` MUST answer `not_found` when nothing matches.
+- Every call with a `challenge_id` MUST answer `not_found` for an unknown or expired challenge.
+  It MUST answer the same for a challenge in the wrong state.
+- `StartPasswordLogin` MUST NOT answer differently for an unknown address, except for its two empty fields.
+- `StartPasswordLogin` and `StartCodeLogin` MUST answer `resource_exhausted` with the reason `LOGIN_DELAYED` while the address waits.
+  The error MUST carry the remaining time in a `google.rpc.RetryInfo` detail.
+- `FinishCodeLogin` and `FinishNewAuthenticator` MUST answer `failed_precondition` for a time step that the account has already used.
+- `UseRecoveryCode` MUST answer `failed_precondition` for a code that does not exist or has been used.
 - `EndSession` MUST succeed for a session that has already ended.
-- Neither side MUST log a `set_cookie`, a `ceremony`, or a `credential_id`.
+- Neither side MUST log a `set_cookie`, a `ceremony`, a `credential_id`, an `email`, a hash, or a secret.
 
 The core forwards each call of `AuthService` after its own chain:
 
@@ -262,9 +375,9 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
-## 11. Version 0.4.0 does not cover these cases
+## 11. Version 0.5.0 does not cover these cases
 
-- Proof of the caller with `identity: disabled`. Anyone who reaches the port can name a component (D-664).
+- Proof of the caller with `identity: disabled`. Any process on the same host can name a component (D-664, D-671).
 
 - The methods of `PromoterService`, `SignerService`, and `NotifierService`. Their component specs add them.
 - How the keys of the keyring rotate.
