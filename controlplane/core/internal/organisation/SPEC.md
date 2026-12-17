@@ -1,7 +1,7 @@
 # Organisation specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-302, D-306, D-393, D-402, D-477, D-568, D-637. Also D-641, D-643, D-648, D-652, D-656, D-657, D-659
-**Implementation plan:** `docs/plans/04-superadmin-console.md`
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-302, D-306, D-393, D-402, D-477, D-568, D-637. Also D-641, D-643, D-648, D-652, D-656, D-657, D-659, D-677, D-678, D-679, D-687
+**Implementation plan:** `docs/plans/05-member-login.md`
 
 The capability `organisation` owns the organisations of an installation.
 A superadmin creates an organisation and gets the invite link for its first administrator.
@@ -23,6 +23,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Slug | The short name that starts every path of the organisation (D-402). The UI calls it "Address". |
 | Reserved slug | A slug that the UI or the API needs as a path (D-637). |
 | First administrator | The person whom the first invite names. |
+| Active administrator | A member with an Administrator binding on the organisation (binding spec §2). |
 | Invite link | The URL `<publicURL>/invite#<token>`, backed by a link row of `account` with the kind `invite`. |
 
 ## 3. One call creates the organisation and its invite
@@ -38,11 +39,27 @@ superadmin ◄── organisation, link (shown once) ─────────
 - The organisation and its invite MUST commit in one transaction. Neither exists without the other.
 - `organisation` MUST own the schema `organisation` with the table `organisation`, and no other table.
 - `organisation` MUST write links only through `account.CreateInvite`.
-- `organisation` MUST read links only through the columns that `account/exports.sql` grants.
+- `organisation` MUST read links, addresses, and bindings only through the columns that `account/exports.sql` and `binding/exports.sql` grant.
+- `exports.sql` MUST grant the columns `id`, `name`, and `slug` of `organisation.organisation`.
 
 ```go
 // Exists reports whether the organisation exists. The forwarder of the keyring asks it (keyring spec §7).
 func Exists(ctx context.Context, q db.Reader, id uuid.UUID) (bool, error)
+
+type Organisation struct {
+	ID   uuid.UUID
+	Name string
+	Slug string
+}
+
+// Find returns the organisation, or ErrNotFound.
+func Find(ctx context.Context, q db.Reader, id uuid.UUID) (Organisation, error)
+
+// ListOfMember returns the organisations of one account, ordered by name.
+func ListOfMember(ctx context.Context, q db.Reader, accountID uuid.UUID) ([]Organisation, error)
+
+// Lock locks the row until the transaction ends. Each call that uses or replaces an invite takes it first.
+func Lock(ctx context.Context, tx db.Tx, id uuid.UUID) error
 ```
 
 ## 4. One table holds the organisations
@@ -93,12 +110,14 @@ message Organisation {
 message Administrator {
   string email = 1;
   AdministratorState state = 2;
-  google.protobuf.Timestamp invite_expire_time = 3;
+  google.protobuf.Timestamp invite_expire_time = 3;   // only for an invite
+  string account_id = 4;                              // acc_…, only for an active administrator
 }
 enum AdministratorState {
   ADMINISTRATOR_STATE_UNSPECIFIED = 0;
   ADMINISTRATOR_STATE_INVITED = 1;
   ADMINISTRATOR_STATE_INVITE_EXPIRED = 2;
+  ADMINISTRATOR_STATE_ACTIVE = 3;
 }
 message InviteLink {
   string url = 1;                               // holds the token
@@ -119,11 +138,13 @@ message CreateOrganisationResponse { Organisation organisation = 1; InviteLink i
 message CreateInviteLinkRequest { string organisation_id = 1; }
 message CreateInviteLinkResponse { InviteLink invite_link = 1; }
 
-enum OrganisationErrorReason { ORGANISATION_ERROR_REASON_UNSPECIFIED = 0; SLUG_UNAVAILABLE = 1; }
+enum OrganisationErrorReason { ORGANISATION_ERROR_REASON_UNSPECIFIED = 0; SLUG_UNAVAILABLE = 1; ADMINISTRATOR_ACTIVE = 2; }
 ```
 
 - `ListOrganisations` MUST page by ID, as public API spec §7 states. IDs grow with time, so the oldest organisation comes first.
+- `administrators` MUST hold each active administrator. Without one, it MUST hold the current invite.
 - `CreateInviteLink` MUST take the lock on the row of the organisation first.
+- `CreateInviteLink` MUST answer `ADMINISTRATOR_ACTIVE` once the organisation has an active administrator (D-687).
 - `CreateInviteLink` MUST create the link for the address that the current invite names, and end that invite (D-648).
 - A superadmin MUST NOT be able to change that address (D-659).
 - An invite MUST count as expired from its `expires_at` on, by the clock of the database.
@@ -140,6 +161,7 @@ enum OrganisationErrorReason { ORGANISATION_ERROR_REASON_UNSPECIFIED = 0; SLUG_U
 | --- | --- | --- |
 | a field breaks its rule | `invalid_argument` | `INVALID_REQUEST` |
 | the slug is taken or reserved | `already_exists` | `SLUG_UNAVAILABLE` |
+| the organisation has an active administrator | `failed_precondition` | `ADMINISTRATOR_ACTIVE` |
 | no organisation has this slug or ID | `not_found` | `NOT_FOUND` |
 
 ## 7. Conformance is tested through the public API
@@ -152,7 +174,8 @@ enum OrganisationErrorReason { ORGANISATION_ERROR_REASON_UNSPECIFIED = 0; SLUG_U
 | an unusable address is refused | create one with the slug `-acme`, expect `INVALID_REQUEST` that names the field |
 | a new link ends the earlier one | create a new link, expect only the new token to be live in the database, with 7 days |
 | an invite that ran out shows as expired | move the expiry into the past, expect `INVITE_EXPIRED`, then a new link shows `INVITED` |
-| nobody but a superadmin reads the organisations | list them without a session, expect `unauthenticated` |
+| an administrator who accepted shows as active | accept the invite, expect `ACTIVE` with the account ID, and `ADMINISTRATOR_ACTIVE` from `CreateInviteLink` |
+| nobody but a superadmin reads the organisations | list them without a session and as a member, expect `unauthenticated` and `permission_denied` |
 | a superadmin pages through many organisations | list 3 organisations with a page size of 2, expect 2 pages without a repeat and a total of 3 |
 | the log names no person | create an organisation, expect no address, name, slug, or token in the log |
 
@@ -164,9 +187,10 @@ enum OrganisationErrorReason { ORGANISATION_ERROR_REASON_UNSPECIFIED = 0; SLUG_U
 | Reserve another slug | no | Check first that no organisation holds it. |
 | Change a slug rule | no | Loosen it at any time. Never tighten it, because slugs stay forever. |
 
-## 9. Version 0.1.0 does not cover these cases
+## 9. Version 0.2.0 does not cover these cases
 
-- Accepting an invite, members, and administrators who accepted. P4 adds them (D-568, D-633).
+- Accepting an invite and the reset of an administrator. The [member spec](../member/SPEC.md) fixes them.
+- A second administrator of an organisation. P4b adds invites from an administrator (D-670).
 - Changing the name of an organisation, and deleting an organisation.
 - Correcting a wrong address of the first administrator (D-659).
 - The usage of an organisation (D-641).

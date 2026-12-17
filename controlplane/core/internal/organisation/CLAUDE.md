@@ -5,6 +5,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `organisation` owns the table `organisation.organisation` and `OrganisationService`. Every method is for superadmins.
 - Create the organisation and its invite in one transaction. Write the link only through `account.CreateInvite`.
 - A slug has 3 to 63 characters and never changes. A taken and a reserved slug both answer `SLUG_UNAVAILABLE`.
-- `CreateInviteLink` locks the organisation, ends the earlier invite, and keeps its address.
+- `CreateInviteLink` locks the organisation, ends the earlier invite, and keeps its address. It refuses once an administrator is active.
+- `Lock` comes first in every transaction that uses or replaces an invite.
 - Only the two create calls return a link. Never log a name, a slug, an address, or a link.
 - Test outcomes through the public API, as section 7 lists.
