@@ -7310,3 +7310,191 @@ The build answered these cases between gate A and gate B, as D-595 allows.
 - Replaces: none
 
 The operator confirmed these choices at gate B.
+
+## D-670 splits P4 into the login of an administrator and the work in projects
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: P4a, the slice `member-login`, builds the account and the login of an administrator. P4b, the slice `projects-and-roles`, builds projects, permissions, role bindings, and inviting people.
+- Rejected: One slice for both, because one plan and one review cannot cover it.
+- Replaces: D-633 in part, for P4
+
+P4a has plan 05, and P4b has plan 06.
+
+## D-671 binds the internal port to loopback without identities
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: With `identity: disabled`, the internal port listens on a loopback address only. The start fails for any other address. The default address is `127.0.0.1:8445`.
+- Rejected: A port that trusts the header on every address. The issuer now reads password hashes and authenticator secrets.
+- Replaces: D-278 and D-664 in part, for the address
+
+Split mode across hosts then needs certificates.
+A process on the same host can still claim to be the issuer. P5 MUST close that gap.
+
+## D-672 accepts that a superadmin can take over an account through a reset
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A superadmin copies the reset link of an administrator by hand and could open it. Konfidence accepts that and logs the link with IDs. The person sees no notice.
+- Rejected: A notice at the next login or on the reset page.
+- Replaces: none
+
+In P4b, an administrator MUST NOT reset a person who also belongs to another organisation. P4b decides who resets that person.
+D-672 bears on D-393 and D-410.
+
+## D-673 encrypts authenticator secrets in the keyring
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The keyring gets `Encrypt` and `Decrypt` and a key for authenticator secrets. It uses AES-256-GCM and binds each secret to its account ID. The database stores the ciphertext and the key ID.
+- Rejected: A hash, because the issuer needs the secret at each login.
+- Replaces: D-556 and D-661 in part, for the calls
+
+AES-256 and HMAC-SHA-256 with 256-bit keys keep their strength against known quantum attacks, so D-353 holds.
+The start adds the keys of new purposes to an existing key file and logs a warning. A missing pepper still stops the start.
+
+## D-674 links single sign-on only to a verified address
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: Every address counts as unverified until the owner proves it. Single sign-on never links to an account by an unverified address.
+- Rejected: A column that always says unverified. The slice that verifies addresses adds it.
+- Replaces: D-480 in part, for the first link
+
+The slice of single sign-on decides what a person gets whose address an unverified account already holds.
+
+## D-675 counts a login attempt before it checks it
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: Passwords, one-time codes, and recovery codes share one count per address. The core adds an attempt before the check. A correct password or recovery code takes back only its own attempt. Only a complete login resets the count.
+- Rejected: A count after the check, because parallel guesses would all pass first.
+- Replaces: none
+
+A waiting address answers `resource_exhausted` with the reason `LOGIN_DELAYED` and the remaining time.
+The core normalises the address and lets the keyring hash it with a key of its own purpose.
+D-675 completes D-627 and D-631.
+
+## D-676 keeps an unfinished password setup in one row per link
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The row holds the name, the password hash, the encrypted authenticator secret, and the ID of the future account. It lives 1 hour, and a new start replaces it. One transaction then creates the account, the membership, the Administrator binding, and the session, and uses up the link.
+- Rejected: An account before the second factor. A plain password in the database.
+- Replaces: none
+
+A person who closes the page before they save the recovery codes has lost them. The authenticator still works.
+
+## D-677 lets a person with an account join after a login
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: An invite for an address with an account asks for a login to that account first. The person then joins with one click. The link alone never changes an account.
+- Rejected: Joining with any account, because whoever holds the link could then join.
+- Replaces: none
+
+A live link reveals whether its address has an account. Only superadmins create links in P4a. P4b MUST decide this again for administrators.
+The token stays in the memory of the page during the login.
+
+## D-678 gives memberships, bindings, and the flows of a member their owners
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `account` owns memberships. A new capability `binding` owns role bindings. A new capability `member` owns the flows of invite and reset, and no table. The built-in roles live in the code of `access`, and the database stores only the name of a role.
+- Rejected: Bindings in `access`, because `access` is no capability with a schema.
+- Replaces: none
+
+D-678 applies D-472.
+
+## D-679 ends every earlier login of a member with a finished reset
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: One reset link covers every lost login of a member. The finished reset ends the old password, passkeys, authenticator, recovery codes, and sessions. The link has a kind of its own, `member_reset`.
+- Rejected: An end at the creation of the link, because a link made by mistake would lock the person out.
+- Replaces: none
+
+D-646 stays for superadmins: their earlier passkeys keep working.
+
+## D-680 asks for a new authenticator after a recovery code
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A recovery code opens no session. The person first adds a new authenticator and gets 10 new recovery codes. The old authenticator and the old codes end with that step.
+- Rejected: A session right after the code, because only the page would then ask for the authenticator.
+- Replaces: none
+
+## D-681 opens the only organisation of a person directly
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: After the login, a return path wins. One organisation opens directly. Several organisations show a list at `/`.
+- Rejected: The last used organisation, as D-639 states. A path of its own for the list, because it would need another reserved slug.
+- Replaces: none
+
+## D-682 limits parallel password hashing to 4 by default
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The key `issuer.passwordHashing.maxParallel` limits parallel hashes. Its default is 4. A call waits up to 2 s for its turn and then answers `unavailable` with the reason `LOGIN_BUSY`.
+- Rejected: No limit, because each hash takes 64 MiB.
+- Replaces: none
+
+## D-683 checks no blocklist of passwords yet
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: Konfidence checks only the length of a password: 15 to 128 characters.
+- Rejected: A list in the repository. The operator sees no need for it now.
+- Replaces: D-489 in part, for the blocklist
+
+NIST SP 800-63B-4, section 3.1.1.2, requires a blocklist. An installation that must meet it needs one first.
+The text of draft S5 about common passwords has no use until then.
+
+## D-684 protects recovery codes with a keyed hash
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A recovery code has 8 characters and works once. The keyring hashes it together with the account ID, with a key of its own purpose. An authenticator secret has 160 bits.
+- Rejected: A plain hash, because about 38 bits are quickly guessed from a copy of the database. The 120 bits of draft 2.3, because RFC 4226 requires at least 128.
+- Replaces: none
+
+The one-time code that finished the setup MUST NOT work again for a login.
+
+## D-685 leaves the discovery out until single sign-on exists
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: `Continue` on `/login` shows the password field without a call. The slice of single sign-on builds `Discover`.
+- Rejected: A call that always gives the same answer.
+- Replaces: D-650 in part, for `Continue`
+
+## D-686 renews the passkey autofill while the login page is visible
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: The login page gets a challenge when it opens. It gets a new one every 4 minutes while its tab is visible. The button `Use a passkey` ends the waiting autofill.
+- Rejected: One challenge per visit, because it expires after 5 minutes.
+- Replaces: none
+
+## D-687 settles the pages of P4a that no draft shows
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: The empty Projects page says `No projects yet`. `Settings` stays in the navigation and opens a page that says `No settings yet`. A superadmin below an organisation sees draft S10 with the button `Go to organisations`.
+- Rejected: A hidden entry `Settings`. A button `Create project` before P4b builds it.
+- Replaces: none
+
+An administrator who accepted shows as `Active`, and `New link` disappears for that organisation.
+`uqr` draws the QR code. The passkey of a member carries the plain address as its label.
+
+## D-688 logs the steps of a member with IDs only
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The core logs `invite accepted`, `member reset link created`, `member reset finished`, and `recovery code used`. The line `login failed` gains the causes `password`, `code`, `recovery_code`, and `delayed`.
+- Rejected: A line with an address.
+- Replaces: none
+
+D-688 completes D-652.
