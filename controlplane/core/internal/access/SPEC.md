@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341, D-390 to D-400, D-429 to D-451, D-508, D-523
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-579 to D-581
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -84,6 +84,10 @@ enum Open {
 - `scope_field` MUST name a field of the request that holds the ID of one scope.
 - A list RPC MUST name the scope that it lists in, such as the project of a list of applications.
 - The core MUST check the access rule on every request, in an interceptor, before the handler runs.
+- The core MUST stop at start when a registered public method has no access rule or has `OPEN_UNSPECIFIED` (D-580).
+- The interceptor MUST answer `permission_denied` to a method without an access rule.
+- An `OPEN_ANONYMOUS` method MUST answer even when the request carries an invalid or expired credential (D-579).
+- An `OPEN_AUTHENTICATED` or `OPEN_SUPERADMIN` method MUST answer `unauthenticated` to an anonymous caller.
 - A handler MUST NOT check permissions of its own RPC again.
 - A handler MAY call `access.Allowed` for a second object that the request touches.
 
@@ -230,7 +234,7 @@ A violation of a structural rule fails here:
 
 | Violation | Fails in |
 | --- | --- |
-| an RPC without an access rule | lint of the protobuf |
+| an RPC without an access rule | lint of the protobuf, and the start of the core (D-580) |
 | a `scope_field` that names no field of the request | lint of the protobuf |
 | a call of a configuration RPC in `kden` | review (D-446) |
 
@@ -251,6 +255,7 @@ Each states an outcome that a person or an operator notices.
 | A person overrides a gate more than one hour after their second factor | the core sends them to a fresh login |
 | A member without any binding opens the organisation | every list is empty |
 | A superadmin reads a project | `not_found` |
+| A browser with an expired session cookie opens the login | the anonymous discovery call answers |
 | A custom role with `gate.override` on the group `edge` overrides a gate outside `edge` | `permission_denied` |
 
 ## 17. Access changes safely in these steps
@@ -263,9 +268,10 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.2.1 does not cover these cases
+## 18. Version 0.3.0 does not cover these cases
 
 - The events of the audit log (Q-398).
 - The tables of roles, bindings, service accounts, and accounts. Their capabilities name them.
 - A test double for the handler tests of other capabilities.
 - SCIM (D-395).
+- The lint of the protobuf for access rules. An issue tracks it, and the start of the core guards until then (D-581).
