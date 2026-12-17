@@ -1,6 +1,6 @@
 # Plan 03: the setup page shows the Konfidence look in light and dark
 
-**Slice:** ui-foundation · **Branch:** `nirnanaaa/ui-skeleton` (D-620) · **Status:** built
+**Slice:** ui-foundation · **Branch:** `nirnanaaa/ui-skeleton` (D-620) · **Status:** merged
 **Specs:** the two of the table below. **Decisions:** D-083, D-102, D-403, D-404, D-406, D-412, D-620 to D-629
 
 Status values: draft, approved, built, merged.
