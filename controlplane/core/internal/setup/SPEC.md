@@ -1,6 +1,6 @@
 # Setup specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612
+**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `setup` lets the first superadmin create an account and a passkey from a setup link.
@@ -163,7 +163,8 @@ enum SetupErrorReason {
 
 ## 7. The service closes once a superadmin exists
 
-- Every method of `SetupService` MUST answer `not_found` with the reason `SETUP_CLOSED` once a superadmin exists (D-574).
+- Every call of `SetupService` that passes validation MUST answer `not_found` with the reason `SETUP_CLOSED` once a superadmin exists (D-574).
+- A call that fails validation answers `invalid_argument` first, because validation runs before the handler (public API §3, §11).
 - The check MUST run on each call, so every replica closes at the same time without a restart.
 - The UI MUST read `not_found` on `GetSetupState` as an installation that is set up.
 - A retry of `FinishSetup` after its success MUST answer `SETUP_CLOSED` (D-609).
@@ -214,7 +215,7 @@ The tests drive the passkey with `github.com/descope/virtualwebauthn` v1.0.5 (D-
 | A browser with a stale cookie still reaches the setup | send an invalid session cookie, expect `SETUP_PHASE_REQUIRED` |
 | The setup page reads the state over REST | GET `/api/v1alpha1/setup`, expect `"phase": "SETUP_PHASE_REQUIRED"` |
 | The first superadmin finishes the setup | create a link, call `BeginSetup` and `FinishSetup`, expect success, then `GetSetupState` answers `not_found` |
-| An installation with a superadmin closes every method | after a setup, call each method, expect `not_found` and `SETUP_CLOSED` |
+| An installation with a superadmin closes every method | after a setup, call each method with valid fields, expect `not_found` and `SETUP_CLOSED` |
 | A link used twice fails | finish a setup with a link, call `BeginSetup` with the same link, expect `SETUP_CLOSED` |
 | A retried finish after success fails safely | repeat the successful `FinishSetup`, expect `SETUP_CLOSED` and one superadmin |
 | An expired link fails | create a link, move its expiry into the past, call `BeginSetup`, expect `SETUP_LINK_INVALID` |
@@ -245,7 +246,7 @@ The exit check of P2 is one Playwright flow, and CI runs it (D-612):
 | Add a reason | yes | Add it to `SetupErrorReason`. An old UI shows its generic error. |
 | Change a validation rule | no | Loosen it first, then tighten it after the UI follows. |
 
-## 12. Version 0.2.1 does not cover these cases
+## 12. Version 0.2.2 does not cover these cases
 
 - The login after the setup. P3 adds the link to `/login` (D-604).
 - The reset of a superadmin and invites of further superadmins (D-605). P3 and later slices add them.
