@@ -7,78 +7,150 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
-#: src/features/setup/setup.tsx:132
+#: src/features/setup/setup.tsx:134
 msgid "A setup link is needed"
 msgstr "A setup link is needed"
 
-#: src/features/setup/setup.tsx:210
+#: src/ui/AppShell.tsx:53
+msgid "Close navigation"
+msgstr "Close navigation"
+
+#: src/features/setup/setup.tsx:217
 msgid "Create passkey"
 msgstr "Create passkey"
 
-#: src/features/setup/setup.tsx:198
+#: src/features/setup/setup.tsx:159
+msgid "Create the first superadmin with a passkey."
+msgstr "Create the first superadmin with a passkey."
+
+#: src/ui/UserMenu.tsx:98
+msgid "Current organisation"
+msgstr "Current organisation"
+
+#: src/ui/UserMenu.tsx:55
+msgid "Dark"
+msgstr "Dark"
+
+#: src/ui/Navigation.tsx:49
+msgid "Deliver"
+msgstr "Deliver"
+
+#: src/features/setup/setup.tsx:204
 msgid "E-mail address"
 msgstr "E-mail address"
 
-#: src/features/setup/setup.tsx:171
+#: src/features/setup/setup.tsx:177
 msgid "Enter a name of up to 100 characters."
 msgstr "Enter a name of up to 100 characters."
 
-#: src/features/setup/setup.tsx:192
+#: src/features/setup/setup.tsx:198
 msgid "Enter a valid e-mail address."
 msgstr "Enter a valid e-mail address."
+
+#: src/ui/PasswordField.tsx:43
+msgid "Hide"
+msgstr "Hide"
+
+#: src/ui/Navigation.tsx:51
+msgid "Insight"
+msgstr "Insight"
 
 #: src/features/start/start.tsx:34
 msgid "Konfidence"
 msgstr "Konfidence"
 
-#: src/features/setup/setup.tsx:110
-#: src/features/setup/setup.tsx:120
+#: src/features/setup/setup.tsx:112
+#: src/features/setup/setup.tsx:122
 msgid "Konfidence is set up"
 msgstr "Konfidence is set up"
 
-#: src/features/setup/setup.tsx:115
-#: src/features/start/start.tsx:16
+#: src/ui/UserMenu.tsx:54
+msgid "Light"
+msgstr "Light"
+
+#: src/features/setup/setup.tsx:117
+#: src/features/start/start.tsx:18
 msgid "Loading"
 msgstr "Loading"
 
-#: src/features/setup/setup.tsx:177
+#: src/ui/UserMenu.tsx:124
+msgid "Log out"
+msgstr "Log out"
+
+#: src/ui/Navigation.tsx:48
+msgid "Main navigation"
+msgstr "Main navigation"
+
+#: src/features/setup/setup.tsx:183
 msgid "Name"
 msgstr "Name"
 
-#: src/features/setup/setup.tsx:107
+#: src/ui/AppShell.tsx:49
+msgid "Navigation"
+msgstr "Navigation"
+
+#: src/ui/Navigation.tsx:50
+msgid "Observe"
+msgstr "Observe"
+
+#: src/ui/AppShell.tsx:44
+msgid "Open navigation"
+msgstr "Open navigation"
+
+#: src/ui/UserMenu.tsx:85
+msgid "Organisation"
+msgstr "Organisation"
+
+#: src/features/setup/setup.tsx:109
 msgid "Run konfidence superadmin invite on the server to print a new setup link."
 msgstr "Run konfidence superadmin invite on the server to print a new setup link."
 
-#: src/features/setup/setup.tsx:114
-#: src/features/setup/setup.tsx:124
-#: src/features/setup/setup.tsx:147
-#: src/features/setup/setup.tsx:155
+#: src/features/setup/setup.tsx:116
+#: src/features/setup/setup.tsx:126
+#: src/features/setup/setup.tsx:149
+#: src/features/setup/setup.tsx:158
 msgid "Set up Konfidence"
 msgstr "Set up Konfidence"
 
-#: src/features/setup/setup.tsx:125
-#: src/features/setup/setup.tsx:157
-#: src/features/start/start.tsx:27
+#: src/ui/PasswordField.tsx:43
+msgid "Show"
+msgstr "Show"
+
+#: src/features/setup/setup.tsx:127
+#: src/features/setup/setup.tsx:162
+#: src/features/start/start.tsx:29
 msgid "Something went wrong. Try again."
 msgstr "Something went wrong. Try again."
 
-#: src/features/setup/setup.tsx:140
+#: src/ui/UserMenu.tsx:53
+msgid "System"
+msgstr "System"
+
+#: src/features/setup/setup.tsx:142
 msgid "The link is wrong, used, or expired."
 msgstr "The link is wrong, used, or expired."
 
-#: src/features/setup/setup.tsx:156
+#: src/features/setup/setup.tsx:161
 msgid "The passkey was not created"
 msgstr "The passkey was not created"
 
-#: src/features/setup/setup.tsx:148
+#: src/ui/UserMenu.tsx:109
+msgid "Theme"
+msgstr "Theme"
+
+#: src/features/setup/setup.tsx:150
 msgid "This browser cannot create a passkey. Open the setup link in a current browser."
 msgstr "This browser cannot create a passkey. Open the setup link in a current browser."
 
-#: src/features/setup/setup.tsx:139
+#: src/features/setup/setup.tsx:141
 msgid "This setup link does not work"
 msgstr "This setup link does not work"
 
-#: src/features/setup/setup.tsx:126
-#: src/features/start/start.tsx:28
+#: src/features/setup/setup.tsx:128
+#: src/features/start/start.tsx:30
 msgid "Try again"
 msgstr "Try again"
+
+#: src/ui/UserMenu.tsx:71
+msgid "User menu"
+msgstr "User menu"
