@@ -6283,3 +6283,101 @@ D-559 answers Q-543.
 - Replaces: none
 
 D-560 answers Q-544.
+
+## D-561 delivers each feature slice through one skill
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Each feature slice runs six steps, from a spec gate to a pull request. The skill `.claude/skills/feature-delivery/` holds the steps.
+- Rejected: A skill in the home folder of one person, because every session and contributor needs the same steps.
+- Replaces: none
+
+## D-562 gives the operator two sign-offs per slice
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The operator signs off the reviewed plan before the build. The operator decides the final findings before the pull request.
+- Rejected: A sign-off after every step. A build without a signed-off plan.
+- Replaces: none
+
+## D-563 merges each slice by rebase into v2
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: A slice lives on `feat/<slice>`, branched from `v2` in the checkout where the operator starts the session. The operator merges by rebase after CI passes.
+- Rejected: A worktree per slice. Squash merges, because they fold separate logical changes into one commit. Direct code commits to `v2`.
+- Replaces: none
+
+New specs and design records still go to `v2` directly.
+
+## D-564 keeps each plan in docs/plans
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Each plan lives in `docs/plans/<NN>-<slice>.md`. The pull request of its slice commits it.
+- Rejected: Plans in a scratch folder, because review then loses the contract of the slice.
+- Replaces: none
+
+## D-565 lets a feature workflow use up to 20 agents per pass
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: A build workflow of a slice may use up to 20 agents per pass. It repeats its fix pass until the gate passes or the plan limit stops it.
+- Rejected: The default of 10 agents and one pass, because a slice such as P4 needs more.
+- Replaces: none
+
+## D-566 starts with four slices in order
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: P1 builds the core skeleton, and P2 the keyring and the superadmin setup. P3 builds the login, and P4 organisations, projects, and roles.
+- Rejected: One slice for all four, because one plan and one review cannot cover it.
+- Replaces: none
+
+## D-567 ships TOTP with the first password login
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: P2 and P3 ship TOTP together with the password. No flag allows a login with one factor.
+- Rejected: A single-factor flag for development, because it tests a login that production refuses.
+- Replaces: none
+
+## D-568 shows the invite link until the notifier exists
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: In P4, the inviting administrator copies the invite link from the UI. P5 adds the notifier, and D-487 applies from then on.
+- Rejected: An SMTP notifier in P4, because it pulls the jobs broker into the slice.
+- Replaces: none
+
+## D-569 logs the superadmin setup link in local development
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: In local development, the core logs the setup link to stderr at start while no superadmin exists. A Helm install keeps D-486.
+- Rejected: none discussed
+- Replaces: none
+
+## D-570 reads the keyring keys from a file in local development
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: In local development, the keyring reads its keys from a file. KMS and Vault follow in a later slice.
+- Rejected: none discussed
+- Replaces: none
+
+## D-571 grants bindings at two scopes in P4
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: P4 grants bindings at organisation and project scope only. Application and landscape scope follow with their resources.
+- Rejected: All five scopes of D-432 in P4, because applications and landscapes do not exist yet.
+- Replaces: none
+
+## D-572 runs the first four slices in single-binary mode
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: P1 to P4 run and test in single-binary mode only. A later slice tests split mode.
+- Rejected: none discussed
+- Replaces: none
