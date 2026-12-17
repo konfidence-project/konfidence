@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect/v2"
@@ -72,6 +73,22 @@ var _ = Describe("the public API of the core", func() {
 			Expect(strings.ToLower(res.body)).NotTo(ContainSubstring("<html"))
 		})
 
+		It("answers an unknown method of a known service with not found and the reason", func() {
+			res := p.do(http.MethodPost, "/konfidence.setup.v1alpha1.SetupService/Nope", strings.NewReader("{}"),
+				http.Header{"Content-Type": {"application/json"}})
+
+			Expect(res.status).To(Equal(http.StatusNotFound))
+			Expect(res.errorReason()).To(Equal("NOT_FOUND"))
+		})
+
+		It("tells a client that sends broken JSON that its request is invalid", func() {
+			res := p.do(http.MethodPost, "/konfidence.setup.v1alpha1.SetupService/GetSetupState", strings.NewReader("{bad"),
+				http.Header{"Content-Type": {"application/json"}})
+
+			Expect(res.status).To(Equal(http.StatusBadRequest))
+			Expect(res.errorReason()).To(Equal("INVALID_REQUEST"))
+		})
+
 		It("answers an unknown REST path with not found instead of a page of the UI", func() {
 			res := p.get("/api/v1alpha1/nothing")
 
@@ -134,6 +151,17 @@ var _ = Describe("the public API of the core", func() {
 			Expect(service.Handled()).NotTo(ContainElement(authenticated.Procedure))
 		})
 
+		It("hides the cause of a failing handler from the client and logs it for the operator", func() {
+			err := p.callWithText(methodNamed(service.Methods(), "Failing"), "promote checkout-api to 1.4.2")
+
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInternal))
+			Expect(err.Error()).NotTo(ContainSubstring("konfidence_owner"))
+			info, _ := errorDetails(err)
+			Expect(info.GetDomain()).To(Equal("konfidence.cloud"))
+			Expect(info.GetReason()).To(Equal("INTERNAL"))
+			Expect(linesWith(p.logs.String(), chaintest.FailureText)).To(ContainElement(ContainSubstring("/Failing")))
+		})
+
 		It("names the invalid input first when an anonymous caller sends it to a method for signed-in callers", func() {
 			authenticated := methodNamed(service.Methods(), "Authenticated")
 
@@ -146,13 +174,20 @@ var _ = Describe("the public API of the core", func() {
 		})
 	})
 
-	It("refuses to start with a public method that has no access rule, and names it", func() {
-		unguarded := chaintest.NoRuleMethods()
-		configPath := writeConfig(configFile(freePorts(), settings{databaseURL: migratedDatabase()}))
+	DescribeTable("refuses to start with a public method that nobody guards, and names it",
+		func(name string) {
+			unguarded := slices.DeleteFunc(chaintest.NoRuleMethods(), func(m connect.Method) bool {
+				return !strings.HasSuffix(m.Spec.Procedure, "/"+name)
+			})
+			Expect(unguarded).To(HaveLen(1))
+			configPath := writeConfig(configFile(freePorts(), settings{databaseURL: migratedDatabase()}))
 
-		logs, err := runUntilExit(core.NewTestComponent(unguarded, nil), configPath)
+			logs, err := runUntilExit(core.NewTestComponent(unguarded, nil), configPath)
 
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error() + logs).To(ContainSubstring(unguarded[0].Spec.Procedure))
-	})
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error() + logs).To(ContainSubstring(unguarded[0].Spec.Procedure))
+		},
+		Entry("without an access rule", "Unguarded"),
+		Entry("with a permission that has no name", "Nameless"),
+	)
 })

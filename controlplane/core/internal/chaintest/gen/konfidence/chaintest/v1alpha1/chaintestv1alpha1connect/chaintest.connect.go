@@ -34,8 +34,12 @@ const (
 	// ChainTestServiceSuperadminProcedure is the procedure name of the ChainTestService's Superadmin
 	// RPC.
 	ChainTestServiceSuperadminProcedure = "/konfidence.chaintest.v1alpha1.ChainTestService/Superadmin"
+	// ChainTestServiceFailingProcedure is the procedure name of the ChainTestService's Failing RPC.
+	ChainTestServiceFailingProcedure = "/konfidence.chaintest.v1alpha1.ChainTestService/Failing"
 	// NoRuleServiceUnguardedProcedure is the procedure name of the NoRuleService's Unguarded RPC.
 	NoRuleServiceUnguardedProcedure = "/konfidence.chaintest.v1alpha1.NoRuleService/Unguarded"
+	// NoRuleServiceNamelessProcedure is the procedure name of the NoRuleService's Nameless RPC.
+	NoRuleServiceNamelessProcedure = "/konfidence.chaintest.v1alpha1.NoRuleService/Nameless"
 )
 
 var (
@@ -60,6 +64,13 @@ var (
 			Procedure:  ChainTestServiceSuperadminProcedure,
 		}
 	})
+	chainTestServiceFailingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_chaintest_v1alpha1_chaintest_proto.Services().ByName("ChainTestService").Methods().ByName("Failing"),
+			Procedure:  ChainTestServiceFailingProcedure,
+		}
+	})
 )
 
 // ChainTestServiceClient is a client for the konfidence.chaintest.v1alpha1.ChainTestService
@@ -68,6 +79,8 @@ type ChainTestServiceClient interface {
 	Anonymous(context.Context, *v1alpha1.AnonymousRequest) (*v1alpha1.AnonymousResponse, error)
 	Authenticated(context.Context, *v1alpha1.AuthenticatedRequest) (*v1alpha1.AuthenticatedResponse, error)
 	Superadmin(context.Context, *v1alpha1.SuperadminRequest) (*v1alpha1.SuperadminResponse, error)
+	// Failing has a handler that fails with a secret in its error text.
+	Failing(context.Context, *v1alpha1.FailingRequest) (*v1alpha1.FailingResponse, error)
 }
 
 // NewChainTestServiceClient constructs a client for the
@@ -83,6 +96,8 @@ type ChainTestServiceHandler interface {
 	Anonymous(context.Context, *v1alpha1.AnonymousRequest) (*v1alpha1.AnonymousResponse, error)
 	Authenticated(context.Context, *v1alpha1.AuthenticatedRequest) (*v1alpha1.AuthenticatedResponse, error)
 	Superadmin(context.Context, *v1alpha1.SuperadminRequest) (*v1alpha1.SuperadminResponse, error)
+	// Failing has a handler that fails with a secret in its error text.
+	Failing(context.Context, *v1alpha1.FailingRequest) (*v1alpha1.FailingResponse, error)
 }
 
 // RegisterChainTestServiceHandler registers svc as the
@@ -93,6 +108,7 @@ func RegisterChainTestServiceHandler(server *connect.Server, svc ChainTestServic
 		connect.Method{Spec: chainTestServiceAnonymousSpec(), Handler: adapter.anonymous},
 		connect.Method{Spec: chainTestServiceAuthenticatedSpec(), Handler: adapter.authenticated},
 		connect.Method{Spec: chainTestServiceSuperadminSpec(), Handler: adapter.superadmin},
+		connect.Method{Spec: chainTestServiceFailingSpec(), Handler: adapter.failing},
 	)
 }
 
@@ -109,6 +125,10 @@ func (UnimplementedChainTestServiceHandler) Authenticated(context.Context, *v1al
 
 func (UnimplementedChainTestServiceHandler) Superadmin(context.Context, *v1alpha1.SuperadminRequest) (*v1alpha1.SuperadminResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.chaintest.v1alpha1.ChainTestService.Superadmin is not implemented")
+}
+
+func (UnimplementedChainTestServiceHandler) Failing(context.Context, *v1alpha1.FailingRequest) (*v1alpha1.FailingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.chaintest.v1alpha1.ChainTestService.Failing is not implemented")
 }
 
 type chainTestServiceClient struct {
@@ -134,6 +154,14 @@ func (c *chainTestServiceClient) Authenticated(ctx context.Context, req *v1alpha
 func (c *chainTestServiceClient) Superadmin(ctx context.Context, req *v1alpha1.SuperadminRequest) (*v1alpha1.SuperadminResponse, error) {
 	var res v1alpha1.SuperadminResponse
 	if err := c.client.CallUnary(ctx, chainTestServiceSuperadminSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chainTestServiceClient) Failing(ctx context.Context, req *v1alpha1.FailingRequest) (*v1alpha1.FailingResponse, error) {
+	var res v1alpha1.FailingResponse
+	if err := c.client.CallUnary(ctx, chainTestServiceFailingSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -177,6 +205,18 @@ func (h chainTestServiceHandler) superadmin(ctx context.Context, _ connect.Spec,
 	return stream.Send(res)
 }
 
+func (h chainTestServiceHandler) failing(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.FailingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Failing(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 var (
 	noRuleServiceUnguardedSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
@@ -185,11 +225,19 @@ var (
 			Procedure:  NoRuleServiceUnguardedProcedure,
 		}
 	})
+	noRuleServiceNamelessSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_chaintest_v1alpha1_chaintest_proto.Services().ByName("NoRuleService").Methods().ByName("Nameless"),
+			Procedure:  NoRuleServiceNamelessProcedure,
+		}
+	})
 )
 
 // NoRuleServiceClient is a client for the konfidence.chaintest.v1alpha1.NoRuleService service.
 type NoRuleServiceClient interface {
 	Unguarded(context.Context, *v1alpha1.UnguardedRequest) (*v1alpha1.UnguardedResponse, error)
+	Nameless(context.Context, *v1alpha1.NamelessRequest) (*v1alpha1.NamelessResponse, error)
 }
 
 // NewNoRuleServiceClient constructs a client for the konfidence.chaintest.v1alpha1.NoRuleService
@@ -202,6 +250,7 @@ func NewNoRuleServiceClient(client *connect.Client) NoRuleServiceClient {
 // service.
 type NoRuleServiceHandler interface {
 	Unguarded(context.Context, *v1alpha1.UnguardedRequest) (*v1alpha1.UnguardedResponse, error)
+	Nameless(context.Context, *v1alpha1.NamelessRequest) (*v1alpha1.NamelessResponse, error)
 }
 
 // RegisterNoRuleServiceHandler registers svc as the konfidence.chaintest.v1alpha1.NoRuleService
@@ -210,6 +259,7 @@ func RegisterNoRuleServiceHandler(server *connect.Server, svc NoRuleServiceHandl
 	adapter := noRuleServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: noRuleServiceUnguardedSpec(), Handler: adapter.unguarded},
+		connect.Method{Spec: noRuleServiceNamelessSpec(), Handler: adapter.nameless},
 	)
 }
 
@@ -218,6 +268,10 @@ type UnimplementedNoRuleServiceHandler struct{}
 
 func (UnimplementedNoRuleServiceHandler) Unguarded(context.Context, *v1alpha1.UnguardedRequest) (*v1alpha1.UnguardedResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.chaintest.v1alpha1.NoRuleService.Unguarded is not implemented")
+}
+
+func (UnimplementedNoRuleServiceHandler) Nameless(context.Context, *v1alpha1.NamelessRequest) (*v1alpha1.NamelessResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.chaintest.v1alpha1.NoRuleService.Nameless is not implemented")
 }
 
 type noRuleServiceClient struct {
@@ -232,6 +286,14 @@ func (c *noRuleServiceClient) Unguarded(ctx context.Context, req *v1alpha1.Ungua
 	return &res, nil
 }
 
+func (c *noRuleServiceClient) Nameless(ctx context.Context, req *v1alpha1.NamelessRequest) (*v1alpha1.NamelessResponse, error) {
+	var res v1alpha1.NamelessResponse
+	if err := c.client.CallUnary(ctx, noRuleServiceNamelessSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type noRuleServiceHandler struct{ svc NoRuleServiceHandler }
 
 func (h noRuleServiceHandler) unguarded(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -240,6 +302,18 @@ func (h noRuleServiceHandler) unguarded(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.Unguarded(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h noRuleServiceHandler) nameless(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.NamelessRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Nameless(ctx, &req)
 	if err != nil {
 		return err
 	}

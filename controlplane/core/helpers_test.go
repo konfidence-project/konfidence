@@ -9,6 +9,8 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -28,6 +30,7 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/connect/v2/connectproto"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/dynamicpb"
 
@@ -246,6 +249,28 @@ type response struct {
 	status int
 	header http.Header
 	body   string
+}
+
+// errorReason decodes the reason of a Connect error in JSON.
+func (r response) errorReason() string {
+	var body struct {
+		Details []struct {
+			Type  string `json:"type"`
+			Value string `json:"value"`
+		} `json:"details"`
+	}
+	Expect(json.Unmarshal([]byte(r.body), &body)).To(Succeed(), r.body)
+	for _, d := range body.Details {
+		if d.Type != "google.rpc.ErrorInfo" {
+			continue
+		}
+		raw, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(d.Value, "="))
+		Expect(err).NotTo(HaveOccurred())
+		info := &errdetails.ErrorInfo{}
+		Expect(proto.Unmarshal(raw, info)).To(Succeed())
+		return info.GetReason()
+	}
+	return ""
 }
 
 func (p *process) do(method, path string, body io.Reader, header http.Header) response {

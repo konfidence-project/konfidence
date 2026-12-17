@@ -20,4 +20,6 @@ enum ApiErrorReason {
   REQUEST_ID_REUSED = 6;
   // buf:lint:ignore ENUM_VALUE_PREFIX
   CLIENT_TOO_OLD = 7;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  INTERNAL = 8;
 }

@@ -21,13 +21,22 @@ service ChainTestService {
     option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
     option (google.api.http) = {post: "/api/v1alpha1/chaintest/superadmin" body: "*"};
   }
+  // Failing has a handler that fails with a secret in its error text.
+  rpc Failing(FailingRequest) returns (FailingResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {post: "/api/v1alpha1/chaintest/failing" body: "*"};
+  }
 }
 
-// NoRuleService holds a method without an access rule, so a test proves that
-// the core refuses to start with it (D-580).
+// NoRuleService holds methods without a usable access rule, so a test proves
+// that the core refuses to start with each of them (D-580).
 service NoRuleService {
   rpc Unguarded(UnguardedRequest) returns (UnguardedResponse) {
     option (google.api.http) = {post: "/api/v1alpha1/chaintest/unguarded" body: "*"};
+  }
+  rpc Nameless(NamelessRequest) returns (NamelessResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {};
+    option (google.api.http) = {post: "/api/v1alpha1/chaintest/nameless" body: "*"};
   }
 }
 
@@ -54,3 +63,15 @@ message UnguardedRequest {
 }
 
 message UnguardedResponse {}
+
+message FailingRequest {
+  string text = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message FailingResponse {}
+
+message NamelessRequest {
+  string text = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message NamelessResponse {}

@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -130,6 +131,23 @@ var _ = Describe("the UI on the public port", func() {
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(string(frame)).To(Equal(`{"type":"connected"}`))
+		})
+
+		It("lets the dev server see a foreign host name, so it can refuse the page of an attacker", func() {
+			vite := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = fmt.Fprint(w, r.Host)
+			}))
+			DeferCleanup(vite.Close)
+			p := startReady(core.NewTestComponent(nil, builtUI()), settings{devServer: vite.URL})
+			req, err := http.NewRequest(http.MethodGet, p.publicURL()+"/", nil)
+			Expect(err).NotTo(HaveOccurred())
+			req.Host = "attacker.example"
+
+			resp, err := httpClient().Do(req)
+
+			Expect(err).NotTo(HaveOccurred())
+			defer func() { _ = resp.Body.Close() }()
+			Expect(io.ReadAll(resp.Body)).To(BeEquivalentTo("attacker.example"))
 		})
 
 		It("shows the URL of a stopped dev server", func() {

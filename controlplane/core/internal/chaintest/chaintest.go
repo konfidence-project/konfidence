@@ -5,6 +5,7 @@ package chaintest
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 
@@ -63,14 +64,25 @@ func (s *Service) Superadmin(context.Context, *chaintestv1alpha1.SuperadminReque
 	return &chaintestv1alpha1.SuperadminResponse{}, nil
 }
 
+// FailureText is the error text of Failing. No client may ever see it.
+const FailureText = "connect to postgres as konfidence_owner: password rejected"
+
+func (s *Service) Failing(context.Context, *chaintestv1alpha1.FailingRequest) (*chaintestv1alpha1.FailingResponse, error) {
+	return nil, errors.New(FailureText)
+}
+
 type noRuleService struct{}
 
 func (noRuleService) Unguarded(context.Context, *chaintestv1alpha1.UnguardedRequest) (*chaintestv1alpha1.UnguardedResponse, error) {
 	return &chaintestv1alpha1.UnguardedResponse{}, nil
 }
 
-// NoRuleMethods returns the one method of NoRuleService, which has no access
-// rule, so a test proves that the core refuses to start with it (D-580).
+func (noRuleService) Nameless(context.Context, *chaintestv1alpha1.NamelessRequest) (*chaintestv1alpha1.NamelessResponse, error) {
+	return &chaintestv1alpha1.NamelessResponse{}, nil
+}
+
+// NoRuleMethods returns the methods of NoRuleService. None has a usable access
+// rule, so a test proves that the core refuses to start with each (D-580).
 func NoRuleMethods() []connect.Method {
 	return collect(func(server *connect.Server) {
 		chaintestv1alpha1connect.RegisterNoRuleServiceHandler(server, noRuleService{})
