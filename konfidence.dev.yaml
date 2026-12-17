@@ -1,4 +1,5 @@
 # Configuration of task dev (D-586). Task sets each variable from the checkout.
+publicURL: "http://localhost:${KONFIDENCE_PUBLIC_PORT}"
 identity: disabled
 operations: { address: "127.0.0.1:${KONFIDENCE_OPERATIONS_PORT}" }
 
@@ -11,3 +12,5 @@ core:
     url: "${KONFIDENCE_DATABASE_URL}"
   ui:
     devServer: "http://127.0.0.1:${KONFIDENCE_VITE_PORT}"
+  setup:
+    logLink: true

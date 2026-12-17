@@ -5,20 +5,29 @@ package apierror
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	connect "connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 )
 
 const domain = "konfidence.cloud"
 
+// Reason is a value of a generated reason enum: ApiErrorReason, or the
+// <Area>ErrorReason that an area declares for itself.
+type Reason interface {
+	protoreflect.Enum
+	fmt.Stringer
+}
+
 // New returns an error that carries an ErrorInfo with the reason, then details.
-func New(code connect.Code, reason apiv1alpha1.ApiErrorReason, message string, details ...proto.Message) *connect.Error {
+func New(code connect.Code, reason Reason, message string, details ...proto.Message) *connect.Error {
 	err := connect.NewError(code, message)
 	info := &errdetails.ErrorInfo{Domain: domain, Reason: reason.String()}
 	for _, d := range append([]proto.Message{info}, details...) {
