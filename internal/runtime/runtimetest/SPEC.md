@@ -1,6 +1,6 @@
 # Runtimetest specification
 
-**Version:** 0.4.1 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274, D-277, D-602, D-619
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274, D-277, D-602, D-619, D-653
 **Implementation plan:** `docs/design/build-plan.md`: phases 2 and 6
 
 The package `konfidence.cloud/internal/runtime/runtimetest` runs one component against an in-process fake core.
@@ -65,6 +65,7 @@ func (c *Core) Jobs() *Jobs
 - `Server` MUST already serve the fake job queue. A test MUST NOT register its own `JobService`.
 - A test MUST register fake services with the generated `Register<Service>Handler(c.Server(), svc)`.
 - `Env` MUST set `Name`, and MUST build `Core` with `connectinprocess.New` on `Server`.
+- Every call through `Env.Core` MUST carry `name` as the caller, as `runtime.CallerComponent` returns it (D-277, D-619, D-653).
 - The in-process transport MUST keep its default `ProtoCopy`, as in the runtime (runtime section 9).
 - `Env` MUST give a logger that writes to `tb.Output()` and carries the attribute `component`.
 - `Env` MUST give a meter that drops every value.
@@ -154,9 +155,8 @@ A fake job queue that differs from the broker lets a component test pass on code
 | Change a default of section 5 | yes | Run every component test once. |
 | Remove a method | no | Change the tests of every component first. |
 
-## 10. Version 0.4.1 does not cover these cases
+## 10. Version 0.5.0 does not cover these cases
 
-- The caller on calls through `Env.Core`. Every such call MUST carry `name` as the caller once runtime §10 checks callers (D-277, D-619).
 - The client interceptors of the runtime. Runtimetest MUST apply them once the runtime spec names them (D-225).
 - Tests of the configuration file. They start `konfidence run` or `runtime.Run`, as the runtime spec states.
 - Metric assertions. The meter of runtimetest drops every value.

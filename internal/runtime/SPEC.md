@@ -138,11 +138,15 @@ func InTransaction(ctx context.Context) bool
 // CallerComponent returns the component that calls an internal service of the core.
 // It returns false for a caller that the runtime cannot name.
 func CallerComponent(ctx context.Context) (name string, ok bool)
+
+// CallAs returns the interceptor that names the caller on an in-process client.
+func CallAs(name string) connect.ClientInterceptor
 ```
 
 - `CallerComponent` MUST return the registered name for a call through `Env.Core` in the same process (D-653).
 - `CallerComponent` MUST return false for every call that arrives on the internal port over the network (D-654).
 - No header and no field of a request MUST change its answer.
+- Only the runtime and runtimetest MUST call `CallAs`. A component receives its client with the name already set.
 
 ## 6. A component listens only for the core
 
