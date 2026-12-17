@@ -1,6 +1,6 @@
 # Issuer specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627
+**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630, D-631
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
@@ -54,7 +54,7 @@ issuer ──── internal API of the core ──► core ──┬─► sche
 - The issuer MUST hold no private key. The keyring, or the KMS when configured, signs and applies the pepper (D-488).
 - The issuer MUST reach the keyring and the notifier only through the core (D-117). It calls no component directly.
 - The core MUST call the passkey registration of section 5.1 through `CoreEnv.Dial`, outside every transaction (D-300, D-600).
-- Version 0.2.1 runs the issuer only in the process of the core (runtime spec §8.1).
+- Version 0.2.2 runs the issuer only in the process of the core (runtime spec §8.1).
 
 ## 4. Discovery answers from the verified domain only
 
@@ -142,7 +142,7 @@ message FinishRegistrationResponse {
 - The issuer MUST build the registration on `github.com/go-webauthn/webauthn` v0.18.2.
 - The issuer MUST read the relying party ID and the origin only from the public URL. No other key sets them.
 - The constructor of the issuer MUST fail while the public URL is empty (D-602).
-- The issuer MUST NOT store a ceremony, a challenge, or a passkey. It calls nothing in version 0.2.1.
+- The issuer MUST NOT store a ceremony, a challenge, or a passkey. It calls nothing in version 0.2.2.
 - `creation_options_json` MUST hold the member `publicKey` of the options, as JSON that `PublicKeyCredential.parseCreationOptionsFromJSON()` reads.
 - `ceremony` MUST carry the challenge, the user handle, the relying party ID, and the expiry of the ceremony.
 - `FinishRegistration` MUST refuse a ceremony whose user handle differs from `user_handle`.
@@ -173,6 +173,12 @@ Passwords follow D-489:
 - After 5 failed attempts for an address, each further attempt MUST wait (D-478, D-627).
 - The wait MUST start at 1 s and double up to 5 minutes (D-478).
 - The count MUST belong to the submitted address, whether or not an account exists (D-627).
+- The count MUST use the normalised form of the address that the account lookup uses (D-631).
+- The core MUST store the count under a keyed hash of that address, never under the address (D-631).
+- The count MUST expire 24 hours after the last failed attempt (D-631).
+- Every password login MUST do the same Argon2id and pepper work (D-630).
+- Without an account or a password, the issuer MUST hash against a fixed dummy hash (D-630).
+- That work MUST count against the limit of parallel hashing (D-630).
 - A success MUST reset the delay. No number of failures locks the account.
 - Every failure MUST answer with the same message, whatever failed.
 
@@ -334,6 +340,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | A correct password and code | a session exists, and the cookie carries no readable data |
 | Six wrong passwords in a row | the sixth attempt waits, and the account stays usable |
 | Six attempts for an address without an account | the sixth attempt waits, exactly as for a known address |
+| Six wrong passwords for one address in different letter case | the sixth attempt waits |
 | A login through Hydra by OIDC | a session exists, linked to issuer and subject (D-411) |
 | The provider changes the e-mail of a linked person | the next login still reaches the same account |
 | An unknown person logs in, with creation off | the issuer refuses, and no account exists |
@@ -360,7 +367,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | Add a field to a token or a statement | no | Add a payload type version, and let verifiers accept both. |
 | Add a provider type | yes | Add it behind the discovery answer. |
 
-## 18. Version 0.2.1 does not cover these cases
+## 18. Version 0.2.2 does not cover these cases
 
 - The passkey login, the reset of a superadmin, and invites. P3 and later slices build them (D-605).
 - TOTP and recovery codes. P3 builds them for accounts with a password (D-599).
