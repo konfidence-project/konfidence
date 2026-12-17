@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -16,26 +17,47 @@ import (
 	"konfidence.cloud/controlplane/core/internal/db"
 )
 
-// pgxStatements are the first words of the statements that pgx and db send for
-// transactions and settings.
-var pgxStatements = map[string]bool{
-	"BEGIN": true, "COMMIT": true, "ROLLBACK": true, "SAVEPOINT": true,
-	"RELEASE": true, "SET": true, "SHOW": true, "DEALLOCATE": true,
+// txStatements are the only statements of its own that pgx v5.13.0 sends through
+// the tracer for the transactions of db: the begin statements of renderBeginSQL
+// (tx.go:91) for the isolations of db.InTx and db.InReadTx, then commit and rollback
+// (tx.go:223, tx.go:252). db never nests a transaction, so no savepoint passes.
+// db sends no SET: its settings travel in the startup message (db spec §6). pgx
+// sends its ping and "deallocate all" through pgconn, which bypasses the tracer.
+var txStatements = map[string]bool{
+	"begin isolation level read committed":            true,
+	"begin isolation level serializable":              true,
+	"begin isolation level repeatable read read only": true,
+	"commit":   true,
+	"rollback": true,
 }
 
 // Tracer fails tb on any statement that is no query constant of a *.sql.go file
-// below roots, no entry of db.Statements, and no transaction or setting
-// statement of pgx (SPEC.md section 12, D-312).
+// below roots, no entry of db.Statements, and no transaction statement of pgx
+// (SPEC.md section 12, D-312, D-619).
+//
+// Statements run on goroutines of the server, where a failure of tb panics
+// outside the spec and leaves the process to hang in its drain. The tracer
+// therefore only collects violations, and a cleanup on the goroutine of the
+// spec reports them once the spec ends.
 func Tracer(tb testing.TB, roots ...string) pgx.QueryTracer {
 	tb.Helper()
 	allowed := map[string]bool{}
 	for _, s := range db.Statements() {
 		allowed[normalise(s)] = true
 	}
+	for s := range txStatements {
+		allowed[s] = true
+	}
 	for _, root := range roots {
 		collect(tb, root, allowed)
 	}
-	return &tracer{tb: tb, allowed: allowed}
+	t := &tracer{allowed: allowed}
+	tb.Cleanup(func() {
+		for _, sql := range t.violations() {
+			tb.Errorf("dbtest: statement is no generated query, no entry of db.Statements, and no transaction statement of pgx: %s", sql)
+		}
+	})
+	return t
 }
 
 func normalise(sql string) string { return strings.Join(strings.Fields(sql), " ") }
@@ -79,21 +101,25 @@ func collect(tb testing.TB, root string, allowed map[string]bool) {
 }
 
 type tracer struct {
-	tb      testing.TB
-	allowed map[string]bool
+	allowed map[string]bool // read only after Tracer returns
+
+	mu       sync.Mutex
+	rejected []string
 }
 
 func (t *tracer) check(sql string) {
-	t.tb.Helper()
-	n := normalise(sql)
-	if t.allowed[n] {
+	if t.allowed[normalise(sql)] {
 		return
 	}
-	first, _, _ := strings.Cut(n, " ")
-	if pgxStatements[strings.ToUpper(first)] {
-		return
-	}
-	t.tb.Errorf("dbtest: statement is no generated query and no entry of db.Statements: %s", sql)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.rejected = append(t.rejected, sql)
+}
+
+func (t *tracer) violations() []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return append([]string(nil), t.rejected...)
 }
 
 func (t *tracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
