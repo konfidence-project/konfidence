@@ -1,0 +1,222 @@
+# Public API specification
+
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551
+**Implementation plan:** `docs/design/build-plan.md`: phase 5
+
+The public API is the one contract that the UI, `kden`, the Terraform provider, and CI systems call.
+This spec fixes the shape that every service of it shares: packages, methods, IDs, pages, errors, and compatibility.
+Engineers and AI agents read it before they add or change a service of the public API.
+
+## 1. Key words follow RFC 2119
+
+Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
+
+"The core" means the handlers of `konfidence.cloud/controlplane/core` on the public port.
+"A client" means the UI, `kden`, the Terraform provider, a CI system, or any other caller of the public port.
+
+## 2. Each term has one meaning
+
+| Term | Meaning |
+| --- | --- |
+| Area | One part of the domain with its own protobuf package, such as `project` (D-534). |
+| Resource | An object that a client reads or changes, such as a promotion. |
+| Standard method | `Get`, `List`, `Create`, `Update`, or `Delete` of one resource (D-535). |
+| Named method | Any other action on a resource, such as `StartPromotion`. |
+| ID | A type prefix plus the base32 form of a UUIDv7, such as `prj_01jfz…` (D-536). |
+| Etag | The version of a resource as the read returned it (D-538). |
+| Request ID | The value that makes a retried create or start return its first result (D-541). |
+| Reason | The stable name of an error, such as `STALE_ETAG` (D-539). |
+| Stable package | A package without `alpha` or `beta` in its version, such as `v1` (D-261). |
+
+## 3. Every call passes the same chain before its handler
+
+```text
+client
+  │ Connect (UI) or gRPC (kden, Terraform, CI)     REST under /api/ (D-171, D-543)
+  │                                                   │ Vanguard transcodes
+  ▼                                                   ▼
+core, public port ── authenticate ── validate ── access ── handler
+                     session or token   buf.validate   access rule (access spec)
+```
+
+- REST, Connect, and gRPC MUST reach the same handler with the same chain (D-171).
+- The chain MUST authenticate first, then validate the request, then check the access rule (D-437, D-540).
+- A handler MUST receive only requests that passed all three.
+
+## 4. Each area has a package, and each resource a service
+
+```text
+proto/konfidence/<area>/v1alpha1/<resource>_service.proto
+package konfidence.<area>.v1alpha1;
+service <Resource>Service { … }
+```
+
+| Area | Holds | Spec |
+| --- | --- | --- |
+| `organisation` | organisations, memberships, sign-in settings, verified domains | web spec, issuer spec |
+| `access` | roles, bindings, service accounts, claim rules | access spec |
+| `auth` | discovery and built-in login | issuer spec |
+| `project` | projects, repositories, credentials, grants | to come |
+| `application` | applications, values, dependencies, rollout graphs | to come |
+| `release` | releases and their manifests | builder spec |
+| `promotion` | promotions, gates, approvals | to come |
+| `landscape` | landscapes, landscape groups, enrolments | bridge spec |
+| `jobs` | background jobs | jobs spec |
+
+- Each area MUST have its own package (D-534).
+- Each service MUST carry the name of one resource and the suffix `Service`.
+- Configuration methods MAY share a service with user operations (D-430). `kden` calls none of them (D-446).
+- Every method MUST carry the access rule of the access spec (D-437).
+- Every package MUST start as `v1alpha1` and turn stable only when it ships (D-261, TC-69b).
+
+## 5. Standard methods follow one form
+
+| Method | Request | Response | REST |
+| --- | --- | --- | --- |
+| `Get<R>` | the ID | the resource | `GET /api/<v>/…/<rs>/{id}` |
+| `List<R>s` | the parent IDs, `page_size`, `page_token` | the resources, `next_page_token`, `total_size` | `GET /api/<v>/…/<rs>` |
+| `Create<R>` | the parent IDs, the resource, `request_id` | the resource | `POST /api/<v>/…/<rs>` |
+| `Update<R>` | the resource with its `etag`, `update_mask` | the resource | `PATCH /api/<v>/…/<rs>/{id}` |
+| `Delete<R>` | the ID, the `etag` | empty | `DELETE /api/<v>/…/<rs>/{id}` |
+| named method | the ID and its inputs, `request_id` for a start | the changed resource | `POST /api/<v>/…/<rs>/{id}:<verb>` |
+
+- Each method MUST have its own `<Method>Request` and `<Method>Response`, as the `STANDARD` lint of buf requires.
+- A response MUST carry the resource in a field of its own, so the response can grow.
+- A named method MUST start with a verb, such as `StartPromotion` or `RetryJob` (D-535).
+- Every REST path MUST start with `/api/<version>/organisations/{organisation_id}/`, except paths that sit above an organisation (D-543).
+- Every method MUST carry a `google.api.http` annotation (TC-66).
+- The OpenAPI description MUST come from `protoc-gen-connect-openapi`, and the core MUST serve it at `/api/openapi.json` (D-544).
+- REST bodies MUST use the JSON mapping of protobuf: field names in lowerCamelCase, enums as names, 64-bit integers as strings.
+
+## 6. IDs carry their type
+
+| Resource | Prefix |
+| --- | --- |
+| organisation | `org_` |
+| project | `prj_` |
+| application | `app_` |
+| release | `rel_` |
+| promotion | `pro_` |
+| landscape | `lsc_` |
+| landscape group | `lsg_` |
+| slot | `slt_` |
+| account | `acc_` |
+| service account | `sva_` |
+| role | `rol_` |
+| binding | `bnd_` |
+
+- An ID MUST be its prefix plus the UUIDv7 of the row, in 26 lowercase Crockford base32 characters (D-302, D-536).
+- The core MUST answer `invalid_argument` for an ID with a wrong prefix, before any lookup.
+- The API MUST take IDs only. `GetOrganisationBySlug` is the one call that takes a slug.
+- A Kubernetes object that carries an ID in its name MUST replace `_` with `-`, because names allow no underscore.
+
+## 7. Lists page by token and report the total
+
+- `page_size` MUST default to 50. A value above 1000 MUST shrink to 1000 (D-537).
+- `page_token` MUST stay opaque to the client and MUST work only with the same request otherwise.
+- A page MUST continue after the sort key and the ID of its last row. Unchanged rows then never repeat or vanish.
+- `total_size` MUST count every match at the time of the call (D-537).
+- An empty `next_page_token` MUST mean the last page.
+
+## 8. Updates name their fields and prove their version
+
+- `update_mask` MUST name each field that changes. An empty mask MUST end in `invalid_argument` (D-538).
+- `etag` MUST carry the row version (D-320) as an opaque string.
+- An update or a delete with a stale etag MUST end in `aborted` with the reason `STALE_ETAG`.
+- A delete without an etag MUST delete whatever version is current.
+
+## 9. A retried create or start returns its first result
+
+- Every `Create<R>` and every named method that starts something MUST take a `request_id` (D-541).
+- A `request_id` MUST be a UUID that the client generates.
+- The core MUST keep each request ID with its caller, its method, and its response for 24 hours.
+- A repeated request ID with the same request MUST return the first response and change nothing.
+- A repeated request ID with a different request MUST end in `failed_precondition` with the reason `REQUEST_ID_REUSED`.
+
+## 10. Each error carries a code and a stable reason
+
+| Code | When |
+| --- | --- |
+| `invalid_argument` | The request breaks a validation rule, with a `BadRequest` detail. |
+| `unauthenticated` | No valid session or token. |
+| `not_found` | The resource does not exist, or the caller cannot read it (access spec). |
+| `permission_denied` | The caller reads the resource but lacks the permission. |
+| `already_exists` | A unique value, such as a slug, is taken. |
+| `aborted` | A stale etag. |
+| `failed_precondition` | The state of the resource forbids the call, such as a retry of a live job. |
+| `resource_exhausted` | A message above its size limit. |
+| `unavailable` | The core drains or lost its database. A client retries with backoff. |
+| `internal` | A bug. The detail holds a trace ID and nothing else. |
+
+- Every error MUST carry an `ErrorInfo` detail with the domain `konfidence.cloud` and a reason (D-539).
+- Each area MUST declare its reasons as an enum `<Area>ErrorReason`. The reason string is the name of the value.
+- A reason MUST NOT change its meaning or its name once its package is stable.
+- The message MUST be English and helps developers only. The UI shows the text that its catalogue holds for the reason.
+
+## 11. The schema holds every input rule
+
+- Every input rule MUST live in the schema as a `buf.validate` annotation (D-540).
+- The core MUST check the rules in its chain through `protovalidate-go`.
+- The UI MUST check the same rules in its forms through `protovalidate-es`.
+- `buf.lock` MUST pin `buf.build/bufbuild/protovalidate` by commit and digest, as for the Google annotations (D-173).
+
+## 12. The UI polls running work
+
+- The UI MUST refresh the queries of running work every 5 s through TanStack Query (D-542).
+- The UI MUST stop that refresh while its tab is hidden.
+- The public API holds no streaming method in the first release.
+
+## 13. Old clients keep working for three minor versions
+
+- The core MUST serve clients up to three minor versions older than itself, for stable packages (D-546).
+- A client from the same release as the core is the only promise for an unstable package.
+- Every client MUST send the header `Konfidence-Client-Version` with its name and semantic version.
+- Beyond three minor versions, the core MUST answer `failed_precondition` with the reason `CLIENT_TOO_OLD`.
+- A stable package MUST mark an element `deprecated` and keep it for three minor versions before it removes it (D-547).
+- `buf breaking` MUST fail every faster removal (TC-63).
+- The version of a package MUST follow the stability of its contract, never the version of the product (D-548).
+
+## 14. Conformance is tested by lint and cross-cutting outcomes
+
+| Violation | Fails in |
+| --- | --- |
+| a method without a `google.api.http` annotation | lint of the protobuf (TC-66) |
+| a method without an access rule | lint of the protobuf (access spec) |
+| request or response names outside the `STANDARD` rules | `buf lint` |
+| a breaking change in a stable package | `buf breaking` (TC-63) |
+| a call of a configuration method in `kden` | review (D-446) |
+
+These tests guard outcomes that a client notices (D-551, TC-39):
+
+| Test | Outcome |
+| --- | --- |
+| A client pages through a list while rows get added | no row of the first state repeats or vanishes |
+| A list of 120 projects with a page size of 50 | three pages, and each carries a total of 120 |
+| Two people update one resource from the same etag | the second gets `aborted` with `STALE_ETAG` |
+| Terraform retries a create with the same request ID | one resource exists, and both answers match |
+| The same read over REST and over Connect | both answers carry the same data |
+| `kden` three minor versions older lists promotions | the call works |
+| `kden` four minor versions older calls | `failed_precondition` with `CLIENT_TOO_OLD` |
+| A request that breaks a validation rule | `invalid_argument` names the field, and no handler runs |
+
+Each area tests its own features in its own spec.
+
+## 15. The API changes safely in these steps
+
+| Change | Safe in one deploy | How |
+| --- | --- | --- |
+| Add a service or a method | yes | Add its access rule and its HTTP annotation in the same change. |
+| Add a field | yes | Clients ignore unknown fields. |
+| Add an error reason | yes | Add it to the enum of the area. Old clients treat it as unknown. |
+| Rename or remove an element of a stable package | no | Deprecate it, wait three minor versions, then remove it. |
+| Turn a package stable | no | Copy it to `v1`, serve both, then deprecate `v1alpha1`. |
+| Tighten a validation rule | no | Accept old values on read, refuse them on write, and announce the change first. |
+
+## 16. Version 0.1.0 does not cover these cases
+
+- The syntax of filters and orderings for lists.
+- Streaming methods for live changes (D-542).
+- Rate limits and quotas (D-545).
+- Bulk methods that change many resources in one call.
+- The internal API. Its own spec lists every internal service (D-549, D-550).
+- Outgoing webhooks and events. The notifier spec fixes them.
