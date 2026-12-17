@@ -48,28 +48,29 @@ func CheckRules(methods []connect.Method) error {
 }
 
 // Interceptor checks the access rule of the method before its handler runs.
-// The permission check needs the binding tables, which this slice does not
-// have, so a permission rule fails closed.
+// The permission check needs the binding tables, which do not exist yet, so a
+// permission rule fails closed.
 func Interceptor(next connect.ServerFunc) connect.ServerFunc {
 	return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 		rule := ruleOf(spec)
 		if !hasUsableRule(rule) {
 			return apierror.New(connect.CodePermissionDenied, apiv1alpha1.ApiErrorReason_PERMISSION_DENIED, "method has no access rule")
 		}
-		anonymous := CallerFrom(ctx).Anonymous
+		caller := CallerFrom(ctx)
+		anonymous := caller.Kind == Anonymous
 		switch r := rule.GetRule().(type) {
 		case *accessv1alpha1.AccessRule_Open:
 			if r.Open != accessv1alpha1.Open_OPEN_ANONYMOUS && anonymous {
 				return apierror.New(connect.CodeUnauthenticated, apiv1alpha1.ApiErrorReason_UNAUTHENTICATED, "sign in to call this method")
 			}
-			if r.Open == accessv1alpha1.Open_OPEN_SUPERADMIN {
-				// No superadmin exists yet, and no caller but anonymous resolves.
+			if r.Open == accessv1alpha1.Open_OPEN_SUPERADMIN && caller.Kind != Superadmin {
 				return apierror.New(connect.CodePermissionDenied, apiv1alpha1.ApiErrorReason_PERMISSION_DENIED, "superadmin only")
 			}
 		case *accessv1alpha1.AccessRule_Permission:
 			if anonymous {
 				return apierror.New(connect.CodeUnauthenticated, apiv1alpha1.ApiErrorReason_UNAUTHENTICATED, "sign in to call this method")
 			}
+			// A superadmin reaches only open methods (access §8).
 			return apierror.New(connect.CodePermissionDenied, apiv1alpha1.ApiErrorReason_PERMISSION_DENIED, "permission missing")
 		}
 		return next(ctx, spec, stream)

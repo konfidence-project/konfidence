@@ -2,14 +2,32 @@ package access
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 
 	connect "connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 )
 
-// Caller is who the authenticate step resolved a request to. Only anonymous
-// exists until the identity capability lands.
+// CallerKind says what the authenticate step found.
+type CallerKind int
+
+const (
+	Anonymous CallerKind = iota
+	Superadmin
+)
+
+// Caller is who the authenticate step resolved a request to.
 type Caller struct {
-	Anonymous bool
+	Kind      CallerKind
+	AccountID uuid.UUID // zero for Anonymous
+	SessionID uuid.UUID // zero for Anonymous
+}
+
+// Sessions finds the caller behind the value of a session cookie. A missing,
+// unknown, ended, or expired session resolves to Anonymous without an error.
+type Sessions interface {
+	FindCaller(ctx context.Context, value string) (Caller, error)
 }
 
 type callerKey struct{}
@@ -21,14 +39,38 @@ func CallerFrom(ctx context.Context) Caller {
 	if c, ok := ctx.Value(callerKey{}).(Caller); ok {
 		return c
 	}
-	return Caller{Anonymous: true}
+	return Caller{}
 }
 
-// Authenticate resolves every caller to anonymous. It never reads a cookie or
-// an Authorization header, so a stale or forged credential cannot break an
-// anonymous method (D-579). The identity capability replaces it.
-func Authenticate(next connect.ServerFunc) connect.ServerFunc {
-	return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
-		return next(context.WithValue(ctx, callerKey{}, Caller{Anonymous: true}), spec, stream)
+// Authenticate looks the session cookie up on every request, so an ended
+// session stops at once on every replica. It reads no other credential, and a
+// stale cookie never breaks an anonymous method (D-579). A database failure
+// answers internal and never resolves to anonymous.
+func Authenticate(cookieName string, s Sessions) connect.ServerInterceptor {
+	return func(next connect.ServerFunc) connect.ServerFunc {
+		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
+			caller := Caller{}
+			if value := cookieValue(ctx, cookieName); value != "" {
+				found, err := s.FindCaller(ctx, value)
+				if err != nil {
+					return fmt.Errorf("find session: %w", err)
+				}
+				caller = found
+			}
+			return next(context.WithValue(ctx, callerKey{}, caller), spec, stream)
+		}
 	}
+}
+
+func cookieValue(ctx context.Context, name string) string {
+	info, ok := connect.CallInfoForServerContext(ctx)
+	if !ok {
+		return ""
+	}
+	req := http.Request{Header: http.Header{"Cookie": info.RequestHeader().Values("Cookie")}}
+	c, err := req.Cookie(name)
+	if err != nil {
+		return ""
+	}
+	return c.Value
 }
