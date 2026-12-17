@@ -1,0 +1,27 @@
+version: v2
+# Generates the chain test services for the tests of the core (D-577). Go
+# only: the UI and the OpenAPI document never see them.
+inputs:
+  - directory: controlplane/core/internal/chaintest/proto
+managed:
+  enabled: true
+  disable:
+    - file_option: go_package
+      module: buf.build/googleapis/googleapis
+    - file_option: go_package
+      module: buf.build/bufbuild/protovalidate
+  override:
+    - file_option: go_package_prefix
+      value: konfidence.cloud/controlplane/core/internal/chaintest/gen
+    # The access option is part of the public schema, so it keeps its
+    # package under api/.
+    - file_option: go_package_prefix
+      value: konfidence.cloud/api
+      path: konfidence/access
+plugins:
+  - local: protoc-gen-go
+    out: controlplane/core/internal/chaintest/gen
+    opt: paths=source_relative
+  - local: protoc-gen-connect-go
+    out: controlplane/core/internal/chaintest/gen
+    opt: paths=source_relative

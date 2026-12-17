@@ -1,9 +1,13 @@
 version: v2
 modules:
   - path: proto
+  # The chain test services prove the request chain of the core. They sit
+  # beside their only user and take no part in the public schema (D-577).
+  - path: controlplane/core/internal/chaintest/proto
 deps:
   # buf.lock pins the commit and digest (D-173).
   - buf.build/googleapis/googleapis
+  - buf.build/bufbuild/protovalidate
 lint:
   use:
     - STANDARD

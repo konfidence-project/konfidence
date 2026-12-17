@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package konfidence.chaintest.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// ChainTestService proves the order of the request chain, one method per open
+// kind (D-577). Only tests register it.
+service ChainTestService {
+  rpc Anonymous(AnonymousRequest) returns (AnonymousResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {post: "/api/v1alpha1/chaintest/anonymous" body: "*"};
+  }
+  rpc Authenticated(AuthenticatedRequest) returns (AuthenticatedResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {post: "/api/v1alpha1/chaintest/authenticated" body: "*"};
+  }
+  rpc Superadmin(SuperadminRequest) returns (SuperadminResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
+    option (google.api.http) = {post: "/api/v1alpha1/chaintest/superadmin" body: "*"};
+  }
+}
+
+// NoRuleService holds a method without an access rule, so a test proves that
+// the core refuses to start with it (D-580).
+service NoRuleService {
+  rpc Unguarded(UnguardedRequest) returns (UnguardedResponse) {
+    option (google.api.http) = {post: "/api/v1alpha1/chaintest/unguarded" body: "*"};
+  }
+}
+
+message AnonymousRequest {
+  string text = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message AnonymousResponse {}
+
+message AuthenticatedRequest {
+  string text = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message AuthenticatedResponse {}
+
+message SuperadminRequest {
+  string text = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message SuperadminResponse {}
+
+message UnguardedRequest {
+  string text = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message UnguardedResponse {}

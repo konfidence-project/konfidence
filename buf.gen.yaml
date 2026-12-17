@@ -1,6 +1,9 @@
 version: v2
 # Every plugin runs locally at a pinned version (TC-62). mise pins the Go
 # plugins; the pnpm lockfile pins protoc-gen-es and its dependencies (TC-04).
+inputs:
+  # The chain test module has its own template, buf.gen.chaintest.yaml.
+  - directory: proto
 managed:
   enabled: true
   disable:
@@ -8,6 +11,10 @@ managed:
     # imports them from genproto instead of expecting them under api/.
     - file_option: go_package
       module: buf.build/googleapis/googleapis
+    # The validate package comes from the generated SDK that protovalidate-go
+    # imports, so both share one Go type.
+    - file_option: go_package
+      module: buf.build/bufbuild/protovalidate
   override:
     - file_option: go_package_prefix
       value: konfidence.cloud/api
@@ -22,3 +29,12 @@ plugins:
     out: platforms/kden-api/src
     opt: target=ts
     include_imports: true
+  # One merged OpenAPI document, which the core serves at /api/openapi.json
+  # (D-544, D-590).
+  - local: protoc-gen-connect-openapi
+    # One run over all packages, or each run writes its own openapi.json.
+    strategy: all
+    out: controlplane/core/internal/apidoc
+    opt:
+      - format=json
+      - path=openapi.json

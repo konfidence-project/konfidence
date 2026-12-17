@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package konfidence.setup.v1alpha1;
+
+import "google/api/annotations.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+service SetupService {
+  rpc GetSetupState(GetSetupStateRequest) returns (GetSetupStateResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {get: "/api/v1alpha1/setup"};
+  }
+}
+
+message GetSetupStateRequest {}
+
+message GetSetupStateResponse {
+  SetupState setup_state = 1;
+}
+
+message SetupState {
+  SetupPhase phase = 1;
+}
+
+enum SetupPhase {
+  SETUP_PHASE_UNSPECIFIED = 0;
+  SETUP_PHASE_REQUIRED = 1;
+}
+
+enum SetupErrorReason {
+  SETUP_ERROR_REASON_UNSPECIFIED = 0;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  SETUP_CLOSED = 1;
+}
