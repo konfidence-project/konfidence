@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -51,6 +51,9 @@ package konfidence.internal.<component>.v1;
 
 - The package of a component MUST hold the services it serves and the services the core serves for it.
 - Each service MUST live in a file named after it, such as `passkey_service.proto` for `PasskeyService`.
+- The Go code of an internal package MUST use the import path `konfidence.cloud/api/konfidence/internalapi/<component>/v1`, with the Go package `<component>v1`.
+  Go lets only the parent tree of an `internal` element import it. The path `konfidence.cloud/api/konfidence/internal/…` stays closed to the core and the components.
+  `buf.gen.yaml` sets this path through a managed `go_package` override and writes both Go plugins with `module=konfidence.cloud/api`.
 
 - An internal package MUST use a stable version, such as `v1` (D-552).
 - `buf breaking` MUST guard every internal package, as for a stable public package (TC-63).
@@ -182,7 +185,7 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
-## 11. Version 0.2.0 does not cover these cases
+## 11. Version 0.2.1 does not cover these cases
 
 - The code of the access table. P3 builds it with the keyring and `IssuerService` (D-598).
 
