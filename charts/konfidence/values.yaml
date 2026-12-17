@@ -105,8 +105,13 @@ api:
     # the cache and read from the registry on every request.
     size: 500
     # -- How long entries for mutable alias tags (e.g. "latest", "main") are
-    # served before a refetch. Digest-pinned and semver refs never expire.
+    # served before a refetch. Digest-pinned and semver refs never expire unless
+    # maxTTL is set.
     tagTTL: 5m
+    # -- Maximum lifetime for any cache entry regardless of ref type. Bounds the
+    # window during which revoked registry credentials still serve cached content.
+    # Set to 0 to disable the cap (digest-pinned and semver refs never expire).
+    maxTTL: 1h
 
   oidc:
     # -- Enable login through an OpenID Connect provider. When true,

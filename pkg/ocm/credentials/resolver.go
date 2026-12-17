@@ -63,21 +63,29 @@ func ResolverFromRefs(
 	return buildGraph(ctx, cfg)
 }
 
-// ResolverFromCredentials translates *konfidence.Credentials to []Ref and
-// delegates to ResolverFromRefs.
-// Returns (nil, nil) if creds is nil or creds.OCM is nil.
-func ResolverFromCredentials(
+// ResolverFromOCMCryptoConfig translates *konfidence.OCMCryptoConfig to []Ref and
+// delegates to ResolverFromRefs. Returns (nil, nil) if cfg is nil or all secret
+// refs are nil. All three secret fields (RegistrySecret, SigningKeySecret,
+// VerificationKeySecret) are merged into a single credential graph so that both
+// OCI auth and RSA key material are resolved from the same resolver.
+func ResolverFromOCMCryptoConfig(
 	ctx context.Context,
 	k8sClient client.Reader,
 	namespace string,
-	creds *konfidence.Credentials,
+	cfg *konfidence.OCMCryptoConfig,
 ) (credentials.Resolver, error) {
-	if creds == nil || creds.OCM == nil {
+	if cfg == nil {
 		return nil, nil
 	}
-	refs := make([]Ref, len(creds.OCM.Refs))
-	for i, r := range creds.OCM.Refs {
-		refs[i] = Ref{Name: r.Name}
+	var refs []Ref
+	if cfg.RegistrySecret != nil {
+		refs = append(refs, Ref{Name: cfg.RegistrySecret.Name})
+	}
+	if cfg.SigningKeySecret != nil {
+		refs = append(refs, Ref{Name: cfg.SigningKeySecret.Name})
+	}
+	if cfg.VerificationKeySecret != nil {
+		refs = append(refs, Ref{Name: cfg.VerificationKeySecret.Name})
 	}
 	return ResolverFromRefs(ctx, k8sClient, namespace, refs)
 }

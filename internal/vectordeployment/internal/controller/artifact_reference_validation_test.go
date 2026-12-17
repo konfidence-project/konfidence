@@ -71,7 +71,7 @@ var _ = Describe("artifact reference validation", func() {
 		}
 		reconciler := &VectorDeploymentReconciler{OcmAdapter: stub}
 
-		_, err := reconciler.resolveVector(context.Background(), &konfidence.VectorDeployment{}, compref.Ref{})
+		_, err := reconciler.resolveVector(context.Background(), &konfidence.VectorDeployment{}, compref.Ref{}, reconciler.OcmAdapter)
 
 		Expect(err).To(HaveOccurred())
 		Expect(stub.calls).To(Equal(1))
@@ -111,7 +111,7 @@ var _ = Describe("artifact reference validation", func() {
 			},
 		}
 
-		_, err := reconciler.resolveVector(context.Background(), vectorDeployment, compref.Ref{})
+		_, err := reconciler.resolveVector(context.Background(), vectorDeployment, compref.Ref{}, reconciler.OcmAdapter)
 
 		Expect(err).To(HaveOccurred())
 		Expect(stub.calls).To(BeZero())

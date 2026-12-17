@@ -78,6 +78,8 @@ spec:
               value: {{ .Values.api.ocmCache.size | quote }}
             - name: KONFIDENCE_API_OCM_CACHE_TAG_TTL
               value: {{ .Values.api.ocmCache.tagTTL | quote }}
+            - name: KONFIDENCE_API_OCM_CACHE_MAX_TTL
+              value: {{ .Values.api.ocmCache.maxTTL | quote }}
             {{- if $db }}
             - name: API_DB_CONNECTION
               valueFrom:
