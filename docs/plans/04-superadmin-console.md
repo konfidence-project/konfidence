@@ -273,7 +273,7 @@ func NewForwarder(r db.Reader, c keyringv1connect.KeyringServiceClient) *Forward
 // Capabilities (K-6 to K-8, K-7 also Exists)
 func organisation.Exists(ctx context.Context, q db.Reader, id uuid.UUID) (bool, error)
 func setup.New(pool *db.Pool, passkeys issuerv1connect.PasskeyServiceClient, publicURL *url.URL) *Service
-func organisation.New(pool *db.Pool, publicURL *url.URL, log *slog.Logger) *Service
+func organisation.NewService(pool *db.Pool, publicURL *url.URL, log *slog.Logger) *Service
 func superadmin.New(pool *db.Pool, passkeys issuerv1connect.PasskeyServiceClient, publicURL *url.URL, log *slog.Logger) *Service
 
 // konfidence.cloud/controlplane/core (K-9)
