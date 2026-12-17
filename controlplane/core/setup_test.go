@@ -50,6 +50,19 @@ var _ = Describe("the setup of an installation", func() {
 		Expect(res.GetSession().GetEmail()).To(Equal(setupEmail))
 	})
 
+	It("logs the new superadmin by ID, without their name or e-mail address", func() {
+		b := p.newBrowser()
+		b.setUp()
+		res, err := b.auth().GetSession(context.Background(), &authv1alpha1.GetSessionRequest{})
+		Expect(err).NotTo(HaveOccurred())
+
+		Eventually(func() []string { return linesWith(p.logs.String(), `msg="superadmin created"`) }, 5*time.Second, 20*time.Millisecond).
+			Should(ConsistOf(ContainSubstring("account_id=" + res.GetSession().GetAccountId())))
+		for _, secret := range []string{setupName, setupEmail} {
+			Expect(p.logs.String()).NotTo(ContainSubstring(secret))
+		}
+	})
+
 	Context("after the first superadmin finished the setup", func() {
 		var usedToken, usedResponse string
 

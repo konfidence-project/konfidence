@@ -106,7 +106,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	}
 	passkeys := issuerv1connect.NewPasskeyServiceClient(issuer)
 	methods := append(publicMethods(
-		setup.New(pool, passkeys, env.PublicURL),
+		setup.New(pool, passkeys, env.PublicURL, env.Logger),
 		superadmin.New(pool, passkeys, env.PublicURL, env.Logger),
 		organisation.NewService(pool, env.PublicURL, env.Logger),
 		login.NewForwarder(authv1alpha1connect.NewAuthServiceClient(issuer)),

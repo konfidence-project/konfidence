@@ -5,9 +5,11 @@ package setup
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/url"
 
 	connect "connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
 	setupv1alpha1 "konfidence.cloud/api/konfidence/setup/v1alpha1"
@@ -17,6 +19,7 @@ import (
 	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/login"
+	"konfidence.cloud/controlplane/core/internal/publicid"
 )
 
 // Service implements SetupService.
@@ -24,13 +27,14 @@ type Service struct {
 	pool      *db.Pool
 	passkeys  issuerv1connect.PasskeyServiceClient
 	publicURL *url.URL
+	log       *slog.Logger
 }
 
 var _ setupv1alpha1connect.SetupServiceHandler = (*Service)(nil)
 
 // New returns the setup service.
-func New(pool *db.Pool, passkeys issuerv1connect.PasskeyServiceClient, publicURL *url.URL) *Service {
-	return &Service{pool: pool, passkeys: passkeys, publicURL: publicURL}
+func New(pool *db.Pool, passkeys issuerv1connect.PasskeyServiceClient, publicURL *url.URL, log *slog.Logger) *Service {
+	return &Service{pool: pool, passkeys: passkeys, publicURL: publicURL, log: log}
 }
 
 func errClosed() error {
@@ -144,6 +148,7 @@ func (s *Service) FinishSetup(ctx context.Context, req *setupv1alpha1.FinishSetu
 	// The transaction may run again after a serialization failure, so it
 	// checks everything again (setup §8).
 	var (
+		id      uuid.UUID
 		value   account.SessionValue
 		session account.Session
 	)
@@ -165,7 +170,7 @@ func (s *Service) FinishSetup(ctx context.Context, req *setupv1alpha1.FinishSetu
 		if current.ID != challenge.ID {
 			return errPasskeyInvalid()
 		}
-		id, err := account.CreateSuperadmin(ctx, tx, account.NewSuperadmin{
+		id, err = account.CreateSuperadmin(ctx, tx, account.NewSuperadmin{
 			Name:       challenge.Name,
 			Email:      challenge.Email,
 			UserHandle: challenge.UserHandle,
@@ -187,6 +192,7 @@ func (s *Service) FinishSetup(ctx context.Context, req *setupv1alpha1.FinishSetu
 	if err != nil {
 		return nil, err
 	}
+	s.log.InfoContext(ctx, "superadmin created", "account_id", publicid.Format(publicid.Account, id))
 	// Only a committed setup sets the cookie, so a loser logs nobody in.
 	if server, ok := connect.CallInfoForServerContext(ctx); ok {
 		server.ResponseHeader().Add("Set-Cookie", login.SessionCookie(s.publicURL, value, session.ExpiresAt))

@@ -472,7 +472,7 @@ const findSession = `-- name: FindSession :one
 SELECT s.id, s.expires_at, a.id AS account_id, a.name, a.email, a.user_handle, a.created_at
 FROM account.session AS s
 JOIN account.account AS a ON a.id = s.account_id
-WHERE s.value_hash = $1 AND s.expires_at > now()
+WHERE s.value_hash = $1 AND s.expires_at > now() AND a.kind = 'superadmin'
 `
 
 type FindSessionRow struct {
@@ -504,7 +504,7 @@ const findSessionByID = `-- name: FindSessionByID :one
 SELECT s.id, s.expires_at, a.id AS account_id, a.name, a.email, a.user_handle, a.created_at
 FROM account.session AS s
 JOIN account.account AS a ON a.id = s.account_id
-WHERE s.id = $1 AND s.expires_at > now()
+WHERE s.id = $1 AND s.expires_at > now() AND a.kind = 'superadmin'
 `
 
 type FindSessionByIDRow struct {
