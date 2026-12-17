@@ -100,7 +100,7 @@ The login runs as four feature slices, in order (D-566).
 Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 
 - [ ] Write the keyring, account, and tenancy specs before the plans that need them.
-- [ ] P1: the core skeleton serves the UI and answers one call through the access chain.
+- [x] P1: the core skeleton serves the UI and answers one call through the access chain.
 - [ ] P2: the keyring signs with a key file, and the first superadmin finishes setup (D-569, D-570).
 - [ ] P3: a person logs in with a password and TOTP, and logs out (D-567).
 - [ ] P4: a superadmin creates an organisation and a project, and grants a role (D-568, D-571).

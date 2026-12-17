@@ -1,7 +1,7 @@
 # Plan 01: the core serves the UI and answers one anonymous call through the access chain
 
-**Slice:** core-skeleton · **Branch:** `feat/core-skeleton` · **Status:** approved
-**Specs:** the nine of the table below. **Decisions:** D-468 to D-470, D-566, D-572 to D-593
+**Slice:** core-skeleton · **Branch:** `feat/core-skeleton` · **Status:** built
+**Specs:** the nine of the table below. **Decisions:** D-468 to D-470, D-566, D-572 to D-597
 
 Status values: draft, approved, built, merged.
 
@@ -14,12 +14,12 @@ Status values: draft, approved, built, merged.
 
 | Spec | Version | Sections |
 | --- | --- | --- |
-| `controlplane/core/SPEC.md` | 0.1.0 | §3 to §10, appendix B |
+| `controlplane/core/SPEC.md` | 0.2.0 | §3 to §10, appendix B |
 | `controlplane/core/internal/setup/SPEC.md` | 0.1.0 | §4, §6 |
-| `internal/runtime/SPEC.md` | 0.8.1 | §4 with `DefineCore` only, §5 `CoreEnv` only, §7, §10 server side, §11, §12 without OTLP, §13, §14, §15 without step 2 |
-| `controlplane/core/internal/db/SPEC.md` | 0.3.0 | §4 without `ErrStale`, §5, §6, §10, the suite of §12 (D-584) |
-| `controlplane/core/internal/access/SPEC.md` | 0.3.0 | §3 for open kinds, §4 |
-| `docs/specs/public-api/SPEC.md` | 0.2.0 | §3, §4, §5 for one method and OpenAPI, §10, §11 for the core |
+| `internal/runtime/SPEC.md` | 0.8.2 | §4 with `DefineCore` only, §5 `CoreEnv` only, §7, §10 server side, §11, §12 without OTLP, §13, §14, §15 without step 2 |
+| `controlplane/core/internal/db/SPEC.md` | 0.3.2 | §4 without `ErrStale`, §5, §6, §10, the suite of §12 (D-584) |
+| `controlplane/core/internal/access/SPEC.md` | 0.3.1 | §3 for open kinds, §4 |
+| `docs/specs/public-api/SPEC.md` | 0.3.0 | §3, §4, §5 for one method and OpenAPI, §10, §11 for the core |
 | `docs/specs/toolchain/SPEC.md` | 0.11.0 | TC-32a to TC-32d, TC-41a, TC-41b, TC-46, TC-51 to TC-51b, TC-61a |
 | `docs/specs/layout/SPEC.md` | 0.11.3 | §4 to §6 for the new packages |
 | `docs/specs/commands/SPEC.md` | 0.6.1 | §5 for `run`, `schema migrate`, `config validate`, `config defaults` |
