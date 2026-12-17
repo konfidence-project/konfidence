@@ -182,6 +182,18 @@ var _ = Describe("the superadmins of an installation", func() {
 		Expect(newDevice.superSession().GetAccountId()).To(Equal(account))
 	})
 
+	It("leaves a line in the log when the server creates a reset link, without the e-mail address and the token", func() {
+		account := ada.superSession().GetAccountId()
+
+		link, _, err := core.ResetSuperadminTraced(context.Background(), p.configPath, setupEmail)
+		Expect(err).NotTo(HaveOccurred())
+
+		logs := p.logs.String()
+		Expect(linesWith(logs, `msg="reset link created" account_id=`+account)).To(HaveLen(1))
+		Expect(logs).NotTo(ContainSubstring(setupEmail))
+		Expect(logs).NotTo(ContainSubstring(p.superToken(link, "/reset#")))
+	})
+
 	It("tells an operator who mistypes the e-mail address that no superadmin has it, and creates no link", func() {
 		link, _, err := core.ResetSuperadminTraced(context.Background(), p.configPath, "ada.lovelase@example.com")
 

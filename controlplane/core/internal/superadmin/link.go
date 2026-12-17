@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/google/uuid"
+
 	"konfidence.cloud/controlplane/core/internal/account"
 	"konfidence.cloud/controlplane/core/internal/db"
 )
@@ -23,18 +25,18 @@ func linkURL(publicURL *url.URL, page string, token account.Token) string {
 }
 
 // CreateResetLinkByEmail creates a reset link in the transaction of its caller
-// and returns its URL. The address matches in any letter case.
-func CreateResetLinkByEmail(ctx context.Context, tx db.Tx, publicURL *url.URL, email string) (link string, expiresAt time.Time, err error) {
+// and returns its URL and the account. The address matches in any letter case.
+func CreateResetLinkByEmail(ctx context.Context, tx db.Tx, publicURL *url.URL, email string) (accountID uuid.UUID, link string, expiresAt time.Time, err error) {
 	acc, err := account.FindSuperadminByEmail(ctx, tx, email)
 	if errors.Is(err, account.ErrAccountNotFound) {
-		return "", time.Time{}, ErrNotFound
+		return uuid.Nil, "", time.Time{}, ErrNotFound
 	}
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("superadmin: find superadmin: %w", err)
+		return uuid.Nil, "", time.Time{}, fmt.Errorf("superadmin: find superadmin: %w", err)
 	}
 	token, l, err := account.CreateResetLink(ctx, tx, acc.ID)
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("superadmin: create reset link: %w", err)
+		return uuid.Nil, "", time.Time{}, fmt.Errorf("superadmin: create reset link: %w", err)
 	}
-	return linkURL(publicURL, "reset", token), l.ExpiresAt, nil
+	return acc.ID, linkURL(publicURL, "reset", token), l.ExpiresAt, nil
 }
