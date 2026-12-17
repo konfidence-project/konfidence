@@ -69,7 +69,7 @@ func EndedCookie(publicURL *url.URL) string
 // Sessions finds the caller behind a cookie for the access chain (access spec §4.1).
 type Sessions struct { /* unexported */ }
 
-func NewSessions(pool *db.Pool) *Sessions
+func NewSessions(r db.Reader) *Sessions
 func (s *Sessions) FindCaller(ctx context.Context, value string) (access.Caller, error)
 ```
 
