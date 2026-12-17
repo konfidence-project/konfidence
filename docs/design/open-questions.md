@@ -177,12 +177,7 @@ D-425 answered Q-181 on 2026-12-16: the journey covers a new and a running appli
 A developer journey draft exists since 2026-12-11 on the page "Developer journey · redesign 2026-12".
 It follows one change to a running application, and `drafts/developer-journey.png` holds a copy.
 
-## The access model asks how long tokens and second factors last
-
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-460 | How long does an API token of a service account live, and who rotates it? | duration and role |
-| Q-461 | How old may a second factor be for `gate.override` and for an approval that needs one? | duration |
+## The access model has no open question
 
 The design owner opened this topic on 2026-12-16.
 D-040, D-047, D-104, D-341, D-392, D-393, and D-400 already decide parts of it.
@@ -193,30 +188,20 @@ D-447 answered the first half of Q-446 on the same day.
 D-448 answered Q-459 on the same day and added `values.edit` for the Product manager.
 D-449 answered the rest of Q-446 on the same day.
 The access spec 0.1.0 raised Q-460 and Q-461 on 2026-12-17.
+D-450 and D-451 answered them on the same day.
 
-## The bridge protocol asks how the four calls look on the wire
+## The bridge protocol asks how large and how long a sync gets
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-462 | Where do the protocol spec and its protobuf live, and which package names do they take? | paths |
-| Q-463 | Does every signed message travel in the DSSE envelope of the sample? The signature then covers the bytes, and parsing follows the check. | yes or no |
-| Q-464 | How does the bridge turn its key into a token: a challenge call and an authenticate call, or one call? | choice |
-| Q-465 | Which format and lifetime does the bridge token have? | format and duration |
-| Q-466 | Does sync send the full attestation only when its counter rose, and use the gzip of Connect in both directions (D-369)? | yes or no each |
-| Q-467 | Which size limit holds for a sync request and a sync response? | size |
-| Q-468 | Which hold time does the core use for sync by default (D-038)? | duration |
-| Q-469 | Which error codes does the bridge act on, and how? | table |
-| Q-470 | What does a bridge do when its landscape gets removed in the control plane? | prose |
-| Q-471 | How do the core and the bridge learn the version of the other side (D-128)? | prose |
-| Q-472 | Does the core answer a repeated attestation with success and no effect? | yes or no |
-| Q-473 | Do the intent slots and the attestation leaves both use the RFC 6962 tree of D-371? | yes or no |
-| Q-474 | Which format does the log checkpoint use, and which key signs it (D-132)? | format and key |
-| Q-475 | Does this spec also fix the offline archive and the exported attestation file (D-367, D-382)? | yes or no |
-| Q-476 | Do golden test vectors for an intent, an attestation, and a keyset chain guard compatibility (D-128)? | yes or no |
+| Q-467 | Which size limit holds for one sync, when one intent lists every slot of a landscape, up to 10 000 (D-036, D-048)? | size |
+| Q-468 | How long does the core hold a sync call open before it answers "no change" (D-038)? | duration |
 
 The design owner opened this topic on 2026-12-17, as D-284 planned.
 D-148 replaced the fallback of D-060, so FetchFile returns a signed link only.
 The sample of 2026-12-14 in `samples/pingpong` already sketches the envelope, the intent, and the attestation.
+D-450 to D-464 answered every other question of this topic on 2026-12-17.
+The design owner asked back on Q-467 and Q-468, so both now state their subject.
 
 ## The toolchain spec has no open question
 

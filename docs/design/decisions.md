@@ -5122,3 +5122,162 @@ D-448 answers Q-459.
 
 D-447 still lets the starter of a promotion count as one of them.
 D-449 answers the rest of Q-446.
+
+## D-450 lets an API token live 90 days by default
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: An API token of a service account lives 90 days by default. An organisation MAY set up to one year. The Administrator rotates it, and two tokens MAY stay valid during the change.
+- Rejected: Tokens without expiry.
+- Replaces: none
+
+D-450 answers Q-460.
+
+## D-451 keeps a second factor valid for one hour
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: After a second factor, a person stays in sudo mode for one hour. `gate.override` and approvals that need a second factor accept it during that hour. A superadmin sets the length for the installation.
+- Rejected: A fresh second factor for every action.
+- Replaces: none
+
+D-451 answers Q-461.
+
+## D-452 places the protocol spec and its protobuf packages
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: The protocol spec lives in `docs/specs/bridge-protocol/SPEC.md`. The calls live in `proto/konfidence/bridge/v1alpha1`. The signed formats live in `konfidence.signed.v1alpha1`, and the access option in `konfidence.access.v1alpha1`.
+- Rejected: Signed formats inside the package of the calls.
+- Replaces: none
+
+The wire and the offline archive share the signed formats.
+D-452 answers Q-462.
+
+## D-453 wraps every signed message in a DSSE envelope
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: Every signed message travels in the DSSE envelope of the sample. The signature covers the pre-authentication encoding of type and bytes. A receiver verifies the bytes before it parses them.
+- Rejected: Signatures over a re-encoded message.
+- Replaces: none
+
+Each kind of message has its own payload type, such as `application/vnd.konfidence.intent.v1+protobuf`.
+D-453 answers Q-463.
+
+## D-454 gives the token exchange two calls of its own
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: The bridge asks `Challenge` for a nonce, which stays valid for 60 s. It signs the nonce and sends it to `Authenticate`, which returns the token. The bridge API then has six calls.
+- Rejected: One call for challenge and token.
+- Replaces: none
+
+D-454 refines D-328 and answers Q-464.
+
+## D-455 issues the bridge token as a signed envelope
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: The bridge token is a DSSE envelope that the issuer signs with ML-DSA-65. It lives one hour, and the bridge renews it after 30 minutes.
+- Rejected: A JWT, while JOSE has no settled ML-DSA algorithm.
+- Replaces: none
+
+The design owner accepted D-455 for now on 2026-12-17.
+D-455 answers Q-465.
+
+## D-456 sends the full attestation only when it changed
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: Sync carries the full attestation only when its counter rose. Otherwise it carries only the counter. Both directions use the gzip compression of Connect.
+- Rejected: A full attestation on every sync.
+- Replaces: none
+
+D-456 answers Q-466 and implements the compression of D-369.
+
+## D-457 tells the bridge how to act on each error code
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: `unauthenticated` makes the bridge authenticate again. `failed_precondition` during enrolment means a pending approval, with backoff from 5 s up to 5 min. `permission_denied` means a removed landscape (D-458). `resource_exhausted` and `unavailable` back off from 1 s up to 30 s. Every other code gets logged and backs off the same way.
+- Rejected: One retry rule for every code.
+- Replaces: none
+
+D-457 answers Q-469.
+
+## D-458 keeps a removed landscape running as it is
+
+- Date: 2026-12-17
+- Stage: 6
+- Decision: A bridge whose landscape the control plane removed stops syncing. It keeps reconciling the slots it applied and retries every 5 minutes. It deletes nothing on the landscape.
+- Rejected: A bridge that removes its slots.
+- Replaces: none
+
+The bridge behaves as with an expired intent key (D-350).
+D-458 answers Q-470.
+
+## D-459 sends the bridge version in a header of every call
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: Every call of the bridge carries the header `Konfidence-Bridge-Version`. Beyond three minor versions apart, the core answers `failed_precondition` with its own version. The heartbeat drops the version.
+- Rejected: The version only in the heartbeat.
+- Replaces: none
+
+D-459 changes D-380: the heartbeat carries the last applied intent number and the newest keyset number.
+Capabilities still travel in the attestation (D-035).
+D-459 answers Q-471.
+
+## D-460 accepts a repeated attestation without effect
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: The core answers an attestation at or below its stored counter with success and changes nothing.
+- Rejected: An error for a repeated attestation.
+- Replaces: none
+
+D-460 answers Q-472.
+
+## D-461 uses the RFC 6962 tree for intents and attestations
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: Intent slots and attestation leaves both form the tree of RFC 6962, section 2.1.
+- Rejected: The `konfidence.root.v1` hash of the sample.
+- Replaces: none
+
+The bridge then needs one tree implementation.
+D-461 extends D-371 and answers Q-473.
+
+## D-462 signs the log checkpoint with a log key of the keyset
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: The checkpoint holds the fields of C2SP `tlog-checkpoint`: origin, size, and root hash. It travels as protobuf in a DSSE envelope. A log key of the keyset signs it. Consistency proofs follow RFC 9162.
+- Rejected: A C2SP signed note, which has no ML-DSA signature type.
+- Replaces: none
+
+D-462 adds the log key to the keyset of D-347 and D-383.
+D-462 answers Q-474.
+
+## D-463 fixes every carrier in the protocol spec
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: The protocol spec also fixes the offline archive and the exported attestation file.
+- Rejected: A spec per carrier.
+- Replaces: none
+
+D-463 answers Q-475.
+
+## D-464 guards the signed formats with golden test vectors
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: Golden vectors of one intent, one attestation, and one keyset chain with a root change guard the signed formats. Tests of the core and of the bridge check them.
+- Rejected: Formats guarded only by round-trip tests.
+- Replaces: none
+
+A broken format leaves landscapes without updates, so these vectors protect a business outcome (TC-39).
+D-464 answers Q-476.
