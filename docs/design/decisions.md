@@ -7053,3 +7053,175 @@ Without a session, the link opens the login of that organisation first and then 
 
 D-610 and D-617 stay. The retry rule of the database spec stays too.
 CI run 50044373836 failed because the commit of the first setup outlasted all three retries.
+
+## D-643 gives organisations a capability of their own
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The capability `organisation` of the core owns organisations and their schema. A slug has 3 to 63 characters of `a-z`, `0-9`, and single hyphens, with no hyphen at an end. A taken and a reserved slug both answer `SLUG_UNAVAILABLE`.
+- Rejected: Organisations in `account`, because projects and landscapes refer to them without an account.
+- Replaces: none
+
+D-637 stays, and its list gains the slug `new`. `/admin/organisations/new` is the form, so an organisation of that slug would have no page.
+Two organisations may share a name.
+
+## D-644 logs a superadmin in with a discoverable passkey
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: `AuthService` offers `BeginPasskey`, `FinishPasskey`, `GetSession`, and `Logout`. A login challenge is a row of `account`, lives 5 minutes, and works once. Each new challenge deletes expired ones.
+- Rejected: A signed challenge without a row, because it would work more than once and nothing signs before P4.
+- Replaces: none
+
+The browser sends the credential ID as its own field. Only the issuer then reads WebAuthn JSON.
+A sign count that does not grow logs a warning, and the login passes. Synced passkeys keep it at 0.
+
+## D-645 creates a session in the transaction of its cause
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: `account` owns the sessions, and the core creates each one. A new login ends the old session of the same browser. `Secure` follows the scheme of `publicURL`. The runtime refuses cross-origin calls that change data, on the whole public port.
+- Rejected: A session created by the issuer, because the setup needs it in its own transaction. A setting for `Secure`, because `publicURL` already allows `http` for `localhost` only.
+- Replaces: D-473 in part, for the setting of `Secure`
+
+The check is `http.CrossOriginProtection` of the Go standard library. A call without browser headers passes, such as one of `kden`.
+
+## D-646 keeps the old passkeys and sessions after a reset
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A reset adds a passkey to the account. The passkeys and sessions from before keep working. The person is logged in afterwards.
+- Rejected: A reset that ends them all.
+- Replaces: none
+
+D-646 completes D-605. Whoever holds a lost device that unlocks its passkey can still log in. No page or command removes a passkey yet.
+
+## D-647 lets further superadmins join through a link of their own
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The link kind `superadmin` opens the same page `/setup#<token>`. A new `SuperadminService` creates these links and finishes them. The person is logged in afterwards. The link lives 24 hours.
+- Rejected: Reopening `SetupService`, because D-574 closes it for good.
+- Replaces: none
+
+`konfidence superadmin invite` keeps refusing once a superadmin exists.
+
+## D-648 ends the earlier link with each new one
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A new invite link ends the earlier one of the same organisation and address, and lives 7 days. A new reset link ends the earlier one of the same account. Several superadmin links may be live, because they name nobody.
+- Rejected: Several live links for one person, because a lost link would stay usable.
+- Replaces: none
+
+D-477 already fixes the 7 days. Setup, superadmin, and reset links keep 24 hours (D-486, D-605).
+
+## D-649 shows an empty page behind the invite link until P4
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: `/invite` shows the entry layout without any content and calls nothing. P4 fills it.
+- Rejected: A text that asks the person to wait.
+- Replaces: none
+
+## D-650 builds the e-mail step of the login before it works
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: `/login` shows the address field, `Continue`, and `Use a passkey`, as drafted. In P3, only `Use a passkey` acts. `Continue` does nothing until P4 brings the discovery.
+- Rejected: A page with the passkey button alone.
+- Replaces: none
+
+The passkey autofill of the address field waits for P4 too.
+
+## D-651 removes no superadmin in P3
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: No page, call, or command removes a superadmin.
+- Rejected: A removal that refuses the last superadmin.
+- Replaces: none
+
+## D-652 logs each step of a superadmin without personal data
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The core logs each login, failed login, logout, new organisation, new link, and finished reset. A line holds IDs only. It holds no name, e-mail address, IP address, link, token, cookie, or WebAuthn data.
+- Rejected: An audit log in P3, because Q-398 is deferred.
+- Replaces: none
+
+The `setup link` line of D-618 stays the one exception for a token.
+
+## D-653 builds the calls between the core and the issuer in P3
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The issuer serves `AuthService` in P3, and the core forwards it. The core serves `IssuerService` and checks it against the access table. The keyring stays in P4.
+- Rejected: `AuthService` in the core until P4, because the code would then move.
+- Replaces: D-634 in part, for the access table
+
+## D-654 closes the internal port to the network until split mode
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The core refuses every call of an internal service that comes over the network. Only a component in the process of the core may call one.
+- Rejected: Trust in the header `Konfidence-Component`, because anyone who reaches the port could then create a session.
+- Replaces: none
+
+`identity: disabled` is the setting of a single binary, so a certificate does not protect the port there.
+P3 builds the half of the caller identity that one process needs: the runtime names the component of an in-process caller.
+Split mode (D-587) builds the other half from certificates, and only then opens the port. The build plan holds that item.
+
+## D-655 counts a superadmin as a logged-in caller
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: `OPEN_AUTHENTICATED` admits every caller with a session, superadmins included. Such a method shows only what belongs to the caller.
+- Rejected: `Logout` as an anonymous call.
+- Replaces: none
+
+A superadmin still reaches no method with a permission.
+
+## D-656 creates organisations and links without a request ID
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `CreateOrganisation` and the calls that create a link take no `request_id`. A repeated `CreateOrganisation` answers `SLUG_UNAVAILABLE`. A new link replaces a lost one.
+- Rejected: A stored response, because it would keep the token of the link for 24 hours.
+- Replaces: D-541 in part, for these calls
+
+## D-657 shows every new link in the same card
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: The card of draft 1.3 also shows superadmin and reset links. It appears once, above the table of 1.6. Open superadmin links do not appear in the table. An organisation whose invite ran out shows `Invite expired`.
+- Rejected: A page of its own for each link.
+- Replaces: none
+
+A superadmin address that is already taken answers `EMAIL_TAKEN`, and the form shows it at the field.
+
+## D-658 prints a reset link on the server
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: P3 builds `konfidence superadmin reset <email>`. It is the only way back for an installation with one superadmin.
+- Rejected: The reset through the UI alone.
+- Replaces: none
+
+## D-659 accepts two gaps of P3
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: Inviting and resetting a superadmin ask for no fresh passkey. A wrong address of the first administrator cannot be corrected.
+- Rejected: A fresh passkey for each link. An address that a superadmin edits.
+- Replaces: none
+
+Plan 04 names both gaps.
+
+## D-660 builds P3 and its specs on one branch
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The specs, the plan, and the code of P3 live on `nirnanaaa/p3`, started from `v2`.
+- Rejected: Specs of P3 directly on `v2`, which another worktree holds.
+- Replaces: D-563 and D-592 for P3
