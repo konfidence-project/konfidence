@@ -6,6 +6,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Pass the issuer only the message and the session ID. Pass back only `Set-Cookie` and errors with a reason.
 - Every call of `IssuerService` passes the access table. A caller that names no component always fails.
 - Only this package builds or parses the cookie. `Secure` and the name follow the scheme of `publicURL`.
+- An attempt counts and commits before the issuer checks it. Known and unknown addresses get the same answers.
+- A password or a recovery code alone never creates a session.
 - Set the cookie only after the commit.
-- Never log a cookie, a name, or an address.
+- Never log a cookie, a name, an address, a hash, or a secret.
 - Test outcomes through the public API, as section 7 lists.
