@@ -1,6 +1,6 @@
 # Setup specification
 
-**Version:** 0.2.3 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612
+**Version:** 0.2.4 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612, D-616 to D-618
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `setup` lets the first superadmin create an account and a passkey from a setup link.
@@ -38,7 +38,7 @@ browser at /setup#<token>                 core                                  
   │ FinishSetup(token, response_json) ───►│ closed? link live? challenge?  (pool)
   │                                       │ FinishRegistration ─────────────────►│ verified passkey
   │                                       │ InTx Serializable: closed? link? challenge?
-  │                                       │   CreateSuperadmin, DeleteChallenge, EndLinks
+  │                                       │   CreateSuperadmin, DeleteChallenges, EndLinks
   │◄──── FinishSetupResponse ─────────────┤
 ```
 
@@ -125,6 +125,7 @@ enum SetupErrorReason {
 - Neither method takes a `request_id` (D-609, public API spec §9).
 - Like `SETUP_CLOSED`, each new reason MUST carry the comment `buf:lint:ignore ENUM_VALUE_PREFIX`.
 - The core MUST NOT log a token, `creation_options_json`, `response_json`, or a ceremony.
+  The only exception is the `setup link` line of section 9, which a developer opens (D-618).
 
 `BeginSetup` MUST run these steps in this order:
 
@@ -132,6 +133,7 @@ enum SetupErrorReason {
 2. Find the live setup link of the token, or answer `SETUP_LINK_INVALID`.
 3. Draw a new user handle, and call `BeginRegistration` with the labels of issuer spec §5.1.
 4. In one Read Committed transaction, store the challenge with the ceremony, the user handle, the name, and the address.
+   It replaces any challenge of the link (account spec §8).
 5. Answer `creation_options_json`.
 
 `FinishSetup` MUST run these steps in this order:
@@ -144,7 +146,7 @@ enum SetupErrorReason {
 6. Answer `SETUP_CLOSED` while a superadmin exists.
 7. Find the link again, or answer `SETUP_LINK_INVALID`. Find the same challenge again, or answer `SETUP_PASSKEY_INVALID`.
 8. Create the superadmin with the name, the address, the user handle, and the verified passkey.
-9. Delete the challenge, and end every live setup link (account spec §7).
+9. Delete every challenge of every setup link, and end every live setup link (account spec §7, §8).
 
 ## 6. Each failure answers one code and one reason
 
@@ -172,12 +174,16 @@ enum SetupErrorReason {
 
 ## 8. The first finished setup wins
 
-- `FinishSetup` MUST create the account, create the passkey, delete the challenge, and end every setup link in one Serializable transaction (D-610).
+- `FinishSetup` MUST create the account and the passkey in one Serializable transaction (D-610).
+- The same transaction MUST delete every challenge of every setup link and end every setup link (D-617).
+- After the setup, the database MUST hold no name and no address of another attempt (D-617).
 - That transaction MUST check again that no superadmin exists.
 - Of two setups at once, exactly one MUST create the superadmin. The other MUST answer `SETUP_CLOSED`.
 - `db.InTx` retries a serialization failure (database spec §5). The retry then finds the superadmin and answers `SETUP_CLOSED`.
 - Several setup links MAY be live at once. Any of them MAY finish the setup (D-603).
 - A second `BeginSetup` with the same link MUST replace the challenge of the first. A `FinishSetup` of the first then answers `SETUP_PASSKEY_INVALID`.
+- A link MUST hold at most one challenge. A unique constraint on `link_id` enforces it (account spec §4, D-616).
+- Of two `BeginSetup` calls with one link at once, both MUST succeed, and the one that commits later wins. The `FinishSetup` of the winner MUST succeed.
 - Every replica MUST accept every live link and every live challenge, because both lie in PostgreSQL (D-603, D-608).
 
 ## 9. A setup link comes from a command or from the start of a core in development
@@ -193,6 +199,8 @@ func CreateLink(ctx context.Context, tx db.Tx, publicURL *url.URL) (link string,
 - `CreateLink` MUST return `ErrClosed` while a superadmin exists, and create no link then (D-603).
 - `CreateLink` MUST return the URL `<publicURL>/setup#<token>`.
 - The caller of `CreateLink` opens the transaction. It is the command or the start of the core (database spec §2).
+- Both callers MUST open a Serializable transaction (D-617). A link created beside a finishing setup then never outlives the setup.
+- `db.InTx` retries a serialization failure. The retry finds the superadmin, and `CreateLink` returns `ErrClosed`.
 - `konfidence superadmin invite` MUST call `CreateLink` and print the URL (commands spec §5).
 - With `core.setup.logLink` set, each start of the core MUST call `CreateLink` once and log the URL while no superadmin exists (D-603).
 - The core MUST call it once the database holds every embedded migration (core spec §8).
@@ -222,7 +230,10 @@ The tests drive the passkey with `github.com/descope/virtualwebauthn` v1.0.5 (D-
 | A wrong link fails | call `BeginSetup` with a random token of 43 characters, expect `SETUP_LINK_INVALID` |
 | An invite after the setup fails | finish a setup, run `konfidence superadmin invite`, expect a refusal that says a superadmin exists, and no link |
 | A malformed token is refused before any lookup | call `BeginSetup` with a token of 10 characters, expect `INVALID_REQUEST` |
-| Two browsers finish at once | finish two setups with two links at the same time, expect one success, one `SETUP_CLOSED`, and one superadmin |
+| Two browsers finish at once | finish two setups with two links and two addresses at the same time, expect one success, one `SETUP_CLOSED`, and one superadmin |
+| Two browsers begin with one link at once | call `BeginSetup` twice with one link at the same time, expect both to answer, one challenge for the link, and a finish that succeeds |
+| A finished setup keeps no data of another attempt | begin with a second link as another person, finish with the first link, expect no name or address of the other person in the database |
+| A failing issuer shows the client no cause | let the issuer fail, call `BeginSetup`, expect `internal` and `INTERNAL` without the cause, and a log line that names the cause and the procedure (public API spec §10) |
 | A link from one replica works on another | start two cores on one database, begin on the first, finish on the second, expect success |
 | A passkey for another origin is refused | sign the response for another origin, expect `SETUP_PASSKEY_INVALID` and no superadmin |
 | A late finish is refused | finish after the challenge expired, expect `SETUP_PASSKEY_INVALID`, then a new `BeginSetup` succeeds |
@@ -247,7 +258,7 @@ The exit check of P2 is one Playwright flow, and CI runs it (D-612):
 | Add a reason | yes | Add it to `SetupErrorReason`. An old UI shows its generic error. |
 | Change a validation rule | no | Loosen it first, then tighten it after the UI follows. |
 
-## 12. Version 0.2.3 does not cover these cases
+## 12. Version 0.2.4 does not cover these cases
 
 - The login after the setup. P3 adds the link to `/login` (D-604).
 - The reset of a superadmin and invites of further superadmins (D-605). P3 and later slices add them.

@@ -1,6 +1,6 @@
 # Account specification
 
-**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-287, D-296, D-302, D-306, D-393, D-438, D-472, D-475. Also D-486, D-601, D-603, D-605, D-607, D-608
+**Version:** 0.1.2 · **Status:** draft · **Decisions:** D-287, D-296, D-302, D-306, D-393, D-438, D-472, D-475. Also D-486, D-601, D-603, D-605, D-607, D-608, D-616, D-617
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `account` owns the accounts of an installation, their passkeys, their links, and the challenges of a passkey registration.
@@ -40,7 +40,7 @@ setup.BeginSetup (opener)                      setup.FinishSetup (opener)
   ▼                                               ▼
 account.CreateChallenge ──► account.passkey_challenge    account.SuperadminExists, FindLink, FindChallenge
                                                   account.CreateSuperadmin ──► account.account, account.passkey
-                                                  account.DeleteChallenge  ──► account.passkey_challenge
+                                                  account.DeleteChallenges ──► account.passkey_challenge
                                                   account.EndLinks         ──► account.link
 ```
 
@@ -100,13 +100,14 @@ CREATE TYPE account.link_kind AS ENUM ('setup');
 
 | Column | Type | Constraint |
 | --- | --- | --- |
-| `link_id` | `uuid` | `NOT NULL`, references `account.link (id)` `ON DELETE RESTRICT`, indexed |
+| `link_id` | `uuid` | `NOT NULL`, `UNIQUE`, references `account.link (id)` `ON DELETE RESTRICT` |
 | `user_handle` | `bytea` | `NOT NULL`, exactly 32 bytes |
 | `ceremony` | `bytea` | `NOT NULL` |
 | `name` | `text` | `NOT NULL`, the name for the account to create |
 | `email` | `text` | `NOT NULL`, the address for the account to create |
 | `expires_at` | `timestamptz` | `NOT NULL` |
 
+- A link MUST hold at most one challenge. The unique constraint on `link_id` enforces it, also against two calls at once (D-616).
 - The database MUST NOT hold a token, only its hash.
 - The database MUST NOT hold a private key of a passkey. The authenticator keeps it.
 
@@ -182,7 +183,7 @@ func EndLinks(ctx context.Context, tx db.Tx, kind LinkKind, used uuid.UUID) erro
 
 func CreateChallenge(ctx context.Context, tx db.Tx, c Challenge) (Challenge, error)
 func FindChallenge(ctx context.Context, r db.Reader, linkID uuid.UUID) (Challenge, error)
-func DeleteChallenge(ctx context.Context, tx db.Tx, id uuid.UUID) error
+func DeleteChallenges(ctx context.Context, tx db.Tx, kind LinkKind) error
 
 func SuperadminExists(ctx context.Context, r db.Reader) (bool, error)
 func CreateSuperadmin(ctx context.Context, tx db.Tx, s NewSuperadmin) (uuid.UUID, error)
@@ -204,10 +205,13 @@ func CreateSuperadmin(ctx context.Context, tx db.Tx, s NewSuperadmin) (uuid.UUID
 
 ## 8. A passkey challenge lives 5 minutes and works once
 
-- `CreateChallenge` MUST delete every other challenge of the same link, then insert the new one.
+- `CreateChallenge` MUST insert the challenge, or replace the challenge of the same link in the same statement (D-616).
+- A replacement MUST carry a new ID, so a finish that read the old challenge finds another one.
+- Of two `CreateChallenge` calls for one link at once, neither MUST fail. The one that commits later wins.
 - `CreateChallenge` MUST set `expires_at` to 5 minutes after `now()` (D-608).
 - `FindChallenge` MUST return the challenge of the link, or `ErrChallengeInvalid` when it is missing or expired.
-- `DeleteChallenge` MUST delete the challenge. A challenge therefore works once.
+- `DeleteChallenges` MUST delete every challenge of every link of `kind`, live or expired. A challenge therefore works once (D-617).
+- A finished setup therefore keeps no name and no address of another attempt.
 - A challenge MUST lie in PostgreSQL, so another replica can finish the registration (D-608).
 
 ## 9. A superadmin starts with one passkey
@@ -237,7 +241,7 @@ The flow tests live in the setup spec §10. They cover every function of this sp
 | Change the lifetime of a kind of link | yes | Change the code. Live links keep their `expires_at`. |
 | Change the format of a token | no | Accept both formats in `FindLink` for one release, then create only the new one. |
 
-## 12. Version 0.1.0 does not cover these cases
+## 12. Version 0.1.2 does not cover these cases
 
 - Members, memberships, sessions, passwords, TOTP, and recovery codes. P3 and P4 add them.
 - Invites, resets, and passkey logins. P3 and later slices add them.
