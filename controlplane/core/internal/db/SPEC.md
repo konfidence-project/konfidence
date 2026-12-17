@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.3.2 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -19,7 +19,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Term | Meaning |
 | --- | --- |
 | Pool | The connection pool of one core replica. |
-| Opener | The code that opens a transaction: a Connect handler, a call of the broker, or a schedule (D-297). |
+| Opener | The code that opens a transaction: a Connect handler, a call of the broker, a schedule, the start of the core, or a command that starts no process (D-297). |
 | Transaction | A `db.Tx`. Only an open transaction satisfies it (D-296). |
 | Reader | A `db.Reader`. The pool and a transaction both satisfy it. |
 | Transaction mark | The value in a context that shows an open transaction (D-300). |
@@ -78,9 +78,6 @@ type Config struct {
 	MaxConns int32  // core.database.maxConns; 0 keeps the pgxpool default (D-317)
 }
 
-// ErrStale reports an update whose version no longer matches the row (D-320).
-var ErrStale = errors.New("db: stale version")
-
 type TxOptions struct {
 	Isolation Isolation
 }
@@ -97,6 +94,16 @@ func Migrate(ctx context.Context, url string, migrations fs.FS) error
 - An exported write function MUST take a `Tx` (D-289, D-296).
 - An exported read function MUST take a `Reader`.
 - Only an opener MAY hold a `*Pool`. No exported function of a capability MAY take one (D-297).
+
+`ErrStale` arrives with the first slice that updates a row from a version its caller read (D-611):
+
+```go
+// ErrStale reports an update whose version no longer matches the row (D-320).
+var ErrStale = errors.New("db: stale version")
+```
+
+- Version 0.4.0 MUST NOT define `ErrStale`, because no query returns it yet.
+- P2 builds sqlc, the ownership test, and the query tracer (D-584, D-611).
 
 ## 5. Only the opener opens a transaction
 
@@ -132,6 +139,8 @@ A lock on a row of another owner MUST go through the lock function of that owner
 ## 7. Each capability owns one schema
 
 - Each capability MUST own the schema of its name, such as `release` (D-306).
+- A capability that owns no table MUST have no schema and no entry in `sqlc.yaml`, such as `setup` (D-601).
+- `00002_setup_drop_schema.sql` MUST drop the empty schema `setup` that `00001_setup_create_schema.sql` created (D-601).
 - A private part under `<capability>/internal/` MUST use the schema of its capability (D-305).
 - A capability name MUST work as an unquoted PostgreSQL identifier. `user` and `group` do not.
 - `public` MUST hold no table but the version table of goose.
@@ -139,8 +148,10 @@ A lock on a row of another owner MUST go through the lock function of that owner
 - Every table MUST have `id uuid PRIMARY KEY DEFAULT uuidv7()`, `created_at`, and `updated_at` (D-302).
 - A table whose rows change MUST also have `version bigint`.
 - An update MUST set `updated_at = now()` and `version = version + 1` in its own SQL, without a trigger (D-319).
-- An update MUST filter on the version that the caller read.
+- An update from a version that the caller read MUST filter on that version.
 - When that filter matches no row, the capability MUST return `db.ErrStale`. The handler answers `aborted` (D-320).
+- An update that depends on no version read before MAY skip the filter. It still sets `updated_at` and `version`.
+- The end of every setup link in `FinishSetup` is such an update (setup spec §8).
 - A query MUST pass a list of values as an array with `= ANY($n)`, not with `sqlc.slice`.
 
 ## 8. An owner exports columns, and readers join them directly
@@ -204,6 +215,7 @@ The ownership test creates roles idempotently, because roles span the whole Post
 | a write, lock, or truncate on a table of another owner | the ownership test |
 | an unqualified table name | the ownership test, through the empty `search_path` |
 | a table in `public`, or a schema without a capability | the catalog check of the ownership test |
+| a capability without tables, such as `setup`, beside capabilities with tables | the ownership test passes, and the catalog finds no schema `setup` |
 | a foreign key across owners that cascades or targets a column other than `id` | the catalog check of the ownership test |
 | an `exports.sql` that grants a column that does not exist | the ownership test, when it applies the file |
 | SQL that sqlc did not generate, run in a test | the query tracer of the test pool (D-312) |
@@ -224,7 +236,7 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | a failed request leaves no half-written change | return an error after two writes, expect neither row |
 | a repeated upgrade does not fail on migrations | run `Migrate` twice, expect the second run to change nothing |
 | two upgrades started at once apply each migration once | run `Migrate` twice at the same time, expect both to succeed |
-| a change based on an old view does not overwrite a newer change | update with an old version, expect `db.ErrStale` and the newer row |
+| a change based on an old view does not overwrite a newer change | arrives with `ErrStale` (D-611): update with an old version, expect `db.ErrStale` and the newer row |
 
 ## 13. The schema changes safely in these steps
 
@@ -241,7 +253,12 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | Make a column nullable | no | Release the migration and the readers first. Write NULL only in a later release. |
 | Move a table to another owner | no | Create it in the new schema, write both, move the readers, then drop the old table. |
 
-## 14. Version 0.3.1 leaves these cases to the operator
+## 14. Version 0.4.0 does not cover these cases
+
+- `ErrStale` and its test. The first slice with an update from a read version adds them (D-611).
+
+Version 0.4.0 leaves these cases to the operator:
+
 
 - Backups and restores of the database (D-323).
 - Major upgrades of PostgreSQL. The core supports version 18 and later.
@@ -250,7 +267,7 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 
 ## Appendix A. Example: a slot list that joins releases
 
-The repository holds no tables yet, so the example shows the planned `release` and `landscape` capabilities.
+The example shows the planned `release` and `landscape` capabilities. The real tables of `account` have no reader yet.
 
 ```sql
 -- controlplane/core/migrations/00002_landscape_create_slot.sql
