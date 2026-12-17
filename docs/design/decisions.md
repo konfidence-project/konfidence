@@ -6629,3 +6629,155 @@ An unknown procedure answers `not_found`. Over gRPC, that is status 5 in an HTTP
 - Replaces: none
 
 A limit for slow request bodies stays open, because it must not end a stream.
+
+## D-598 moves the keyring to P3
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The keyring, its key file, and the internal access table move from P2 to P3.
+- Rejected: The keyring in P2, because a superadmin has only a passkey and nothing in P2 signs or applies a pepper.
+- Replaces: D-566, D-570, and D-589 in part
+
+P2 builds the superadmin setup only. The core serves no internal service in P2, so the access table has no caller either.
+
+## D-599 applies TOTP to P3 only
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: P2 ships no TOTP. Recovery codes belong only to accounts with a password.
+- Rejected: Recovery codes for a superadmin, because they would be a second way in beside the passkey (D-393).
+- Replaces: D-567 in part
+
+## D-600 runs the passkey registration in the issuer
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The issuer creates the options of a passkey registration and verifies its response. The core calls it through an internal service of the issuer, and stores the challenge and the passkey.
+- Rejected: The registration in the core, because two components would then implement passkeys.
+- Replaces: D-588 in part
+
+P2 therefore registers the issuer and builds `DefineRequestPath` and the in-process `Dial` of the runtime.
+Network clients still wait for split mode (D-587).
+The service holds no state and calls nothing, so the core calls it outside every transaction (D-300).
+
+## D-601 gives the capability account every table of the setup
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `account` owns the tables `account`, `passkey`, `link`, and `passkey_challenge`. `setup` owns the service and the flow, and no table.
+- Rejected: Links in `setup`, because invites and resets need the same links after the setup closed.
+- Replaces: none
+
+A migration drops the empty schema `setup`.
+
+## D-602 names the public address in one top-level key
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The top-level key `publicURL` names the address of the installation. The runtime hands it to every component. Its host is the relying party ID, and its origin is the only origin that a passkey accepts.
+- Rejected: A key in the core section, because the issuer needs it now and the notifier needs it for links in mails.
+- Replaces: none
+
+The URL uses `https`, or `http` with the host `localhost`. An IP address is refused, because WebAuthn Level 3 §5.1.3 refuses it.
+The core and the issuer stop at start while the key is empty. `konfidence.dev.yaml` uses `http://localhost` and still listens on 127.0.0.1.
+
+## D-603 keeps every setup link as a row of the database
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A setup link is a row that every replica accepts. `konfidence superadmin invite` creates one and prints it. With `core.setup.logLink`, each start of the core also creates and logs one while no superadmin exists.
+- Rejected: One link per replica in a scaled installation. Reusing a link after a restart, because the core stores only its hash.
+- Replaces: D-569 in part
+
+`core.setup.logLink` is off by default, and only `konfidence.dev.yaml` turns it on.
+A link lives 24 hours (D-486). Several links may be valid at once, and the first finished setup ends them all.
+In P2, `superadmin invite` refuses once a superadmin exists.
+
+## D-604 ends the setup on a page without a login
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: After the setup, the UI says that the installation is set up. The setup creates no session. P3 adds the link to the login.
+- Rejected: A session from the setup, because sessions arrive in P3.
+- Replaces: none
+
+## D-605 resets a superadmin through a link, like every other account
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A superadmin who lost the passkey gets a reset link and registers a new passkey on the same account. Another superadmin sends it, or `konfidence superadmin reset <email>` prints it.
+- Rejected: Removing the account and running the setup again, because the account and its history would be lost.
+- Replaces: none
+
+A reset link lives 24 hours and works once, as in D-476. The setup stays closed. P3 builds the reset.
+
+## D-606 carries the setup token in the URL fragment
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The setup page is `/setup#<token>`. It asks for a name and an e-mail address, then creates the passkey.
+- Rejected: The token in the path or the query, because access logs and the `Referer` header would carry it.
+- Replaces: D-591 in part
+
+`/` leads to `/setup` while the setup is required. The page also covers a missing token, an invalid link, and a finished setup.
+P2 adds TanStack Router and Form, connect-query, Lingui, React Aria, and Tailwind. The Figma tokens follow in P3.
+
+## D-607 logs superadmins in on the same page as everyone
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The e-mail address of a superadmin is required, not verified, and unique among superadmins only. A superadmin logs in on `/login` with the passkey, which names the account without an address.
+- Rejected: A login route for superadmins. One address for at most one account, because D-438 asks a person for two accounts.
+- Replaces: none
+
+The passkey of a superadmin carries a label that tells it apart from the passkey of a member.
+
+## D-608 fixes the rules of a passkey registration
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A registration requires a discoverable credential and user verification, and requests no attestation. A challenge lives 5 minutes, works once, and lies in PostgreSQL.
+- Rejected: Challenges in memory, because another replica may finish the registration.
+- Replaces: none
+
+## D-609 adds BeginSetup and FinishSetup
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: `SetupService` gains `BeginSetup` and `FinishSetup`, both `OPEN_ANONYMOUS`, with the token in the body. WebAuthn options and responses travel as JSON strings. A wrong, used, or expired link answers `SETUP_LINK_INVALID`.
+- Rejected: A reason per cause, because the remedy is the same: a new link.
+- Replaces: none
+
+Neither method takes a `request_id`. A retry after a success answers `SETUP_CLOSED`.
+
+## D-610 lets the first finished setup win
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: `FinishSetup` runs in a Serializable transaction. Of two setups at once, one creates the superadmin, and the other answers `SETUP_CLOSED`.
+- Rejected: none discussed
+- Replaces: none
+
+## D-611 moves ErrStale to the first versioned update
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `ErrStale` follows with the first slice that updates a row from a version its caller read. P2 keeps sqlc, the ownership test, and the query tracer.
+- Rejected: `ErrStale` in P2, because nothing there returns it.
+- Replaces: D-584 in part
+
+## D-612 proves the setup in a real browser
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Go tests with a virtual authenticator cover the API. One Playwright flow with the virtual authenticator of Chrome is the exit check, and CI runs it.
+- Rejected: Go tests alone, because only a browser checks the relying party ID against the origin.
+- Replaces: none
+
+## D-613 builds P2 and its specs on one branch
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The specs, the plan, and the code of P2 live on `nirnanaaa/superadmin-feature`, started from `v2`.
+- Rejected: Specs of P2 directly on `v2`.
+- Replaces: D-563 and D-592 for P2
