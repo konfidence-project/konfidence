@@ -1,6 +1,6 @@
 # Bridge protocol specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 This spec fixes how the core and a bridge talk, and the signed formats that every carrier moves.
@@ -268,11 +268,12 @@ message SlotIntent {
   string release_name = 8;         // D-368
   string namespace = 9;
   string promotion_id = 10;        // points at the proof in the log
-  bool fast_lane = 11;
+  reserved 11;                     // the fast lane, dropped by D-494
 }
 ```
 
 - A slot MUST name its release manifest and values by digest only (D-466).
+- Every slot MUST name a signed release manifest. No slot skips a signature (D-494).
 - The bridge MUST fetch each release manifest once through FetchFile and cache it by digest.
 - The release manifest MUST list every chart and image of the release by digest.
 - The release manifest MUST also list the capabilities and engines that its release requires (D-035, D-061).
@@ -399,7 +400,7 @@ These tests guard outcomes that an operator or a person in the control plane not
 | Change the hold time | yes | Raise the idle timeout of every proxy on the path first. |
 | Add a signature algorithm | no | Add it to `PublicKey.algorithm`, ship verifiers, then sign with it. |
 
-## 17. Version 0.1.0 does not cover these cases
+## 17. Version 0.1.1 does not cover these cases
 
 - Inclusion proofs of an intent in the log. The bridge checks only consistency (D-132).
 - A list of revoked tokens. A token ends with its hour.
