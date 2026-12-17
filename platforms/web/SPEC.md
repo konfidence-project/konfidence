@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.3.3 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618, D-619
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The web UI is the browser client of the control plane. It covers the setup, login, organisations, and the sign-in settings in this version.
@@ -47,6 +47,7 @@ The UI never holds a token. The identity service sets the session cookie, and th
 | Concern | Library | Decision |
 | --- | --- | --- |
 | Rendering | React 19, in the browser only, with the React Compiler and Strict Mode | D-161, D-412 |
+| Fonts | Inter and Roboto Mono, from the Fontsource packages | D-623 |
 | Build and dev server | Vite 8 | D-161 |
 | Routing | TanStack Router 1, file-based routes | D-402 |
 | API calls | connect-es 2 and connect-query 2 on TanStack Query 5 | D-162, D-165 |
@@ -54,14 +55,13 @@ The UI never holds a token. The identity service sets the session cookie, and th
 | Styling | Tailwind 4, themed with the Figma tokens | D-084, D-404 |
 | Forms | TanStack Form 1 | D-405 |
 | Translation catalogue | Lingui 6, compiled at build time | D-407, D-413 |
-| Lint and format | ESLint 10 with `eslint-plugin-react-hooks` 7, and Prettier 3 | D-406 |
+| Lint and format | ESLint 10 with `eslint-plugin-react-hooks` 7 and `@babel/eslint-parser` 8, and Prettier 3 | D-406, D-624 |
 | Tests | Vitest 5, Playwright for flows | TC-53, D-619 |
 
 - The implementation MUST NOT add a second library for a concern in this table.
 - Component tests find elements through small helpers of their own, by role and accessible name. They need no Testing Library (D-619).
 - P2 adds TanStack Router, TanStack Form, connect-query with connect-es and TanStack Query, Lingui, React Aria Components, and Tailwind (D-606).
 - P2 also adds `protovalidate-es`, because public API spec §11 requires it for every form.
-- P2 themes Tailwind with its defaults. The Figma tokens follow in P3 (D-606).
 - `pnpm-lock.yaml` MUST pin every version. pnpm resolves no release younger than 7 days (TC-03).
 - The implementation MUST call the API only through clients that buf generates into `platforms/kden-api`.
 - The implementation MUST NOT call `fetch` for the API.
@@ -74,16 +74,61 @@ platforms/web/
     main.tsx               router, query client, Connect transport, Strict Mode
     routes/                one file per URL (D-402)
     features/<area>/       screens, hooks, and forms of one area
-    ui/                    shared components on React Aria (D-403)
-    tokens/                Tailwind theme generated from the Figma tokens (D-404)
+    ui/                    shared components and both layouts, on React Aria (D-403)
+    tokens/                figma.json, and theme.css generated from it (D-404, D-622)
     locales/en/            translation catalogue (D-407)
+  public/                  theme.js and the favicon, served unchanged
+  scripts/                 generator of theme.css
   e2e/                     Playwright flows
 ```
 
 - A route MUST only load its data and render the screen of one feature.
 - A feature MUST NOT import from another feature. Shared code moves to `ui/`.
-- A component in `ui/` MUST NOT call the API.
+- A component in `ui/` MUST NOT call the API, and MUST NOT know a route. It takes links and actions from its caller.
 - Every string that a person reads MUST come from the translation catalogue (D-407).
+
+## 5a. The theme comes from the Figma tokens
+
+```text
+Figma variables ── export at gate B ──► figma.json ── task web:tokens ──► theme.css ──► Tailwind classes
+localStorage ── /theme.js, before the first paint ──► data-theme on <html> ──► light or dark values
+```
+
+- `figma.json` MUST hold the primitives, the semantic colours in both modes, the spacing, the radii, the text styles, and the shadows.
+- `task web:tokens` MUST write `theme.css` from `figma.json` alone, and the same input MUST give the same file.
+- The generator MUST fail on a reference to an unknown primitive and on a colour without both modes.
+- `theme.css` MUST remove the default colours, fonts, text sizes, radii, and shadows of Tailwind.
+- A component MUST use only classes of `theme.css` for colours, text, radii, and shadows. It MUST NOT hold a raw colour or a `dark:` class.
+- Each semantic colour MUST carry its light and its dark value in one variable.
+- Contrast below WCAG 2.2 AA MUST NOT fail the build (D-629).
+
+| Choice | Stored under `konfidence.theme` | Page |
+| --- | --- | --- |
+| System, the default | nothing | follows the system, also when it changes |
+| Light | `light` | light |
+| Dark | `dark` | dark |
+
+- The choice MUST live in the `localStorage` of the browser and MUST survive a reload (D-621).
+- `index.html` MUST load `/theme.js` as a blocking script before the styles. The page then never paints the wrong theme first.
+- Any other stored value, and a storage that the browser blocks, MUST count as System.
+- The user menu MUST hold the only theme choice. The pages before login offer none.
+- The UI MUST load its fonts from its own origin. It MUST work without a request to another host (D-623).
+- The build MUST ship the licence text of each font under `/licenses/`.
+
+## 5b. Two layouts hold every page
+
+| Layout | Pages | Parts |
+| --- | --- | --- |
+| Entry layout | `/`, `/setup`, and the login pages | brand panel with the logo, and the content beside it (D-625) |
+| App shell | every page after login | top bar, navigation, breadcrumbs, content, and user menu (D-626) |
+
+- Every page MUST work from 320 px on, without scrolling sideways.
+- Below 1024 px, the brand panel MUST become a strip with the logo above the content.
+- Below 1024 px, the navigation MUST open from a button in the top bar. Escape MUST close it.
+- The navigation MUST start with the group "Deliver" and end with the entry "Settings" at its bottom (D-083).
+- The user menu MUST hold the name of the person, the organisations, the theme, and the logout.
+- The shell MUST show only entries that its caller passes. It MUST NOT hold sample data.
+- No route MUST render the shell before P3 (D-626).
 
 ## 6. Every path after login starts with the organisation
 
@@ -119,6 +164,9 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 - Discovery MUST answer only from the verified domain of the address, never from a user record (D-386).
 - `/<slug>/login` MUST skip the e-mail step for an organisation with single sign-on (D-388).
 - The e-mail field MUST offer passkey autofill (D-389).
+- The e-mail step MUST also show a button that starts the passkey login (D-628).
+- Every failed login MUST show the same message, whatever failed (D-627).
+- The wait after failed attempts MUST look the same for a known and an unknown address (D-627).
 - A password login MUST ask for the second factor before it creates a session (D-389).
 - After login, the page MUST open the return path only if it is a path on the same origin.
 - `kden login` MUST end on the same login page (D-142, D-408).
@@ -181,10 +229,12 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 
 ## 10. The build runs the compiler, the linter, and the formatter
 
-- `vite.config.ts` MUST run `babel-plugin-react-compiler` through `@vitejs/plugin-react` (D-412).
+- `vite.config.ts` MUST run `babel-plugin-react-compiler` through `@rolldown/plugin-babel`, with the `reactCompilerPreset` of `@vitejs/plugin-react` (D-412).
+- The Lingui plugin MUST run before the compiler, because it expands the macros.
 - `main.tsx` MUST render the app inside `StrictMode` (D-412).
 - ESLint MUST run the recommended rules of `eslint-plugin-react-hooks`, which include the React Compiler rules (D-406).
-- `task web:lint` MUST run ESLint and check the Prettier format.
+- `task web:lint` MUST check the types, run ESLint, and check the Prettier format.
+- Prettier MUST break lines at 100 characters and skip generated files (D-624).
 - `task web:test` MUST run Vitest, and `task web:e2e` MUST run Playwright.
 
 ## 11. Conformance is tested through outcomes a person notices
@@ -196,7 +246,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | --- | --- |
 | E-mail of a domain with single sign-on | The browser goes to the provider of that organisation. |
 | E-mail of any other address | The password field appears. A known and an unknown address get the same answer. |
-| Wrong password or wrong second factor | The person stays logged out and sees what to correct. |
+| Wrong password or wrong second factor | The person stays logged out and sees one message that names no cause. |
 | Login with a return path | The person lands on that path. A path on another origin is ignored. |
 | Expired session | The next action opens the login and returns to the same path afterwards. |
 | `/<slug>/login` | The person goes straight to the provider of that organisation. |
@@ -210,6 +260,8 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person opens a setup link after the setup | The page says that the installation is set up. |
 | A person opens `/setup` without a token | The page names the command that prints a setup link. |
 | A person opens a setup link | The address bar shows no token, and the setup still finishes with it. |
+| A person picks a dark theme in the user menu and reloads | The page is dark again, from its first paint. |
+| A person goes back to the theme of the system and reloads | The page follows the system again. |
 
 - Component tests MUST run against an in-memory API, built with `createRouterTransport` of connect-es.
 - The setup flow MUST run in Playwright against the built binary, with a database of its own (D-612).
@@ -227,9 +279,10 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.3.3 does not cover these cases
+## 13. Version 0.4.0 does not cover these cases
 
-- The Figma tokens and the final look of the setup page. P3 adds them (D-606).
+- The code of the login pages. P3 builds them from the drafts in the Figma file (D-620).
+- Search, the project switch, the health status, and the approval count of the top bar (D-626).
 - Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
 
 - The screens for rollouts, promotions, and applications (D-134).
