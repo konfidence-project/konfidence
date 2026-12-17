@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"connectrpc.com/connect/v2/connectinprocess"
 	"go.opentelemetry.io/otel/sdk/metric"
 )
 
@@ -67,6 +68,9 @@ func run(ctx context.Context, configPath string, names []string, registry []Comp
 	selectedNames := make([]string, len(selected))
 	for i, c := range selected {
 		selectedNames[i] = c.name
+	}
+	if err := checkRequestPath(selected, registry); err != nil {
+		return err
 	}
 	cfg, err := loadConfig(configPath, selectedNames, registry)
 	if err != nil {
@@ -140,6 +144,37 @@ func selectComponents(names []string, registry []Component) ([]Component, error)
 	return out, nil
 }
 
+// checkRequestPath enforces §8.1: until split mode, request-path components
+// run in the process of the core and in no other. It runs before any constructor.
+func checkRequestPath(selected, registry []Component) error {
+	runsCore := slices.ContainsFunc(selected, func(c Component) bool { return c.name == coreName })
+	if !runsCore {
+		for _, c := range selected {
+			if c.requestPath {
+				return fmt.Errorf("component %q cannot run without the core: split mode does not exist yet", c.name)
+			}
+		}
+		return nil
+	}
+	for _, c := range registry {
+		if c.requestPath && !slices.ContainsFunc(selected, func(s Component) bool { return s.name == c.name }) {
+			return fmt.Errorf("the core needs the request-path component %q in this process: name it, or run \"all\"", c.name)
+		}
+	}
+	return nil
+}
+
+// refuseInTransaction fails a call whose context holds a database
+// transaction of the core, before anything is sent (D-300).
+func refuseInTransaction(next connect.ClientFunc) connect.ClientFunc {
+	return func(ctx context.Context, spec connect.Spec) (connect.ClientStream, error) {
+		if InTransaction(ctx) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, "a call to another component must not run inside a database transaction")
+		}
+		return next(ctx, spec)
+	}
+}
+
 func (p *process) componentNames() string {
 	names := make([]string, len(p.services))
 	for i, s := range p.services {
@@ -170,26 +205,49 @@ func (p *process) start(ctx context.Context, selected []Component) error {
 		return err
 	}
 
-	// Steps 3 and 4. P1 has no request-path component, so nothing can be dialed.
+	// Steps 3 and 4.
 	servers := newServers()
 	publicMux := http.NewServeMux()
+	internal := make(map[string]*connect.Server)
+	for _, c := range selected {
+		if c.requestPath {
+			internal[c.name] = connect.NewServer()
+		}
+	}
+	dial := func(component string) (*connect.Client, error) {
+		srv, ok := internal[component]
+		if !ok {
+			return nil, fmt.Errorf("component %q is no request-path component in this process", component)
+		}
+		return connect.NewClient(connectinprocess.New(srv), refuseInTransaction), nil
+	}
+	publicURL := p.cfg.process.PublicURL
 	var coreEnv CoreEnv
 	for _, c := range selected {
-		if c.buildCore == nil {
+		var svc Service
+		var err error
+		logger, meter := p.log.With("component", c.name), meters.Meter(c.name)
+		// Step 5.
+		switch {
+		case c.buildCore != nil:
+			coreEnv = CoreEnv{
+				Servers: servers, Public: publicMux, Dial: dial,
+				PublicURL: publicURL, Logger: logger, Meter: meter,
+			}
+			svc, err = c.buildCore(base, coreEnv, p.cfg.sections[c.name])
+		case c.buildRequestPath != nil:
+			env := RequestPathEnv{
+				Env: Env{
+					Name:      c.name,
+					Core:      connect.NewClient(connectinprocess.New(servers.Internal)),
+					PublicURL: publicURL, Logger: logger, Meter: meter,
+				},
+				Internal: internal[c.name],
+			}
+			svc, err = c.buildRequestPath(base, env, p.cfg.sections[c.name])
+		default:
 			return fmt.Errorf("component %q cannot run in this version", c.name)
 		}
-		env := CoreEnv{
-			Servers: servers,
-			Public:  publicMux,
-			Dial: func(component string) (*connect.Client, error) {
-				return nil, fmt.Errorf("component %q is no request-path component", component)
-			},
-			Logger: p.log.With("component", c.name),
-			Meter:  meters.Meter(c.name),
-		}
-		coreEnv = env
-		// Step 5.
-		svc, err := c.buildCore(base, env, p.cfg.sections[c.name])
 		if err != nil {
 			return fmt.Errorf("start component %s: %w", c.name, err)
 		}
