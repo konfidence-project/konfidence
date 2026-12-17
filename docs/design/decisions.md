@@ -7225,3 +7225,33 @@ Plan 04 names both gaps.
 - Decision: The specs, the plan, and the code of P3 live on `nirnanaaa/p3`, started from `v2`.
 - Rejected: Specs of P3 directly on `v2`, which another worktree holds.
 - Replaces: D-563 and D-592 for P3
+
+## D-661 builds the keyring in P3
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: P3 builds the keyring with `Sign`, `Hmac` for the pepper, and `PublicKeys`. The core forwards `Sign` and `Hmac` for the issuer.
+- Rejected: `Decrypt` and the webhook secrets in P3. Nothing stores a credential yet, and no spec says how the core encrypts one.
+- Replaces: D-634, and D-653 in part, for the slice of the keyring
+
+Nothing in P3 calls the keyring yet. P4 uses it for passwords and tokens.
+
+## D-662 keeps the keys in a file for every kind of installation
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: Until a KMS or Vault follows, the keyring keeps its keys in one file, in every kind of installation. The path defaults to `keyring.json` in the folder `konfidence` of the XDG config home. The keyring creates the file at its first start. The keys stay unencrypted.
+- Rejected: A file for local development only. An encrypted file, because its key would sit on the same machine.
+- Replaces: D-570 in part, for the installations that use the file
+
+An installation that loses the file loses its keys. From P4 on, every stored password then stops working, so operators back the file up.
+
+## D-663 gives each organisation its own signing keys
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: Each organisation has its own token key and its own statement key. The keyring creates a key at the first signature that needs it. The installation has one key of each kind too, and the only pepper key.
+- Rejected: Installation-wide keys only. A pepper per organisation, because a password belongs to an account, and an account can belong to several organisations.
+- Replaces: none
+
+D-663 applies D-079, which gives every purpose and every tenant scope its own key.

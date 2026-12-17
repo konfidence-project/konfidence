@@ -117,7 +117,7 @@ Entries before D-099 say "wave" or "stage" for a ring.
 | Signer | The component that alone holds the intent key and the bundle key. | D-041, D-079 | D, Q |
 | Notifier | The component that sends webhooks, chat messages, and e-mail. | D-139, D-146, D-191 | D |
 | Scanner | The component that reads Git. | D-146, D-191 | D |
-| Keyring | The component that decrypts credentials and serves public keys. | D-152, D-191 | D |
+| Keyring | The component that holds the signing keys and the pepper, decrypts credentials, and serves public keys. | D-152, D-191, D-661 | D |
 | Single-binary mode | One process that runs every component, started with `run all`. | D-177, D-183 | D, S |
 | Split mode | A deployment where each process runs some components, and the core runs apart from them. | D-177, D-183 | S |
 | Registry | The list of components that `konfidence run` hands to the runtime. | D-182, D-224 | D, S |
