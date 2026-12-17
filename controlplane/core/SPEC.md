@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655
 **Implementation plan:** `docs/plans/01-core-skeleton.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -39,7 +39,8 @@ client ── public port 8443 (core.listen.public)
   ├── /api/<version>/…                                    REST through Vanguard
   │      └─► the same chain and the same handler
   ├── /api/openapi.json ──────────────────────────────────► the generated OpenAPI document
-  ├── /konfidence.auth.v1alpha1.AuthService/…, /auth/… ───► issuer, or 404
+  │      └─► AuthService: the same chain, then login forwards it to the issuer
+  ├── /auth/… ────────────────────────────────────────────► issuer, or 404
   ├── /.well-known/… ─────────────────────────────────────► issuer or MCP server, or 404
   ├── /mcp, /mcp/… ───────────────────────────────────────► MCP server, or 404
   └── every other path ───────────────────────────────────► dev server, or the embedded UI
@@ -47,12 +48,12 @@ client ── public port 8443 (core.listen.public)
 
 ## 4. Each public route has exactly one owner
 
-| Route | Owner | Spec of the content | Answers in 0.1.0 |
+| Route | Owner | Spec of the content | Answers in 0.4.0 |
 | --- | --- | --- | --- |
 | `/konfidence.` followed by a service name | the capability of the service | public API spec | each registered service |
 | `/api/` | Vanguard, for the same services | public API spec | each registered service |
 | `/api/openapi.json` | the core | public API spec §5 | yes |
-| `/konfidence.auth.v1alpha1.AuthService/` | the issuer, forwarded | issuer spec | 404 |
+| `/konfidence.auth.v1alpha1.AuthService/` | the issuer, forwarded by `login` | issuer spec §5.2 | yes |
 | `/auth/` | the issuer, forwarded | issuer spec | 404 |
 | `/.well-known/oauth-authorization-server/auth` | the issuer | issuer spec | 404 |
 | `/.well-known/openid-configuration/auth` | the issuer | issuer spec | 404 |
@@ -74,7 +75,9 @@ client ── public port 8443 (core.listen.public)
 - The core MUST register every public service on `CoreEnv.Servers.Public` with the interceptors of the chain.
 - The chain MUST run authenticate, then validate, then access, then the handler, as public API spec §3 states.
 - REST through Vanguard MUST pass the same interceptors. `vanguard.Mount` on the public server provides that.
-- Before P3 brings sessions, authenticate MUST resolve every caller to anonymous (D-579).
+- Authenticate MUST resolve the caller from the session cookie (access spec §4.1).
+- `AuthService` MUST pass the same chain before the core forwards it (D-653).
+- A cross-origin call that changes data MUST end in 403 before the chain (runtime spec §7, D-645).
 - The core MUST stop at start when a public method has no access rule, or has `OPEN_UNSPECIFIED` (D-580).
 - That stop MUST name the procedure and exit with 1 before the listeners open.
 - Every error of the chain MUST carry an `ErrorInfo` with a reason of `konfidence.api.v1alpha1.ApiErrorReason` (D-578).
@@ -152,19 +155,26 @@ An upgrade then runs `schema migrate` first, and new replicas turn ready once it
 
 - With `core.setup.logLink` on, the core MUST create and log one setup link once the migrations arrive (setup spec §9).
 
-## 9. Setup and account are capabilities of the core, and the issuer runs beside them
+## 9. Five capabilities serve superadmins, and the issuer runs beside them
 
 ```text
 process: konfidence run all
-  core ── setup ── account ── schema account
-    │
-    └── CoreEnv.Dial("issuer"), in process ──► issuer: PasskeyService
+  core ─┬─ setup, superadmin ─┬─► account ────── schema account
+        ├─ organisation ──────┤   └ organisation: schema organisation
+        └─ login ─────────────┘
+    │  ▲
+    │  └── IssuerService, internal port, in process ── issuer
+    └── CoreEnv.Dial("issuer"), in process ──────────► issuer: PasskeyService, AuthService
 ```
 
 - `controlplane/core/internal/setup` MUST implement `konfidence.setup.v1alpha1.SetupService`.
 - Its spec, [`internal/setup/SPEC.md`](internal/setup/SPEC.md), fixes its methods and its states.
-- `controlplane/core/internal/account` MUST own the accounts, passkeys, links, and challenges (D-601).
+- `controlplane/core/internal/account` MUST own the accounts, passkeys, links, challenges, and sessions (D-601, D-645).
 - Its spec, [`internal/account/SPEC.md`](internal/account/SPEC.md), fixes the tables and the functions.
+- `controlplane/core/internal/organisation` MUST implement `OrganisationService` ([spec](internal/organisation/SPEC.md)).
+- `controlplane/core/internal/superadmin` MUST implement `SuperadminService` ([spec](internal/superadmin/SPEC.md)).
+- `controlplane/core/internal/login` MUST forward `AuthService` and serve `IssuerService` ([spec](internal/login/SPEC.md)).
+- An ID of the public API MUST be built and read only by `controlplane/core/internal/publicid` (public API spec §6).
 - The registry of `cmd/konfidence` MUST hold `core` and `issuer` from P2 on (D-588, D-600).
 - The core MUST reach the issuer only through `CoreEnv.Dial("issuer")`. In P2 the issuer runs in the process of the core (runtime spec §8.1).
 
@@ -222,10 +232,10 @@ The test of the handler call counts no calls. It reads a value that only the han
 | Add a migration | yes | Run `schema migrate` before the new replicas. Old replicas stay ready. |
 | Rename a key | no | Accept both for one release with a warning, then drop the old one. |
 
-## 12. Version 0.3.1 does not cover these cases
+## 12. Version 0.4.0 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
-- The internal port. It opens without a service until P3 brings the keyring and the access table (D-598).
+- Calls on the internal port over the network. The core refuses each one until split mode (D-654).
 - The content of `/auth/`, of the OIDC metadata, and of Client ID Metadata Documents. The issuer spec adds them.
 - The MCP server and its protected resource metadata (D-576).
 - Network clients of the core and `CoreEnv.Dial` over the network. They follow with split mode (D-587).

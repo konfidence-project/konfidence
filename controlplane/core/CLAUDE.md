@@ -12,5 +12,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - An unknown UI path answers `index.html`. A missing file under `/assets/` answers 404.
 - The core never migrates on start. It turns ready once the database holds every embedded migration.
 - The core stops at start without `publicURL`. Only `konfidence.dev.yaml` sets `core.setup.logLink`, which logs a setup link at start.
+- `login` forwards `AuthService` to the issuer and serves `IssuerService`. The internal port refuses every call over the network.
+- Build and read public IDs only with `internal/publicid`.
 - The issuer runs in the process of the core. Reach it only through `CoreEnv.Dial`, never inside a transaction.
 - Test outcomes through the binary and the public port, as section 10 lists.
