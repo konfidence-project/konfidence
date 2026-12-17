@@ -6781,3 +6781,23 @@ Neither method takes a `request_id`. A retry after a success answers `SETUP_CLOS
 - Decision: The specs, the plan, and the code of P2 live on `nirnanaaa/superadmin-feature`, started from `v2`.
 - Rejected: Specs of P2 directly on `v2`.
 - Replaces: D-563 and D-592 for P2
+
+## D-614 generates internal packages outside a Go internal path
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The Go code of `konfidence.internal.<component>.v1` lives in `konfidence.cloud/api/konfidence/internalapi/<component>/v1`. The protobuf path and package stay.
+- Rejected: The default path below `api/konfidence/internal/`, because Go then forbids the core and the issuer to import it.
+- Replaces: none
+
+An Opus agent proved it during the build of P2 (D-595). The internal API spec 0.2.1 holds the rule.
+
+## D-615 gives the UI the schema of ErrorInfo through a template of its own
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `buf.gen.errordetails.yaml` generates `google/rpc/error_details.proto` for TypeScript only, at the commit of `buf.lock`.
+- Rejected: A second input in `buf.gen.yaml`, because the Go and OpenAPI plugins would then run on it too.
+- Replaces: none
+
+An Opus agent proved it during the build of P2 (D-595).
