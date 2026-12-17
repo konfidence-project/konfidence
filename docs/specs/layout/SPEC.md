@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.11.2 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, and D-472.
+**Version:** 0.11.3 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, D-472, and D-583.
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -112,7 +112,7 @@ The core shares one database across its packages:
 - A package MUST export its write functions, and each MUST run in the transaction of its caller (D-289).
 - Each package MUST keep its queries and their generated code beside it (D-291).
 - `controlplane/core` MUST hold one migration folder and one `sqlc.yaml` that lists every package.
-- `konfidence migrate` MUST apply the migrations. The Helm chart runs it before install and upgrade (D-288).
+- `konfidence schema migrate` MUST apply the migrations. The Helm chart runs it before install and upgrade (D-288).
 
 ## 7. Imports follow the arrows of section 3
 
@@ -163,7 +163,7 @@ Reviewers check the other rules of this spec (D-208).
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.11.2 does not cover these cases
+## 11. Version 0.11.3 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.
