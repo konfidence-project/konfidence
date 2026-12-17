@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560
+**Version:** 0.1.2 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -156,7 +156,7 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
-## 11. Version 0.1.0 does not cover these cases
+## 11. Version 0.1.2 does not cover these cases
 
 - The methods of `PromoterService`, `SignerService`, `NotifierService`, and `IssuerService`. Their component specs add them.
 - How the keyring stores keys without a KMS, and how keys rotate.
