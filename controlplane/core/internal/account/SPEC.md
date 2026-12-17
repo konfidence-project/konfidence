@@ -1,6 +1,6 @@
 # Account specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-287, D-296, D-302, D-306, D-393, D-438, D-472, D-475. Also D-486, D-601, D-603, D-605, D-607, D-608
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-287, D-296, D-302, D-306, D-393, D-438, D-472, D-475. Also D-486, D-601, D-603, D-605, D-607, D-608
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `account` owns the accounts of an installation, their passkeys, their links, and the challenges of a passkey registration.
@@ -220,7 +220,7 @@ func CreateSuperadmin(ctx context.Context, tx db.Tx, s NewSuperadmin) (uuid.UUID
 ## 10. Conformance is tested through the setup and the ownership test
 
 Each test guards an outcome that a person or an operator notices (TC-39).
-The flow tests live in the setup spec §9. They cover every function of this spec.
+The flow tests live in the setup spec §10. They cover every function of this spec.
 
 | Outcome | Test |
 | --- | --- |
