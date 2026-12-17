@@ -1,9 +1,9 @@
 # Web UI specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
-The web UI is the browser client of the control plane. It covers login, organisations, and the sign-in settings in this version.
+The web UI is the browser client of the control plane. It covers the setup, login, organisations, and the sign-in settings in this version.
 Engineers and AI agents read this spec before they add a route, a feature, a component, or a test.
 The folder `platforms/web` implements it.
 
@@ -58,6 +58,9 @@ The UI never holds a token. The identity service sets the session cookie, and th
 | Tests | Vitest 5 and Testing Library, Playwright for flows | TC-53 |
 
 - The implementation MUST NOT add a second library for a concern in this table.
+- P2 adds TanStack Router, TanStack Form, connect-query with connect-es and TanStack Query, Lingui, React Aria Components, and Tailwind (D-606).
+- P2 also adds `protovalidate-es`, because public API spec §11 requires it for every form.
+- P2 themes Tailwind with its defaults. The Figma tokens follow in P3 (D-606).
 - `pnpm-lock.yaml` MUST pin every version. pnpm resolves no release younger than 7 days (TC-03).
 - The implementation MUST call the API only through clients that buf generates into `platforms/kden-api`.
 - The implementation MUST NOT call `fetch` for the API.
@@ -85,7 +88,9 @@ platforms/web/
 
 | Path | Page | Decision |
 | --- | --- | --- |
-| `/login` | Login, e-mail first | D-386 |
+| `/` | Start page. Leads to `/setup` while the setup is required | D-606 |
+| `/setup#<token>` | Setup of the first superadmin | D-604, D-606 |
+| `/login` | Login, e-mail first, for superadmins too | D-386, D-607 |
 | `/<slug>/login` | Login of one organisation | D-388 |
 | `/<slug>/…` | Pages of one organisation | D-402 |
 | `/<slug>/settings/sign-in` | Sign-in settings | D-101, D-401 |
@@ -117,6 +122,7 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 - `kden login` MUST end on the same login page (D-142, D-408).
 - An answer `unauthenticated` from the API MUST open the login page with the current path as return path.
 - An organisation with single sign-on MUST send a person with a password session to its provider on entry (D-387).
+- A superadmin MUST log in on this page with a passkey. No route of its own exists for superadmins (D-607).
 
 ## 8. The sign-in settings page changes how an organisation logs in
 
@@ -138,6 +144,36 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 - A superadmin MUST create organisations on `/admin/organisations` (D-393).
 - The page MUST show the name, the administrators, the status, and the usage of each organisation, and nothing inside it.
 - A superadmin MAY send a reset link to an administrator of an organisation (D-410).
+
+## 9a. The setup page creates the first superadmin
+
+```text
+/ ── GetSetupState ── SETUP_PHASE_REQUIRED ──► /setup
+/setup#<token> ── GetSetupState
+   ├─ not_found ─────────────────────────────────────────► set up
+   └─ SETUP_PHASE_REQUIRED ── name, e-mail ── BeginSetup ── navigator.credentials.create ── FinishSetup ──► set up
+```
+
+- `/` MUST call `GetSetupState` and lead to `/setup` while it answers `SETUP_PHASE_REQUIRED` (D-606).
+- `/` MUST show the start page when the call answers `not_found`.
+- `/setup` MUST read the token from the URL fragment only. It MUST NOT put the token into a path, a query, storage, or a log (D-606).
+- The page MUST send the token only in the bodies of `BeginSetup` and `FinishSetup`.
+- The page MUST ask for a name and an e-mail address, and check them with the rules of `BeginSetupRequest`.
+- The page MUST turn `creation_options_json` into the options of `navigator.credentials.create()`.
+- The page MUST send the new credential as `RegistrationResponseJSON` in `response_json`.
+- The page MUST NOT create a session or offer a login after the setup. P3 adds the link to `/login` (D-604).
+
+| State | When | The page shows |
+| --- | --- | --- |
+| Loading | `GetSetupState` has not answered | a progress indicator |
+| Missing token | the fragment is empty | that a setup link is needed, and the command `konfidence superadmin invite` |
+| Form | a token and `SETUP_PHASE_REQUIRED` | the fields for name and e-mail address, and a button that creates the passkey |
+| Creating | a call or the passkey dialog runs | the form, with the button disabled |
+| Invalid link | `SETUP_LINK_INVALID` | that the link is wrong, used, or expired, and how to get a new one |
+| Passkey failed | `SETUP_PASSKEY_INVALID`, or the browser dialog ends without a credential | the form with its values, and a way to try again |
+| No passkeys | the browser offers no `PublicKeyCredential` | that this browser cannot create a passkey |
+| Error | `INTERNAL`, or the network fails | a generic error and a way to try again |
+| Set up | `not_found` on any call, or `FinishSetup` succeeded | that the installation is set up (D-574, D-604) |
 
 ## 10. The build runs the compiler, the linter, and the formatter
 
@@ -164,10 +200,17 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person opens an organisation without a membership | The page names no detail of that organisation. |
 | A superadmin opens an organisation | Only the name, the administrators, the status, and the usage show. |
 | `kden login` | The browser login completes, and `kden` holds a token. |
+| A person opens `/` before the setup | The browser lands on `/setup`. |
+| A person finishes the setup with a passkey | The page says that the installation is set up (D-612). |
+| A person opens a setup link that expired | The page says the link is invalid and names how to get a new one. |
+| A person opens a setup link after the setup | The page says that the installation is set up. |
+| A person opens `/setup` without a token | The page names the command that prints a setup link. |
 
 - Component tests MUST run against an in-memory API, built with `createRouterTransport` of connect-es.
 - Playwright flows MUST run against `task dev`, with a local Ory Hydra as the OIDC provider (D-411).
 - No test covers a vendor identity provider or SAML (D-411).
+- The setup flow MUST run in Playwright with the virtual authenticator of Chrome, and CI MUST run it (D-612).
+- That flow MUST open the host of `publicURL`, such as `localhost`, because Chrome checks the relying party ID against it.
 
 ## 12. The UI changes safely in these steps
 
@@ -178,7 +221,10 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.2.0 does not cover these cases
+## 13. Version 0.3.0 does not cover these cases
+
+- The Figma tokens and the final look of the setup page. P3 adds them (D-606).
+- Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
 
 - The screens for rollouts, promotions, and applications (D-134).
 - The operator UI and the switch to it (D-085, D-086).
