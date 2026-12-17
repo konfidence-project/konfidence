@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602
+**Version:** 0.9.1 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -168,7 +168,7 @@ func InTransaction(ctx context.Context) bool
 - A process that runs the core MUST require an upstream for each request-path component outside it.
 - One shared file then forbids a request-path component beside one core replica only (D-227).
 
-### 8.1 Version 0.9.0 runs request-path components in the process of the core only
+### 8.1 Version 0.9.1 runs request-path components in the process of the core only
 
 P2 builds the issuer as the first request-path component (D-600).
 Network clients and `Dial` over the network follow with split mode (D-587).
@@ -179,6 +179,8 @@ Network clients and `Dial` over the network follow with split mode (D-587).
 - The runtime MUST stop a process that runs a request-path component without the core. The error MUST name split mode.
 - The runtime MUST stop a process that runs the core without a request-path component of the registry. The error MUST name the component.
 - `run all` therefore remains the only way to start the core with the issuer.
+- The check of section 10 that a request-path component accepts only a caller that names `core` arrives with split mode.
+  In one process only the core holds `Dial`, so no other component can call a request-path component.
 - The runtime MUST refuse `core.upstreams` and `<component>.listen` until split mode exists.
 
 ## 9. Every client is in-process or TLS
@@ -206,7 +208,7 @@ Network clients and `Dial` over the network follow with split mode (D-587).
 - The runtime MUST NOT depend on who issued a certificate. It reads only the files under `identity`.
 - The identity certificate MUST name each component of its process in a URI SAN `spiffe://konfidence/component/<name>`.
 - A client of the core MUST refuse a server certificate that does not name `core`.
-- A request-path component MUST accept only a caller that names `core`, by certificate or by header.
+- In split mode, a request-path component MUST accept only a caller that names `core`, by certificate or by header (section 8.1).
 - The public and the bridge port MUST serve their own certificates, because outside clients trust another CA (D-232).
 - A process MUST reload every certificate and key through `certwatcher` from `sigs.k8s.io/controller-runtime` (D-213).
 - A client MUST wrap `CertWatcher.GetCertificate` as `tls.Config.GetClientCertificate`.
@@ -400,7 +402,7 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.9.0 does not cover these cases
+## 18. Version 0.9.1 does not cover these cases
 
 - Network clients of the core, `Dial` over the network, and request-path components outside the core process. They follow with split mode (D-587).
 
