@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281, D-300, D-593
+**Version:** 0.8.1 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281, D-300, D-593
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -334,7 +334,7 @@ func LoadSection[C any](configPath, name string, defaults C) (C, error)
 | a failed component stops the process | a component that fails after start, expect exit 1 |
 | SIGTERM ends a held sync call and exits within 30 s | hold a sync call, send SIGTERM, time the exit |
 | a typo in the section of a component stops the start | unknown key under `builder`, expect exit 1 and the key path in the log |
-| an unset variable stops the start | `${MISSING}` in the builder section, expect exit 1 and the variable name |
+| an unset variable stops the start | `${MISSING}` in the section of a named component, expect exit 1 and the variable name |
 | `config defaults` prints every component | run it, expect each section with its defaults |
 | `/metrics` shows a meter of a component | record a value, read `/metrics` |
 | a renewed certificate reaches new connections | replace the files, open a call, read the peer certificate |
@@ -351,7 +351,7 @@ func LoadSection[C any](configPath, name string, defaults C) (C, error)
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.8.0 does not cover these cases
+## 18. Version 0.8.1 does not cover these cases
 
 - The values and templates of the Helm chart. Its own spec decides them.
 - Reloading the CA bundle. `certwatcher` reloads only a certificate and its key.
