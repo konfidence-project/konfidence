@@ -1,0 +1,279 @@
+# Issuer specification
+
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489
+**Implementation plan:** `docs/design/build-plan.md`: phase 6
+
+The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
+It also signs the statements that prove an action of a person to the signer.
+Engineers and AI agents read this spec before they change a login path, a session rule, or a token.
+
+## 1. Key words follow RFC 2119
+
+Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
+
+"The implementation" means `konfidence.cloud/controlplane/issuer`.
+"The core" means `konfidence.cloud/controlplane/core` and its capability `account` (D-472).
+
+## 2. Each term has one meaning
+
+| Term | Meaning |
+| --- | --- |
+| Account | One person in an installation. It holds memberships in organisations (D-387). |
+| Built-in login | A login with a passkey, or with a password and a one-time code (D-389). |
+| Single sign-on | A login through the identity provider of an organisation, by SAML or OIDC (D-396). |
+| Discovery | The answer to an e-mail address: password, or the identity provider of a verified domain (D-386). |
+| Session | The server-side record behind the session cookie (D-473). |
+| Sudo mode | The hour after a second factor, in which actions that need one pass (D-451). |
+| Access token | A signed envelope for one hour that names a person or a service account (D-484). |
+| Statement | A signed envelope that proves one action of a person to the signer (D-485). |
+| Link | A single-use URL to accept an invite, reset a second factor, or set up a superadmin. |
+| Pepper | The secret HMAC key that the keyring applies to every password hash (D-489). |
+
+## 3. The core forwards logins to the issuer, and the keyring signs
+
+```text
+browser, kden, CI
+  │ Connect calls, /auth/…   (one origin, D-468, D-473)
+  ▼
+core, public port ──── session lookup, token check, roles (access spec)
+  │ forwards AuthService and /auth/
+  ▼
+issuer ──── reads and writes accounts through the internal API ──► core ──► schema account
+  │ ├── SAML and OIDC ───────────────────────────► identity provider of the organisation
+  │ ├── RFC 8693 exchange ───────────────────────► trusted issuer of a service account (JWKS)
+  │ └── Sign, HMAC ──────────────────────────────► keyring or KMS (D-488)
+  └── invites and reset links ───────────────────► notifier (D-487)
+```
+
+- The core MUST forward the Connect service `konfidence.auth.v1alpha1.AuthService` and every path under `/auth/` to the issuer.
+- The issuer MUST NOT listen on a port that outside clients reach. Only the core calls it.
+- The issuer MUST reach accounts, memberships, credentials, and sessions only through the internal API of the core (D-472).
+- The issuer MUST hold no private key. The keyring, or the KMS when configured, signs and applies the pepper (D-488).
+
+## 4. Discovery answers from the verified domain only
+
+```proto
+service AuthService {
+  rpc Discover(DiscoverRequest) returns (DiscoverResponse);          // OPEN_ANONYMOUS
+  rpc LoginPassword(LoginPasswordRequest) returns (LoginPasswordResponse);
+  rpc VerifyCode(VerifyCodeRequest) returns (VerifyCodeResponse);
+  rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse);
+  rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse);
+  rpc Logout(LogoutRequest) returns (LogoutResponse);                // OPEN_AUTHENTICATED
+}
+```
+
+- `Discover` MUST read only the domain of the address and the verified domains of all organisations (D-399).
+- A verified domain of an organisation with single sign-on MUST yield the redirect to its provider.
+- Every other address MUST yield the password field, whether or not an account exists (D-386).
+- `/<slug>/login` MUST yield the provider of that organisation without an address (D-388).
+- An organisation with single sign-on MUST send a person who entered with a built-in login to its provider first (D-387).
+
+## 5. A built-in login needs two factors
+
+- A password login MUST ask for a one-time code before it creates a session (D-389).
+- A passkey login MUST require user verification and counts as both factors (D-475).
+- An account MAY hold several passkeys. The relying party ID MUST be the host of the installation.
+- One-time codes MUST follow RFC 6238: HMAC-SHA-1, 6 digits, 30 s steps, one step of tolerance (D-474).
+- The issuer MUST refuse a code that already passed for this account in its step.
+- Each account MUST get 10 recovery codes. Each works once, and the core stores only their hashes.
+- Once single sign-on is on, built-in logins MUST work only for administrators who already had both factors (D-397).
+
+Passwords follow D-489:
+
+| Rule | Value |
+| --- | --- |
+| Hash | Argon2id, 64 MiB, 3 passes, 4 lanes, 16-byte salt, 32-byte output (RFC 9106, section 4) |
+| Pepper | HMAC-SHA-256 over the Argon2id output, with a 256-bit key in the keyring |
+| Stored form | PHC string with the parameters, plus the ID of the pepper key |
+| Length | 15 to 128 Unicode code points, after NFC normalisation, never truncated |
+| Composition | none |
+| Blocklist | an offline list of common and breached passwords, plus the service name and the address |
+
+- A login MUST rehash a password whose stored parameters or pepper key differ from the current ones.
+- The issuer MUST limit parallel hashing, so logins cannot exhaust its memory.
+- After 5 failed attempts on an account, each further attempt MUST wait 1 s, doubling up to 5 minutes (D-478).
+- A success MUST reset the delay. No number of failures locks the account.
+- Every failure MUST answer with the same message, whatever failed.
+
+## 6. Single sign-on starts at Konfidence and links by subject
+
+- The issuer MUST accept a login only when it started that login itself (D-479).
+- OIDC MUST use the authorisation code flow with PKCE, a `state`, and a `nonce`.
+- The issuer MUST verify the ID token: signature, issuer, audience, expiry, and nonce.
+- SAML MUST require a signed assertion. A signed response without a signed assertion MUST fail.
+- The issuer MUST check the request ID, the audience, the recipient, and the validity window of every assertion.
+- The issuer MUST accept each assertion ID once.
+- The first login MUST store the issuer and the subject of the provider and link the account by them (D-480).
+- On that first login only, the e-mail address MAY link an existing account, within a verified domain.
+- Without a link, the issuer MUST create the account only when the organisation allows it (D-398).
+- The issuer MUST trust the second factor of the provider (D-390).
+- The issuer MUST read the groups from the configured claim or attribute, `groups` by default (D-481).
+- Above the group limit of Entra ID, the issuer MUST log a warning and store no groups.
+
+## 7. A session is an opaque cookie that the core looks up
+
+| Cookie attribute | Value |
+| --- | --- |
+| Name | `__Host-konfidence-session` with `Secure` on, `konfidence-session` with it off |
+| Value | 32 random bytes, base64url |
+| `HttpOnly` | always |
+| `SameSite` | `Lax` |
+| `Secure` | on by default, off by setting for `task dev` (D-473) |
+| `Path` | `/` |
+
+- The core MUST store only the SHA-256 hash of the session value.
+- A session MUST end 12 hours after login by default. An organisation MAY change that (D-391).
+- An organisation MAY turn on an idle limit. It is off by default (D-409).
+- A second factor MUST put the session into sudo mode for one hour (D-451). A superadmin sets that length.
+- The issuer MUST issue a new session value at every login and on every entry into sudo mode.
+- A session MUST store the groups per organisation whose provider the person passed (D-440).
+- `Logout` MUST end the session in the core and clear the cookie.
+- An administrator MUST be able to end every session of a person at once (D-440).
+
+## 8. Links work once and expire
+
+| Link | Lifetime | Sent by | Decision |
+| --- | --- | --- | --- |
+| Invite | 7 days | an administrator | D-394, D-477 |
+| Reset of a second factor | 24 hours | an administrator for a member, a superadmin for an administrator | D-410, D-476 |
+| Setup of a superadmin | 24 hours | the Helm install, or another superadmin | D-393, D-486 |
+
+- A link MUST carry 32 random bytes. The core MUST store only their hash.
+- A link MUST work once, and its use MUST end every other link of its kind for that account.
+- The notifier MUST deliver a link by e-mail when the installation has a mail server (D-487).
+- Without one, the UI MUST show the link to its sender once.
+
+## 9. kden logs in through the browser with PKCE
+
+- `kden login` MUST run the authorisation code flow with PKCE against `/auth/kden/` (D-142).
+- The redirect MUST go to a loopback address with a random port, as RFC 8252, section 7.3, describes.
+- The login page of the UI MUST serve the browser part (D-408).
+- The issuer MUST return an access token for one hour and a refresh token that ends with the session (D-482).
+- Each refresh MUST return a new refresh token and end the old one.
+- A reused refresh token MUST end the whole session.
+
+## 10. Every token is a signed envelope
+
+```proto
+message AccessToken {               // application/vnd.konfidence.access-token.v1+protobuf
+  string token_id = 1;
+  oneof subject {
+    string person_id = 2;
+    string service_account_id = 3;
+  }
+  string organisation_id = 4;       // empty for a person until the request names one
+  string session_id = 5;            // set for a person
+  string audience = 6;              // the address of the public port
+  google.protobuf.Timestamp issued_at = 7;
+  google.protobuf.Timestamp expires_at = 8;
+}
+```
+
+- Every access token MUST travel in the envelope of the protocol spec, signed with ML-DSA-65 (D-453, D-484).
+- The token key MUST sign access tokens and bridge tokens (D-455). Statements use the statement key.
+- An access token MUST live one hour.
+- The core MUST check signature, audience, and expiry of every token against the public keys of the keyring.
+- The core MUST refuse the token of a person once its session ended.
+- A client MUST send a token as `Authorization: Bearer <base64url of the envelope>`.
+
+## 11. Service accounts present an API token or exchange an issuer token
+
+- An API token MUST carry the prefix `kdn_` and 32 random bytes, base32 encoded, so scanners find leaked tokens.
+- An API token MUST expire after 90 days by default. An organisation MAY set up to one year (D-450).
+- The core MUST accept an API token on every call, without an exchange.
+- `/auth/token` MUST implement the token exchange of RFC 8693 for tokens of trusted issuers (D-483).
+- The issuer MUST verify the outside token through the keys that its issuer publishes, with signature, audience, and expiry.
+- The outside token MUST match exactly one claim rule of the organisation (D-436).
+- The exchange MUST return an access token for one hour.
+
+## 12. A statement proves one action of a person
+
+```proto
+message Statement {                 // application/vnd.konfidence.statement.v1+protobuf
+  string person_id = 1;
+  string organisation_id = 2;
+  string action = 3;                // a permission of the catalogue, such as "promotion.start"
+  string object_digest = 4;         // the digest of the promotion or the gate result
+  google.protobuf.Timestamp at = 5;
+  google.protobuf.Timestamp second_factor_at = 6;  // empty without sudo mode
+}
+```
+
+- The issuer MUST sign a statement for each action that the signer checks (D-114, D-129).
+- The statement key MUST sign statements and nothing else (D-079, D-485).
+- An action that needs a second factor MUST carry `second_factor_at` within sudo mode.
+
+## 13. A superadmin logs in with a passkey only
+
+- A superadmin MUST log in with a passkey, never with a password or single sign-on (D-393).
+- The Helm install MUST print one setup link for the first superadmin (D-486).
+- A superadmin MAY invite another superadmin.
+- A superadmin account MUST NOT hold a membership (D-438).
+
+## 14. The keyring holds three keys of the issuer
+
+| Key | Purpose | Algorithm |
+| --- | --- | --- |
+| Token key | signs access tokens and bridge tokens | ML-DSA-65 |
+| Statement key | signs statements for the signer | ML-DSA-65 |
+| Pepper key | HMAC over password hashes | HMAC-SHA-256, 256 bits |
+
+- A key of this table MUST NOT reach the issuer, the core, or PostgreSQL (D-079, D-488).
+- The issuer MUST read the public keys from the keyring to publish them to the core and the signer.
+
+## 15. The issuer builds on four libraries
+
+| Concern | Library |
+| --- | --- |
+| OIDC and OAuth 2 | `github.com/coreos/go-oidc/v3` and `golang.org/x/oauth2` |
+| SAML | `github.com/crewjam/saml` |
+| Passkeys | `github.com/go-webauthn/webauthn` |
+| Argon2id | `golang.org/x/crypto/argon2` (D-489) |
+
+One-time codes need only `crypto/hmac` and follow RFC 6238 directly.
+
+## 16. Conformance is tested through outcomes
+
+Each test guards an outcome that a person or an administrator notices (TC-39).
+
+| Test | Outcome |
+| --- | --- |
+| An address of an unverified domain asks for discovery | the password field appears, exactly as for an unknown address |
+| An address of a verified domain with single sign-on | the browser goes to the provider of that organisation |
+| A password login without the one-time code | no session exists |
+| A correct password and code | a session exists, and the cookie carries no readable data |
+| Six wrong passwords in a row | the sixth attempt waits, and the account stays usable |
+| A login through Hydra by OIDC | a session exists, linked to issuer and subject (D-411) |
+| The provider changes the e-mail of a linked person | the next login still reaches the same account |
+| An unknown person logs in, with creation off | the issuer refuses, and no account exists |
+| An invite link used twice | the second use fails |
+| A session older than its limit | the next call answers `unauthenticated` |
+| An administrator ends the sessions of a person | the next call of that person answers `unauthenticated` |
+| A refresh token used twice | the whole session ends |
+| A CI token that matches one claim rule | the exchange returns an access token for that service account |
+| An approval in sudo mode, then one after the hour | the first passes, the second asks for a fresh login |
+
+- SAML has no automated test, because the first release tests no provider of a vendor (D-411).
+- Component tests MUST fake the keyring and the core through their internal APIs.
+
+## 17. The issuer changes safely in these steps
+
+| Change | Safe in one deploy | How |
+| --- | --- | --- |
+| Raise the Argon2id parameters | yes | Logins rehash on their next success. |
+| Rotate the pepper key | yes | Add the new key, hash new logins with it, keep the old key until no hash names it. |
+| Rotate the token or statement key | no | Publish the new public key first, then sign with it, then drop the old key after one hour. |
+| Add a field to a token or a statement | no | Add a payload type version, and let verifiers accept both. |
+| Add a provider type | yes | Add it behind the discovery answer. |
+
+## 18. Version 0.1.0 does not cover these cases
+
+- SCIM (D-395).
+- Fetching groups from Entra ID above its group limit (D-481).
+- The own database of the issuer (D-069).
+- A limit of attempts per IP address (D-478).
+- The rotation schedule of the token, statement, and pepper keys.
+- The deletion of an account and the fate of its approvals.
+- The policy for passkey attestation, such as a list of allowed authenticators.
+- The text and layout of mails. The e-mail delivery spec fixes them.
