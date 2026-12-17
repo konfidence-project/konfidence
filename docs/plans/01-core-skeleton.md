@@ -1,6 +1,6 @@
 # Plan 01: the core serves the UI and answers one anonymous call through the access chain
 
-**Slice:** core-skeleton · **Branch:** `feat/core-skeleton` · **Status:** built
+**Slice:** core-skeleton · **Branch:** `feat/core-skeleton` · **Status:** merged
 **Specs:** the nine of the table below. **Decisions:** D-468 to D-470, D-566, D-572 to D-597
 
 Status values: draft, approved, built, merged.
