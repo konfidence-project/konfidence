@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, and D-412.
+**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, and D-470.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -119,7 +119,8 @@ These rules hold for Go tests and UI tests alike (D-204).
 ## 11. Vite builds the UI
 
 - TC-50: The UI MUST build with Vite and React and render in the browser only (D-161).
-- TC-51: The Vite dev server MUST forward API calls to the core.
+- TC-51: Under `task dev`, the core MUST serve the Connect services and `/auth/`, and forward every other path to Vite (D-469).
+- TC-51a: `task web:build` MUST copy `platforms/web/dist` into `controlplane/core/internal/webui` (D-470).
 - TC-52: pnpm MUST install the packages of the UI from a committed lockfile.
 - TC-53: Every UI test MUST use Vitest, and `task web:test` runs them.
 - TC-54: `task web:lint` MUST run ESLint with `eslint-plugin-react-hooks` and check the format with Prettier (D-406).
@@ -185,9 +186,8 @@ A missing base ref fails the task, so a check never passes by accident.
 | Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
 | Change the base ref | no | Change TC-68 first, then the task and CI together. |
 
-## 16. Version 0.9.0 does not cover these cases
+## 16. Version 0.10.0 does not cover these cases
 
-- Which paths the Vite dev server forwards to the core (TC-51). The public API is not defined yet.
 - The configuration file that `task dev` hands to `konfidence run all`. The runtime brings it.
 - A tool outside mise that shadows a pinned tool on `PATH`, such as an `air` in `~/go/bin`.
 - Release builds, image builds, and their signatures.
