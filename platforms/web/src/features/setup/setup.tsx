@@ -4,7 +4,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useLingui } from "@lingui/react/macro";
 import { useForm } from "@tanstack/react-form";
-import { useLocation } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
 import {
   BeginSetupRequestSchema,
@@ -12,7 +12,7 @@ import {
   SetupPhase,
   SetupService,
 } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { TextField } from "../../ui/TextField";
@@ -58,13 +58,26 @@ function Page(props: { title: string; children?: ReactNode }) {
 
 export function SetupPage() {
   const { t } = useLingui();
-  // The token lives in the fragment only. The router location carries it, window.location never
-  // is read, and the token goes into request bodies and nowhere else (web spec §9a).
-  const token = useLocation({ select: (location) => location.hash.replace(/^#/, "") });
+  // The token comes from the fragment once and then lives in memory only. The router location
+  // carries it, window.location never is read, and the token goes into request bodies and nowhere
+  // else (web spec §9a, D-618).
+  const fragment = useLocation({ select: (location) => location.hash.replace(/^#/, "") });
+  const navigate = useNavigate();
+  const [token, setToken] = useState(fragment);
   const state = useQuery(SetupService.method.getSetupState);
   const beginSetup = useMutation(SetupService.method.beginSetup);
   const finishSetup = useMutation(SetupService.method.finishSetup);
   const [outcome, setOutcome] = useState<Outcome>("idle");
+
+  // The replace drops the fragment and re-renders with an empty one, which must not clear the
+  // token. A new link opened in this tab brings a new fragment and replaces the token. The effect
+  // is safe to run twice under StrictMode.
+  useEffect(() => {
+    if (fragment === "") return;
+    setToken(fragment);
+    setOutcome("idle");
+    void navigate({ to: "/setup", replace: true });
+  }, [fragment, navigate]);
 
   const form = useForm({
     defaultValues: { name: "", email: "" },
