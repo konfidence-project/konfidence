@@ -6841,3 +6841,94 @@ D-606 stays. This entry adds to it.
 - Replaces: D-102 in part, for pages before login
 
 The runtime refuses `listen` of a request-path section until split mode exists (runtime spec §8.1).
+
+## D-620 builds the UI foundation in a slice before P3
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: The slice `ui-foundation` brings the Figma tokens, the shared components, and both layouts. It also gives the setup page its final look. It takes plan number 03, and P3 takes 04.
+- Rejected: The tokens inside P3, because the login would then wait for them.
+- Replaces: D-606 in part, for the slice that adds the tokens
+
+The slice lives on the branch `nirnanaaa/ui-skeleton`, and its specs land there too. D-563 and D-592 stay for every other slice.
+
+## D-621 follows the theme of the system until a person chooses
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: The UI offers System, Light, and Dark in the user menu, and System is the default. The browser keeps the choice in `localStorage`. The script `/theme.js` applies it before the first paint.
+- Rejected: A choice on the pages before login. A choice stored with the account, because the login page knows no account. An inline script, because a later content security policy would have to allow it.
+- Replaces: none
+
+## D-622 generates the Tailwind theme from a committed export of the Figma variables
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: `platforms/web/src/tokens/figma.json` holds the export of the variables and styles. `task web:tokens` writes `theme.css` from it. Each slice that changes the UI compares a fresh export with the file at gate B.
+- Rejected: A theme file maintained by hand. A check against Figma in CI, because the account has no Enterprise plan.
+- Replaces: none
+
+D-622 completes D-404.
+
+## D-623 ships the fonts with the binary
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: The UI bundles Inter and Roboto Mono from the Fontsource packages. The build also ships the licence text of each font.
+- Rejected: A font service, because the UI must work without outside requests. Font files in the repository, because they need a licence entry of their own.
+- Replaces: none
+
+## D-624 parses the UI with Babel for ESLint
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: ESLint reads the UI through `@babel/eslint-parser`, and `tsc` of TypeScript 7 checks the types. Prettier breaks lines at 100 characters.
+- Rejected: `typescript-eslint`, because version 8.76.0 accepts TypeScript only below 6.1. A second TypeScript for the linter.
+- Replaces: none
+
+D-624 completes D-406. A width of 100 leaves the existing tests unchanged.
+
+## D-625 gives the pages before login one layout with a brand panel
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: Setup and login share one layout: a brand panel with the logo, and the form beside it. Below 1024 px, the panel becomes a strip above the form. Every page works down to 320 px.
+- Rejected: A centred card. A slogan on the panel. A theme choice on these pages.
+- Replaces: none
+
+## D-626 builds the app shell without a route
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: The app shell holds the logo, breadcrumbs, navigation, Settings, and the user menu. No route renders it before P3. Its caller passes every entry, so it shows only pages that exist. Below 1024 px, a button opens the navigation.
+- Rejected: A preview page. Search, a project switch, a health status, and an approval count without a feature behind them.
+- Replaces: none
+
+## D-627 hides in every login step whether an account exists
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A failed login shows one message, whatever failed. The wait after failed attempts counts per submitted address, whether or not an account exists.
+- Rejected: A count per account, because an unknown address would then never wait.
+- Replaces: D-478 in part, for what the count belongs to
+
+## D-628 offers the passkey login as a button too
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The e-mail step shows a button that starts the passkey login, next to the passkey autofill.
+- Rejected: Autofill alone. A superadmin has no password and would end at a password field that never works.
+- Replaces: none
+
+D-628 completes D-389 and D-607.
+
+## D-629 keeps the Light colours below some contrast limits
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: The Light values of the Figma file stay as they are. No check fails a build because of contrast.
+- Rejected: Darker focus and field borders.
+- Replaces: none
+
+The focus ring reaches 2.64 on the sunken surface. The field border reaches 2.51 on the default surface. WCAG 2.2 AA asks for 3 in both cases.
+White text on the teal accent reaches 3.04, and WCAG asks for 4.5.
