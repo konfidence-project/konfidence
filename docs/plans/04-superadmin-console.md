@@ -112,6 +112,7 @@ The slice builds no Helm values for the volume of the file, because P3 ships no 
 | T-S9 | an old setup link is told apart from a dead link | superadmin §8 | G-super |
 | T-S10 | nobody without a session creates a link | superadmin §8 | G-super |
 | T-S11 | the only superadmin gets back in from the server | superadmin §8, commands §5 | G-super |
+| T-S13 | an operator who mistypes the address learns it | superadmin §8, commands §5 | G-super |
 | T-S12 | the log of both flows names no person | superadmin §8 | G-super |
 | T-Y1 | the first start creates the keys, and only the owner can read the file | keyring §8 | G-keyring |
 | T-Y2 | an operator finds the key file at the documented place | keyring §8 | G-keyring |
@@ -537,6 +538,7 @@ Step 4 passes this JSON to the workflow verbatim.
         "T-S9",
         "T-S10",
         "T-S11",
+        "T-S13",
         "T-S12"
       ],
       "files": [
