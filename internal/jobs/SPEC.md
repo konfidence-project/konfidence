@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.4.2 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296, D-495, D-508
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 A job is work that the core hands to one component, such as building a release.
@@ -21,7 +21,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Kind | A type of job. Its name is the full name of its Protobuf argument message. |
 | Job | One row of the job table: a kind, its arguments, and its state. |
 | Draft | A job that the core has not stored yet. |
-| Subscriber | A component that claims jobs. The builder and the issuer are subscribers. |
+| Subscriber | A component that claims jobs. The builder and the scanner are subscribers. |
 | Capacity | How many jobs of one queue a subscriber runs at once. |
 | Claim | The call that asks the core for jobs, up to the free capacity. |
 | Lease | The right of one subscriber to run one attempt of a job, for a limited time. |
@@ -63,7 +63,8 @@ A core deploy therefore never restarts a running job.
 
 - `internal/jobs` and its catalog MUST NOT import a database driver. Only the broker writes SQL (D-058).
 - A subscriber MUST reach jobs only through `internal/jobs`, never through the job table (D-117).
-- The Protobuf messages live under `proto/konfidence/jobs/v1alpha1/` until they turn stable (D-261).
+- `JobService` MUST live in the stable internal package `konfidence.internal.jobs.v1` (D-552).
+- The kinds and `BackgroundJobService` live under `proto/konfidence/jobs/v1alpha1/` until they turn stable (D-261).
 
 ## 5. The catalog declares every queue and kind once
 
@@ -171,10 +172,10 @@ func (b *Broker) Enqueue(ctx context.Context, tx db.Tx, drafts ...jobs.Draft) er
 ```go
 func Every(period time.Duration, d Draft) Schedule
 
-// internal/jobs/catalog/issuer.go
-func issuerSchedules() []jobs.Schedule {
+// internal/jobs/catalog/scanner.go
+func scannerSchedules() []jobs.Schedule {
 	return []jobs.Schedule{
-		jobs.Every(5*time.Minute, ExpireSessions.Job(&jobsv1alpha1.ExpireSessions{})),
+		jobs.Every(time.Minute, SweepRepositories.Job(&jobsv1alpha1.SweepRepositories{})),
 	}
 }
 ```
@@ -230,6 +231,8 @@ A handler whose argument type differs from its kind therefore fails to compile.
 - The backoff MUST start at 100 ms and double each time, up to 10 s (D-265).
 - A lease MUST reset the backoff.
 - The handler MUST store its result through the API of the core before it returns nil (D-240).
+- A job with a result MUST store it through the finishing method of its component service (D-555).
+- The internal API spec names the finishing methods. Each one completes the job in the transaction of the result.
 - Storing a result MUST accept the same result twice, because a job MAY run twice (D-209).
 
 ### 7.1 Every call of a handler carries its lease
@@ -263,13 +266,15 @@ A handler whose argument type differs from its kind therefore fails to compile.
 ## 8. Three unary calls carry the hand-off
 
 ```proto
-// proto/konfidence/jobs/v1alpha1/job_service.proto
+// proto/konfidence/internal/jobs/v1/job_service.proto
+package konfidence.internal.jobs.v1;
+
 service JobService {
   // Claim returns up to `capacity` leases. It waits up to the claim wait for the first job.
   rpc Claim(ClaimRequest) returns (ClaimResponse);
   // Heartbeat extends every lease of the caller and names the lost ones.
   rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
-  // Complete reports the outcome of one attempt.
+  // Complete reports an outcome without a result. A finishing method reports the rest (D-555).
   rpc Complete(CompleteRequest) returns (CompleteResponse);
 }
 
@@ -327,6 +332,8 @@ message CompleteResponse {}
 - The library MUST NOT cancel a handler only because heartbeats fail. Section 7.1 fences its result.
 - `Complete` MUST accept a token through any core replica (D-248).
 - `Complete` MUST succeed again for the same token and outcome, so a subscriber MAY retry it.
+- `Complete` with `Ack` MUST succeed without a change when a finishing method already completed the job under that token.
+- Any other outcome for such a job MUST fail with `failed_precondition` and change nothing.
 - A subscriber MUST retry `Complete` on `unavailable` with the backoff of section 7.
 - The core MUST cut a message at the error length limit.
 
@@ -498,11 +505,11 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | a worker deploy hands back its build without using an attempt | release a job, expect it first and attempt 0 | both |
 | a build that fails 10 times shows among dead jobs, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease | both |
 | a rolling deploy never hands a new kind of work to an old builder | claim without the kind, expect no lease of it | both |
-| a builder cannot take the signing jobs of the issuer | claim the queue of the issuer as the builder, expect `permission_denied` | both |
+| a builder cannot take the scans of the scanner | claim the queue of the scanner as the builder, expect `permission_denied` | both |
 | a hung build fails its attempt at its deadline | timeout 1 s, sleep 2 s, expect a fail with the deadline message | both |
 | a failed release creation starts no build | enqueue, roll back, expect an empty queue | broker |
-| three core replicas expire sessions once per period | run three brokers for one period, expect one job | broker |
-| a stopped issuer does not pile up expiry jobs | no subscriber for three periods, expect one waiting job | broker |
+| three core replicas start one sweep per period | run three brokers for one period, expect one job | broker |
+| a stopped scanner does not pile up sweeps | no subscriber for three periods, expect one waiting job | broker |
 | a builder cannot read a release of another organisation while it builds | call with the lease of another organisation's job, expect `permission_denied` | broker |
 | a cut-off builder cannot overwrite a newer result | store with a lease that expired and moved on, expect `aborted` | broker |
 | a failure shows no secret in the UI | fail with an error that holds a password, expect the fixed text | both |
@@ -523,7 +530,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.4.2 does not cover these cases
+## 17. Version 0.5.0 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
@@ -533,14 +540,14 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 - Cancelling a queued or a running job through the API.
 - Metric names. The telemetry spec decides them.
 
-## Appendix A. Example: the builder and the issuer
+## Appendix A. Example: the builder and the scanner
 
 The repository has no component code yet. The example shows the intended code, not real code.
 
 ```go
 // controlplane/builder/builder.go
 func New(ctx context.Context, env runtime.Env, cfg Config) (runtime.Service, error) {
-	b := build.New(releasev1alpha1connect.NewBuildServiceClient(env.Core), render.New(), pull.New(cfg.CacheDir))
+	b := build.New(builderv1connect.NewBuilderServiceClient(env.Core), render.New(), pull.New(cfg.CacheDir))
 	return jobs.Subscribe(env).
 		Queue(catalog.Builds, cfg.Concurrency).
 		Handle(catalog.BuildRelease.With(b.BuildRelease)).
@@ -550,24 +557,24 @@ func New(ctx context.Context, env runtime.Env, cfg Config) (runtime.Service, err
 // controlplane/builder/internal/build/release.go
 func (b *Builder) BuildRelease(ctx context.Context, job jobs.Job[*jobsv1alpha1.BuildRelease]) error {
 	// ctx carries the lease, so the core checks this read against the scope of the job.
-	build, err := b.builds.GetBuild(ctx, &releasev1alpha1.GetBuildRequest{Id: job.Args.GetBuildId()})
+	build, err := b.builds.GetBuild(ctx, &builderv1.GetBuildRequest{Id: job.Args.GetBuildId()})
 	if err != nil {
 		return fmt.Errorf("read build %s: %w", job.Args.GetBuildId(), err)
 	}
 	if len(build.GetSources()) == 0 {
 		return jobs.GiveUp(jobs.Public("the application has no source", nil))
 	}
-	// Render, pull, and store the result through the core. Storing accepts the same result twice.
+	// Render, pull, and upload, then call FinishBuild. It completes the job and accepts the same result twice.
 	return nil
 }
 ```
 
 ```go
-// internal/jobs/catalog/issuer.go
-var SessionExpiry = jobs.Queue{Name: "session-expiry", Owner: "issuer"}
-var KeyRotation = jobs.Queue{Name: "key-rotation", Owner: "issuer"}
+// internal/jobs/catalog/scanner.go
+var ScanSweeps = jobs.Queue{Name: "scan-sweeps", Owner: "scanner"}
+var Scans = jobs.Queue{Name: "scans", Owner: "scanner"}
 
-var ExpireSessions = jobs.NewKind[*jobsv1alpha1.ExpireSessions](SessionExpiry).
+var SweepRepositories = jobs.NewKind[*jobsv1alpha1.SweepRepositories](ScanSweeps).
 	Timeout(30 * time.Second).
 	Attempts(3).
 	Priority(jobs.PriorityBackground).
@@ -575,12 +582,12 @@ var ExpireSessions = jobs.NewKind[*jobsv1alpha1.ExpireSessions](SessionExpiry).
 ```
 
 ```go
-// controlplane/issuer/issuer.go: one component, two queues (D-238)
-return jobs.Subscribe(env.Env).
-	Queue(catalog.SessionExpiry, 1).
-	Queue(catalog.KeyRotation, 1).
-	Handle(catalog.ExpireSessions.With(s.ExpireSessions)).
-	Handle(catalog.RotateKeys.With(k.RotateKeys)).
+// controlplane/scanner/scanner.go: one component, two queues (D-238)
+return jobs.Subscribe(env).
+	Queue(catalog.ScanSweeps, 1).
+	Queue(catalog.Scans, cfg.Concurrency).
+	Handle(catalog.SweepRepositories.With(s.SweepRepositories)).
+	Handle(catalog.ScanRepository.With(s.ScanRepository)).
 	Build()
 ```
 
