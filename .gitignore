@@ -12,3 +12,7 @@ node_modules/
 .task/
 /tmp/
 .env.local
+
+# The UI copy that the core embeds; only the placeholder file stays (D-582)
+/controlplane/core/internal/webui/dist/*
+!/controlplane/core/internal/webui/dist/.gitkeep
