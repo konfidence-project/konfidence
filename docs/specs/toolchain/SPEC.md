@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, and D-590.
+**Version:** 0.11.1 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, and D-612.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -134,7 +134,8 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-52: pnpm MUST install the packages of the UI from a committed lockfile.
 - TC-53: Every UI test MUST use Vitest, and `task web:test` runs them.
 - TC-54: `task web:lint` MUST run ESLint with `eslint-plugin-react-hooks` and check the format with Prettier (D-406).
-- TC-55: `task web:e2e` MUST run the Playwright flows against `task dev`.
+- TC-55: `task web:e2e` MUST run the setup flow against the built binary, with a database of its own (D-612).
+  The login flows of P3 MUST run against `task dev` with Hydra.
 - TC-56: Docker Compose MAY run Ory Hydra as the OIDC provider of the login flows (D-411).
 - TC-57: The UI MUST build with the React Compiler and render inside Strict Mode (D-412).
 
@@ -182,7 +183,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | TC-33 to TC-39b | A reviewer reads only the descriptions of a suite and can state what the product does. |
 | TC-40 to TC-46 | A change to a Go file of the core restarts the control plane, and the bridge keeps running. |
 | TC-50 to TC-53, TC-51b | `task web:build` produces static files, and `task dev` serves the UI with live API calls. |
-| TC-54 to TC-57 | A hook that breaks a React Compiler rule fails `task web:lint`. `task web:e2e` logs in through Hydra. |
+| TC-54 to TC-57 | A hook that breaks a React Compiler rule fails `task web:lint`. `task web:e2e` sets up an installation with a passkey. |
 | TC-60 to TC-67, TC-65a | `task generate` followed by `git diff --exit-code` passes on a clean tree. |
 | TC-63, TC-68 | A changed field type in a stable package fails `task lint`. The same change in `v1alpha1` passes. |
 | TC-72 | Two worktrees run `task dev` at the same time, and each reaches only its own Postgres. |
@@ -198,7 +199,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | Add an end | no | Change the layout spec first, then add the namespace and the CI matrix entry. |
 | Change the base ref | no | Change TC-68 first, then the task and CI together. |
 
-## 16. Version 0.11.0 does not cover these cases
+## 16. Version 0.11.1 does not cover these cases
 
 - A tool outside mise that shadows a pinned tool on `PATH`, such as an `air` in `~/go/bin`.
 - Release builds, image builds, and their signatures.
