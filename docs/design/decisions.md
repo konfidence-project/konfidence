@@ -6952,3 +6952,93 @@ D-630 completes D-627.
 - Replaces: none
 
 D-631 completes D-627.
+
+## D-632 logs the first superadmin in at the end of the setup
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A finished setup creates a session, and the browser opens `/admin/organisations`. An old setup link shows that the installation is set up, with a button to the login.
+- Rejected: A second passkey dialog right after the first one. D-604 refused a session only because none existed yet.
+- Replaces: D-604
+
+## D-633 splits P3 and P4 by the person who uses them
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: P3 builds what a superadmin does: passkey login, logout, passkey reset, organisations, settings, and the invite link. P4 builds what an administrator does: the invite, the login with password and TOTP, projects, and roles.
+- Rejected: The password login in P3, because only an invite creates an account with a password.
+- Replaces: D-566, D-567, and D-599 in part, for the slice that builds each item
+
+The administrator creates projects and grants roles in P4. A superadmin reaches nothing inside an organisation (D-393, D-438).
+
+## D-634 moves the keyring to P4
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The keyring, its key file, and the internal access table move from P3 to P4.
+- Rejected: The keyring in P3. A passkey login needs no pepper, and its session is an opaque cookie, so nothing in P3 signs.
+- Replaces: D-598 in part
+
+## D-635 starts an installation without a wizard
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: Each step after the setup is a normal page. Its empty state names the next action. The drafts live on the Figma page "Drafts · first run 2026-12".
+- Rejected: A wizard, because a person who stops halfway would lose their place.
+- Replaces: D-084 in part, for the page of these drafts
+
+## D-636 gives a superadmin who runs an organisation a second account through the invite
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A superadmin who is also the first administrator opens the invite link and creates a second account. The invite page says that the new login ends the superadmin session in this browser.
+- Rejected: A shortcut that turns the superadmin into an administrator.
+- Replaces: none
+
+D-636 completes D-438.
+
+## D-637 keeps the address of an organisation forever
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: The slug of an organisation never changes, and the form that creates it says so. The core refuses the reserved slugs `admin`, `api`, `assets`, `auth`, `invite`, `licenses`, `login`, `mcp`, `reset`, and `setup`.
+- Rejected: A slug with an ID, because every URL would grow by 27 characters. An editable slug, because old links would break.
+- Replaces: none
+
+D-637 completes D-402. A new path at the root needs a reserved slug first.
+
+## D-638 puts the name and the ID of a resource into its URL
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: Below the organisation, a URL names a resource by its name and its ID, such as `/northwind-telecom/projects/payments-01jf…`. The ID finds the resource. It is the base32 form of D-536 without the type prefix.
+- Rejected: Unique names, because a rename would break links. The ID alone, because nobody can read it.
+- Replaces: none
+
+Two projects of one organisation may share a name.
+
+## D-639 checks the access before a deep link reveals anything
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The URL alone names the organisation of a page. A URL with an old name redirects to the current one, and only after the access check. A resource of another organisation than the one in the URL answers like a missing one.
+- Rejected: The last used organisation as the context. A redirect before the check, because it would reveal the current name.
+- Replaces: none
+
+Without a session, the link opens the login of that organisation first and then returns to the page.
+
+## D-640 gives superadmins a navigation of their own
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: A superadmin sees the group "Installation" with "Organisations", and "Settings" at the bottom. An administrator sees "Projects" in the group "Deliver" until applications exist.
+- Rejected: The group "Deliver" for a superadmin, because a superadmin delivers nothing.
+- Replaces: D-083 in part, for superadmins
+
+## D-641 shows no usage of an organisation yet
+
+- Date: 2026-12-17
+- Stage: 8
+- Decision: The list of organisations shows the name, the administrators, and the status. The usage follows once the installation has something to count.
+- Rejected: A column without a defined number.
+- Replaces: D-393 in part
