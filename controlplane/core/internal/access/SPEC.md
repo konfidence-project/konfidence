@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-579 to D-581, D-645, D-653 to D-655
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-579 to D-581, D-645, D-653 to D-655, D-673, D-677, D-678
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -89,8 +89,10 @@ enum Open {
 - The interceptor MUST answer `permission_denied` to a method without an access rule.
 - An `OPEN_ANONYMOUS` method MUST answer even when the request carries an invalid or expired credential (D-579).
 - An `OPEN_AUTHENTICATED` or `OPEN_SUPERADMIN` method MUST answer `unauthenticated` to an anonymous caller.
-- An `OPEN_AUTHENTICATED` method MUST admit a superadmin too (D-655). It MUST show only what belongs to the caller.
+- An `OPEN_AUTHENTICATED` method MUST admit a member and a superadmin (D-655). It MUST show only what belongs to the caller.
 - An `OPEN_SUPERADMIN` method MUST answer `permission_denied` to a caller who is no superadmin.
+- A method with a permission MUST answer `permission_denied` to every caller with a session in version 0.5.0.
+  No such method exists yet. P4b builds the check (D-670).
 - A handler MUST NOT check permissions of its own RPC again.
 - A handler MAY call `access.Allowed` for a second object that the request touches.
 
@@ -101,7 +103,7 @@ The protocol spec of D-284 fixes the protobuf package of the option.
 ```go
 // Caller is who the authenticate step resolved a request to.
 type Caller struct {
-	Kind      CallerKind // Anonymous or Superadmin
+	Kind      CallerKind // Anonymous, Superadmin, or Member
 	AccountID uuid.UUID  // zero for Anonymous
 	SessionID uuid.UUID  // zero for Anonymous
 }
@@ -112,8 +114,9 @@ type Sessions interface {
 }
 ```
 
-- The interceptor MUST read only the session cookie of issuer spec §7. No other credential exists in version 0.4.0.
+- The interceptor MUST read only the session cookie of issuer spec §7. No other credential exists in version 0.5.0.
 - A missing, unknown, ended, or expired session MUST resolve to `Anonymous`, never to an error (D-579).
+- A session of an account of the kind `member` MUST resolve to `Member`.
 - A failure of the database MUST answer `internal`. It MUST NOT resolve to `Anonymous`.
 - The interceptor MUST look the session up on every request, so an ended session stops at once on every replica.
 
@@ -168,6 +171,8 @@ type Sessions interface {
 "org" means a binding on the organisation. "own" means the scope of the binding and everything below it.
 
 - The built-in roles MUST hold the permissions of this table (D-448).
+- The roles and their permissions MUST live in the code of this package. The database holds only the name of a role (D-678).
+- Version 0.5.0 MUST hold the role `administrator` only. P4b adds the others with the permission check.
 - No organisation MAY change a built-in role.
 - An organisation MAY define custom roles. Their names MUST NOT repeat a built-in name.
 
@@ -245,7 +250,8 @@ type Sessions interface {
 - The table MUST map each component name to the internal procedures it may call.
 - The table MUST change only through code review. No configuration key extends it.
 - The runtime spec fixes how the core learns the component of a caller.
-- Version 0.4.0 of the table MUST hold one row. `issuer` may call every method of `IssuerService`, and `Sign` and `Hmac` of `KeyringService` (D-653, D-661).
+- Version 0.5.0 of the table MUST hold one row, for `issuer`.
+  It may call every method of `IssuerService`, and `Sign`, `Hmac`, `Encrypt`, and `Decrypt` of `KeyringService` (D-653, D-673).
 - A call without a component MUST answer `permission_denied`. A caller that names several passes when the table allows one of them.
 - The core MUST stop at start when the table names no method of an internal service. A single method without a row answers `permission_denied`.
 
@@ -282,6 +288,7 @@ Each states an outcome that a person or an operator notices.
 | A person overrides a gate more than one hour after their second factor | the core sends them to a fresh login |
 | A member without any binding opens the organisation | every list is empty |
 | A superadmin reads a project | `not_found` |
+| A member lists the organisations of the installation | `permission_denied` |
 | A superadmin logs out | the next call with the old cookie answers `unauthenticated` |
 | A person without a session lists the organisations | `unauthenticated` |
 | A caller that names no component calls `IssuerService` on the internal port | `permission_denied`, and no session exists |
@@ -298,11 +305,12 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.4.0 does not cover these cases
+## 18. Version 0.5.0 does not cover these cases
 
 - The events of the audit log (Q-398).
-- The callers `principal` and `service account`, and every permission. P4 adds the first ones.
-- The tables of roles, bindings, service accounts, and accounts. Their capabilities name them.
+- The check of permissions, the scope chain, and every built-in role but `administrator`. P4b adds them.
+- The caller `service account`.
+- The tables of custom roles and service accounts. The [binding spec](../binding/SPEC.md) holds the bindings, and the [account spec](../account/SPEC.md) the memberships.
 - A test double for the handler tests of other capabilities.
 - SCIM (D-395).
 - The lint of the protobuf for access rules. An issue tracks it, and the start of the core guards until then (D-581).

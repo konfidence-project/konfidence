@@ -14,5 +14,6 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - One person counts once toward an approval rule.
 - Internal calls of components go through the compiled table. Only code review changes it. A call that names no component fails.
 - The session cookie names the caller. A stale one means anonymous, and a failing database means `internal`.
-- `OPEN_AUTHENTICATED` admits superadmins too, and shows only what belongs to the caller.
+- The session of a member names the caller `Member`. P4b adds the permission check, and until then a method with a permission refuses everybody.
+- `OPEN_AUTHENTICATED` admits members and superadmins, and shows only what belongs to the caller.
 - Test outcomes a person notices, through the public API, as section 16 lists.
