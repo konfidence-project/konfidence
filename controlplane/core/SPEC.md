@@ -287,4 +287,7 @@ core:
     devServer: "http://127.0.0.1:${KONFIDENCE_VITE_PORT}"
   setup:
     logLink: true
+
+keyring:
+  file: "${KONFIDENCE_KEYRING_FILE}"
 ```
