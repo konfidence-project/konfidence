@@ -74,7 +74,7 @@ func freePorts() ports {
 func freePort() int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	Expect(err).NotTo(HaveOccurred())
-	defer l.Close()
+	defer func() { _ = l.Close() }()
 	return l.Addr().(*net.TCPAddr).Port
 }
 
@@ -233,7 +233,7 @@ func (p *process) readyz() int {
 	if err != nil {
 		return 0
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	return resp.StatusCode
 }
 
@@ -256,7 +256,7 @@ func (p *process) do(method, path string, body io.Reader, header http.Header) re
 	}
 	resp, err := httpClient().Do(req)
 	Expect(err).NotTo(HaveOccurred())
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(resp.Body)
 	Expect(err).NotTo(HaveOccurred())
 	return response{status: resp.StatusCode, header: resp.Header, body: string(data)}

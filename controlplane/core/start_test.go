@@ -116,7 +116,7 @@ var _ = Describe("the start of the core", func() {
 		resp, err := trustingClient(cert).Get(p.publicURL() + "/api/openapi.json")
 
 		Expect(err).NotTo(HaveOccurred())
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		Expect(resp.TLS).NotTo(BeNil())
 		Expect(resp.TLS.PeerCertificates).NotTo(BeEmpty())
 		Expect(bytes.Equal(resp.TLS.PeerCertificates[0].Raw, cert.Raw)).To(BeTrue())
