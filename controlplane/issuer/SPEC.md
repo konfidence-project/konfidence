@@ -1,6 +1,6 @@
 # Issuer specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
@@ -38,17 +38,18 @@ browser, kden, CI
 core, public port ──── session lookup, token check, roles (access spec)
   │ forwards AuthService and /auth/
   ▼
-issuer ──── reads and writes accounts through the internal API ──► core ──► schema account
-  │ ├── SAML and OIDC ───────────────────────────► identity provider of the organisation
-  │ ├── RFC 8693 exchange ───────────────────────► trusted issuer of a service account (JWKS)
-  │ └── Sign, HMAC ──────────────────────────────► keyring or KMS (D-488)
-  └── invites and reset links ───────────────────► notifier (D-487)
+issuer ──── internal API of the core ──► core ──┬─► schema account
+  │                                              ├─► keyring or KMS: Sign, HMAC (D-488)
+  │                                              └─► job for the notifier: invites, reset links (D-487)
+  ├── SAML and OIDC ───────────────────────────► identity provider of the organisation
+  └── RFC 8693 exchange ───────────────────────► trusted issuer of a service account (JWKS)
 ```
 
 - The core MUST forward the Connect service `konfidence.auth.v1alpha1.AuthService` and every path under `/auth/` to the issuer.
 - The issuer MUST NOT listen on a port that outside clients reach. Only the core calls it.
 - The issuer MUST reach accounts, memberships, credentials, and sessions only through the internal API of the core (D-472).
 - The issuer MUST hold no private key. The keyring, or the KMS when configured, signs and applies the pepper (D-488).
+- The issuer MUST reach the keyring and the notifier only through the core (D-117). It calls no component directly.
 
 ## 4. Discovery answers from the verified domain only
 
@@ -220,7 +221,7 @@ message Statement {                 // application/vnd.konfidence.statement.v1+p
 | Pepper key | HMAC over password hashes | HMAC-SHA-256, 256 bits |
 
 - A key of this table MUST NOT reach the issuer, the core, or PostgreSQL (D-079, D-488).
-- The issuer MUST read the public keys from the keyring to publish them to the core and the signer.
+- The core MUST read the public keys from the keyring and hand them to the signer.
 
 ## 15. The issuer builds on four libraries
 
@@ -255,7 +256,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | An approval in sudo mode, then one after the hour | the first passes, the second asks for a fresh login |
 
 - SAML has no automated test, because the first release tests no provider of a vendor (D-411).
-- Component tests MUST fake the keyring and the core through their internal APIs.
+- Component tests MUST fake the core through its internal API, which also stands in for the keyring.
 
 ## 17. The issuer changes safely in these steps
 
@@ -267,7 +268,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | Add a field to a token or a statement | no | Add a payload type version, and let verifiers accept both. |
 | Add a provider type | yes | Add it behind the discovery answer. |
 
-## 18. Version 0.1.0 does not cover these cases
+## 18. Version 0.1.1 does not cover these cases
 
 - SCIM (D-395).
 - Fetching groups from Entra ID above its group limit (D-481).
