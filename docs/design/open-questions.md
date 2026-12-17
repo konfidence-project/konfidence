@@ -200,18 +200,14 @@ The design owner asked back on Q-467 and Q-468, so both now state their subject.
 D-465 answered Q-468 on the same day.
 D-466 and D-467 answered Q-467 on the same day.
 
-## The identity service asks how logins, sessions, and tokens work
-
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-480 | Which hash and which rules protect a built-in password? | prose |
+## The identity service has no open question
 
 The design owner opened this topic on 2026-12-17.
 D-012, D-025, D-027, D-052, D-069, D-079, D-120, D-129, D-142, and D-386 to D-410 already decide parts of it.
 The stage file `stages/02-tenancy-and-identity.md` lists the owners of keys.
 D-469 to D-487 answered every other question of this topic on 2026-12-17.
-A research agent prepares Q-480 with post-quantum guidance in mind.
 D-488 answered Q-491 for now on the same day.
+D-489 answered Q-480 on the same day.
 
 ## The toolchain spec has no open question
 

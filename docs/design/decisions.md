@@ -5539,3 +5539,19 @@ D-487 answers Q-495.
 D-488 keeps the rule of D-079 for the issuer and costs one internal call per signature.
 The design owner accepted D-488 for now on 2026-12-17 and may revisit it.
 D-488 answers Q-491.
+
+## D-489 hashes passwords with Argon2id and a pepper
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The issuer hashes a password with Argon2id at 64 MiB, 3 passes, and 4 lanes. The salt has 16 bytes, and the output 32 bytes. The keyring then applies HMAC-SHA-256 with a pepper key of 256 bits. A password has 15 to 128 characters, meets no composition rule, and must miss an offline blocklist.
+- Rejected: The OWASP minimum of 19 MiB. A minimum of 12 characters. A breach check through an outside service.
+- Replaces: none
+
+The parameters follow the second recommendation of RFC 9106, section 4.
+The length rules follow NIST SP 800-63B-4, section 3.1.1.2.
+The stored hash names its parameters and the pepper key, so a login rehashes after a change.
+A limit on parallel hashing keeps 64 MiB per login from exhausting memory.
+No authority sees a quantum threat to password hashing, so post-quantum guidance changes nothing here.
+Argon2id is not FIPS-approved, which D-353 allows.
+D-489 answers Q-480.
