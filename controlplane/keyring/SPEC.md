@@ -1,6 +1,6 @@
 # Keyring specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-668, D-669
 **Implementation plan:** `docs/plans/04-superadmin-console.md`
 
 The keyring holds the signing keys and the pepper key of an installation, and uses them for the core.
@@ -97,7 +97,8 @@ keyring:
 - The start MUST log `keyring file opened` at INFO with the attribute `path` for an existing file.
 - Every write MUST go to a new file in the same folder and sync it. The new file MUST have the mode `0600` from its creation.
 - It MUST then rename the new file over the old one and sync the folder.
-- A failed write MUST leave the old file as it was, and the call MUST fail.
+- A failed write MUST fail the call. Up to the rename, it MUST also leave the old file as it was.
+- When only the sync of the folder fails, the new file MAY stay. The call MUST fail, and the keyring MUST NOT use the new key (D-668).
 - A failed write and the next start MUST remove the new files that a write left behind.
 
 ### 5.2 A doubtful file stops the start
@@ -114,7 +115,7 @@ keyring:
 
 - The keyring MUST NOT change or replace the file in any of these cases.
 - The error MUST name the path and the reason, and no content of the file.
-- The keyring MUST accept access of the group. Kubernetes adds it to the files of a volume with `fsGroup`.
+- The keyring MUST accept access of the group. Kubernetes adds it to the files of a volume with `fsGroup` (D-669).
 - The keyring MUST hold an exclusive `flock` on `<file>.lock` from its start to its end.
 - It MUST create the lock file with the mode `0600` and MUST NOT delete it. Two processes could otherwise lock two different files. The kernel releases the lock when the process dies.
 - One keyring process MUST own a key file. Several replicas need the KMS or Vault, which a later version adds.
@@ -228,7 +229,7 @@ Component tests run the keyring in `runtimetest` with a key file in a temporary 
 | Change the format of the file | no | Raise `version`, and read the old version for one minor version. |
 | Run a second replica | no | Use the KMS or Vault first. |
 
-## 10. Version 0.1.0 does not cover these cases
+## 10. Version 0.1.1 does not cover these cases
 
 - `Decrypt` and the webhook secrets. D-556 lists them, and the slice that stores the first credential adds them.
 - The KMS and Vault (D-488, D-570).
