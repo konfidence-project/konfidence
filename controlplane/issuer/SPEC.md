@@ -89,7 +89,8 @@ service AuthService {
 - An account MAY hold several passkeys. The relying party ID MUST be the host of the public URL (D-602).
 - A passkey MUST be accepted only from the origin of the public URL.
 - One-time codes MUST follow RFC 6238: HMAC-SHA-1, 6 digits, 30 s steps, one step of tolerance (D-474).
-- The issuer MUST refuse a code unless its step is later than the last used step of the account.
+- A code MUST work only when its step is later than the last used step of the account.
+  The core checks that in `FinishCodeLogin`, and the issuer answers `LOGIN_FAILED` (internal API spec §7b).
 - Each account with a password MUST get 10 recovery codes. Each works once, and the core stores only their hashes.
 - An account without a password, such as a superadmin, MUST NOT get recovery codes (D-599). A reset link replaces them (D-605).
 - Once single sign-on is on, built-in logins MUST work only for administrators who already had both factors (D-397).
@@ -505,8 +506,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | A known and an unknown address with a wrong password | both get the same code, reason, and message, after the same hashing work |
 | A correct password and code | a session exists, and the cookie carries no readable data |
 | Six wrong passwords in a row | the sixth attempt waits, and the account stays usable |
-| Six attempts for an address without an account | the sixth attempt waits, exactly as for a known address |
-| Six wrong passwords for one address in different letter case | the sixth attempt waits |
+| An attempt for an address that waits | the person gets `LOGIN_DELAYED` with the remaining time, and the issuer hashes nothing |
 | A login through Hydra by OIDC | a session exists, linked to issuer and subject (D-411) |
 | The provider changes the e-mail of a linked person | the next login still reaches the same account |
 | An unknown person logs in, with creation off | the issuer refuses, and no account exists |
@@ -530,6 +530,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | A registration finished after 5 minutes | the registration fails, and the person starts it again |
 
 - SAML has no automated test, because the first release tests no provider of a vendor (D-411).
+- The login spec §7 tests the count of attempts for unknown addresses and for another letter case, because the core keeps it.
 - Component tests MUST fake the core through its internal API, which also stands in for the keyring.
 
 ## 17. The issuer changes safely in these steps
