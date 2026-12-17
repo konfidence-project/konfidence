@@ -9,6 +9,9 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Every string a person reads comes from the translation catalogue.
 - The login page asks for the e-mail address first. Discovery answers from the verified domain only, never from a user record.
 - Open a return path only on the same origin.
+- `/` leads to `/setup` while `GetSetupState` answers `SETUP_PHASE_REQUIRED`. `/setup` reads the token only from the URL fragment.
+- A finished setup creates no session. The page then says that the installation needs no further setup.
+- Superadmins log in on `/login` like everyone. No route exists for them alone.
 - The UI never holds a token. The identity service sets the session cookie.
 - Test only outcomes a person notices. No snapshot, style, or per-component tests for their own sake.
-- Component tests use an in-memory API through `createRouterTransport`. Login flows run in Playwright against `task dev` with Hydra.
+- Component tests use an in-memory API through `createRouterTransport`. Login flows run in Playwright against `task dev` with Hydra. The setup flow runs in Playwright with the virtual authenticator of Chrome.
