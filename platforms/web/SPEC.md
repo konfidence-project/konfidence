@@ -1,9 +1,9 @@
 # Web UI specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657
-**Implementation plan:** `docs/design/build-plan.md`, phase 6
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687
+**Implementation plan:** `docs/plans/05-member-login.md`
 
-The web UI is the browser client of the control plane. It covers the setup, login, organisations, and the sign-in settings in this version.
+The web UI is the browser client of the control plane. It covers the setup, login, invites, organisations, and the sign-in settings in this version.
 Engineers and AI agents read this spec before they add a route, a feature, a component, or a test.
 The folder `platforms/web` implements it.
 
@@ -54,6 +54,7 @@ The UI never holds a token. The identity service sets the session cookie, and th
 | Components | React Aria Components 1 | D-403 |
 | Styling | Tailwind 4, themed with the Figma tokens | D-084, D-404 |
 | Forms | TanStack Form 1 | D-405 |
+| QR codes | `uqr` 0.1.3, drawn as SVG in the page | D-687 |
 | Translation catalogue | Lingui 6, compiled at build time | D-407, D-413 |
 | Lint and format | ESLint 10 with `eslint-plugin-react-hooks` 7 and `@babel/eslint-parser` 8, and Prettier 3 | D-406, D-624 |
 | Tests | Vitest 5, Playwright for flows | TC-53, D-619 |
@@ -128,7 +129,7 @@ localStorage ── /theme.js, before the first paint ──► data-theme on <h
 - Below 1024 px, the navigation MUST open from a button in the top bar. Escape MUST close it.
 - The navigation MUST end with the entry "Settings" at its bottom (D-083).
 - A superadmin MUST see the group "Installation" with the entry "Organisations" (D-640).
-- An administrator MUST see the group "Deliver", with "Projects" until applications exist (D-640).
+- A member MUST see the group "Deliver", with "Projects" until applications exist (D-640).
 - A settings page MUST show its own navigation: a link back, the title "Settings", and its pages.
 - The user menu MUST hold the name of the person, the organisations, the theme, and the logout.
 - The shell MUST show only entries that its caller passes. It MUST NOT hold sample data.
@@ -137,12 +138,14 @@ localStorage ── /theme.js, before the first paint ──► data-theme on <h
 
 | Path | Page | Decision |
 | --- | --- | --- |
-| `/` | No page of its own. Leads to `/setup`, `/login`, or `/admin/organisations` | D-606, D-632 |
+| `/` | Leads to `/setup`, `/login`, `/admin/organisations`, or `/<slug>`. With several organisations, a member picks one here | D-606, D-632, D-681 |
 | `/setup#<token>` | Setup of the first superadmin, and the form of a further one | D-606, D-647 |
-| `/reset#<token>` | A new passkey for a superadmin | D-605 |
-| `/invite#<token>` | The entry layout without content until P4 | D-649 |
+| `/reset#<token>` | A new passkey for a superadmin, or a new login for a member | D-605, D-679 |
+| `/invite#<token>` | Joining an organisation | D-568, D-676 |
 | `/login` | Login, e-mail first, for superadmins too | D-386, D-607 |
 | `/<slug>/login` | Login of one organisation | D-388 |
+| `/<slug>` | The projects of the organisation | D-687 |
+| `/<slug>/settings` | The settings of the organisation | D-687 |
 | `/<slug>/…` | Pages of one organisation | D-402 |
 | `/<slug>/settings/sign-in` | Sign-in settings | D-101, D-401 |
 | `/<slug>/<area>/<name>-<id>` | One resource of an organisation, such as a project | D-638 |
@@ -167,6 +170,15 @@ These rules hold for every page:
 - The user menu MUST be the only place to switch the organisation (D-083).
 - A settings page MUST be a full page, with sections on the left and controls on the right (D-101).
 - A person without a membership MUST see a page that names no detail of the organisation (D-047).
+- An unknown slug, a slug of another organisation, and `/admin/…` for a member MUST show that same page.
+
+| The page does not exist | Text | Button |
+| --- | --- | --- |
+| for a member, outside their organisations | `This page does not exist` and `Or you have no access to it.` | `Go to your organisation` |
+| for a member, below their organisation | the same, and `Ask an administrator of <organisation>.` | `Go to projects` |
+| for a superadmin | `This page does not exist` and `Or you have no access to it.` | `Go to organisations` |
+
+- The first and the last row MUST show no breadcrumbs, because a breadcrumb would name the organisation.
 
 ## 7. The login page asks for the e-mail address first
 
@@ -189,20 +201,45 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 - The wait after failed attempts MUST look the same for a known and an unknown address (D-627).
 - A password login MUST ask for the second factor before it creates a session (D-389).
 - After login, the page MUST open the return path only if it is a path on the same origin.
+- Without a return path, a superadmin MUST land on `/admin/organisations`, and a member where `/` leads (D-681).
 - `kden login` MUST end on the same login page (D-142, D-408).
 - An answer `unauthenticated` from the API MUST open the login page with the current path as return path.
 - An organisation with single sign-on MUST send a person with a password session to its provider on entry (D-387).
 - A superadmin MUST log in on this page with a passkey. No login page of its own exists for superadmins (D-607).
 
-### 7.1 Version 0.5.0 logs in with a passkey only
+### 7.1 Version 0.6.0 logs in with a passkey, or with a password and a second factor
+
+```text
+e-mail ── Continue, no call ──► password ── LoginPassword ──► code ── VerifyCode ──► landing
+                                                               └─ recovery code ── UseRecoveryCode
+                                                                    └─► new authenticator ── ConfirmAuthenticator ──► recovery codes ──► landing
+```
 
 - The page MUST show the e-mail field, `Continue`, and `Use a passkey`, as drafted (D-650).
-- `Continue` MUST do nothing, and the field MUST offer no passkey autofill. P4 gives both their function.
+- `Continue` MUST show the password field without a call (D-685). The page then shows the address and `Use another address`.
+- The code step MUST offer `Use a recovery code`, and the recovery step `Use your authenticator app`.
+- After a recovery code, the page MUST show the authenticator step and the recovery codes of section 9c.
+- The password, the codes, and the challenge MUST live in the memory of the page only.
+
+| Answer | The page shows |
+| --- | --- |
+| `LOGIN_FAILED` | `Login failed. Try again.` on the same step, with an empty password or code field |
+| `LOGIN_DELAYED` | `Too many attempts. Try again in <n> seconds.`, counts down, and disables the button until then |
+| `LOGIN_BUSY` | `Too many logins right now. Try again.` |
+| `LOGIN_EXPIRED` | the e-mail step with `The login took too long. Start again.` |
+| `NEW_AUTHENTICATOR_CODE_INVALID` | `This code is not valid. Enter the code that the app shows now.`, with the same key |
+
+The passkey works in two ways (D-686):
+
+- The e-mail field MUST offer passkey autofill where the browser supports it.
+- The page MUST call `BeginPasskey` when it opens, and again every 4 minutes while its tab is visible.
+- A tab that turns visible again after 4 minutes MUST fetch a new challenge at once.
+- `Use a passkey` MUST end the waiting autofill first. An ended autofill MUST show no error.
 - `Use a passkey` MUST call `BeginPasskey`, `navigator.credentials.get()`, and `FinishPasskey`.
 - `FinishPasskey` MUST get the raw ID of the credential in `credential_id`, beside `response_json` (issuer spec §5.2).
 - `LOGIN_FAILED` and a closed passkey dialog MUST show `Login failed. Try again.`
 - A browser without `PublicKeyCredential` MUST show that it cannot use a passkey, and no button for it.
-- The return path MUST travel in the query parameter `return`. Without one, a superadmin lands on `/admin/organisations`.
+- The return path MUST travel in the query parameter `return`. Section 7 states where a person lands without one.
 - A person with a live session who opens `/login` MUST land on the same target.
 - The user menu MUST call `Logout` and then open `/login`. No data of the session MUST stay in the memory of the page.
 
@@ -227,12 +264,14 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 - The list MUST show the name, the administrators, and the status of each organisation. It shows no usage yet (D-641).
 - An empty list MUST say "Create the first organisation" and hold the button to the form (D-635).
 - The list MUST show every organisation, also beyond one page of the API.
-- A superadmin MAY send a reset link to an administrator of an organisation (D-410). P4 builds it.
+- The page of an organisation MUST show `New reset link` beside an active administrator, and call `CreateResetLink` of `MemberService` (D-410).
+- The new reset link MUST show in the link card.
 
-| State of the invite | Status in the list |
+| State of the administrator | Status in the list |
 | --- | --- |
 | open | `Invite open until <date>`, and the button `New link` |
 | expired | `Invite expired`, and the button `New link` |
+| active | `Active`, and no button `New link` |
 
 - The form MUST suggest a slug from the name until the person edits the slug.
 - The form MUST show the full address below the field, and that nobody can change it later (D-637).
@@ -252,18 +291,20 @@ The link card shows a new link once (D-657):
 ```text
 / ── GetSetupState
    ├─ SETUP_PHASE_REQUIRED ──► /setup
-   └─ not_found ── GetSession ──► /admin/organisations, or /login without a session
+   └─ not_found ── GetSession ──► /admin/organisations, the organisation of a member, or /login without a session
 /setup#<token> ── GetSetupState
    ├─ SETUP_PHASE_REQUIRED ── name, e-mail ── BeginSetup ── create passkey ── FinishSetup ──► /admin/organisations
    └─ not_found ── CheckLink
         ├─ LINK_KIND_SUPERADMIN ── name, e-mail ── BeginSuperadmin ── create passkey ── FinishSuperadmin ──► /admin/organisations
         ├─ LINK_KIND_SETUP, or no token ──► set up, with the button "Log in"
         └─ anything else ──► invalid link
-/reset#<token> ── CheckLink ── LINK_KIND_RESET ── BeginReset ── create passkey ── FinishReset ──► /admin/organisations
+/reset#<token> ── CheckLink
+   ├─ LINK_KIND_RESET ── BeginReset ── create passkey ── FinishReset ──► /admin/organisations
+   └─ LINK_KIND_MEMBER_RESET ──► section 9c
 ```
 
 - `/` MUST call `GetSetupState` and lead to `/setup` while it answers `SETUP_PHASE_REQUIRED` (D-606).
-- `/` MUST lead to `/login` or `/admin/organisations` when the call answers `not_found` (D-632).
+- When the call answers `not_found`, `/` MUST lead to `/login`, `/admin/organisations`, or the organisation of a member (D-632, D-681).
 - `/setup` and `/reset` MUST follow the same rules for the token and the passkey below.
 - `/setup` MUST read the token from the URL fragment only. It MUST NOT put the token into a path, a query, storage, or a log (D-606).
 - The page MUST read the token once, from the location of the router, and keep it in memory only (D-618).
@@ -298,6 +339,51 @@ The link card shows a new link once (D-657):
 - Each new link MUST show in the link card above the table. A further one replaces it.
 - An open superadmin link MUST NOT show in the table.
 
+## 9c. The invite page joins a person to an organisation
+
+```text
+/invite#<token> ── CheckLink of MemberService
+   ├─ no account ── name ─┬─ Create passkey ── BeginPasskey ── FinishPasskey ──► /<slug>
+   │                      └─ Use a password instead ── password ── BeginPassword ── QR code, code ── FinishPassword ── recovery codes ──► /<slug>
+   ├─ account exists ── login on /login ──► Join ── JoinOrganisation ──► /<slug>
+   └─ MEMBER_LINK_INVALID ──► invalid link
+/reset#<token>, LINK_KIND_MEMBER_RESET ──► the same steps without a name
+```
+
+- `/invite` and `/reset` MUST handle the token as section 9a states for `/setup`: read once, memory only, no fragment left in the history.
+- The page MUST name the organisation and the address: `Join <organisation>`. A reset MUST name the address.
+- The password MUST have 15 to 128 characters after NFC. Otherwise the field shows `Use at least 15 characters.` or `Use at most 128 characters.`
+- The authenticator step MUST show the QR code of `otpauth_uri`, and the key in groups of 4 characters.
+- The browser MUST draw the QR code itself. The key MUST NOT reach another host, the history, storage, or a log.
+- The last step MUST show the 10 recovery codes once, with `Copy codes` and `I saved the codes`.
+- `I saved the codes` MUST open the organisation. The person is logged in from the moment the codes show (D-676).
+- After a reload during the password or the authenticator step, the person MUST open the link again.
+
+| State | When | The page shows |
+| --- | --- | --- |
+| Other session | the browser holds a session, and the invite creates an account | a warning that joining ends that session in this browser. It names a superadmin as such |
+| Account exists | `account_exists`, or `MEMBER_ACCOUNT_EXISTS` on any call | that the address has an account, and the button `Log in to join` |
+| Join | `account_exists`, and the session of that address | the organisation, the address, and the button `Join` |
+| Wrong account | `MEMBER_ACCOUNT_MISMATCH`, or a session of another address with `account_exists` | which address the invite names, and the button `Log in to join` |
+| Invalid invite | `MEMBER_LINK_INVALID`, or no token | `This invite link does not work`, and to ask the person who sent it for a new one |
+| Passkey failed | `MEMBER_PASSKEY_INVALID`, or the dialog ends without a credential | `The passkey was not created. Try again.` |
+| No passkeys | the browser offers no `PublicKeyCredential` | only the way with a password |
+| Wrong code | `AUTHENTICATOR_CODE_INVALID` | `This code is not valid. Enter the code that the app shows now.`, with the same key |
+| Setup expired | `MEMBER_SETUP_EXPIRED` | the password step again, with the reason |
+
+- `Log in to join` MUST open `/login` with the return path `/invite`. The token MUST stay in the memory of the page meanwhile (D-677).
+- `Log in to join` MUST end a session of another address first, through `Logout`.
+- A reload during that login MUST lead to the state "Invalid invite", because the token is gone.
+
+## 9d. A member lands in their organisation
+
+- `/` MUST open the only organisation of a member directly. With several, it MUST list them by name (D-681).
+- A member without an organisation MUST see `You do not belong to an organisation.` and the logout.
+- `/<slug>` MUST show the breadcrumbs `<organisation> / Projects` and the text `No projects yet`. It has no button until P4b (D-687).
+- `/<slug>/settings` MUST show the title `Settings` and the text `No settings yet` (D-687).
+- Every page below `/<slug>` MUST find the organisation through `ListMyOrganisations`.
+- The user menu MUST list the organisations of the member and switch between them.
+
 ## 10. The build runs the compiler, the linter, and the formatter
 
 - `vite.config.ts` MUST run `babel-plugin-react-compiler` through `@rolldown/plugin-babel`, with the `reactCompilerPreset` of `@vitejs/plugin-react` (D-412).
@@ -317,6 +403,25 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | --- | --- |
 | E-mail of a domain with single sign-on | The browser goes to the provider of that organisation. |
 | E-mail of any other address | The password field appears. A known and an unknown address get the same answer. |
+| An invited person chooses a password, adds the authenticator, and saves the codes | The Projects page of the organisation opens. |
+| An invited person creates a passkey | The Projects page of the organisation opens. |
+| A person mistypes the code of the new authenticator | The error shows at the field, and the key stays the same. |
+| A person opens an invite | The address bar shows no token, and the invite still finishes with it. |
+| A person with an account opens an invite | They log in, confirm, and land in the new organisation. |
+| A logged-in superadmin opens an invite | The page warns that joining ends that session. |
+| A person opens a dead invite | The page says that the link does not work and whom to ask. |
+| A short password | The field names the minimum, and nothing is sent. |
+| A member finishes a reset | The same steps run without a name, and the organisation opens. |
+| A member logs in with password and code | The Projects page opens. |
+| A member logs in with a recovery code | They add a new authenticator and see new codes before the Projects page opens. |
+| A person waits after failed attempts | The button stays disabled and counts down, then works again. |
+| A login that took too long | The page starts again with the e-mail address and says why. |
+| A person picks a passkey from the autofill | They land as with the button. |
+| The login page stays open for longer than 5 minutes | The passkey login still works. |
+| A member of two organisations opens `/` | They pick one, and the user menu switches to the other. |
+| A member opens an unknown page or `/admin/organisations` | The page does not exist, and it names no detail. |
+| A superadmin opens `/<slug>` | The page does not exist, and the button leads to the organisations. |
+| A superadmin resets an active administrator | The page of the organisation shows the reset link once. |
 | Wrong password or wrong second factor | The person stays logged out and sees one message that names no cause. |
 | Login with a return path | The person lands on that path. A path on another origin is ignored. |
 | Expired session | The next action, a button included, opens the login and returns to the same path afterwards. |
@@ -350,6 +455,10 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - The setup flow MUST run in Playwright against the built binary, with a database of its own (D-612).
 - One Playwright flow MUST run from the setup to the second login against the built binary:
   set up, create an organisation, see the invite link, log out, and log in with the passkey.
+- The same flow MUST continue with the invite (D-670).
+  It opens the link, chooses a password, adds the authenticator, and saves the recovery codes.
+  It then sees the Projects page, logs out, and logs in again with password and code.
+- The flow MUST compute each code from the key that the page shows. The login MUST use the code of the next time step, because each code works once.
 - The flows of single sign-on MUST run in Playwright against `task dev`, with a local Ory Hydra as the OIDC provider (D-411).
 - No test covers a vendor identity provider or SAML (D-411).
 - The setup flow MUST run in Playwright with the virtual authenticator of Chrome, and CI MUST run it (D-612).
@@ -364,10 +473,11 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.5.0 does not cover these cases
+## 13. Version 0.6.0 does not cover these cases
 
-- The login with a password, a one-time code, a recovery code, or single sign-on. P4 and later slices build them (D-650).
-- The content of `/invite`, and every page below `/<slug>` (D-633, D-649).
+- The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
+- The content of the Projects page and of the settings of an organisation. P4b and later slices build them (D-670).
+- A check of a new password against common passwords (D-683).
 - The settings page "Second factor". The first action that asks for a second factor brings it.
 - Search, the project switch, the health status, and the approval count of the top bar (D-626).
 - Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
