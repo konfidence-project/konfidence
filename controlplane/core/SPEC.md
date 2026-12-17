@@ -1,7 +1,7 @@
 # Core specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664
-**Implementation plan:** `docs/plans/01-core-skeleton.md`
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678
+**Implementation plan:** `docs/plans/05-member-login.md`
 
 The core is the component that owns the public API, the database, and the job broker.
 This spec fixes its configuration, the owner of each public path, the embedded UI, and its readiness.
@@ -127,7 +127,7 @@ controlplane/core/internal/webui/
 | `core.address` | host and port | empty | Runtime §9. Read only by processes without the core. |
 | `core.listen.public` | listener | `:8443`, TLS required | Runtime §7 and §10. |
 | `core.listen.bridge` | listener | `:8444`, TLS required | Runtime §7 and §10. |
-| `core.listen.internal` | listener | `:8445` | Runtime §7. TLS follows `identity`. |
+| `core.listen.internal` | listener | `127.0.0.1:8445` | Runtime §7. TLS follows `identity`. Without identities, only loopback (runtime §10). |
 | `core.upstreams.<name>.address` | host and port | none | Runtime §8. Refused in single-binary mode. |
 | `core.database.url` | PostgreSQL URL | none | Required. The start stops while it is empty. |
 | `core.database.maxConns` | integer | `0` | `0` keeps the pgxpool default. A negative value stops the start. |
@@ -155,29 +155,32 @@ An upgrade then runs `schema migrate` first, and new replicas turn ready once it
 
 - With `core.setup.logLink` on, the core MUST create and log one setup link once the migrations arrive (setup spec §9).
 
-## 9. Five capabilities serve superadmins, and the issuer runs beside them
+## 9. Seven capabilities serve superadmins and members, and the issuer runs beside them
 
 ```text
 process: konfidence run all
-  core ─┬─ setup, superadmin ─┬─► account ────── schema account
-        ├─ organisation ──────┤   └ organisation: schema organisation
-        └─ login ─────────────┘
+  core ─┬─ setup, superadmin ─┬─► account ───────► schema account
+        ├─ member ────────────┼─► binding ───────► schema binding
+        ├─ login ─────────────┘
+        └─ organisation ─────────────────────────► schema organisation
     │  ▲
     │  └── IssuerService, internal port, in process ── issuer
-    ├── CoreEnv.Dial("issuer"), in process ──────────► issuer: PasskeyService, AuthService
+    ├── CoreEnv.Dial("issuer"), in process ──────────► issuer: PasskeyService, CredentialService, AuthService
     └── CoreEnv.Dial("keyring"), in process ─────────► keyring: KeyringService
 ```
 
 - `controlplane/core/internal/setup` MUST implement `konfidence.setup.v1alpha1.SetupService`.
 - Its spec, [`internal/setup/SPEC.md`](internal/setup/SPEC.md), fixes its methods and its states.
-- `controlplane/core/internal/account` MUST own the accounts, passkeys, links, challenges, and sessions (D-601, D-645).
+- `controlplane/core/internal/account` MUST own the accounts, memberships, login data, links, and sessions (D-601, D-678).
 - Its spec, [`internal/account/SPEC.md`](internal/account/SPEC.md), fixes the tables and the functions.
 - `controlplane/core/internal/organisation` MUST implement `OrganisationService` ([spec](internal/organisation/SPEC.md)).
 - `controlplane/core/internal/superadmin` MUST implement `SuperadminService` ([spec](internal/superadmin/SPEC.md)).
+- `controlplane/core/internal/member` MUST implement `MemberService` ([spec](internal/member/SPEC.md)).
+- `controlplane/core/internal/binding` MUST own the role bindings ([spec](internal/binding/SPEC.md)).
 - `controlplane/core/internal/login` MUST forward `AuthService` and serve `IssuerService` ([spec](internal/login/SPEC.md)).
 - An ID of the public API MUST be built and read only by `controlplane/core/internal/publicid` (public API spec §6).
 - The registry of `cmd/konfidence` MUST hold `core`, `issuer`, and `keyring` (D-588, D-600, D-661).
-- `controlplane/core/internal/keyring` MUST forward `Sign` and `Hmac` ([spec](../keyring/SPEC.md), section 7).
+- `controlplane/core/internal/keyring` MUST forward `Sign`, `Hmac`, `Encrypt`, and `Decrypt` ([spec](../keyring/SPEC.md), section 7).
 - The core MUST dial the keyring at start, like the issuer. Without a keyring in the process, the start fails.
 - The core MUST reach the issuer only through `CoreEnv.Dial("issuer")`. In P2 the issuer runs in the process of the core (runtime spec §8.1).
 
@@ -235,10 +238,10 @@ The test of the handler call counts no calls. It reads a value that only the han
 | Add a migration | yes | Run `schema migrate` before the new replicas. Old replicas stay ready. |
 | Rename a key | no | Accept both for one release with a warning, then drop the old one. |
 
-## 12. Version 0.4.0 does not cover these cases
+## 12. Version 0.5.0 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
-- Proof of the caller on the internal port with `identity: disabled` (D-664).
+- Proof of the caller on the internal port with `identity: disabled` (D-664, D-671).
 - The content of `/auth/`, of the OIDC metadata, and of Client ID Metadata Documents. The issuer spec adds them.
 - The MCP server and its protected resource metadata (D-576).
 - Network clients of the core and `CoreEnv.Dial` over the network. They follow with split mode (D-587).

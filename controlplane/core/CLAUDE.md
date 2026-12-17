@@ -13,6 +13,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The core never migrates on start. It turns ready once the database holds every embedded migration.
 - The core stops at start without `publicURL`. Only `konfidence.dev.yaml` sets `core.setup.logLink`, which logs a setup link at start.
 - `login` forwards `AuthService` to the issuer and serves `IssuerService`. The internal port checks every call against the access table.
+- `member` serves the invite and the reset of a member. `binding` owns the role bindings.
 - Build and read public IDs only with `internal/publicid`.
 - The issuer and the keyring run in the process of the core. Reach them only through `CoreEnv.Dial`, never inside a transaction.
 - Test outcomes through the binary and the public port, as section 10 lists.
