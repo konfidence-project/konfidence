@@ -78,7 +78,7 @@ var _ = Describe("the setup of an installation", func() {
 		It("refuses an invite with the cause that a superadmin exists, and creates no link", func() {
 			links := p.count(`SELECT count(*) FROM account.link`)
 
-			link, _, err := core.InviteSuperadmin(context.Background(), p.configPath)
+			link, _, err := core.InviteSuperadminTraced(context.Background(), p.configPath)
 
 			Expect(err).To(MatchError(core.ErrSetupClosed))
 			Expect(err.Error()).To(ContainSubstring("a superadmin exists"))
