@@ -12,7 +12,7 @@ export function EntryLayout(props: { title?: string; subtitle?: string; children
         <div className="flex h-16 shrink-0 items-center bg-surface-brand p-4 text-text-primary lg:h-auto lg:w-[560px] lg:p-12">
           <Logo className="h-5 lg:h-6" />
         </div>
-        <div className="flex flex-1 justify-center p-4 lg:items-center lg:p-8">
+        <div className="flex flex-1 justify-center px-4 py-8 lg:items-center lg:p-8">
           <main className="flex w-full max-w-[360px] flex-col gap-6">
             {props.title !== undefined && (
               <div className="flex flex-col gap-2">

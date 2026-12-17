@@ -1,8 +1,11 @@
+import { useLingui } from "@lingui/react/macro";
+
 export function Logo(props: { className?: string }) {
+  const { t } = useLingui();
   return (
     <svg
       role="img"
-      aria-label="Konfidence"
+      aria-label={t`Konfidence`}
       viewBox="0 0 10329 1200"
       fill="currentColor"
       className={props.className}

@@ -38,7 +38,7 @@ function Check() {
     <svg
       aria-hidden="true"
       viewBox="0 0 16 16"
-      className="size-4 fill-none stroke-current stroke-[1.5]"
+      className="size-4 shrink-0 fill-none stroke-current stroke-[1.5]"
     >
       <path d="M3.5 8.5l3 3 6-7" />
     </svg>
@@ -76,7 +76,9 @@ export function UserMenu({ person, organisations, onLogout }: UserMenuProps) {
       <Popover className="w-72 rounded-lg border border-border-default bg-surface-default p-2 shadow-md">
         <Menu className="outline-none">
           <MenuSection>
-            <Header className="px-3 py-2 text-body-strong text-text-primary">{person.name}</Header>
+            <Header className="px-3 py-2 text-body-strong wrap-anywhere text-text-primary">
+              {person.name}
+            </Header>
           </MenuSection>
           {organisations.length > 0 && (
             <>
@@ -91,7 +93,7 @@ export function UserMenu({ person, organisations, onLogout }: UserMenuProps) {
                     textValue={org.name}
                     className={org.isCurrent ? chosen : plain}
                   >
-                    {org.name}
+                    <span className="min-w-0 wrap-anywhere">{org.name}</span>
                     {org.isCurrent && (
                       <>
                         {/* React Aria drops aria-current on a menu item. */}

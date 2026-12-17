@@ -25,7 +25,7 @@ export function PasswordField(props: {
       value={props.value}
       onChange={props.onChange}
       onBlur={props.onBlur}
-      type={shown ? "text" : "password"}
+      type={shown && !props.isDisabled ? "text" : "password"}
       autoComplete={props.autoComplete}
       isDisabled={props.isDisabled}
       isInvalid={props.error !== undefined}
@@ -34,7 +34,13 @@ export function PasswordField(props: {
     >
       <Label className="text-compact-strong text-text-primary">{props.label}</Label>
       <div className="relative">
-        <Input className={`${inputClass} pr-16 text-body-regular`} />
+        {/* A shown password is plain text to the browser, so no spell checker may read it. */}
+        <Input
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="none"
+          className={`${inputClass} pr-16 text-body-regular`}
+        />
         <Button
           onPress={() => setShown((s) => !s)}
           isDisabled={props.isDisabled}

@@ -11,7 +11,11 @@ msgstr ""
 msgid "A setup link is needed"
 msgstr "A setup link is needed"
 
-#: src/ui/AppShell.tsx:53
+#: src/ui/Breadcrumbs.tsx:9
+msgid "Breadcrumbs"
+msgstr "Breadcrumbs"
+
+#: src/ui/AppShell.tsx:67
 msgid "Close navigation"
 msgstr "Close navigation"
 
@@ -47,7 +51,7 @@ msgstr "Enter a name of up to 100 characters."
 msgid "Enter a valid e-mail address."
 msgstr "Enter a valid e-mail address."
 
-#: src/ui/PasswordField.tsx:43
+#: src/ui/PasswordField.tsx:49
 msgid "Hide"
 msgstr "Hide"
 
@@ -56,6 +60,7 @@ msgid "Insight"
 msgstr "Insight"
 
 #: src/features/start/start.tsx:34
+#: src/ui/Logo.tsx:8
 msgid "Konfidence"
 msgstr "Konfidence"
 
@@ -85,7 +90,7 @@ msgstr "Main navigation"
 msgid "Name"
 msgstr "Name"
 
-#: src/ui/AppShell.tsx:49
+#: src/ui/AppShell.tsx:63
 msgid "Navigation"
 msgstr "Navigation"
 
@@ -93,7 +98,7 @@ msgstr "Navigation"
 msgid "Observe"
 msgstr "Observe"
 
-#: src/ui/AppShell.tsx:44
+#: src/ui/AppShell.tsx:58
 msgid "Open navigation"
 msgstr "Open navigation"
 
@@ -112,7 +117,7 @@ msgstr "Run konfidence superadmin invite on the server to print a new setup link
 msgid "Set up Konfidence"
 msgstr "Set up Konfidence"
 
-#: src/ui/PasswordField.tsx:43
+#: src/ui/PasswordField.tsx:49
 msgid "Show"
 msgstr "Show"
 

@@ -1,10 +1,15 @@
+import { useLingui } from "@lingui/react/macro";
 import { Breadcrumb, Breadcrumbs as AriaBreadcrumbs, Link } from "react-aria-components";
 
 export type Crumb = { label: string; href?: string };
 
 export function Breadcrumbs(props: { items: Crumb[] }) {
+  const { t } = useLingui();
   return (
-    <AriaBreadcrumbs className="flex min-w-0 flex-wrap items-center gap-2 text-compact-regular">
+    <AriaBreadcrumbs
+      aria-label={t`Breadcrumbs`}
+      className="flex min-w-0 flex-wrap items-center gap-2 text-compact-regular"
+    >
       {props.items.map((item, index) => (
         <Breadcrumb
           key={`${index}-${item.label}`}

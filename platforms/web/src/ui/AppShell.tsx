@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button, Dialog, DialogTrigger, Modal, ModalOverlay } from "react-aria-components";
 import { BrandLine } from "./BrandLine";
 import { Breadcrumbs, type Crumb } from "./Breadcrumbs";
@@ -34,13 +34,27 @@ function Icon(props: { path: string }) {
 // The frame of every page after login (web spec §5b). It shows only what its caller passes.
 export function AppShell(props: AppShellProps) {
   const { t } = useLingui();
+  const [isNavOpen, setNavOpen] = useState(false);
+
+  // From 1024 px on, the sidebar replaces the modal. CSS alone would hide the modal and leave the
+  // page behind it blocked.
+  useEffect(() => {
+    if (!isNavOpen) return;
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const close = () => {
+      if (wide.matches) setNavOpen(false);
+    };
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
+  }, [isNavOpen]);
+
   const nav = <Navigation navigation={props.navigation} currentHref={props.currentHref} />;
   return (
     <div className="flex min-h-screen flex-col bg-surface-canvas text-body-regular text-text-primary">
       <BrandLine />
       <header className="flex h-[52px] shrink-0 items-center justify-between border-b border-border-subtle bg-surface-default px-4 lg:px-5">
         <div className="flex items-center gap-3">
-          <DialogTrigger>
+          <DialogTrigger isOpen={isNavOpen} onOpenChange={setNavOpen}>
             <Button aria-label={t`Open navigation`} className={`${iconButton} lg:hidden`}>
               <Icon path="M3 5h14M3 10h14M3 15h14" />
             </Button>
