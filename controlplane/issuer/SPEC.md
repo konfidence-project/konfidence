@@ -530,7 +530,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | A registration finished after 5 minutes | the registration fails, and the person starts it again |
 
 - SAML has no automated test, because the first release tests no provider of a vendor (D-411).
-- The login spec §7 tests the count of attempts for unknown addresses and for another letter case, because the core keeps it.
+- The core keeps the count of attempts. The login spec §7 tests it for unknown addresses and for another letter case.
 - Component tests MUST fake the core through its internal API, which also stands in for the keyring.
 
 ## 17. The issuer changes safely in these steps
