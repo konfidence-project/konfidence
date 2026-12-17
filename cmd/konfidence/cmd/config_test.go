@@ -19,4 +19,11 @@ var _ = Describe("konfidence config defaults", func() {
 			MatchRegexp(`(?m)^  ui:`),
 		))
 	})
+
+	It("shows the key file of the keyring as unset, never as a path in the folder of a person", func() {
+		out, err := execute(cmd.Deps{}, "config", "defaults")
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(MatchRegexp(`(?m)^keyring:\n(?:  .*\n)*  file: (?:''|"")$`))
+	})
 })

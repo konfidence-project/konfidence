@@ -1,11 +1,10 @@
-import { BinaryWriter, WireType } from "@bufbuild/protobuf/wire";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
-import {
-  SetupErrorReason,
-  SetupPhase,
-  SetupService,
-} from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
+import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
+import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
+import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
+import { SetupPhase, SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -14,19 +13,11 @@ import { App } from "./App";
 // React only flushes act() in an environment that declares it.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// The core answers a closed setup with not_found and an ErrorInfo that names SETUP_CLOSED
-// (setup spec §6, public API spec §10). The detail is encoded by hand, because kden-api
-// carries no schema for google.rpc.ErrorInfo.
-function setupClosed(): ConnectError {
-  const err = new ConnectError("setup: a superadmin exists", Code.NotFound);
-  const errorInfo = new BinaryWriter()
-    .tag(1, WireType.LengthDelimited)
-    .string(SetupErrorReason[SetupErrorReason.SETUP_CLOSED])
-    .tag(2, WireType.LengthDelimited)
-    .string("konfidence.cloud")
-    .finish();
-  err.details.push({ type: "google.rpc.ErrorInfo", value: errorInfo });
-  return err;
+// The core names the reason of a failure in an ErrorInfo (public API spec §10).
+function apiError(code: Code, reason: string): ConnectError {
+  return new ConnectError(reason, code, undefined, [
+    { desc: ErrorInfoSchema, value: { reason, domain: "konfidence.cloud" } },
+  ]);
 }
 
 function installationBeforeSetup(): Transport {
@@ -37,11 +28,31 @@ function installationBeforeSetup(): Transport {
   });
 }
 
-function installationAfterSetup(): Transport {
+function installationAfterSetup(browser: { hasSession: boolean }): Transport {
   return createRouterTransport(({ service }) => {
     service(SetupService, {
       getSetupState: () => {
-        throw setupClosed();
+        throw apiError(Code.NotFound, "SETUP_CLOSED");
+      },
+    });
+    service(AuthService, {
+      getSession: () => {
+        if (!browser.hasSession) throw apiError(Code.Unauthenticated, "UNAUTHENTICATED");
+        return {
+          session: {
+            accountId: "acc_ada",
+            accountKind: AccountKind.SUPERADMIN,
+            name: "Ada Lovelace",
+            email: "ada@example.com",
+            expireTime: timestampFromDate(new Date(Date.now() + 12 * 60 * 60 * 1000)),
+          },
+        };
+      },
+    });
+    service(OrganisationService, {
+      listOrganisations: () => {
+        if (!browser.hasSession) throw apiError(Code.Unauthenticated, "UNAUTHENTICATED");
+        return { organisations: [], totalSize: 0 };
       },
     });
   });
@@ -87,15 +98,23 @@ describe("the start page", () => {
     document.body.innerHTML = "";
   });
 
-  it("shows the product name once the installation is set up", async () => {
-    open("/", installationAfterSetup());
-
-    await eventually(() => expect(mainHeading()).toBe("Konfidence"));
-  });
-
   it("leads a person who opens / before the setup to /setup", async () => {
     const history = open("/", installationBeforeSetup());
 
     await eventually(() => expect(history.location.pathname).toBe("/setup"));
+  });
+
+  it("leads a person without a session who opens / after the setup to the login", async () => {
+    const history = open("/", installationAfterSetup({ hasSession: false }));
+
+    await eventually(() => expect(mainHeading()).toBe("Log in"));
+    expect(history.location.pathname).toBe("/login");
+  });
+
+  it("leads a superadmin with a live session who opens / after the setup to the list of organisations", async () => {
+    const history = open("/", installationAfterSetup({ hasSession: true }));
+
+    await eventually(() => expect(mainHeading()).toBe("Organisations"));
+    expect(history.location.pathname).toBe("/admin/organisations");
   });
 });

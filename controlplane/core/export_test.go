@@ -30,3 +30,9 @@ func NewTestComponent(publicMethods []connect.Method, ui fs.FS) runtime.Componen
 func InviteSuperadminTraced(ctx context.Context, configPath string) (link string, expiresAt time.Time, err error) {
 	return inviteSuperadmin(ctx, configPath, dbtest.Tracer(GinkgoTB(), "."))
 }
+
+// ResetSuperadminTraced creates a reset link as ResetSuperadmin does, with
+// every statement under the query tracer of db spec §12 (D-619).
+func ResetSuperadminTraced(ctx context.Context, configPath, email string) (link string, expiresAt time.Time, err error) {
+	return resetSuperadmin(ctx, configPath, email, dbtest.Tracer(GinkgoTB(), "."))
+}

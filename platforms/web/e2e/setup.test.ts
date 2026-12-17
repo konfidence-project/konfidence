@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const run = promisify(execFile);
 
@@ -24,13 +24,36 @@ async function inviteSuperadmin(): Promise<string> {
   return stdout.trim();
 }
 
+// The colour a person sees behind the content: the nearest painted background.
+async function pageColour(page: Page): Promise<string> {
+  return page.locator("main").evaluate((main) => {
+    for (let element: Element | null = main; element; element = element.parentElement) {
+      const colour = getComputedStyle(element).backgroundColor;
+      if (colour !== "rgba(0, 0, 0, 0)") return colour;
+    }
+    return "none";
+  });
+}
+
+async function chooseInUserMenu(
+  page: Page,
+  role: "menuitem" | "menuitemradio",
+  name: string,
+): Promise<void> {
+  await page.getByRole("button", { name: "User menu" }).click();
+  await page.getByRole(role, { name, exact: true }).click();
+  await expect(page.getByRole("menu")).toBeHidden();
+}
+
 let setupLink: string;
 
 test.beforeAll(async () => {
   setupLink = await inviteSuperadmin();
 });
 
-test("a person sets up an installation in a real browser", async ({ page }) => {
+test("a person sets up an installation, creates an organisation, and logs in again with the passkey", async ({
+  page,
+}) => {
   // Chrome checks the relying party ID against the host of publicURL, so the
   // link must name localhost, never an IP address (setup spec §10).
   const link = new URL(setupLink);
@@ -58,5 +81,40 @@ test("a person sets up an installation in a real browser", async ({ page }) => {
   await page.getByRole("textbox", { name: "E-mail address" }).fill("ada@example.com");
   await page.getByRole("button", { name: "Create passkey" }).click();
 
-  await expect(page.getByRole("heading", { level: 1, name: "Konfidence is set up" })).toBeVisible();
+  // The setup has logged the person in, so no login stands in between (D-632).
+  const organisations = page.getByRole("heading", { level: 1, name: "Organisations" });
+  await expect(organisations).toBeVisible();
+  await expect(page).toHaveURL("/admin/organisations");
+  await expect(page.getByRole("heading", { name: "Create the first organisation" })).toBeVisible();
+
+  const lightColour = await pageColour(page);
+  await chooseInUserMenu(page, "menuitemradio", "Dark");
+  await expect.poll(() => pageColour(page)).not.toBe(lightColour);
+
+  // The plan leaves open whether this is a link or a button.
+  await page
+    .getByRole("link", { name: "Create organisation" })
+    .or(page.getByRole("button", { name: "Create organisation" }))
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "New organisation" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Acme Bank");
+  await page.getByRole("textbox", { name: "Address", exact: true }).fill("acme-bank");
+  await page.getByRole("textbox", { name: "E-mail address" }).fill("grace@acme.example");
+  await page.getByRole("button", { name: "Create organisation" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Acme Bank" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Send this link to grace@acme.example" }),
+  ).toBeVisible();
+  const inviteLink = page.getByText(/\/invite#[A-Za-z0-9_-]{43}/);
+  await expect(inviteLink).toBeVisible();
+  expect(await inviteLink.innerText()).toContain(`${link.origin}/invite#`);
+
+  await chooseInUserMenu(page, "menuitem", "Log out");
+  await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Use a passkey" }).click();
+  await expect(organisations).toBeVisible();
+  await expect(page.getByRole("table").getByText("Acme Bank")).toBeVisible();
 });

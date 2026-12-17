@@ -17,6 +17,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	authv1alpha1 "konfidence.cloud/api/konfidence/auth/v1alpha1"
 	setupv1alpha1 "konfidence.cloud/api/konfidence/setup/v1alpha1"
 	"konfidence.cloud/controlplane/core"
 )
@@ -36,6 +37,17 @@ var _ = Describe("the setup of an installation", func() {
 		_, err := p.setupClient().GetSetupState(context.Background(), &setupv1alpha1.GetSetupStateRequest{})
 		Expect(outcome(err)).To(Equal(setupClosed))
 		Expect(p.superadmins()).To(Equal(1))
+	})
+
+	It("logs the first superadmin in, so the browser needs no second passkey dialog", func() {
+		b := p.newBrowser()
+
+		b.setUp()
+
+		res, err := b.auth().GetSession(context.Background(), &authv1alpha1.GetSessionRequest{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res.GetSession().GetName()).To(Equal(setupName))
+		Expect(res.GetSession().GetEmail()).To(Equal(setupEmail))
 	})
 
 	Context("after the first superadmin finished the setup", func() {
@@ -157,6 +169,39 @@ var _ = Describe("the setup of an installation", func() {
 
 		Expect([]string{<-outcomes, <-outcomes}).To(ConsistOf(setupSucceeded, setupClosed))
 		Expect(p.superadmins()).To(Equal(1))
+	})
+
+	It("logs in only the person whose setup wins when two finish at the same time", func() {
+		type attempt struct {
+			browser         *browser
+			token, response string
+			outcome         string
+		}
+		attempts := []*attempt{{browser: p.newBrowser(), token: p.invite()}, {browser: p.newBrowser(), token: p.invite()}}
+		attempts[0].response = p.createPasskeyAs(attempts[0].token, setupName, setupEmail)
+		attempts[1].response = p.createPasskeyAs(attempts[1].token, "Grace Hopper", "grace.hopper@example.com")
+
+		release := make(chan struct{})
+		finished := make(chan *attempt, len(attempts))
+		for _, a := range attempts {
+			go func() {
+				defer GinkgoRecover()
+				<-release
+				a.outcome = outcome(a.browser.finishSetup(a.token, a.response))
+				finished <- a
+			}()
+		}
+		close(release)
+
+		winner, loser := <-finished, <-finished
+		if winner.outcome != setupSucceeded {
+			winner, loser = loser, winner
+		}
+		Expect([]string{winner.outcome, loser.outcome}).To(Equal([]string{setupSucceeded, setupClosed}))
+		Expect(winner.browser.cookie()).NotTo(BeNil(), "the winner gets a session cookie")
+		Expect(loser.browser.cookie()).To(BeNil(), "the loser gets no session cookie")
+		_, err := loser.browser.auth().GetSession(context.Background(), &authv1alpha1.GetSessionRequest{})
+		Expect(outcome(err)).To(Equal("unauthenticated UNAUTHENTICATED"))
 	})
 
 	It("lets a person who creates the passkey twice at once with one link finish the setup", func() {

@@ -21,6 +21,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -31,6 +32,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/connect/v2/connectproto"
+	"github.com/descope/virtualwebauthn"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
@@ -40,8 +42,12 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	authv1alpha1 "konfidence.cloud/api/konfidence/auth/v1alpha1"
+	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
+	"konfidence.cloud/api/konfidence/organisation/v1alpha1/organisationv1alpha1connect"
 	setupv1alpha1 "konfidence.cloud/api/konfidence/setup/v1alpha1"
 	"konfidence.cloud/api/konfidence/setup/v1alpha1/setupv1alpha1connect"
+	"konfidence.cloud/api/konfidence/superadmin/v1alpha1/superadminv1alpha1connect"
 	"konfidence.cloud/controlplane/core"
 	"konfidence.cloud/controlplane/core/internal/db/dbtest"
 	"konfidence.cloud/internal/runtime"
@@ -182,7 +188,8 @@ func captureLogs() *logBuffer {
 	return logs
 }
 
-// process is one running `konfidence run all` with the core and the issuer.
+// process is one running `konfidence run all` with the core, the issuer, and
+// the keyring.
 type process struct {
 	ports       ports
 	configPath  string
@@ -191,18 +198,22 @@ type process struct {
 	origin      string // the public URL, where a browser opens the UI
 	databaseURL string
 	issuer      *issuerSwitch
+	keyring     *keyringRecord
 }
 
-// registry is what `konfidence run all` runs in P2: the core beside the
-// issuer (core spec §9).
-func registry(component runtime.Component, issuer *issuerSwitch) []runtime.Component {
-	return []runtime.Component{component, testIssuer(issuer)}
+// registry is what `konfidence run all` runs: the core beside the issuer and
+// the keyring (core spec §9).
+func registry(component runtime.Component, issuer *issuerSwitch, keyring *keyringRecord) []runtime.Component {
+	return []runtime.Component{component, testIssuer(issuer), testKeyring(keyring)}
 }
 
 // start runs the core in the background until the test ends, and returns once
 // its public port accepts connections.
 func start(component runtime.Component, s settings) *process {
-	p := &process{ports: freePorts(), logs: captureLogs(), scheme: "http", databaseURL: s.databaseURL, issuer: &issuerSwitch{}}
+	p := &process{
+		ports: freePorts(), logs: captureLogs(), scheme: "http", databaseURL: s.databaseURL,
+		issuer: &issuerSwitch{}, keyring: &keyringRecord{},
+	}
 	p.origin = publicURLOf(p.ports, s)
 	if s.publicTLS != nil {
 		p.scheme = "https"
@@ -213,7 +224,7 @@ func start(component runtime.Component, s settings) *process {
 	done := make(chan error, 1)
 	go func() {
 		defer GinkgoRecover()
-		done <- runtime.Run(ctx, p.configPath, []string{"all"}, registry(component, p.issuer))
+		done <- runtime.Run(ctx, p.configPath, []string{"all"}, registry(component, p.issuer, p.keyring))
 	}()
 	DeferCleanup(func() {
 		cancel()
@@ -249,7 +260,7 @@ func startReady(component runtime.Component, s settings) *process {
 // runUntilExit runs the core and returns the error of its exit and its log.
 // An error stands for exit code 1.
 func runUntilExit(component runtime.Component, configPath string) (string, error) {
-	return runRegistryUntilExit(configPath, registry(component, &issuerSwitch{}))
+	return runRegistryUntilExit(configPath, registry(component, &issuerSwitch{}, &keyringRecord{}))
 }
 
 // runRegistryUntilExit runs exactly the given components, such as the core
@@ -433,7 +444,7 @@ const (
 	setupEmail = "ada.lovelace@example.com"
 )
 
-// The outcomes of a setup call that a client tells apart: the code and the
+// The outcomes of a call that a client tells apart, such as the code and the
 // reason of setup spec §6.
 const (
 	setupSucceeded      = "success"
@@ -443,7 +454,8 @@ const (
 	setupInvalidRequest = "invalid_argument INVALID_REQUEST"
 )
 
-// outcome names what a client sees of the answer to a setup call.
+// outcome names what a client sees of the answer to a call: "success", or the
+// code and the reason.
 func outcome(err error) string {
 	if err == nil {
 		return setupSucceeded
@@ -502,6 +514,114 @@ func (p *process) setUp() (token, responseJSON string) {
 	responseJSON = p.createPasskey(token)
 	Expect(p.finishSetup(token, responseJSON)).To(Succeed())
 	return token, responseJSON
+}
+
+// browser is one browser profile on the public URL, with a cookie jar. Two
+// browsers of one process share nothing.
+type browser struct {
+	p      *process
+	jar    http.CookieJar
+	client *connect.Client
+}
+
+func (p *process) newBrowser() *browser {
+	jar, err := cookiejar.New(nil)
+	Expect(err).NotTo(HaveOccurred())
+	httpClient := httpClient()
+	httpClient.Jar = jar
+	return &browser{p: p, jar: jar, client: connect.NewClient(connecthttp.NewTransport(httpClient, p.publicURL()))}
+}
+
+func (b *browser) setup() setupv1alpha1connect.SetupServiceClient {
+	return setupv1alpha1connect.NewSetupServiceClient(b.client)
+}
+
+func (b *browser) auth() authv1alpha1connect.AuthServiceClient {
+	return authv1alpha1connect.NewAuthServiceClient(b.client)
+}
+
+func (b *browser) organisations() organisationv1alpha1connect.OrganisationServiceClient {
+	return organisationv1alpha1connect.NewOrganisationServiceClient(b.client)
+}
+
+func (b *browser) superadmins() superadminv1alpha1connect.SuperadminServiceClient {
+	return superadminv1alpha1connect.NewSuperadminServiceClient(b.client)
+}
+
+// address is where the jar keeps the cookies: the address that the test dials.
+func (b *browser) address() *url.URL {
+	u, err := url.Parse(b.p.publicURL())
+	Expect(err).NotTo(HaveOccurred())
+	return u
+}
+
+// cookie returns the session cookie that the browser sends, or nil. The jar
+// keeps only its name and its value.
+func (b *browser) cookie() *http.Cookie {
+	for _, c := range b.jar.Cookies(b.address()) {
+		if c.Name == "konfidence-session" || c.Name == "__Host-konfidence-session" {
+			return c
+		}
+	}
+	return nil
+}
+
+// setCookie puts a cookie into the browser, such as one from another browser.
+func (b *browser) setCookie(c *http.Cookie) {
+	b.jar.SetCookies(b.address(), []*http.Cookie{c})
+}
+
+// setUp runs a whole setup from a new link. The browser is logged in afterwards.
+func (b *browser) setUp() *savedPasskey {
+	token := b.p.invite()
+	res, err := b.setup().BeginSetup(context.Background(), &setupv1alpha1.BeginSetupRequest{
+		Token: token, Name: setupName, Email: setupEmail,
+	})
+	Expect(err).NotTo(HaveOccurred())
+	k, responseJSON := b.createPasskey(res.GetCreationOptionsJson())
+	Expect(b.finishSetup(token, responseJSON)).To(Succeed())
+	return k
+}
+
+func (b *browser) finishSetup(token, responseJSON string) error {
+	_, err := b.setup().FinishSetup(context.Background(), &setupv1alpha1.FinishSetupRequest{
+		Token: token, ResponseJson: responseJSON,
+	})
+	return err
+}
+
+// createPasskey answers creation options with a new passkey, and returns the
+// passkey for later logins.
+func (b *browser) createPasskey(creationOptionsJSON string) (k *savedPasskey, responseJSON string) {
+	return newPasskey(creationOptionsJSON, b.p.origin)
+}
+
+// login logs the browser in with a saved passkey.
+func (b *browser) login(k *savedPasskey) error {
+	req, err := b.finishRequest(k)
+	if err != nil {
+		return err
+	}
+	_, err = b.auth().FinishPasskey(context.Background(), req)
+	return err
+}
+
+// finishRequest begins a login and signs its challenge with the passkey. The
+// caller sends the request, so a test can send it late, twice, or changed.
+func (b *browser) finishRequest(k *savedPasskey) (*authv1alpha1.FinishPasskeyRequest, error) {
+	res, err := b.auth().BeginPasskey(context.Background(), &authv1alpha1.BeginPasskeyRequest{})
+	if err != nil {
+		return nil, err
+	}
+	options, err := virtualwebauthn.ParseAssertionOptions(res.GetRequestOptionsJson())
+	if err != nil {
+		return nil, err
+	}
+	return &authv1alpha1.FinishPasskeyRequest{
+		ChallengeId:  res.GetChallengeId(),
+		CredentialId: k.credential.ID,
+		ResponseJson: virtualwebauthn.CreateAssertionResponse(k.rp, k.authenticator, k.credential, *options),
+	}, nil
 }
 
 // randomToken is a token of the right form that no link holds.
