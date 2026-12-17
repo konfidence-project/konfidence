@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341, D-390 to D-400, D-429 to D-449
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341, D-390 to D-400, D-429 to D-451
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -188,6 +188,8 @@ The protocol spec of D-284 fixes the protobuf package of the option.
 - A claim rule MUST name one trusted issuer and one or more claims with exact values.
 - A token MUST match exactly one claim rule. The core MUST refuse a token that matches none or several.
 - The core MUST store an API token only as its SHA-256 hash.
+- An API token MUST expire after 90 days by default. An organisation MAY set up to one year (D-450).
+- An Administrator MUST be able to issue a second token before revoking the first, so a rotation needs no downtime.
 - People MUST NOT hold API tokens (D-392).
 
 ## 12. Groups of the identity provider refresh at login
@@ -203,8 +205,10 @@ The protocol spec of D-284 fixes the protobuf package of the option.
 - One person MUST count once, even when they hold several matching roles (D-449).
 - The person who started the promotion MAY approve it (D-447).
 - An organisation setting MUST be able to forbid that. The setting is off by default.
-- An approval rule that needs a second factor MUST send the person to a fresh login (D-076, D-390).
-- `gate.override` MUST always need a second factor and MUST enter the audit log (D-444).
+- A second factor MUST put the person into sudo mode for one hour (D-451).
+- A superadmin MAY change that length for the installation.
+- An approval rule that needs a second factor MUST accept sudo mode. Outside it, the core sends the person to a fresh login (D-076, D-390).
+- `gate.override` MUST always need sudo mode and MUST enter the audit log (D-444).
 
 ## 14. The compiled table authorizes components
 
@@ -243,7 +247,7 @@ Each states an outcome that a person or an operator notices.
 | A token matches two claim rules | the core refuses the token |
 | One person with two matching roles approves a rule that needs two | the rule still needs one more person |
 | The starter approves, with self-approval forbidden | the approval does not count |
-| A person overrides a gate without a fresh second factor | the core sends them to a fresh login |
+| A person overrides a gate more than one hour after their second factor | the core sends them to a fresh login |
 | A member without any binding opens the organisation | every list is empty |
 | A superadmin reads a project | `not_found` |
 | A custom role with `gate.override` on the group `edge` overrides a gate outside `edge` | `permission_denied` |
@@ -258,10 +262,8 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.1.0 does not cover these cases
+## 18. Version 0.2.0 does not cover these cases
 
-- The lifetime and the rotation of API tokens. Q-460 asks for them.
-- How fresh a second factor must be for `gate.override` and for approvals. Q-461 asks for that.
 - The events of the audit log (Q-398).
 - The tables of roles, bindings, service accounts, and accounts. Their capabilities name them.
 - A test double for the handler tests of other capabilities.
