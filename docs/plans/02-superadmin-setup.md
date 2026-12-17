@@ -1,6 +1,6 @@
 # Plan 02: the first superadmin sets up an installation with a passkey from a setup link
 
-**Slice:** superadmin-setup · **Branch:** `nirnanaaa/superadmin-feature` (D-613) · **Status:** built
+**Slice:** superadmin-setup · **Branch:** `nirnanaaa/superadmin-feature` (D-613) · **Status:** merged
 **Specs:** the thirteen of the table below. **Decisions:** D-079, D-221, D-287 to D-323, D-393, D-438, D-472, D-475, D-476, D-486. Also D-573, D-574, D-579 to D-589, D-594, D-598 to D-613, D-616 to D-619
 
 Status values: draft, approved, built, merged.
