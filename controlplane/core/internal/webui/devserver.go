@@ -20,8 +20,8 @@ func newDevProxy(devServer string) (http.Handler, error) {
 	return &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
-			// Vite checks the Host header against its own address.
-			pr.Out.Host = target.Host
+			// Vite refuses a foreign Host, which stops DNS rebinding.
+			pr.Out.Host = pr.In.Host
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
