@@ -1,6 +1,6 @@
 # Command tree specification
 
-**Version:** 0.6.1 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333, D-430, D-446
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333, D-430, D-446. Also D-486, D-602, D-603, D-605
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
@@ -59,12 +59,24 @@ verb       = 1*( LOWER / DIGIT )
 | `signer keys init` | Create the signing keys of an installation. | D-198 |
 | `config validate` | Check the configuration file. | D-223, D-231 |
 | `config defaults` | Print every section of the configuration file with its defaults. | D-223 |
+| `superadmin invite` | Print a setup link for a superadmin. | D-486, D-603 |
+| `superadmin reset <email>` | Print a reset link for the passkey of a superadmin. P3 builds it. | D-605 |
 | `version`, `completion <shell>` | Print the version, or a shell completion script. | none |
 
 - `run` MUST reject an unknown component name before it starts any component.
 - The core MUST NOT migrate the schema on start (D-195).
-- `run`, `schema migrate`, `schema status`, and `config validate` MUST read the configuration file named by `--config`.
+- `run`, `schema migrate`, `schema status`, `config validate`, and `superadmin invite` MUST read the configuration file named by `--config`.
 - `--config` MUST default to `/etc/konfidence/config.yaml`.
+
+`superadmin invite` creates a link row that every core replica accepts (D-603):
+
+- It MUST read `core.database.url` through `LoadSection` and `publicURL` through `LoadPublicURL` (runtime spec §11.2).
+- It MUST start no component and open no port. It needs a database that holds every migration.
+- It MUST print only the URL `<publicURL>/setup#<token>` and a line break to stdout.
+- It MUST print the time of expiry, 24 hours ahead, to stderr.
+- It MUST exit with 1 and print `a superadmin exists` to stderr once a superadmin exists. In P2 nobody invites further superadmins (D-603).
+- It MUST exit with 1 while `publicURL` is empty, with an error that names the key.
+- Each run MUST create a new link. Earlier links stay valid until they expire or a setup finishes.
 
 ## 6. konfidence-bridge runs on a landscape
 
@@ -156,7 +168,10 @@ No test checks the structure of a command tree (D-203).
 | remove a flag | no | mark it deprecated for one minor version |
 | change JSON or YAML output | only additions | add fields, and never rename or remove one |
 
-## 13. Version 0.6.1 does not cover these cases
+## 13. Version 0.7.0 does not cover these cases
+
+- `superadmin reset <email>`. P3 builds it with the reset of a superadmin (D-605).
+- An invite of a further superadmin by command. P2 refuses `superadmin invite` once a superadmin exists.
 
 - The flags of each verb beyond those named in section 8.
 - Exit codes beyond zero and non-zero.
