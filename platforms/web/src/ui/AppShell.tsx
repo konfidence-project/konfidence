@@ -4,10 +4,16 @@ import { Button, Dialog, DialogTrigger, Modal, ModalOverlay } from "react-aria-c
 import { BrandLine } from "./BrandLine";
 import { Breadcrumbs, type Crumb } from "./Breadcrumbs";
 import { Logo } from "./Logo";
-import { Navigation, type NavEntry, type NavigationProps } from "./Navigation";
+import {
+  Navigation,
+  type MainNavigation,
+  type NavEntry,
+  type NavigationProps,
+  type SettingsNavigation,
+} from "./Navigation";
 import { UserMenu, type UserMenuProps } from "./UserMenu";
 
-export type { NavEntry };
+export type { MainNavigation, NavEntry, SettingsNavigation };
 
 export type AppShellProps = NavigationProps &
   UserMenuProps & {

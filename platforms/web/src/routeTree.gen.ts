@@ -10,11 +10,34 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteRouteImport } from './routes/admin/route'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as ResetRouteImport } from './routes/reset'
 import { Route as SetupRouteImport } from './routes/setup'
+import { Route as AdminOrganisationsIndexRouteImport } from './routes/admin/organisations.index'
+import { Route as AdminOrganisationsSlugRouteImport } from './routes/admin/organisations.$slug'
+import { Route as AdminOrganisationsNewRouteImport } from './routes/admin/organisations.new'
+import { Route as AdminSettingsIndexRouteImport } from './routes/admin/settings.index'
+import { Route as AdminSettingsSuperadminsRouteImport } from './routes/admin/settings.superadmins'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRouteRoute = AdminRouteRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetRoute = ResetRouteImport.update({
+  id: '/reset',
+  path: '/reset',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupRoute = SetupRouteImport.update({
@@ -22,30 +45,114 @@ const SetupRoute = SetupRouteImport.update({
   path: '/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminOrganisationsIndexRoute = AdminOrganisationsIndexRouteImport.update({
+  id: '/organisations/',
+  path: '/organisations/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminOrganisationsSlugRoute = AdminOrganisationsSlugRouteImport.update({
+  id: '/organisations/$slug',
+  path: '/organisations/$slug',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminOrganisationsNewRoute = AdminOrganisationsNewRouteImport.update({
+  id: '/organisations/new',
+  path: '/organisations/new',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminSettingsIndexRoute = AdminSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminSettingsSuperadminsRoute =
+  AdminSettingsSuperadminsRouteImport.update({
+    id: '/settings/superadmins',
+    path: '/settings/superadmins',
+    getParentRoute: () => AdminRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteRouteWithChildren
+  '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/setup': typeof SetupRoute
+  '/admin/organisations/$slug': typeof AdminOrganisationsSlugRoute
+  '/admin/organisations/new': typeof AdminOrganisationsNewRoute
+  '/admin/settings/superadmins': typeof AdminSettingsSuperadminsRoute
+  '/admin/organisations/': typeof AdminOrganisationsIndexRoute
+  '/admin/settings/': typeof AdminSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteRouteWithChildren
+  '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/setup': typeof SetupRoute
+  '/admin/organisations/$slug': typeof AdminOrganisationsSlugRoute
+  '/admin/organisations/new': typeof AdminOrganisationsNewRoute
+  '/admin/settings/superadmins': typeof AdminSettingsSuperadminsRoute
+  '/admin/organisations': typeof AdminOrganisationsIndexRoute
+  '/admin/settings': typeof AdminSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteRouteWithChildren
+  '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/setup': typeof SetupRoute
+  '/admin/organisations/$slug': typeof AdminOrganisationsSlugRoute
+  '/admin/organisations/new': typeof AdminOrganisationsNewRoute
+  '/admin/settings/superadmins': typeof AdminSettingsSuperadminsRoute
+  '/admin/organisations/': typeof AdminOrganisationsIndexRoute
+  '/admin/settings/': typeof AdminSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/setup'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/login'
+    | '/reset'
+    | '/setup'
+    | '/admin/organisations/$slug'
+    | '/admin/organisations/new'
+    | '/admin/settings/superadmins'
+    | '/admin/organisations/'
+    | '/admin/settings/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/setup'
-  id: '__root__' | '/' | '/setup'
+  to:
+    | '/'
+    | '/admin'
+    | '/login'
+    | '/reset'
+    | '/setup'
+    | '/admin/organisations/$slug'
+    | '/admin/organisations/new'
+    | '/admin/settings/superadmins'
+    | '/admin/organisations'
+    | '/admin/settings'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/login'
+    | '/reset'
+    | '/setup'
+    | '/admin/organisations/$slug'
+    | '/admin/organisations/new'
+    | '/admin/settings/superadmins'
+    | '/admin/organisations/'
+    | '/admin/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRouteRoute: typeof AdminRouteRouteWithChildren
+  LoginRoute: typeof LoginRoute
+  ResetRoute: typeof ResetRoute
   SetupRoute: typeof SetupRoute
 }
 
@@ -58,6 +165,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset': {
+      id: '/reset'
+      path: '/reset'
+      fullPath: '/reset'
+      preLoaderRoute: typeof ResetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/setup': {
       id: '/setup'
       path: '/setup'
@@ -65,11 +193,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SetupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/organisations/': {
+      id: '/admin/organisations/'
+      path: '/organisations'
+      fullPath: '/admin/organisations/'
+      preLoaderRoute: typeof AdminOrganisationsIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/organisations/$slug': {
+      id: '/admin/organisations/$slug'
+      path: '/organisations/$slug'
+      fullPath: '/admin/organisations/$slug'
+      preLoaderRoute: typeof AdminOrganisationsSlugRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/organisations/new': {
+      id: '/admin/organisations/new'
+      path: '/organisations/new'
+      fullPath: '/admin/organisations/new'
+      preLoaderRoute: typeof AdminOrganisationsNewRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/settings/': {
+      id: '/admin/settings/'
+      path: '/settings'
+      fullPath: '/admin/settings/'
+      preLoaderRoute: typeof AdminSettingsIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/settings/superadmins': {
+      id: '/admin/settings/superadmins'
+      path: '/settings/superadmins'
+      fullPath: '/admin/settings/superadmins'
+      preLoaderRoute: typeof AdminSettingsSuperadminsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
   }
 }
 
+interface AdminRouteRouteChildren {
+  AdminOrganisationsSlugRoute: typeof AdminOrganisationsSlugRoute
+  AdminOrganisationsNewRoute: typeof AdminOrganisationsNewRoute
+  AdminSettingsSuperadminsRoute: typeof AdminSettingsSuperadminsRoute
+  AdminOrganisationsIndexRoute: typeof AdminOrganisationsIndexRoute
+  AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
+}
+
+const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminOrganisationsSlugRoute: AdminOrganisationsSlugRoute,
+  AdminOrganisationsNewRoute: AdminOrganisationsNewRoute,
+  AdminSettingsSuperadminsRoute: AdminSettingsSuperadminsRoute,
+  AdminOrganisationsIndexRoute: AdminOrganisationsIndexRoute,
+  AdminSettingsIndexRoute: AdminSettingsIndexRoute,
+}
+
+const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
+  AdminRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRouteRoute: AdminRouteRouteWithChildren,
+  LoginRoute: LoginRoute,
+  ResetRoute: ResetRoute,
   SetupRoute: SetupRoute,
 }
 export const routeTree = rootRouteImport

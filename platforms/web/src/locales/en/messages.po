@@ -7,27 +7,99 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
-#: src/features/setup/setup.tsx:134
+#. placeholder {0}: administrator.email
+#: src/features/organisations/organisation.tsx:59
+msgid "{0}, invite expired"
+msgstr "{0}, invite expired"
+
+#. placeholder {0}: administrator.email
+#: src/features/organisations/organisation.tsx:60
+msgid "{0}, invited"
+msgstr "{0}, invited"
+
+#: src/features/setup/setup.tsx:156
 msgid "A setup link is needed"
 msgstr "A setup link is needed"
 
-#: src/ui/Breadcrumbs.tsx:9
+#: src/features/setup/superadmin.tsx:209
+msgid "A superadmin with this address exists."
+msgstr "A superadmin with this address exists."
+
+#: src/features/superadmins/superadmins.tsx:100
+msgid "Active"
+msgstr "Active"
+
+#: src/features/organisations/create.tsx:156
+#: src/features/organisations/organisation.tsx:64
+msgid "Address"
+msgstr "Address"
+
+#: src/features/organisations/organisation.tsx:65
+#: src/features/organisations/organisations.tsx:99
+msgid "Administrators"
+msgstr "Administrators"
+
+#: src/features/organisations/organisations.tsx:79
+msgid "An organisation holds its own projects, landscapes, and people."
+msgstr "An organisation holds its own projects, landscapes, and people."
+
+#: src/ui/Breadcrumbs.tsx:10
 msgid "Breadcrumbs"
 msgstr "Breadcrumbs"
 
-#: src/ui/AppShell.tsx:67
+#: src/features/organisations/create.tsx:218
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/ui/AppShell.tsx:73
 msgid "Close navigation"
 msgstr "Close navigation"
 
-#: src/features/setup/setup.tsx:217
+#: src/features/login/login.tsx:84
+msgid "Continue"
+msgstr "Continue"
+
+#: src/ui/LinkCard.tsx:35
+msgid "Copied"
+msgstr "Copied"
+
+#: src/ui/LinkCard.tsx:35
+msgid "Copy link"
+msgstr "Copy link"
+
+#: src/features/setup/reset.tsx:60
+#: src/features/setup/reset.tsx:87
+#: src/features/setup/reset.tsx:99
+msgid "Create a new passkey"
+msgstr "Create a new passkey"
+
+#: src/features/organisations/create.tsx:216
+#: src/features/organisations/organisations.tsx:44
+msgid "Create organisation"
+msgstr "Create organisation"
+
+#: src/features/setup/reset.tsx:71
+#: src/features/setup/superadmin.tsx:218
 msgid "Create passkey"
 msgstr "Create passkey"
 
-#: src/features/setup/setup.tsx:159
+#: src/features/organisations/organisations.tsx:78
+msgid "Create the first organisation"
+msgstr "Create the first organisation"
+
+#: src/features/setup/setup.tsx:53
 msgid "Create the first superadmin with a passkey."
 msgstr "Create the first superadmin with a passkey."
 
-#: src/ui/UserMenu.tsx:98
+#: src/features/setup/setup.tsx:77
+msgid "Create your superadmin account with a passkey."
+msgstr "Create your superadmin account with a passkey."
+
+#: src/features/organisations/organisation.tsx:67
+msgid "Created"
+msgstr "Created"
+
+#: src/ui/UserMenu.tsx:100
 msgid "Current organisation"
 msgstr "Current organisation"
 
@@ -35,37 +107,71 @@ msgstr "Current organisation"
 msgid "Dark"
 msgstr "Dark"
 
-#: src/ui/Navigation.tsx:49
+#: src/ui/Navigation.tsx:110
 msgid "Deliver"
 msgstr "Deliver"
 
-#: src/features/setup/setup.tsx:204
+#: src/features/login/login.tsx:78
+#: src/features/organisations/create.tsx:202
+#: src/features/setup/superadmin.tsx:201
+#: src/features/superadmins/superadmins.tsx:92
 msgid "E-mail address"
 msgstr "E-mail address"
 
-#: src/features/setup/setup.tsx:177
+#: src/features/organisations/create.tsx:121
+#: src/features/setup/superadmin.tsx:174
 msgid "Enter a name of up to 100 characters."
 msgstr "Enter a name of up to 100 characters."
 
-#: src/features/setup/setup.tsx:198
+#: src/features/organisations/create.tsx:196
+#: src/features/setup/superadmin.tsx:195
 msgid "Enter a valid e-mail address."
 msgstr "Enter a valid e-mail address."
+
+#: src/features/organisations/create.tsx:182
+msgid "First administrator"
+msgstr "First administrator"
+
+#. placeholder {0}: props.email
+#: src/features/setup/reset.tsx:61
+msgid "For the superadmin {0}."
+msgstr "For the superadmin {0}."
 
 #: src/ui/PasswordField.tsx:49
 msgid "Hide"
 msgstr "Hide"
 
-#: src/ui/Navigation.tsx:51
+#: src/ui/Navigation.tsx:112
 msgid "Insight"
 msgstr "Insight"
 
-#: src/features/start/start.tsx:34
+#: src/ui/Navigation.tsx:106
+msgid "Installation"
+msgstr "Installation"
+
+#: src/features/organisations/organisations.tsx:66
+msgid "Invite expired"
+msgstr "Invite expired"
+
+#. placeholder {0}: dayFormat.format(timestampDate(administrator.inviteExpireTime))
+#: src/features/organisations/organisations.tsx:67
+msgid "Invite open until {0}"
+msgstr "Invite open until {0}"
+
+#: src/features/superadmins/superadmins.tsx:66
+msgid "Invite superadmin"
+msgstr "Invite superadmin"
+
+#. placeholder {0}: dateFormat.format(props.expires)
+#: src/ui/LinkCard.tsx:27
+msgid "It works once and expires on {0}."
+msgstr "It works once and expires on {0}."
+
 #: src/ui/Logo.tsx:8
 msgid "Konfidence"
 msgstr "Konfidence"
 
-#: src/features/setup/setup.tsx:112
-#: src/features/setup/setup.tsx:122
+#: src/features/setup/setup.tsx:28
 msgid "Konfidence is set up"
 msgstr "Konfidence is set up"
 
@@ -73,89 +179,232 @@ msgstr "Konfidence is set up"
 msgid "Light"
 msgstr "Light"
 
-#: src/features/setup/setup.tsx:117
-#: src/features/start/start.tsx:18
+#: src/features/organisations/organisation.tsx:41
+#: src/features/organisations/organisations.tsx:74
+#: src/features/session/session.tsx:72
+#: src/features/setup/reset.tsx:88
+#: src/features/setup/setup.tsx:105
+#: src/features/setup/setup.tsx:137
+#: src/features/start/start.tsx:50
+#: src/features/superadmins/superadmins.tsx:77
 msgid "Loading"
 msgstr "Loading"
 
-#: src/ui/UserMenu.tsx:124
+#: src/features/login/login.tsx:71
+#: src/features/setup/setup.tsx:30
+msgid "Log in"
+msgstr "Log in"
+
+#: src/features/setup/setup.tsx:29
+msgid "Log in to continue."
+msgstr "Log in to continue."
+
+#: src/ui/UserMenu.tsx:126
 msgid "Log out"
 msgstr "Log out"
 
-#: src/ui/Navigation.tsx:48
+#: src/features/login/login.tsx:72
+msgid "Login failed. Try again."
+msgstr "Login failed. Try again."
+
+#: src/ui/Navigation.tsx:104
 msgid "Main navigation"
 msgstr "Main navigation"
 
-#: src/features/setup/setup.tsx:183
+#: src/features/organisations/create.tsx:127
+#: src/features/organisations/organisations.tsx:90
+#: src/features/setup/superadmin.tsx:180
+#: src/features/superadmins/superadmins.tsx:85
 msgid "Name"
 msgstr "Name"
 
-#: src/ui/AppShell.tsx:63
+#: src/ui/AppShell.tsx:69
 msgid "Navigation"
 msgstr "Navigation"
 
-#: src/ui/Navigation.tsx:50
+#: src/features/organisations/organisations.tsx:111
+msgid "New link"
+msgstr "New link"
+
+#: src/features/organisations/create.tsx:95
+#: src/features/organisations/create.tsx:98
+msgid "New organisation"
+msgstr "New organisation"
+
+#: src/features/superadmins/superadmins.tsx:116
+msgid "New passkey link"
+msgstr "New passkey link"
+
+#: src/ui/Navigation.tsx:111
 msgid "Observe"
 msgstr "Observe"
 
-#: src/ui/AppShell.tsx:58
+#: src/ui/AppShell.tsx:64
 msgid "Open navigation"
 msgstr "Open navigation"
 
-#: src/ui/UserMenu.tsx:85
+#: src/ui/UserMenu.tsx:87
 msgid "Organisation"
 msgstr "Organisation"
 
-#: src/features/setup/setup.tsx:109
+#: src/features/organisations/create.tsx:97
+#: src/features/organisations/organisation.tsx:32
+#: src/features/organisations/organisations.tsx:86
+#: src/features/organisations/organisations.tsx:120
+#: src/features/organisations/organisations.tsx:121
+#: src/features/session/session.tsx:93
+#: src/features/session/session.tsx:100
+msgid "Organisations"
+msgstr "Organisations"
+
+#: src/features/setup/setup.tsx:40
+#: src/features/setup/setup.tsx:157
 msgid "Run konfidence superadmin invite on the server to print a new setup link."
 msgstr "Run konfidence superadmin invite on the server to print a new setup link."
 
+#: src/features/organisations/create.tsx:184
+msgid "Runs the organisation and invites everyone else. You cannot open it yourself."
+msgstr "Runs the organisation and invites everyone else. You cannot open it yourself."
+
+#. placeholder {0}: link.email
+#. placeholder {0}: row.email
+#: src/features/organisations/organisation.tsx:78
+#: src/features/superadmins/superadmins.tsx:111
+msgid "Send this link to {0}"
+msgstr "Send this link to {0}"
+
+#: src/features/superadmins/superadmins.tsx:63
+msgid "Send this link to the new superadmin"
+msgstr "Send this link to the new superadmin"
+
+#: src/features/setup/setup.tsx:104
 #: src/features/setup/setup.tsx:116
-#: src/features/setup/setup.tsx:126
-#: src/features/setup/setup.tsx:149
-#: src/features/setup/setup.tsx:158
+#: src/features/setup/setup.tsx:136
+#: src/features/setup/setup.tsx:145
+#: src/features/setup/superadmin.tsx:149
+#: src/features/setup/superadmin.tsx:157
 msgid "Set up Konfidence"
 msgstr "Set up Konfidence"
+
+#: src/features/session/session.tsx:97
+#: src/features/session/session.tsx:101
+#: src/features/superadmins/superadmins.tsx:59
+msgid "Settings"
+msgstr "Settings"
+
+#: src/ui/Navigation.tsx:67
+msgid "Settings navigation"
+msgstr "Settings navigation"
 
 #: src/ui/PasswordField.tsx:49
 msgid "Show"
 msgstr "Show"
 
-#: src/features/setup/setup.tsx:127
-#: src/features/setup/setup.tsx:162
-#: src/features/start/start.tsx:29
+#: src/features/organisations/create.tsx:110
+#: src/features/organisations/organisation.tsx:47
+#: src/features/organisations/organisations.tsx:126
+#: src/features/session/session.tsx:80
+#: src/features/setup/reset.tsx:63
+#: src/features/setup/reset.tsx:100
+#: src/features/setup/setup.tsx:117
+#: src/features/setup/setup.tsx:146
+#: src/features/setup/superadmin.tsx:159
+#: src/features/start/start.tsx:37
+#: src/features/superadmins/superadmins.tsx:71
 msgid "Something went wrong. Try again."
 msgstr "Something went wrong. Try again."
+
+#: src/features/organisations/organisations.tsx:105
+#: src/features/superadmins/superadmins.tsx:99
+msgid "Status"
+msgstr "Status"
+
+#: src/features/session/session.tsx:102
+#: src/features/superadmins/superadmins.tsx:58
+#: src/features/superadmins/superadmins.tsx:59
+#: src/features/superadmins/superadmins.tsx:81
+msgid "Superadmins"
+msgstr "Superadmins"
 
 #: src/ui/UserMenu.tsx:53
 msgid "System"
 msgstr "System"
 
-#: src/features/setup/setup.tsx:142
+#: src/features/setup/setup.tsx:39
 msgid "The link is wrong, used, or expired."
 msgstr "The link is wrong, used, or expired."
 
-#: src/features/setup/setup.tsx:161
-msgid "The passkey was not created"
-msgstr "The passkey was not created"
+#: src/features/setup/superadmin.tsx:76
+msgid "The link is wrong, used, or expired. Ask another superadmin for a new one, or run konfidence superadmin reset on the server."
+msgstr "The link is wrong, used, or expired. Ask another superadmin for a new one, or run konfidence superadmin reset on the server."
 
-#: src/ui/UserMenu.tsx:109
+#: src/features/setup/setup.tsx:161
+#~ msgid "The passkey was not created"
+#~ msgstr "The passkey was not created"
+
+#: src/features/setup/reset.tsx:62
+#: src/features/setup/superadmin.tsx:158
+msgid "The passkey was not created. Try again."
+msgstr "The passkey was not created. Try again."
+
+#: src/ui/UserMenu.tsx:111
 msgid "Theme"
 msgstr "Theme"
 
-#: src/features/setup/setup.tsx:150
+#: src/features/organisations/create.tsx:171
+msgid "This address is not available."
+msgstr "This address is not available."
+
+#: src/features/setup/reset.tsx:65
+#: src/features/setup/superadmin.tsx:150
 msgid "This browser cannot create a passkey. Open the setup link in a current browser."
 msgstr "This browser cannot create a passkey. Open the setup link in a current browser."
 
-#: src/features/setup/setup.tsx:141
+#: src/features/login/login.tsx:74
+msgid "This browser cannot use a passkey. Open this page in a current browser."
+msgstr "This browser cannot use a passkey. Open this page in a current browser."
+
+#: src/features/setup/superadmin.tsx:74
+msgid "This link does not work"
+msgstr "This link does not work"
+
+#: src/features/organisations/organisation.tsx:46
+msgid "This organisation does not exist."
+msgstr "This organisation does not exist."
+
+#: src/features/setup/setup.tsx:38
 msgid "This setup link does not work"
 msgstr "This setup link does not work"
 
-#: src/features/setup/setup.tsx:128
-#: src/features/start/start.tsx:30
+#: src/features/organisations/organisation.tsx:49
+#: src/features/session/session.tsx:81
+#: src/features/setup/reset.tsx:101
+#: src/features/setup/setup.tsx:118
+#: src/features/setup/setup.tsx:147
+#: src/features/start/start.tsx:43
 msgid "Try again"
 msgstr "Try again"
+
+#: src/features/organisations/create.tsx:148
+msgid "Use 3 to 63 lowercase letters, digits, and hyphens. Start and end with a letter or a digit."
+msgstr "Use 3 to 63 lowercase letters, digits, and hyphens. Start and end with a letter or a digit."
+
+#: src/features/login/login.tsx:87
+msgid "Use a passkey"
+msgstr "Use a passkey"
 
 #: src/ui/UserMenu.tsx:71
 msgid "User menu"
 msgstr "User menu"
+
+#: src/features/superadmins/superadmins.tsx:100
+msgid "You"
+msgstr "You"
+
+#: src/features/organisations/create.tsx:166
+msgid "You cannot change the address later."
+msgstr "You cannot change the address later."
+
+#: src/ui/LinkCard.tsx:38
+msgid "You see this link only now. You can always create a new one."
+msgstr "You see this link only now. You can always create a new one."
