@@ -111,7 +111,7 @@ msgstr "Dark"
 msgid "Deliver"
 msgstr "Deliver"
 
-#: src/features/login/login.tsx:78
+#: src/features/login/login.tsx:77
 #: src/features/organisations/create.tsx:202
 #: src/features/setup/superadmin.tsx:200
 #: src/features/superadmins/superadmins.tsx:92

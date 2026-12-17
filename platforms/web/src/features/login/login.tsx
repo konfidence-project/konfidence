@@ -73,15 +73,15 @@ export function LoginPage() {
       {!passkeysSupported() && (
         <Alert>{t`This browser cannot use a passkey. Open this page in a current browser.`}</Alert>
       )}
-      <div className="flex flex-col gap-4">
-        <TextField
-          label={t`E-mail address`}
-          type="email"
-          autoComplete="email"
-          autoFocus
-          value={email}
-          onChange={setEmail}
-        />
+      <TextField
+        label={t`E-mail address`}
+        type="email"
+        autoComplete="email"
+        autoFocus
+        value={email}
+        onChange={setEmail}
+      />
+      <div className="flex flex-col gap-3">
         <Button type="button">{t`Continue`}</Button>
         {passkeysSupported() && (
           <Button variant="secondary" type="button" isDisabled={busy} onPress={() => void logIn()}>

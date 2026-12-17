@@ -20,7 +20,7 @@ export function LinkCard(props: { title: string; expires: Date; url: string }) {
   }
 
   return (
-    <section className="flex max-w-[720px] flex-col gap-5 rounded-lg border border-border-subtle bg-surface-default p-6">
+    <section className="flex max-w-[720px] flex-col gap-5 rounded-lg border border-border-subtle bg-surface-default p-4 lg:p-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-heading-h3 text-text-primary">{props.title}</h2>
         <p className="text-body-regular text-text-secondary">

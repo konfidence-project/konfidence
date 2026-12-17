@@ -100,7 +100,7 @@ export function CreateOrganisationPage() {
       section="installation"
     >
       <form
-        className="flex max-w-[480px] flex-col gap-8"
+        className="flex max-w-[480px] flex-col gap-8 pt-2.5"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
