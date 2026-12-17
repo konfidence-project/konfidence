@@ -71,7 +71,8 @@ The UI never holds a token. The identity service sets the session cookie, and th
 ```text
 platforms/web/
   src/
-    main.tsx               router, query client, Connect transport, Strict Mode
+    main.tsx               Connect transport, Strict Mode
+    App.tsx                router, query client, translations
     routes/                one file per URL (D-402)
     features/<area>/       screens, hooks, and forms of one area
     ui/                    shared components and both layouts, on React Aria (D-403)
