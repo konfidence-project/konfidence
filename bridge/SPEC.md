@@ -1,6 +1,6 @@
 # Bridge specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-110, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-385
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-110, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-385, D-445
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The bridge runs on a landscape. It verifies the signed intent of the control plane, hands each slot to an engine adapter, and signs attestations back.
@@ -277,6 +277,16 @@ status:
 - A local tool MAY set a landscape gate in `status.gates`, if the RBAC of the landscape lets it.
 - The adapter MUST set the gate `health` from the state of the engine (D-051).
 
+The bridge chart ships two ClusterRoles for people on the landscape (D-445):
+
+| ClusterRole | `Slot` | `LandscapePolicy` | `Attestation`, `SlotAttestation` |
+| --- | --- | --- | --- |
+| `konfidence-operator` | get, list, watch, patch | get, list, watch, create, update, patch, delete | get, list, watch |
+| `konfidence-viewer` | get, list, watch | get, list, watch | get, list, watch |
+
+- The chart MUST NOT bind either ClusterRole. The operator binds them.
+- RBAC cannot limit fields. The bridge and the adapter MUST apply their fields with force, so an operator write there does not last.
+
 ## 14. The adapter turns a Slot into engine resources
 
 - The leader MUST start each adapter in `bridge.adapters` as `konfidence-adapter-<engine> run --config <file>` (D-340).
@@ -367,7 +377,7 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | Rotate the root key | Yes | Ship a keyset with signatures of both roots. |
 | Upgrade the bridge | Yes | The landscape operator upgrades it, within three minor versions (D-028, D-128). |
 
-## 19. Version 0.2.0 does not cover these cases
+## 19. Version 0.3.0 does not cover these cases
 
 - The rewrite of image references to the landscape registry (D-376).
 - An audit log of key events and operator decisions (Q-398).
