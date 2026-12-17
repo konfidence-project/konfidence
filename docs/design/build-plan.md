@@ -102,7 +102,7 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 - [ ] Write the keyring, account, and tenancy specs before the plans that need them.
 - [x] P1: the core skeleton serves the UI and answers one call through the access chain.
 - [x] P2: the first superadmin finishes the setup from a one-time link (D-598 to D-619).
-- [ ] ui-foundation: the UI has one theme in light and dark, and the setup page uses it (D-620 to D-629). Plan 03.
+- [x] ui-foundation: the UI has one theme in light and dark, and the setup page uses it (D-620 to D-629). Plan 03.
 - [ ] P3: the keyring signs with a key file, and a person logs in with a password and TOTP, and logs out (D-567, D-570, D-598). Plan 04.
 - [ ] P4: a superadmin creates an organisation and a project, and grants a role (D-568, D-571).
 

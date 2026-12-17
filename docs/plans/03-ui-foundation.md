@@ -1,6 +1,6 @@
 # Plan 03: the setup page shows the Konfidence look in light and dark
 
-**Slice:** ui-foundation · **Branch:** `nirnanaaa/ui-skeleton` (D-620) · **Status:** approved
+**Slice:** ui-foundation · **Branch:** `nirnanaaa/ui-skeleton` (D-620) · **Status:** built
 **Specs:** the two of the table below. **Decisions:** D-083, D-102, D-403, D-404, D-406, D-412, D-620 to D-629
 
 Status values: draft, approved, built, merged.
@@ -384,3 +384,11 @@ The operator approved every recommendation on 2026-12-17.
 - The primary button uses `accent-primary` to `accent-primary-hover`. The Figma button follows at gate B.
 - The code uses `surface-selection` and `text-selection`. The two Figma variables follow at gate B.
 - `PasswordField` and `CodeField` belong to this slice, although P3 uses them first.
+
+## The operator decided the findings at gate B
+
+The operator approved every recommendation on 2026-12-17.
+
+- D-630 and D-631 close two gaps in the login rules. P3 builds them.
+- Issue 590 tracks the late answer of an old setup link and the test of the browser history.
+- P3 tests the theme colours in Playwright, once a route shows the shell.
