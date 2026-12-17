@@ -278,3 +278,41 @@ func restError(res response) (connect.Code, string) {
 	}
 	return connect.Code(stat.GetCode()), ""
 }
+
+var _ = Describe("the setup on a database that commits slowly", func() {
+	It("tells the second browser and the operator that the setup is closed while the first setup still commits", func() {
+		p := startReady(core.NewTestComponent(nil, nil), settings{databaseURL: slowCommitDatabase()})
+		first, second := p.invite(), p.invite()
+		firstResponse := p.createPasskeyAs(first, setupName, setupEmail)
+		secondResponse := p.createPasskeyAs(second, "Grace Hopper", "grace.hopper@example.com")
+
+		release := p.holdCommits()
+		winner := make(chan string, 1)
+		go func() {
+			defer GinkgoRecover()
+			winner <- outcome(p.finishSetup(first, firstResponse))
+		}()
+		Eventually(p.heldCommits, 5*time.Second, 20*time.Millisecond).Should(Equal(1), "the first setup commits")
+
+		loser := make(chan string, 1)
+		go func() {
+			defer GinkgoRecover()
+			loser <- outcome(p.finishSetup(second, secondResponse))
+		}()
+		invited := make(chan error, 1)
+		go func() {
+			defer GinkgoRecover()
+			_, _, err := core.InviteSuperadminTraced(context.Background(), p.configPath)
+			invited <- err
+		}()
+		// Both either wait for the first setup or have given up by now.
+		Eventually(func() int { return p.waitingOnLocks() + len(loser) + len(invited) },
+			5*time.Second, 20*time.Millisecond).Should(Equal(2))
+		release()
+
+		Eventually(winner, 5*time.Second).Should(Receive(Equal(setupSucceeded)))
+		Eventually(loser, 5*time.Second).Should(Receive(Equal(setupClosed)))
+		Eventually(invited, 5*time.Second).Should(Receive(MatchError(core.ErrSetupClosed)))
+		Expect(p.superadmins()).To(Equal(1))
+	})
+})

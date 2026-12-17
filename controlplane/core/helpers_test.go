@@ -21,6 +21,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -560,6 +561,62 @@ func (p *process) holdChallenges() (release func()) {
 func (p *process) waitingOnLocks() int {
 	return p.count(`SELECT count(*) FROM pg_stat_activity
 		WHERE datname = current_database() AND wait_event_type = 'Lock'`)
+}
+
+// slowCommitDatabase is a migrated database whose commits holdCommits can hold.
+// Every session of the process on it waits for a standby, once one is set.
+func slowCommitDatabase() string {
+	u, err := url.Parse(migratedDatabase())
+	Expect(err).NotTo(HaveOccurred())
+	q := u.Query()
+	q.Set("synchronous_commit", "on")
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+// holdCommits keeps every commit on a slowCommitDatabase waiting, as a slow disk
+// does, until the returned release runs. A held transaction has passed its
+// serialization check, and no other session sees its rows yet. PostgreSQL has no
+// direct switch for that state, so the commits wait for a standby that never comes.
+func (p *process) holdCommits() (release func()) {
+	ctx := context.Background()
+	admin := p.dbConn(ctx)
+	reload := func(statements ...string) {
+		for _, s := range append(statements, `SELECT pg_reload_conf()`) {
+			_, err := admin.Exec(ctx, s)
+			Expect(err).NotTo(HaveOccurred())
+		}
+	}
+	var once sync.Once
+	release = func() {
+		once.Do(func() {
+			reload(`ALTER SYSTEM RESET synchronous_standby_names`, `ALTER SYSTEM RESET synchronous_commit`)
+		})
+	}
+	DeferCleanup(release)
+	// The standby setting spans the server, so every other database commits locally.
+	reload(`ALTER SYSTEM SET synchronous_commit = 'local'`, `ALTER SYSTEM SET synchronous_standby_names = 'no_such_standby'`)
+
+	// The server applies a reload later, so a probe commits until one commit hangs.
+	probe := p.dbConn(ctx)
+	go func() {
+		for {
+			if _, err := probe.Exec(ctx, `SELECT pg_logical_emit_message(true, 'probe', '')`); err != nil {
+				return
+			}
+		}
+	}()
+	Eventually(p.heldCommits, 5*time.Second, 20*time.Millisecond).Should(Equal(1), "the server holds commits")
+	_, err := admin.Exec(ctx, `SELECT pg_terminate_backend($1)`, probe.PgConn().PID())
+	Expect(err).NotTo(HaveOccurred())
+	Eventually(p.heldCommits, 5*time.Second, 20*time.Millisecond).Should(BeZero(), "the probe is gone")
+	return release
+}
+
+// heldCommits counts the sessions whose commit holdCommits holds.
+func (p *process) heldCommits() int {
+	return p.count(`SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND wait_event = 'SyncRep'`)
 }
 
 func (p *process) superadmins() int {
