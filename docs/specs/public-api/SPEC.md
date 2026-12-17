@@ -1,6 +1,6 @@
 # Public API specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The public API is the one contract that the UI, `kden`, the Terraform provider, and CI systems call.
@@ -53,8 +53,9 @@ service <Resource>Service { … }
 
 | Area | Holds | Spec |
 | --- | --- | --- |
-| `organisation` | organisations, memberships, sign-in settings, verified domains | organisation spec, web spec, issuer spec |
+| `organisation` | organisations, sign-in settings, verified domains | organisation spec, web spec, issuer spec |
 | `superadmin` | superadmins, their links, and the flows behind these links | superadmin spec |
+| `member` | invites, resets, and memberships | member spec |
 | `access` | roles, bindings, service accounts, claim rules | access spec |
 | `auth` | discovery, built-in login, and the session of the caller | issuer spec |
 | `setup` | the state of the setup and the first superadmin | setup spec |
@@ -91,7 +92,7 @@ service <Resource>Service { … }
 - The OpenAPI description MUST come from `protoc-gen-connect-openapi`, and the core MUST serve it at `/api/openapi.json` (D-544).
 - REST bodies MUST use the JSON mapping of protobuf: field names in lowerCamelCase, enums as names, 64-bit integers as strings.
 - `AuthService` acts on the session of the caller. Its methods take no ID and use `/api/v1alpha1/session:<verb>`.
-- `SuperadminService` finds its link through a token in the body, never through an ID in the path.
+- `SuperadminService` and `MemberService` find their link through a token in the body, never through an ID in the path.
 - `SetupService` acts on no resource. Its named methods take no ID, return no resource, and use `/api/v1alpha1/setup:<verb>` (setup spec).
 
 ## 6. IDs carry their type
@@ -123,6 +124,7 @@ service <Resource>Service { … }
 - A page MUST continue after the sort key and the ID of its last row. Unchanged rows then never repeat or vanish.
 - `total_size` MUST count every match at the time of the call (D-537).
 - An empty `next_page_token` MUST mean the last page.
+- `ListMyOrganisations` MAY answer without pages, because a person belongs to few organisations (member spec §4).
 
 ## 8. Updates name their fields and prove their version
 
@@ -139,7 +141,7 @@ service <Resource>Service { … }
 - A repeated request ID with the same request MUST return the first response and change nothing.
 - A repeated request ID with a different request MUST end in `failed_precondition` with the reason `REQUEST_ID_REUSED`.
 - `BeginSetup` and `FinishSetup` MUST NOT take a `request_id` (D-609). A retry after a success answers `SETUP_CLOSED`.
-- `AuthService`, `SuperadminService`, `CreateOrganisation`, and `CreateInviteLink` MUST NOT take a `request_id` (D-656).
+- `AuthService`, `SuperadminService`, `MemberService`, `CreateOrganisation`, and `CreateInviteLink` MUST NOT take a `request_id` (D-656).
   A stored response would keep the token of a link. A repeated `CreateOrganisation` answers `SLUG_UNAVAILABLE`.
 
 ## 10. Each error carries a code and a stable reason
@@ -153,8 +155,8 @@ service <Resource>Service { … }
 | `already_exists` | A unique value, such as a slug, is taken. |
 | `aborted` | A stale etag. |
 | `failed_precondition` | The state of the resource forbids the call, such as a retry of a live job or an expired setup link. |
-| `resource_exhausted` | A message above its size limit. |
-| `unavailable` | The core drains or lost its database. A client retries with backoff. |
+| `resource_exhausted` | A message above its size limit, or a login that has to wait. The wait comes in a `RetryInfo` detail (D-675). |
+| `unavailable` | The core drains, lost its database, or hashes too many passwords at once (D-682). A client retries with backoff. |
 | `internal` | A bug. The `ErrorInfo` holds the reason `INTERNAL` and, once traces exist, a trace ID. |
 
 - Every error MUST carry an `ErrorInfo` detail with the domain `konfidence.cloud` and a reason (D-539).
@@ -225,7 +227,7 @@ Each area tests its own features in its own spec.
 | Turn a package stable | no | Copy it to `v1`, serve both, then deprecate `v1alpha1`. |
 | Tighten a validation rule | no | Accept old values on read, refuse them on write, and announce the change first. |
 
-## 16. Version 0.5.0 does not cover these cases
+## 16. Version 0.6.0 does not cover these cases
 
 - The syntax of filters and orderings for lists.
 - Streaming methods for live changes (D-542).
