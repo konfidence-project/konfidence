@@ -7457,7 +7457,7 @@ The text of draft S5 about common passwords has no use until then.
 - Date: 2026-12-17
 - Stage: 2
 - Decision: A recovery code has 8 characters and works once. The keyring hashes it together with the account ID, with a key of its own purpose. An authenticator secret has 160 bits.
-- Rejected: A plain hash, because about 38 bits are quickly guessed from a copy of the database. The 120 bits of draft 2.3, because RFC 4226 requires at least 128.
+- Rejected: A plain hash, because about 40 bits are quickly guessed from a copy of the database. The 120 bits of draft 2.3, because RFC 4226 requires at least 128.
 - Replaces: none
 
 The one-time code that finished the setup MUST NOT work again for a login.

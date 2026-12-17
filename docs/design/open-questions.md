@@ -200,7 +200,12 @@ The design owner asked back on Q-467 and Q-468, so both now state their subject.
 D-465 answered Q-468 on the same day.
 D-466 and D-467 answered Q-467 on the same day.
 
-## The identity service has no open question
+## The identity service asks what later slices need
+
+| ID | Question | Answer as |
+|----|----------|-----------|
+| Q-545 | What does a person get whose address an unverified account already holds, when they first use single sign-on (D-674)? Recommendation: refuse the login, and let an administrator reset or remove that account. | prose |
+| Q-546 | When does Konfidence check new passwords against a blocklist, as NIST SP 800-63B-4 requires (D-683)? Recommendation: before the first installation outside development. | prose |
 
 The design owner opened this topic on 2026-12-17.
 D-012, D-025, D-027, D-052, D-069, D-079, D-120, D-129, D-142, and D-386 to D-410 already decide parts of it.
