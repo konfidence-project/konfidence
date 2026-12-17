@@ -26,6 +26,9 @@ type Component struct {
 	defaults func() ([]byte, error)
 	// buildCore calls the constructor with the value that decode returned.
 	buildCore func(ctx context.Context, env CoreEnv, cfg any) (Service, error)
+	// requestPath is set for a request-path component, which has buildRequestPath.
+	requestPath      bool
+	buildRequestPath func(ctx context.Context, env RequestPathEnv, cfg any) (Service, error)
 }
 
 // Name returns the registered name of the component.
@@ -43,6 +46,26 @@ func DefineCore[C any](defaults C, fn func(context.Context, CoreEnv, C) (Service
 			typed, ok := cfg.(C)
 			if !ok {
 				return nil, fmt.Errorf("core: configuration has type %T", cfg)
+			}
+			return fn(ctx, env, typed)
+		},
+	}
+}
+
+// DefineRequestPath registers a request-path component: one that answers
+// synchronous calls of the core. Its configuration is the section name.
+func DefineRequestPath[C any](name string, defaults C, fn func(context.Context, RequestPathEnv, C) (Service, error)) Component {
+	return Component{
+		name:        name,
+		requestPath: true,
+		decode: func(n *yaml.Node, path string) (any, error) {
+			return decodeSection(n, path, defaults)
+		},
+		defaults: func() ([]byte, error) { return yaml.Dump(defaults) },
+		buildRequestPath: func(ctx context.Context, env RequestPathEnv, cfg any) (Service, error) {
+			typed, ok := cfg.(C)
+			if !ok {
+				return nil, fmt.Errorf("%s: configuration has type %T", name, cfg)
 			}
 			return fn(ctx, env, typed)
 		},

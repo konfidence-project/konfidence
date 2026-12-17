@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"reflect"
 	"slices"
@@ -17,6 +18,8 @@ const coreName = "core"
 
 // processConfig holds the top-level keys and the runtime-owned keys of the core.
 type processConfig struct {
+	// PublicURL is nil while publicURL is empty.
+	PublicURL  *url.URL
 	Identity   identityConfig
 	Operations operationsConfig
 	Telemetry  telemetryConfig
@@ -162,7 +165,7 @@ func loadConfig(configPath string, names []string, registry []Component) (*loade
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		key, value := root.Content[i].Value, root.Content[i+1]
 		switch _, known := byName[key]; {
-		case key == "identity", key == "operations", key == "telemetry", known:
+		case key == "publicURL", key == "identity", key == "operations", key == "telemetry", known:
 			fields[key] = value
 		default:
 			errs = append(errs, fmt.Errorf("%s: unknown key", key))
@@ -172,7 +175,7 @@ func loadConfig(configPath string, names []string, registry []Component) (*loade
 	runsCore := slices.Contains(names, coreName)
 	dials := !runsCore && len(names) > 0
 
-	used := []string{"identity", "operations", "telemetry"}
+	used := []string{"publicURL", "identity", "operations", "telemetry"}
 	used = append(used, names...)
 	for _, key := range used {
 		if n, ok := fields[key]; ok {
@@ -195,6 +198,11 @@ func loadConfig(configPath string, names []string, registry []Component) (*loade
 
 	out := &loadedConfig{process: defaultProcessConfig(), sections: make(map[string]any)}
 	p := &out.process
+	if n := fields["publicURL"]; n != nil {
+		u, err := decodePublicURL(n)
+		errs = appendErr(errs, err)
+		p.PublicURL = u
+	}
 	if n := fields["identity"]; n != nil {
 		errs = appendErr(errs, decodeNode(n, "identity", &p.Identity))
 	}
@@ -224,9 +232,14 @@ func loadConfig(configPath string, names []string, registry []Component) (*loade
 			}
 		} else if section != nil {
 			for _, key := range []string{"address", "listen"} {
-				if mappingValue(section, key) != nil {
-					errs = append(errs, fmt.Errorf("%s.%s: only the core and request-path components own this key", name, key))
+				if mappingValue(section, key) == nil {
+					continue
 				}
+				if c.requestPath && key == "listen" {
+					errs = append(errs, fmt.Errorf("%s.listen: a request-path component runs in the process of the core until split mode exists", name))
+					continue
+				}
+				errs = append(errs, fmt.Errorf("%s.%s: only the core and request-path components own this key", name, key))
 			}
 		}
 		value, err := c.decode(section, name)
@@ -522,4 +535,31 @@ func LoadSection[C any](configPath, name string, defaults C) (C, error) {
 		}
 	}
 	return decodeSection(section, name, defaults)
+}
+
+// decodePublicURL checks the expanded top-level key publicURL.
+func decodePublicURL(n *yaml.Node) (*url.URL, error) {
+	if n.Kind != yaml.ScalarNode {
+		return nil, errors.New("publicURL: must be a string")
+	}
+	return parsePublicURL(n.Value)
+}
+
+// LoadPublicURL expands and checks publicURL, for a command that starts no process.
+// It returns nil while the key is empty.
+func LoadPublicURL(configPath string) (*url.URL, error) {
+	root, err := parseFile(configPath)
+	if err != nil {
+		return nil, err
+	}
+	n := mappingValue(root, "publicURL")
+	if n == nil {
+		return nil, nil
+	}
+	var errs []error
+	expandNode(n, "publicURL", &errs)
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
+	}
+	return decodePublicURL(n)
 }
