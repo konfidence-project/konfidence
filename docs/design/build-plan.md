@@ -103,7 +103,7 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 - [x] P1: the core skeleton serves the UI and answers one call through the access chain.
 - [x] P2: the first superadmin finishes the setup from a one-time link (D-598 to D-619).
 - [x] ui-foundation: the UI has one theme in light and dark, and the setup page uses it (D-620 to D-629). Plan 03.
-- [ ] P3: the keyring signs with a key file, and a person logs in with a password and TOTP, and logs out (D-567, D-570, D-598). Plan 04.
-- [ ] P4: a superadmin creates an organisation and a project, and grants a role (D-568, D-571).
+- [ ] P3: a superadmin logs in with a passkey, creates an organisation, and copies the invite link (D-632 to D-641). Plan 04.
+- [ ] P4: an administrator accepts the invite and logs in with a password and TOTP (D-568, D-633). They create a project and grant a role (D-571). The keyring signs with a key file (D-570, D-634).
 
 Exit check: one end-to-end test runs these steps against a local Postgres in CI.
