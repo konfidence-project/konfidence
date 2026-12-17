@@ -93,7 +93,7 @@ That figure comes from the source's experience.
 | R-035 | Before approval, a fast lane promotes releases automatically to early environments and deploys them quickly. | 7 |
 
 Source for this entry: discussion of release rates, 2026-12-10.
-No figure stands behind "quickly" yet (D-056).
+D-494 withdrew R-035 on 2026-12-17.
 
 ## The third answer round on 2026-12-10 added five requirements
 

@@ -4,7 +4,7 @@ This file fixes one term for each thing in the Konfidence redesign.
 It is for engineers who take part in the design discussions.
 Use these terms in every file of this folder, and change a definition only here.
 
-The glossary follows the decisions up to D-489.
+The glossary follows the decisions up to D-533.
 
 ## The last column names the files that use a term
 
@@ -96,9 +96,9 @@ D-036 to D-040 say "running copy" for an application instance.
 | Term | Definition | Source | Used in |
 |------|------------|--------|---------|
 | Promotion | The act that brings one release to a set of landscapes, ring by ring. | D-011, D-039 | D, R, F |
+| Values rollout | A promotion that keeps the release of each landscape and changes only its values. | D-511 | D, Q |
 | Ring | A vertex of the rollout graph. It holds landscape groups, single landscapes, or both, with gates, a failure threshold, and a timeout. A region is a ring. | D-039, D-099, D-118, D-119 | D, Q |
 | Gate | A named condition with a payload. An authorised caller sets it. | D-051 | D, Q, F |
-| Fast lane | Automatic promotion to early environments before approval. | R-035, D-056 | D, R, F |
 
 A rollout is a directed acyclic graph of rings (D-089).
 A ring starts after every ring before it completed with the accepted outcome (D-097).

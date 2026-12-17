@@ -209,6 +209,19 @@ D-469 to D-487 answered every other question of this topic on 2026-12-17.
 D-488 answered Q-491 for now on the same day.
 D-489 answered Q-480 on the same day.
 
+## Ingest has no open question
+
+Ingest covers the scanner and the builder, up to the bundle and its signed release manifest.
+
+The design owner opened this topic on 2026-12-17.
+D-490 to D-498 answered Q-498, Q-501, Q-505, Q-515, Q-517, Q-518, Q-520, and Q-528 to Q-530 on the same day.
+D-499 to D-504 answered Q-499, Q-500, Q-503, Q-504, Q-507, Q-511 to Q-513, Q-532, and Q-533 on the same day.
+D-505 to D-518 answered Q-502, Q-506, Q-516, Q-519, Q-522, Q-523, and Q-531 on the same day.
+D-519 to D-527 answered Q-508 to Q-510, Q-514, Q-521, Q-526, Q-527, Q-534, and part of Q-524 on the same day.
+D-528 answered Q-535 on the same day.
+D-529 to D-533 answered Q-524 and Q-525 on the same day.
+D-011, D-018, D-019, D-032, D-034, D-109, D-122, D-123, D-143, D-146, D-148, D-152, and D-383 already decide parts of it.
+
 ## The toolchain spec has no open question
 
 D-166 answered Q-274 to Q-278 on 2026-12-15.

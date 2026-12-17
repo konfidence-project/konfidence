@@ -727,6 +727,7 @@ Stage 6 defines how files reach a landscape without a package.
 R-035 has no figure for "quickly" yet.
 D-056 answers Q-125, Q-126, and Q-127.
 D-109 removes the OCM packaging, so the fast lane skips only the signature.
+D-494 replaces D-056.
 
 ## D-057 turns three rollout behaviours into settings
 
@@ -5555,3 +5556,482 @@ A limit on parallel hashing keeps 64 MiB per login from exhausting memory.
 No authority sees a quantum threat to password hashing, so post-quantum guidance changes nothing here.
 Argon2id is not FIPS-approved, which D-353 allows.
 D-489 answers Q-480.
+
+## D-490 gives the scanner and the builder a spec each
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The scanner and the builder each get a spec of their own.
+- Rejected: One spec for both.
+- Replaces: none
+
+D-490 answers Q-498.
+
+## D-491 takes charts from Git, OCI, and HTTP, and reads OCM descriptors there
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: A chart comes from Git, from an OCI registry, or over HTTP. Each of the three can also hold an OCM component descriptor as the source.
+- Rejected: none discussed
+- Replaces: none
+
+D-491 covers sources only. A bundle stays a set of plain OCI artifacts (D-109).
+HTTP means a Helm repository with an `index.yaml`, or a direct link to a chart archive.
+D-491 answers Q-501 and Q-530, and raises Q-529.
+
+## D-492 builds only the newest of several commits
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: If several commits arrive between two scans, only the newest one gets a release.
+- Rejected: A release for each commit.
+- Replaces: none
+
+The UI draft `app-settings-repositories.png` still promises a release from every commit.
+D-492 answers Q-505.
+
+## D-493 accepts that a bundle misses images of ring or landscape values
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The builder renders with the values of the sources, the project, and the application. A bundle misses an image that only a value of a ring or a landscape enables, and Konfidence accepts that.
+- Rejected: none discussed
+- Replaces: none
+
+D-493 extends D-145, which already treats a changed image value as user error.
+D-493 answers Q-520.
+
+## D-494 drops the fast lane
+
+- Date: 2026-12-17
+- Stage: 7
+- Decision: Konfidence builds no fast lane. Every landscape receives signed bundles only.
+- Rejected: A fast lane that skips the bundle signature.
+- Replaces: D-056
+
+Automatic promotion after a build stays (D-055).
+D-494 withdraws R-035 and answers Q-528.
+The UI draft `app-settings-new-releases.png` still shows unsigned releases.
+
+## D-495 numbers a build at its start and hashes the release after the images are pinned
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The core gives a build its release number when the build starts. The release hash follows once the builder has pinned charts and images.
+- Rejected: A number at the end of a build, because an older commit that finishes last would look newer (D-377).
+- Replaces: none
+
+A build that fails leaves a gap in the numbers.
+The release exists once its manifest is signed.
+If a release with the same hash exists, the build ends and points to it.
+The example `BuildRelease` in the jobs spec then carries a build ID.
+D-495 answers Q-515.
+
+## D-496 starts a release automatically from Git only
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: Only a change of manifests or values in Git starts a release automatically. An edit of values in Konfidence starts none. A user starts a release on demand to roll that edit out.
+- Rejected: A release for every edit of project, application, or ring values.
+- Replaces: D-032, for configuration changes in Konfidence
+
+The design owner called this suboptimal, but enough for now.
+D-511 replaces the release on demand with a values rollout.
+D-496 answers Q-517.
+
+## D-497 puts image digests into the release hash
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The digests of the pinned images are part of the release hash. A build after a moved tag, such as `latest`, gives a new release.
+- Rejected: A hash that ignores images, because the new image would never ship.
+- Replaces: none
+
+D-497 extends D-032 and answers Q-518.
+
+## D-498 takes charts, images, and digests from an OCM component
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: Konfidence takes charts, images, and their digests from an OCM component. It does not verify the component signature for now. If the source is a descriptor in Git, the builder builds the component.
+- Rejected: Charts only.
+- Replaces: none
+
+Q-532 and Q-533 ask how far that build goes.
+D-498 answers Q-529.
+
+## D-499 builds an OCM component without building images
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The builder accepts charts, files, and registry images as inputs of an OCM component. A Docker input or a reference to another component fails the build with a clear message. The component only fills the bundle, and Konfidence publishes it nowhere.
+- Rejected: Container image builds in Konfidence.
+- Replaces: none
+
+D-499 answers Q-532.
+
+## D-500 lets the digest of an OCM component win
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: If an OCM component pins an image and the render finds the same image, the digest of the component wins.
+- Rejected: The digest that the registry serves at build time.
+- Replaces: none
+
+D-500 answers Q-533.
+
+## D-501 follows a branch or a tag pattern
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: A source follows either one branch or one tag pattern, and the user configures which.
+- Rejected: A source that follows both.
+- Replaces: none
+
+D-501 answers Q-503.
+
+## D-502 starts a release only for a change in the configured paths
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: A commit starts a release only if it changes a configured path of the application. If an application has several repositories, a change in any of them starts a release with the newest commit of each. An application whose own content did not change gets no release.
+- Rejected: A release for every commit of the repository.
+- Replaces: D-032, for commits as build inputs
+
+The design owner asked for this deduplication as an ideal.
+The design derives one consequence: the release hash covers the content of the configured paths instead of the commit ID.
+With commit IDs, two commits with equal content would never match.
+D-502 answers Q-504 and Q-507.
+
+## D-503 treats a webhook of GitHub as a request to scan
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The first release receives webhooks of GitHub only. A webhook triggers a scan of its repository, and Konfidence trusts nothing else in it. The keyring checks its signature.
+- Rejected: A webhook whose content starts a build.
+- Replaces: none
+
+The core stores the webhook secret as ciphertext and cannot decrypt it (D-079).
+D-503 answers Q-511 to Q-513.
+
+## D-504 supports GitHub only in the first release
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The first release reads Git from GitHub only. It supports an HTTPS token, an SSH key, and a GitHub App. Konfidence ships the SSH host keys of GitHub.
+- Rejected: Other Git hosts in the first release.
+- Replaces: D-018, for the Git host
+
+The scan every 3 min of D-018 stays.
+D-504 answers Q-499 and Q-500.
+
+## D-505 treats a force push as a normal change
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: After a force push, the new tip of the branch counts as a normal change. Releases of removed commits keep working from the store.
+- Rejected: none discussed
+- Replaces: none
+
+D-505 answers Q-506.
+
+## D-506 gives an application exactly one chart
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: An application has one chart. Several charts are several applications, and dependencies order them (D-418). If an OCM component holds several charts, the user picks one for each application.
+- Rejected: Several charts in one application.
+- Replaces: none
+
+A slot names one Helm release (D-368).
+D-506 answers Q-502.
+
+## D-507 prefers Chart.lock and pins a range itself without one
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The builder uses `Chart.lock` if the chart has one. Otherwise it takes the newest version that matches the range and records the digest.
+- Rejected: A build that fails without `Chart.lock`.
+- Replaces: none
+
+The digest is part of the release hash (D-032).
+D-507 answers Q-516.
+
+## D-508 lets a user create a release by hand
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: A user creates a release on demand with the permission `release.create`. Every built-in role that holds `promotion.start` holds it too.
+- Rejected: none discussed
+- Replaces: none
+
+D-508 extends the table of D-448.
+D-508 answers Q-519.
+
+## D-509 ingests images from image fields only
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The builder takes images only from the image fields of the rendered chart and from an OCM component (D-498). The landscape operator makes sure that the landscape reaches every other image.
+- Rejected: A list of extra images that the user keeps.
+- Replaces: none
+
+An image in a command argument is such a case.
+D-509 answers Q-522.
+
+## D-510 copies every platform of an image
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: A bundle holds every platform that an image was published with.
+- Rejected: A choice of platforms, because a removed platform changes the digest of the image index.
+- Replaces: none
+
+D-510 answers Q-523.
+
+## D-511 rolls an edit of values out without a new release
+
+- Date: 2026-12-17
+- Stage: 7
+- Decision: An edit of values in Konfidence starts a values rollout: a promotion that keeps the release of each landscape and changes only its values. It passes the rings, gates, and approvals of the application. It skips every landscape whose merged values stay the same.
+- Rejected: A copy of the values in each release, because an undone edit recreates an old hash and looks like a downgrade. An edit that reaches all landscapes at once, because no ring stops a bad value. Separate revisions of values, because two things would move through the same rings.
+- Replaces: D-126. Also D-496, for the release on demand
+
+The design owner accepted the recommendation of a review by an agent.
+Project, application, ring, group, and landscape values stay out of the release hash.
+Their effect on images stays in it (D-497).
+Each affected application gets a values rollout of its own, because each has its own graph (D-418).
+A ring without a changed landscape counts as completed (D-097).
+An edit on one large ring reaches all its landscapes at once, because waves are the only unit of concurrency (D-039).
+D-511 answers Q-531.
+
+## D-512 starts a values rollout when the user saves
+
+- Date: 2026-12-17
+- Stage: 7
+- Decision: Saving starts the values rollout at once. One save MAY hold several edits, and the user sees the diff and the affected landscapes first.
+- Rejected: Drafts, because saved and running values drift apart.
+- Replaces: none
+
+The values rollout freezes the merged values of each landscape when it starts.
+
+## D-513 orders values rollouts and promotions of one application
+
+- Date: 2026-12-17
+- Stage: 7
+- Decision: A values rollout replaces a running promotion, takes over its release, and starts again at the first ring. A new release carries the newest saved values, and it replaces a values rollout only in the slots that it writes.
+- Rejected: A new release that stops the whole values rollout. Frequent releases that end at early rings (R-016) would then keep an edit from production.
+- Replaces: D-011, for a values rollout that a new release meets
+
+Approvals are collected again, because the content changed.
+
+## D-514 keeps today's values when a release is rolled back
+
+- Date: 2026-12-17
+- Stage: 7
+- Decision: A rollback of a release keeps the current values, and the UI shows what changed since that release last ran. To undo an edit, a user saves the old values again.
+- Rejected: A rollback that restores old values, because it would silently undo a later fix.
+- Replaces: none
+
+Undoing an edit skips soak times, as D-419 rules for a rollback.
+
+## D-515 gives an urgent edit no way around approvals
+
+- Date: 2026-12-17
+- Stage: 7
+- Decision: An edit for a single landscape passes the approvals of its ring and its landscape. An urgent case needs a lighter approval rule on that landscape.
+- Rejected: An urgent edit that skips approvals.
+- Replaces: none
+
+D-515 belongs to the values rollout of D-511.
+
+## D-516 asks for a new release when values change the images
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: Before a values rollout starts, the builder renders the affected releases with the new project and application values. If the images differ from the release manifest, Konfidence asks for a new release instead.
+- Rejected: A check for ring, group, and landscape values.
+- Replaces: none
+
+D-145 and D-493 still treat those levels as user error.
+
+## D-517 logs the values digest of each landscape with a promotion
+
+- Date: 2026-12-17
+- Stage: 6
+- Decision: The log entry of a promotion includes the values digest of each landscape. The signer checks it before it signs an intent.
+- Rejected: A log entry without values, because a compromised core could then swap values under a valid promotion.
+- Replaces: none
+
+D-517 extends D-114 and D-422.
+The intent already carries the values digest and the promotion ID.
+
+## D-518 keeps every release that still runs
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The store keeps the newest releases up to the count of D-360, and also every release that a slot names.
+- Rejected: A fixed count alone, because the release in production can be older than the newest 10.
+- Replaces: D-149 and D-360, for releases that still run
+
+A values rollout needs the bundle of each release that runs (D-511).
+
+## D-519 sweeps for due repositories every minute
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: One periodic job runs every minute, finds the repositories without a scan in the last 3 min, and starts one scan job for each.
+- Rejected: One schedule per repository, which D-269 does not allow.
+- Replaces: none
+
+D-519 answers Q-508.
+
+## D-520 scans a shared repository once per project
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: Konfidence scans a repository once per project, however many applications of that project use it. Each project scans on its own.
+- Rejected: One scan across projects, because projects use different credentials.
+- Replaces: none
+
+D-520 answers Q-509.
+
+## D-521 backs off from a failing repository
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: After 3 failed scans in a row, Konfidence scans the repository less and less often, down to once per hour. The UI shows the error, and the notifier tells the project. A webhook or a scan by hand retries at once.
+- Rejected: none discussed
+- Replaces: none
+
+D-521 answers Q-510.
+
+## D-522 hands the scanner its Git credential per job
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The scanner gets its Git credential from the keyring for each job and stores none.
+- Rejected: none discussed
+- Replaces: none
+
+D-522 extends D-082 and D-152 to the scanner, and answers Q-514.
+
+## D-523 lets `values.edit` cover every value level
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: Whoever holds `values.edit` on an application edits its values on every level: project, application, ring, landscape group, and landscape.
+- Rejected: A permission per level.
+- Replaces: D-448, for the scope of `values.edit`
+
+The rings and approvals of the values rollout protect the landscapes (D-511).
+D-523 answers Q-534.
+
+## D-524 sets the Kubernetes version of the render per application
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: An application has a setting for the Kubernetes version that the builder assumes. The default is a recent version.
+- Rejected: none discussed
+- Replaces: none
+
+D-524 answers Q-521.
+
+## D-525 reads Git through shallow clones
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The scanner and the builder make shallow clones only. The size limits for repositories, charts, and images are configurable.
+- Rejected: Full clones.
+- Replaces: none
+
+D-525 answers Q-524 in part. The default limits wait for research on Argo CD.
+
+## D-526 retries only build errors that can pass
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: A build retries after a network error, a timeout, or a rate limit of a registry. It gives up at once on a broken chart, a missing image, denied access, or an exceeded size limit.
+- Rejected: none discussed
+- Replaces: none
+
+D-526 applies D-240 and D-242, and answers Q-526.
+
+## D-527 lets the signer check the digests of a build
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: Before it signs, the signer recomputes the digests of the chart and the release manifest from the store. It also checks that both belong to the build. It downloads no image, because the manifest pins each digest.
+- Rejected: A signer that downloads every image.
+- Replaces: none
+
+D-527 answers Q-527.
+
+## D-528 connects compliance scanners through a webhook and a gate
+
+- Date: 2026-12-17
+- Stage: 7
+- Decision: The event "bundle done" starts a compliance scanner outside Konfidence, such as Trivy. The scanner checks the image digests of the release manifest and sets a gate with its result and a link to the report. Each ring decides whether that gate is mandatory or only warns.
+- Rejected: A scanner that ships with Konfidence. A result that expires, for now.
+- Replaces: none
+
+One result counts for every ring, because every ring gets the same digests.
+A values rollout needs no new scan, because the images stay the same (D-511, D-516).
+The scanner pulls the images from their source registry with its own login, or it downloads the release archive from Konfidence.
+D-528 applies D-051 and R-040, and answers Q-535.
+
+## D-529 lists refs first and fetches one commit only on a change
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: A scan lists the refs of the repository. Only if the followed commit changed, it fetches that one commit with depth 1 and without file contents. It compares the Git object IDs of the configured paths and deletes the clone afterwards.
+- Rejected: Clones that stay between scans, because Argo CD reports stale locks and failed recovery for them.
+- Replaces: none
+
+D-529 refines D-525 and D-502.
+
+## D-530 sets the default limits of ingest
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The defaults are 500 MB fetched per repository, 10 MB for the configured paths of an application, 20 MiB per chart, and 10 GiB per image. Listing refs may take 15 s, and a fetch 60 s. A worker runs 10 fetches at once. Every limit is configurable.
+- Rejected: none discussed
+- Replaces: none
+
+Argo CD has no limit on the size of a clone.
+The numbers are starting values without a measurement.
+D-530 answers Q-524.
+
+## D-531 supports no Git submodules and no Git LFS at first
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The first release supports neither submodules nor LFS. A configured path that needs one of them fails with a clear message.
+- Rejected: Support in the first release, because both fetch more than the shallow clone.
+- Replaces: none
+
+D-531 limits D-525.
+
+## D-532 renders each chart in a sandboxed process of its own
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The worker fetches sources, pins digests, and uploads. A new child process renders each chart with Helm as a Go library. The child gets the chart through stdin and has no credentials, no network, and no file access. Landlock and seccomp enforce that, and the worker kills the child at its time or memory limit.
+- Rejected: The `helm` command, which also loads plugins and local configuration. Rendering inside the worker.
+- Replaces: none
+
+A chart directory can hold symlinks that Helm follows anywhere.
+The worker treats every output of the child as untrusted.
+gVisor stays an option for stricter installations.
+A kernel exploit still reaches the credentials of the worker.
+D-532 answers Q-525.
+
+## D-533 refuses to start a builder without its sandbox
+
+- Date: 2026-12-17
+- Stage: 3
+- Decision: The builder refuses to start if the kernel cannot enforce the sandbox. It needs Linux 6.2 or newer. A development flag allows rendering without the sandbox, and `task dev` sets it, because the developers use macOS.
+- Rejected: A silent fallback to an unsandboxed render.
+- Replaces: none
+
+macOS has neither Landlock nor seccomp.

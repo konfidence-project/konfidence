@@ -69,7 +69,7 @@ R-016 names two rates: about one release per hour for most applications, and mor
 Releases at the peak rate end at early waves.
 Experience says that more than 95 percent of them stop before the second wave.
 R-033 asks Konfidence to measure that share.
-A fast lane deploys to early environments before approval (R-035).
+D-494 dropped the fast lane of R-035 on 2026-12-17.
 R-032 sets more than 5000 distinct landscapes as the end goal.
 R-015 and R-032 together put about 200 projects on one landscape, and D-048 accepts that sharing.
 
