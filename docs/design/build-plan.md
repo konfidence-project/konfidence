@@ -103,11 +103,11 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 - [x] P1: the core skeleton serves the UI and answers one call through the access chain.
 - [x] P2: the first superadmin finishes the setup from a one-time link (D-598 to D-619).
 - [x] ui-foundation: the UI has one theme in light and dark, and the setup page uses it (D-620 to D-629). Plan 03.
-- [ ] P3: a superadmin logs in with a passkey, creates an organisation, and copies the invite link (D-632 to D-660). The issuer serves the login, and the access table guards its calls (D-653). The keyring signs and applies the pepper with a key file (D-661 to D-663). Plan 04.
+- [ ] P3: a superadmin logs in with a passkey, creates an organisation, and copies the invite link (D-632 to D-660). The issuer serves the login, and the access table guards its calls (D-653). The keyring signs and applies the pepper with a key file (D-661 to D-663). The internal port takes calls over the network (D-664). Plan 04.
 - [ ] P4: an administrator accepts the invite and logs in with a password and TOTP (D-568, D-633). They create a project and grant a role (D-571).
 
-The internal port stays closed to the network until this item is done (D-654).
+With `identity: disabled`, anyone who reaches the internal port can claim to be a component (D-664). This item closes that gap before the first release.
 
-- [ ] Split mode: the core reads the component of a network caller from its certificate (D-277, D-587). Runtime spec §10 holds the rules.
+- [ ] Split mode: components call over the network and prove who they are (D-277, D-587). Decide what `identity: disabled` may still do on an address that others reach.
 
 Exit check: one end-to-end test runs these steps against a local Postgres in CI.

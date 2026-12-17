@@ -7255,3 +7255,14 @@ An installation that loses the file loses its keys. From P4 on, every stored pas
 - Replaces: none
 
 D-663 applies D-079, which gives every purpose and every tenant scope its own key.
+
+## D-664 opens the internal port to the network in P3
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The core accepts internal calls over the network. With a certificate, the certificate names the component. With `identity: disabled`, the header `Konfidence-Component` names it, as D-278 states. The access table checks both.
+- Rejected: A port that stays closed until split mode. Konfidence is still in development, and split mode needs these calls.
+- Replaces: D-654
+
+With `identity: disabled`, anyone who reaches the port can claim to be the issuer. They can then create a session and get a signature.
+The operator accepts that risk while Konfidence is in development. The build plan holds the item that closes it.
