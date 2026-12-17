@@ -96,13 +96,14 @@ Exit check: the protobuf files lint, and the breaking-change check runs in CI.
 - [ ] A mock bridge sends an attestation, and the core stores it (D-112).
 - [ ] A person logs in e-mail first and reaches an organisation, from `platforms/web/SPEC.md` (D-386, D-408).
 
-The login runs as four feature slices, in order (D-566).
+The login runs as four feature slices, in order (D-566). The slice `ui-foundation` runs between P2 and P3 (D-620).
 Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 
 - [ ] Write the keyring, account, and tenancy specs before the plans that need them.
 - [x] P1: the core skeleton serves the UI and answers one call through the access chain.
 - [x] P2: the first superadmin finishes the setup from a one-time link (D-598 to D-619).
-- [ ] P3: the keyring signs with a key file, and a person logs in with a password and TOTP, and logs out (D-567, D-570, D-598).
+- [ ] ui-foundation: the UI has one theme in light and dark, and the setup page uses it (D-620 to D-629). Plan 03.
+- [ ] P3: the keyring signs with a key file, and a person logs in with a password and TOTP, and logs out (D-567, D-570, D-598). Plan 04.
 - [ ] P4: a superadmin creates an organisation and a project, and grants a role (D-568, D-571).
 
 Exit check: one end-to-end test runs these steps against a local Postgres in CI.
