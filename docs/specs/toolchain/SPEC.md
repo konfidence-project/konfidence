@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.12.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624.
+**Version:** 0.12.1 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -135,8 +135,9 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-53: Every UI test MUST use Vitest, and `task web:test` runs them.
 - TC-54: `task web:lint` MUST run ESLint with `eslint-plugin-react-hooks` and check the format with Prettier (D-406).
 - TC-54a: `task web:lint` MUST also check the types with `tsc`. ESLint reads TypeScript through `@babel/eslint-parser` (D-624).
-- TC-55: `task web:e2e` MUST run the setup flow against the built binary, with a database of its own (D-612).
-  The login flows of P3 MUST run against `task dev` with Hydra.
+- TC-55: `task web:e2e` MUST run the setup and the passkey login against the built binary.
+  The task brings a database of its own (D-612).
+  The flows of single sign-on MUST run against `task dev` with Hydra.
 - TC-56: Docker Compose MAY run Ory Hydra as the OIDC provider of the login flows (D-411).
 - TC-57: The UI MUST build with the React Compiler and render inside Strict Mode (D-412).
 - TC-58: `task web:tokens` MUST write the Tailwind theme from the committed Figma export, and `task generate` MUST run it (D-622).
