@@ -189,18 +189,19 @@ type process struct {
 	scheme      string
 	origin      string // the public URL, where a browser opens the UI
 	databaseURL string
+	issuer      *issuerSwitch
 }
 
 // registry is what `konfidence run all` runs in P2: the core beside the
 // issuer (core spec §9).
-func registry(component runtime.Component) []runtime.Component {
-	return []runtime.Component{component, testIssuer()}
+func registry(component runtime.Component, issuer *issuerSwitch) []runtime.Component {
+	return []runtime.Component{component, testIssuer(issuer)}
 }
 
 // start runs the core in the background until the test ends, and returns once
 // its public port accepts connections.
 func start(component runtime.Component, s settings) *process {
-	p := &process{ports: freePorts(), logs: captureLogs(), scheme: "http", databaseURL: s.databaseURL}
+	p := &process{ports: freePorts(), logs: captureLogs(), scheme: "http", databaseURL: s.databaseURL, issuer: &issuerSwitch{}}
 	p.origin = publicURLOf(p.ports, s)
 	if s.publicTLS != nil {
 		p.scheme = "https"
@@ -211,7 +212,7 @@ func start(component runtime.Component, s settings) *process {
 	done := make(chan error, 1)
 	go func() {
 		defer GinkgoRecover()
-		done <- runtime.Run(ctx, p.configPath, []string{"all"}, registry(component))
+		done <- runtime.Run(ctx, p.configPath, []string{"all"}, registry(component, p.issuer))
 	}()
 	DeferCleanup(func() {
 		cancel()
@@ -247,10 +248,16 @@ func startReady(component runtime.Component, s settings) *process {
 // runUntilExit runs the core and returns the error of its exit and its log.
 // An error stands for exit code 1.
 func runUntilExit(component runtime.Component, configPath string) (string, error) {
+	return runRegistryUntilExit(configPath, registry(component, &issuerSwitch{}))
+}
+
+// runRegistryUntilExit runs exactly the given components, such as the core
+// without the issuer, and returns the error of the exit and the log.
+func runRegistryUntilExit(configPath string, components []runtime.Component) (string, error) {
 	logs := captureLogs()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	err := runtime.Run(ctx, configPath, []string{"all"}, registry(component))
+	err := runtime.Run(ctx, configPath, []string{"all"}, components)
 	Expect(ctx.Err()).NotTo(HaveOccurred(), "the process did not exit on its own")
 	return logs.String(), err
 }
@@ -457,8 +464,13 @@ func (p *process) invite() string {
 }
 
 func (p *process) beginSetup(token string) (*setupv1alpha1.BeginSetupResponse, error) {
+	return p.beginSetupAs(token, setupName, setupEmail)
+}
+
+// beginSetupAs begins a setup for another person than the one of most tests.
+func (p *process) beginSetupAs(token, name, email string) (*setupv1alpha1.BeginSetupResponse, error) {
 	return p.setupClient().BeginSetup(context.Background(), &setupv1alpha1.BeginSetupRequest{
-		Token: token, Name: setupName, Email: setupEmail,
+		Token: token, Name: name, Email: email,
 	})
 }
 
@@ -472,7 +484,12 @@ func (p *process) finishSetup(token, responseJSON string) error {
 // createPasskey begins a setup with the link and lets a browser on the
 // public URL create the passkey. It returns the response of the browser.
 func (p *process) createPasskey(token string) string {
-	res, err := p.beginSetup(token)
+	return p.createPasskeyAs(token, setupName, setupEmail)
+}
+
+// createPasskeyAs is createPasskey for another person.
+func (p *process) createPasskeyAs(token, name, email string) string {
+	res, err := p.beginSetupAs(token, name, email)
 	Expect(err).NotTo(HaveOccurred())
 	return browserCreatesPasskey(res.GetCreationOptionsJson(), p.origin)
 }
@@ -515,6 +532,34 @@ func (p *process) count(query string, args ...any) int {
 	var n int
 	Expect(p.dbConn(ctx).QueryRow(ctx, query, args...).Scan(&n)).To(Succeed())
 	return n
+}
+
+// challengesOf counts the passkey challenges that the database holds for
+// the link of token.
+func (p *process) challengesOf(token string) int {
+	return p.count(`SELECT count(*) FROM account.passkey_challenge
+		WHERE link_id = (SELECT id FROM account.link WHERE token_hash = $1)`, tokenHash(token))
+}
+
+// holdChallenges keeps every write to the passkey challenges waiting, as a
+// slow database does, until the returned release runs. The calls that wait
+// then run at the same time.
+func (p *process) holdChallenges() (release func()) {
+	ctx := context.Background()
+	tx, err := p.dbConn(ctx).Begin(ctx)
+	Expect(err).NotTo(HaveOccurred())
+	_, err = tx.Exec(ctx, `LOCK TABLE account.passkey_challenge IN EXCLUSIVE MODE`)
+	Expect(err).NotTo(HaveOccurred())
+	var once sync.Once
+	release = func() { once.Do(func() { Expect(tx.Commit(ctx)).To(Succeed()) }) }
+	DeferCleanup(release)
+	return release
+}
+
+// waitingOnLocks counts the sessions of the process that wait for a lock.
+func (p *process) waitingOnLocks() int {
+	return p.count(`SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND wait_event_type = 'Lock'`)
 }
 
 func (p *process) superadmins() int {

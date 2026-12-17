@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -24,14 +25,34 @@ import (
 // The layout spec forbids a test of the core to import the issuer, so the
 // suite runs its own issuer under the same name (setup spec §10). It follows
 // the rules of a registration in issuer spec §5.1 and keeps no state.
+//
+// It differs on purpose from controlplane/issuer/internal/passkey in one way:
+// it lets go-webauthn judge the expiry of a ceremony by the wall clock, where
+// the real issuer judges it by a clock of its own. The core tests move the
+// expiry of a challenge in the database instead, so they need no clock.
 
 type testIssuerConfig struct{}
 
-func testIssuer() runtime.Component {
-	return runtime.DefineRequestPath("issuer", testIssuerConfig{}, newTestIssuer)
+// issuerOutage is the cause of a failure of the test issuer. A client of the
+// core must never see it (public API spec §10).
+const issuerOutage = "the passkey store of the issuer is unreachable"
+
+// issuerSwitch lets a test break the issuer of a running process.
+type issuerSwitch struct {
+	broken atomic.Bool
 }
 
-func newTestIssuer(_ context.Context, env runtime.RequestPathEnv, _ testIssuerConfig) (runtime.Service, error) {
+// fail makes every later call of the issuer fail with issuerOutage.
+func (s *issuerSwitch) fail() { s.broken.Store(true) }
+
+func testIssuer(sw *issuerSwitch) runtime.Component {
+	return runtime.DefineRequestPath("issuer", testIssuerConfig{},
+		func(ctx context.Context, env runtime.RequestPathEnv, cfg testIssuerConfig) (runtime.Service, error) {
+			return newTestIssuer(ctx, env, cfg, sw)
+		})
+}
+
+func newTestIssuer(_ context.Context, env runtime.RequestPathEnv, _ testIssuerConfig, sw *issuerSwitch) (runtime.Service, error) {
 	if env.PublicURL == nil {
 		return nil, errors.New("test issuer: publicURL is empty")
 	}
@@ -50,13 +71,21 @@ func newTestIssuer(_ context.Context, env runtime.RequestPathEnv, _ testIssuerCo
 	if err != nil {
 		return nil, err
 	}
-	issuerv1connect.RegisterPasskeyServiceHandler(env.Internal, &testPasskeys{webauthn: w})
+	issuerv1connect.RegisterPasskeyServiceHandler(env.Internal, &testPasskeys{webauthn: w, sw: sw})
 	return runtime.HandlersOnly(), nil
 }
 
 type testPasskeys struct {
 	issuerv1connect.UnimplementedPasskeyServiceHandler
 	webauthn *webauthn.WebAuthn
+	sw       *issuerSwitch
+}
+
+func (s *testPasskeys) outage() error {
+	if s.sw.broken.Load() {
+		return connect.NewError(connect.CodeUnavailable, issuerOutage)
+	}
+	return nil
 }
 
 // passkeyUser is the account the core is about to create, as go-webauthn
@@ -73,10 +102,13 @@ func (u passkeyUser) WebAuthnDisplayName() string                { return u.disp
 func (u passkeyUser) WebAuthnCredentials() []webauthn.Credential { return nil }
 
 func (s *testPasskeys) BeginRegistration(_ context.Context, req *issuerv1.BeginRegistrationRequest) (*issuerv1.BeginRegistrationResponse, error) {
+	if err := s.outage(); err != nil {
+		return nil, err
+	}
 	user := passkeyUser{handle: req.GetUserHandle(), name: req.GetUserName(), displayName: req.GetUserDisplayName()}
 	creation, session, err := s.webauthn.BeginRegistration(user)
 	if err != nil {
-		return nil, err
+		return nil, refused()
 	}
 	options, err := json.Marshal(creation.Response)
 	if err != nil {
@@ -90,6 +122,9 @@ func (s *testPasskeys) BeginRegistration(_ context.Context, req *issuerv1.BeginR
 }
 
 func (s *testPasskeys) FinishRegistration(_ context.Context, req *issuerv1.FinishRegistrationRequest) (*issuerv1.FinishRegistrationResponse, error) {
+	if err := s.outage(); err != nil {
+		return nil, err
+	}
 	var session webauthn.SessionData
 	if err := json.Unmarshal(req.GetCeremony(), &session); err != nil {
 		return nil, refused()
@@ -101,6 +136,8 @@ func (s *testPasskeys) FinishRegistration(_ context.Context, req *issuerv1.Finis
 	if err != nil {
 		return nil, refused()
 	}
+	// go-webauthn refuses an expired ceremony here by the wall clock. The real
+	// issuer checks the expiry first by its own clock (see the top of the file).
 	credential, err := s.webauthn.CreateCredential(passkeyUser{handle: req.GetUserHandle()}, session, parsed)
 	if err != nil {
 		return nil, refused()

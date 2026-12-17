@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/genproto/googleapis/rpc/status"
@@ -137,7 +138,11 @@ var _ = Describe("the setup of an installation", func() {
 
 	It("lets exactly one of two browsers that finish at the same time create the superadmin", func() {
 		tokens := []string{p.invite(), p.invite()}
-		responses := []string{p.createPasskey(tokens[0]), p.createPasskey(tokens[1])}
+		// Two addresses, so only the rule of the first finished setup can refuse the second.
+		responses := []string{
+			p.createPasskeyAs(tokens[0], setupName, setupEmail),
+			p.createPasskeyAs(tokens[1], "Grace Hopper", "grace.hopper@example.com"),
+		}
 
 		release := make(chan struct{})
 		outcomes := make(chan string, len(tokens))
@@ -152,6 +157,74 @@ var _ = Describe("the setup of an installation", func() {
 
 		Expect([]string{<-outcomes, <-outcomes}).To(ConsistOf(setupSucceeded, setupClosed))
 		Expect(p.superadmins()).To(Equal(1))
+	})
+
+	It("lets a person who creates the passkey twice at once with one link finish the setup", func() {
+		// The race needs both calls to write at the same moment. A held lock
+		// lines them up, and three links give it three chances.
+		var token string
+		var answers []*setupv1alpha1.BeginSetupResponse
+		for range 3 {
+			token = p.invite()
+			release := p.holdChallenges()
+			type begun struct {
+				res *setupv1alpha1.BeginSetupResponse
+				err error
+			}
+			results := make(chan begun, 2)
+			for range 2 {
+				go func() {
+					defer GinkgoRecover()
+					res, err := p.beginSetup(token)
+					results <- begun{res, err}
+				}()
+			}
+			Eventually(p.waitingOnLocks, 3*time.Second, 20*time.Millisecond).Should(Equal(2),
+				"both calls wait to store their challenge")
+			release()
+
+			answers = nil
+			for range 2 {
+				r := <-results
+				Expect(r.err).NotTo(HaveOccurred(), "each click gets the options for the passkey dialog")
+				answers = append(answers, r.res)
+			}
+			Expect(p.challengesOf(token)).To(Equal(1), "the link holds one passkey challenge")
+		}
+
+		var outcomes []string
+		for _, answer := range answers {
+			outcomes = append(outcomes, outcome(p.finishSetup(token, browserCreatesPasskey(answer.GetCreationOptionsJson(), p.origin))))
+		}
+		Expect(outcomes).To(ContainElement(setupSucceeded))
+		Expect(p.superadmins()).To(Equal(1))
+	})
+
+	It("keeps no name or e-mail address of another person's unfinished setup once the setup is finished", func() {
+		other := p.invite()
+		_, err := p.beginSetupAs(other, "Grace Hopper", "grace.hopper@example.com")
+		Expect(err).NotTo(HaveOccurred())
+
+		p.setUp()
+
+		Expect(p.count(`SELECT count(*) FROM account.passkey_challenge WHERE name = $1 OR email = $2`,
+			"Grace Hopper", "grace.hopper@example.com")).To(BeZero())
+		Expect(p.count(`SELECT count(*) FROM account.account WHERE name = $1 OR email = $2`,
+			"Grace Hopper", "grace.hopper@example.com")).To(BeZero())
+	})
+
+	It("answers a failing issuer with an internal error that hides the cause, and logs the cause with the call", func() {
+		token := p.invite()
+		p.issuer.fail()
+
+		_, err := p.beginSetup(token)
+
+		Expect(outcome(err)).To(Equal("internal INTERNAL"))
+		Expect(err.Error()).NotTo(ContainSubstring(issuerOutage))
+		lines := linesWith(p.logs.String(), issuerOutage)
+		Expect(lines).NotTo(BeEmpty(), "the log names the cause")
+		Expect(lines[0]).To(ContainSubstring("/konfidence.setup.v1alpha1.SetupService/BeginSetup"),
+			"the log names the call that failed")
 	})
 
 	It("refuses a setup link copied from the database, because it holds only the hash", func() {
