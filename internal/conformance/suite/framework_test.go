@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,11 +30,24 @@ const (
 func runFrameworkFixture(t *testing.T) {
 	g := gomega.NewWithT(t)
 	fixture := os.Getenv("KDEN_CONFORMANCE_FRAMEWORK_FIXTURE")
-	options := Options{ReportDir: os.Getenv("KDEN_CONFORMANCE_FIXTURE_REPORT_DIR")}
+	options := DefaultOptions()
+	options.ReportDir = os.Getenv("KDEN_CONFORMANCE_FIXTURE_REPORT_DIR")
 	var result Result
 	var runErr error
-	if fixture == registryEmptySuite {
-		result, runErr = Run(context.Background(), &setup.Inputs{}, options)
+	if strings.HasPrefix(fixture, "filter:") {
+		options.LabelFilter = strings.TrimPrefix(fixture, "filter:")
+		result, runErr = runFramework(&Environment{Context: context.Background()}, options, func(*Environment) {
+			ginkgo.Describe("Target checks", ginkgo.Label("DeploymentTarget"), func() {
+				ginkgo.It("first target check", ginkgo.Label("0026"), func() {})
+				ginkgo.It("second target check", ginkgo.Label("0027"), func() {})
+			})
+			ginkgo.It("another resource check", ginkgo.Label("OtherResource"), func() {})
+		})
+	} else if fixture == registryEmptySuite {
+		// An empty framework tree is independent of the real scenario registry,
+		// which now contains DeploymentTarget checks.
+		result, runErr = runFramework(&Environment{Context: context.Background(), Inputs: &setup.Inputs{}}, options,
+			func(environment *Environment) { registerLifecycle(environment) })
 	} else {
 		result, runErr = runFramework(&Environment{Context: context.Background()}, options, func(*Environment) {
 			if fixture == fixtureSetupFailure {
@@ -85,6 +99,24 @@ func fixtureCommand(variable, fixture, directory string) *exec.Cmd {
 
 func registerFrameworkImplementationSpecs() {
 	ginkgo.Describe("Framework reports", func() {
+		ginkgo.DescribeTable("selects specs using native label expressions", func(filter string, expected int) {
+			directory := ginkgo.GinkgoT().TempDir()
+			output, err := fixtureCommand("KDEN_CONFORMANCE_FRAMEWORK_FIXTURE", "filter:"+filter, directory).CombinedOutput()
+			gomega.Expect(err).NotTo(gomega.HaveOccurred(), string(output))
+			var result Result
+			readJSON(filepath.Join(directory, "result.json"), &result)
+			gomega.Expect(result.Executed).To(gomega.Equal(expected))
+			gomega.Expect(result.Passed).To(gomega.Equal(expected))
+			gomega.Expect(result.Failed).To(gomega.BeZero())
+		},
+			ginkgo.Entry("all specs by default", "", 3),
+			ginkgo.Entry("one keyword", "0026", 1),
+			ginkgo.Entry("a set of keywords", "0026 || 0027", 2),
+			ginkgo.Entry("an inherited resource label", "DeploymentTarget", 2),
+			ginkgo.Entry("group with an exclusion", "DeploymentTarget && !0026", 1),
+			ginkgo.Entry("no matching labels", "unknown", 0),
+		)
+
 		ginkgo.It("reports native JUnit write failures", func() {
 			directory := ginkgo.GinkgoT().TempDir()
 			gomega.Expect(os.Mkdir(filepath.Join(directory, "junit.xml"), 0700)).To(gomega.Succeed())
@@ -110,6 +142,7 @@ func registerFrameworkImplementationSpecs() {
 				readJSON(filepath.Join(directory, "result.json"), &result)
 				switch fixture {
 				case "success":
+					gomega.Expect(string(output)).To(gomega.ContainSubstring("checks the contract"))
 					gomega.Expect(result.Executed).To(gomega.Equal(1))
 					gomega.Expect(result.Passed).To(gomega.Equal(1))
 					gomega.Expect(result.Failed).To(gomega.BeZero())

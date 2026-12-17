@@ -16,10 +16,45 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+const (
+	scenarioPollInterval     = 250 * time.Millisecond
+	foreignTargetObservation = 10 * time.Second
+)
+
+// DefaultOptions supplies defaults for both CLI and programmatic callers.
+func DefaultOptions() Options {
+	return Options{
+		ReportDir:      "conformance-results",
+		Timeout:        30 * time.Second,
+		CleanupTimeout: 15 * time.Second,
+	}
+}
+
+// ValidateTimeouts requires positive durations for both CLI and programmatic
+// callers, before preset discovery or Ginkgo tree construction.
+func (options Options) ValidateTimeouts() error {
+	if options.Timeout <= 0 {
+		return fmt.Errorf("timeout must be a positive duration")
+	}
+	if options.CleanupTimeout <= 0 {
+		return fmt.Errorf("cleanup-timeout must be a positive duration")
+	}
+	return nil
+}
+
 // registerLifecycle gives each spec independent copies of the preset resources.
 // The preset namespace is read-only and never used for scenario execution.
+// Scenarios customize Environment.DeploymentTarget in BeforeEach; the framework
+// creates that copy in JustBeforeEach after all such customizations have run.
 func registerLifecycle(environment *Environment) {
+	options := environment.options
 	ginkgo.BeforeSuite(func() {
+		gomega.SetDefaultEventuallyTimeout(options.Timeout)
+		gomega.SetDefaultEventuallyPollingInterval(scenarioPollInterval)
+		gomega.SetDefaultConsistentlyDuration(foreignTargetObservation)
+		gomega.SetDefaultConsistentlyPollingInterval(scenarioPollInterval)
+		// Eventually receives SpecContext, so the overall SpecTimeout bounds
+		// status waits rather than starting a separate timeout for each wait.
 		if environment.Client == nil {
 			scheme := runtime.NewScheme()
 			gomega.Expect(corev1.AddToScheme(scheme)).To(gomega.Succeed())
@@ -47,7 +82,8 @@ func registerLifecycle(environment *Environment) {
 			if err := environment.Client.Delete(cleanupCtx, namespace); err != nil && !apierrors.IsNotFound(err) {
 				ginkgo.Fail(fmt.Sprintf("cannot delete test-case namespace %q", namespace.Name))
 			}
-		}, ginkgo.NodeTimeout(30*time.Second))
+		}, ginkgo.NodeTimeout(options.CleanupTimeout))
+		ginkgo.AddReportEntry("namespace", namespace.Name)
 
 		refs := make([]sharedcredentials.Ref, 0)
 		for i := range environment.Inputs.Secrets {
@@ -80,9 +116,16 @@ func registerLifecycle(environment *Environment) {
 		target := environment.Inputs.DeploymentTarget.DeepCopy()
 		target.ObjectMeta = fixtureMetadata(target.ObjectMeta, namespace.Name)
 		target.Status = konfidence.DeploymentTargetStatus{}
+		environment.DeploymentTarget = target
+	}, ginkgo.NodeTimeout(options.Timeout))
+
+	// Default fixture creation is shared by every scenario group. A scenario's
+	// BeforeEach can override the prepared target without creating it itself.
+	// Nested JustBeforeEach hooks run afterwards and can use the created target.
+	ginkgo.JustBeforeEach(func(ctx ginkgo.SpecContext) {
+		target := environment.DeploymentTarget
 		if err := environment.Client.Create(ctx, target); err != nil {
 			ginkgo.Fail(fmt.Sprintf("cannot copy preset DeploymentTarget %q", target.Name))
 		}
-		environment.DeploymentTarget = target
-	}, ginkgo.NodeTimeout(time.Minute))
+	}, ginkgo.NodeTimeout(options.Timeout))
 }

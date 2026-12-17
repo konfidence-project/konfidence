@@ -18,9 +18,17 @@ func TestConformanceSuite(t *testing.T) {
 		runRegistryFixture(t)
 		return
 	}
+	if os.Getenv("KDEN_CONFORMANCE_TARGET_FIXTURE") != "" {
+		runDeploymentTargetFixture(t)
+		return
+	}
 	gomega.RegisterFailHandler(ginkgo.Fail)
 	registerFrameworkImplementationSpecs()
 	registerRegistryImplementationSpecs()
 	registerRunImplementationSpecs()
+	registerDeploymentTargetImplementationSpecs()
+	registerArtifactSetupImplementationSpecs()
+	registerArtifactRegistryImplementationSpecs()
+	registerLifecycleTimingImplementationSpecs()
 	ginkgo.RunSpecs(t, "Conformance runner implementation")
 }

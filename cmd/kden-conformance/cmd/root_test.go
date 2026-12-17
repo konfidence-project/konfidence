@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	"github.com/konfidence-project/konfidence/internal/conformance/setup"
@@ -29,6 +30,38 @@ func registerCommandImplementationSpecs() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(directory).To(Equal("conformance-results"))
 		})
+		DescribeTable("defines optional timeout flags with lifecycle defaults", func(name string, expected time.Duration) {
+			command, _, err := NewCommand().Find([]string{"run"})
+			Expect(err).NotTo(HaveOccurred())
+			duration, err := command.Flags().GetDuration(name)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(duration).To(Equal(expected))
+		},
+			Entry("overall test timeout", "timeout", 30*time.Second),
+			Entry("cleanup requests", "cleanup-timeout", 15*time.Second),
+		)
+		DescribeTable("validates timeout flags before contacting Kubernetes", func(name, value string) {
+			command := NewCommand()
+			command.SetArgs([]string{"run", "--preset-namespace", "preset", "--" + name + "=" + value})
+			err := command.Execute()
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring(name))
+		},
+			Entry("malformed test timeout", "timeout", "invalid"),
+			Entry("zero test timeout", "timeout", "0s"),
+			Entry("negative test timeout", "timeout", "-1s"),
+			Entry("malformed cleanup timeout", "cleanup-timeout", "invalid"),
+			Entry("zero cleanup timeout", "cleanup-timeout", "0s"),
+			Entry("negative cleanup timeout", "cleanup-timeout", "-1s"),
+		)
+
+		It("rejects malformed label filters before contacting Kubernetes", func() {
+			command := NewCommand()
+			command.SetArgs([]string{"run", "--preset-namespace", "preset", "--label-filter", "0026 &&"})
+			err := command.Execute()
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("label-filter"))
+		})
 
 		DescribeTable("shows help without executing the suite", func(args []string, runHelp bool) {
 			command := NewCommand()
@@ -40,6 +73,10 @@ func registerCommandImplementationSpecs() {
 			if runHelp {
 				Expect(output.String()).To(ContainSubstring("--preset-namespace"))
 				Expect(output.String()).To(ContainSubstring("--report-dir"))
+				Expect(output.String()).To(ContainSubstring("--timeout"))
+				Expect(output.String()).NotTo(ContainSubstring("--observation-timeout"))
+				Expect(output.String()).To(ContainSubstring("--cleanup-timeout"))
+				Expect(output.String()).To(ContainSubstring("--label-filter"))
 				Expect(output.String()).NotTo(ContainSubstring("--artifact-reference"))
 			} else {
 				Expect(output.String()).To(ContainSubstring("run"))
@@ -87,11 +124,11 @@ func registerCommandImplementationSpecs() {
 			Expect(stderr.String()).To(BeEmpty())
 		})
 
-		It("executes the runner and writes both reports", func() {
+		It("reports scenario setup failures through the CLI and writes both reports", func() {
 			executable, err := os.Executable()
 			Expect(err).NotTo(HaveOccurred())
 			command := exec.Command(executable, "-test.run=^TestConformanceCommands$")
-			command.Env = append(os.Environ(), "KDEN_CONFORMANCE_COMMAND_FIXTURE=empty",
+			command.Env = append(os.Environ(), "KDEN_CONFORMANCE_COMMAND_FIXTURE=scenarios",
 				"KDEN_CONFORMANCE_COMMAND_FIXTURE_DIR="+GinkgoT().TempDir())
 			output, err := command.CombinedOutput()
 			Expect(err).NotTo(HaveOccurred(), string(output))
@@ -99,9 +136,9 @@ func registerCommandImplementationSpecs() {
 	})
 }
 
-// runEmptySuiteFixture runs the embedded suite without nesting it inside the
-// command implementation's Ginkgo suite.
-func runEmptySuiteFixture(t *testing.T) {
+// runScenarioFixture runs the embedded suite against a read-only API. Preset
+// discovery succeeds, but scenario resource creation must fail and be reported.
+func runScenarioFixture(t *testing.T) {
 	g := NewWithT(t)
 	directory := os.Getenv("KDEN_CONFORMANCE_COMMAND_FIXTURE_DIR")
 	server := presetAPIServer()
@@ -130,16 +167,25 @@ current-context: test
 		"--kubeconfig", filepath.Join(directory, "kubeconfig"),
 		"--preset-namespace", "preset",
 		"--report-dir", filepath.Join(directory, "reports"),
+		"--timeout", "2s",
+		"--cleanup-timeout", "3s",
 	})
 	var output bytes.Buffer
 	command.SetOut(&output)
-	g.Expect(command.Execute()).To(Succeed())
-	g.Expect(output.String()).To(ContainSubstring("Executed 0"))
-	g.Expect(output.String()).To(ContainSubstring("No conformance checks"))
+	g.Expect(command.Execute()).NotTo(Succeed())
+	g.Expect(output.String()).To(ContainSubstring("Reports:"))
 	for _, name := range []string{"junit.xml", "report.json"} {
 		_, err := os.Stat(filepath.Join(directory, "reports", name))
 		g.Expect(err).NotTo(HaveOccurred(), "missing report %s", name)
 	}
+	data, err := os.ReadFile(filepath.Join(directory, "reports", "report.json"))
+	g.Expect(err).NotTo(HaveOccurred())
+	var reports []struct {
+		SuiteSucceeded bool
+	}
+	g.Expect(json.Unmarshal(data, &reports)).To(Succeed())
+	g.Expect(reports).To(HaveLen(1))
+	g.Expect(reports[0].SuiteSucceeded).To(BeFalse())
 }
 
 // presetAPIServer exposes a read-only Kubernetes API for the command integration

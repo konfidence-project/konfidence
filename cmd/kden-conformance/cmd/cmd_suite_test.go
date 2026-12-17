@@ -10,7 +10,7 @@ import (
 
 func TestConformanceCommands(t *testing.T) {
 	if os.Getenv("KDEN_CONFORMANCE_COMMAND_FIXTURE") != "" {
-		runEmptySuiteFixture(t)
+		runScenarioFixture(t)
 		return
 	}
 	RegisterFailHandler(Fail)
