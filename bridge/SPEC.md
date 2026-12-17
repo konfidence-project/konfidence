@@ -1,6 +1,6 @@
 # Bridge specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-110, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-385, D-445
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-110, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-385, D-445, D-454 to D-466
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The bridge runs on a landscape. It verifies the signed intent of the control plane, hands each slot to an engine adapter, and signs attestations back.
@@ -28,7 +28,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Slot | The desired state of one application instance. Also the custom resource `Slot` (D-379). |
 | Release number | A number per application that only rises. A lower number marks a downgrade (D-377). |
 | Root key | A control-plane key that signs keysets. The bridge pins it first (D-347). |
-| Keyset | A numbered, signed list of the intent key, the manifest key, and the bundle key, each with an expiry (D-347, D-383). |
+| Keyset | A numbered, signed list of the intent, manifest, bundle, and log keys, each with an expiry (D-347, D-383, D-462). |
 | Bridge key | The ML-DSA-65 key that signs attestations and rotation statements (D-359). |
 | Rotation statement | A record of a new bridge key, signed by the old key and by the new key (D-348). |
 | Attestation | The signed report of a bridge about every slot (D-037, D-365). |
@@ -133,7 +133,7 @@ flux:
 - An enrolment MUST carry the one-time code, the public key, and the mode.
 - A renewal MUST carry a rotation statement (section 8).
 - The core MAY answer that an administrator still has to approve the enrolment (D-327, D-344). The bridge MUST then retry with backoff from 5 s up to 5 min.
-- The bridge MUST get its token through a signed challenge of the core (D-328).
+- The bridge MUST get its token through `Challenge` and `Authenticate` (D-328, D-454).
 - The bridge MUST send the token on every call. The token is its only credential (D-337).
 - The bridge MUST renew the token before half its lifetime has passed.
 
@@ -178,21 +178,26 @@ signatures = [ old bridge key, new bridge key ]
 - On SIGTERM the leader MUST finish its current apply step, write the attestation it owes, and release the Lease (D-332).
 - The bridge MUST exit within 30 s of SIGTERM (D-211).
 
-## 10. An online bridge talks to the core through four calls
+## 10. An online bridge talks to the core through six calls
 
 | Call | Request | Response |
 | --- | --- | --- |
-| Enrol | Enrolment or renewal (`oneof`) | Token challenge, mode, state of the approval |
-| Sync | Newest attestation, rotation statements | Intent, keysets above the stored number, checkpoint, consistency proof |
-| Heartbeat | Bridge version, last applied intent number, newest keyset number (D-380) | Empty |
+| Enrol | Enrolment or renewal (`oneof`) | Landscape ID, state of the approval, keysets |
+| Challenge | Landscape ID | Nonce, valid 60 s |
+| Authenticate | Envelope over the nonce | Token, valid 1 h |
+| Sync | Attestation counter, the attestation if it rose, rotation statements | Intent, keysets above the stored number, checkpoint, consistency proof |
+| Heartbeat | Last applied intent number, newest keyset number (D-380, D-459) | Empty |
 | FetchFile | File digest | Fresh signed link of the store (D-370) |
 
-- The core holds a sync call until the intent changes (D-038). The bridge MUST set its deadline 30 s above the hold time.
+- The core holds a sync call until the intent changes, 5 minutes by default (D-465). The bridge MUST set its deadline 30 s above the hold time.
+- A bridge with a new attestation MUST cancel its held call and sync at once.
 - The bridge MUST send a heartbeat every `heartbeat`, apart from sync (D-372).
 - The core marks a landscape unreachable after 3 missed heartbeats (D-380).
 - On `unavailable`, the bridge MUST reconnect with jittered backoff from 1 s up to 30 s. A drain of the core ends held calls this way (D-211).
 - Each attestation MUST list the capabilities of the bridge (D-035).
 - The bridge MUST work with a core up to three minor versions apart (D-128).
+- Every call MUST carry the header `Konfidence-Bridge-Version` (D-459).
+- The protocol spec in `docs/specs/bridge-protocol/SPEC.md` fixes the messages and the error codes.
 
 ## 11. The bridge applies an intent only after it verifies it
 
@@ -204,7 +209,7 @@ The bridge runs these checks in order. A failed check refuses the whole intent, 
 | 2 | The intent names this landscape. | Refuse the intent. |
 | 3 | The intent number lies above the last applied number (D-037). | Refuse the intent. |
 | 4 | The checkpoint extends the stored checkpoint, by its consistency proof (D-132). | Refuse the intent and report the rewrite. |
-| 5 | The manifest key of the keyset signed the release manifest of each changed slot (D-110, D-383). | Refuse the intent. |
+| 5 | The manifest key of the keyset signed the release manifest of each changed slot (D-110, D-383, D-466). | Refuse the intent. |
 | 6 | The bridge offers every capability that the slot requires (D-035). | Hold the slot, gate `capabilities` failed. |
 | 7 | The slot tolerates the engine of this landscape (D-061). | Hold the slot, gate `engine` failed. |
 | 8 | The landscape policy grants the project of the slot (D-040, D-068). | Hold the slot until a grant. |
@@ -308,6 +313,7 @@ The bridge chart ships two ClusterRoles for people on the landscape (D-445):
 
 - The intent MUST name each file by digest only (D-370).
 - An online bridge MUST resolve each digest through FetchFile just before it downloads.
+- A slot MUST name only its release manifest and values. The bridge MUST cache each manifest by digest (D-466).
 - A bridge whose link expires mid-download MUST ask again and resume at its offset (D-038).
 - The bridge MUST verify the digest of every file before it uses the file.
 - The bridge MUST push each image of the store into the landscape registry (D-354).
@@ -338,7 +344,7 @@ signature  = ML-DSA-65 over the head, with the bridge key
 - A redacted status MUST count as skipped (D-374).
 - Information that the operator adds MUST stay outside the signed head and carry a mark (D-366).
 - `kden` MUST export an attestation as JSON and as Protobuf binary (D-367).
-- An online bridge MUST send the newest attestation with each sync call.
+- An online bridge MUST send the full attestation only when its counter rose (D-456).
 
 ## 17. Conformance is tested through the binary and envtest
 
@@ -377,8 +383,7 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | Rotate the root key | Yes | Ship a keyset with signatures of both roots. |
 | Upgrade the bridge | Yes | The landscape operator upgrades it, within three minor versions (D-028, D-128). |
 
-## 19. Version 0.3.0 does not cover these cases
+## 19. Version 0.4.0 does not cover these cases
 
 - The rewrite of image references to the landscape registry (D-376).
 - An audit log of key events and operator decisions (Q-398).
-- The Protobuf packages and fields of the calls. The protocol spec fixes them (D-284).
