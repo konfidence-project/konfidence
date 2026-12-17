@@ -24,7 +24,10 @@ const validator = createValidator();
 
 // Returns the names of the fields of BeginSetupRequest that break its rules.
 function invalidFields(token: string, name: string, email: string): Set<string> {
-  const result = validator.validate(BeginSetupRequestSchema, create(BeginSetupRequestSchema, { token, name, email }));
+  const result = validator.validate(
+    BeginSetupRequestSchema,
+    create(BeginSetupRequestSchema, { token, name, email }),
+  );
   const fields = new Set<string>();
   if (result.kind === "invalid") {
     for (const violation of result.violations) {
