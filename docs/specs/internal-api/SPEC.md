@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-654
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -77,7 +77,8 @@ package konfidence.internal.<component>.v1;
 - A change of the table MUST change this section and the code in one commit. Review keeps both equal.
 - The core MUST answer `permission_denied` to a call that the table does not allow for the caller (D-277).
 - The jobs spec names the queues of each component in its catalog.
-- The access table and its code arrive in P3 with the keyring (D-598). The core serves no internal service before then.
+- P3 builds the table with its first row, `issuer` (D-653). The keyring and its rows follow in P4 (D-634).
+- The core MUST refuse every internal call that comes over the network until split mode (D-654).
 - A request-path component checks its caller itself (runtime spec §10). The access table plays no part in that check.
 
 ## 6. A finishing method writes the result and completes the job at once
@@ -152,7 +153,79 @@ service PasskeyService {
 - The issuer spec §5.1 fixes the messages and the rules of both methods (D-600).
 - `PasskeyService` MUST hold no state. The core stores the ceremony and the passkey.
 - The core MUST call `PasskeyService` outside every transaction (D-300).
-- In P2 the issuer calls nothing on the core. `IssuerService` stays without methods.
+- `PasskeyService` itself calls nothing on the core.
+
+## 7b. The core keeps the logins of the issuer
+
+```proto
+package konfidence.internal.issuer.v1;
+
+// proto/konfidence/internal/issuer/v1/issuer_service.proto
+service IssuerService {
+  rpc CreateLoginChallenge(CreateLoginChallengeRequest) returns (CreateLoginChallengeResponse);
+  rpc TakeLoginChallenge(TakeLoginChallengeRequest) returns (TakeLoginChallengeResponse);
+  rpc FindPasskey(FindPasskeyRequest) returns (FindPasskeyResponse);
+  rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
+  rpc EndSession(EndSessionRequest) returns (EndSessionResponse);
+}
+
+message CreateLoginChallengeRequest { bytes ceremony = 1; }
+message CreateLoginChallengeResponse { string challenge_id = 1; }
+message TakeLoginChallengeRequest { string challenge_id = 1; }
+message TakeLoginChallengeResponse { bytes ceremony = 1; }
+
+message FindPasskeyRequest { bytes credential_id = 1; }
+message FindPasskeyResponse {
+  string account_id = 1;
+  bytes user_handle = 2;
+  bytes public_key = 3;             // COSE_Key
+  uint32 sign_count = 4;
+  bool backup_eligible = 5;
+  bool backup_state = 6;
+}
+
+message CreateSessionRequest {
+  string account_id = 1;
+  bytes credential_id = 2;          // the passkey of this login
+  uint32 sign_count = 3;
+  bool backup_state = 4;
+  string replaced_session_id = 5;   // the session of this browser, empty without one
+}
+message CreateSessionResponse { string set_cookie = 1; }
+
+message GetSessionRequest { string session_id = 1; }
+message GetSessionResponse {
+  string account_id = 1;
+  string name = 2;
+  string email = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message EndSessionRequest { string session_id = 1; }
+message EndSessionResponse { string set_cookie = 1; }
+```
+
+| Method | The core does |
+| --- | --- |
+| `CreateLoginChallenge` | stores the ceremony for 5 minutes (account spec §8a) |
+| `TakeLoginChallenge` | returns the ceremony and deletes it, so it works once |
+| `FindPasskey` | returns the passkey of a credential ID |
+| `CreateSession` | updates the passkey, ends the replaced session, and creates a session, in one transaction |
+| `GetSession` | returns the account behind a live session |
+| `EndSession` | ends the session |
+
+- The core MUST build the whole `Set-Cookie` value. The issuer passes it on unchanged (issuer spec §7).
+- `TakeLoginChallenge`, `FindPasskey`, and `GetSession` MUST answer `not_found` when nothing matches.
+- `EndSession` MUST succeed for a session that has already ended.
+- Neither side MUST log a `set_cookie`, a `ceremony`, or a `credential_id`.
+
+The core forwards each call of `AuthService` after its own chain:
+
+- The core MUST send the ID of the caller's session in the header `Konfidence-Session-Id`, and nothing without a session.
+- The core MUST NOT pass on any other header of the client, so a client never sets that one.
+- The core MUST pass the response header `Set-Cookie` of the issuer on to the client, and no other header.
+- The core MUST pass an error of the issuer with a reason on to the client. Any other error becomes `internal`.
 
 ## 8. Calls to request-path components end after 5 seconds
 
@@ -174,6 +247,7 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Test | Outcome |
 | --- | --- |
 | The builder calls `ScannerService` | `permission_denied`, and nothing changes |
+| Someone on the network calls `CreateSession` on the internal port | `permission_denied`, and no session exists |
 | A builder one minor version older finishes a build against a newer core | the release exists, and the job completes |
 
 ## 10. The internal API changes safely in these steps
@@ -185,11 +259,10 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
-## 11. Version 0.2.1 does not cover these cases
+## 11. Version 0.3.0 does not cover these cases
 
-- The code of the access table. P3 builds it with the keyring and `IssuerService` (D-598).
+- Internal calls over the network. Split mode opens them with the identity of the caller (D-654).
 
-- The methods of `PromoterService`, `SignerService`, `NotifierService`, and `IssuerService`. Their component specs add them.
-- The passkey login. P3 adds its methods to `PasskeyService` or to another service of the issuer.
+- The methods of `PromoterService`, `SignerService`, and `NotifierService`. Their component specs add them.
 - How the keyring stores keys without a KMS, and how keys rotate.
 - The queues of each component. The jobs spec holds them in its catalog.
