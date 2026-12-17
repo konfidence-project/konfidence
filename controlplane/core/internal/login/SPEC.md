@@ -44,6 +44,13 @@ browser ── AuthService ──► core: chain ──► login: forward ──
 - `CreateSession` MUST call `account.UsePasskey` and `account.CreateSession` in one transaction.
 - `CreateSession` MUST refuse a `credential_id` that does not belong to `account_id`, with `failed_precondition`.
 
+### 4.1 A failed login keeps its reason on the way to the client
+
+- For an issuer error with a reason, the forwarder MUST build a new error. It copies the code, the message, and the details.
+- It MUST NOT return the error of its client. Connect turns a remote error into `internal` and drops the reason.
+- Any other error of the issuer MUST reach the client as `internal`, without the code of the issuer.
+- Every forwarded call MUST carry a deadline of 5 s (internal API spec §8).
+
 ## 5. One package builds and reads the cookie
 
 ```go
@@ -107,6 +114,7 @@ The tests use the test issuer of setup spec §10. It also serves `AuthService`, 
 | Outcome | Test |
 | --- | --- |
 | a superadmin logs in and is known | log in with the passkey, call `GetSession`, expect the name and the address |
+| a failed login tells the person so | log in with an unknown passkey through the public port, expect `unauthenticated` and `LOGIN_FAILED` |
 | a logout ends the session on every replica | log out on one core, use the old cookie on a second core, expect `unauthenticated` |
 | a session ends after 12 hours | move its expiry into the past, expect `unauthenticated` |
 | a new login replaces the session of the browser | log in twice with the cookie jar of one browser, expect the first cookie to open nothing |
