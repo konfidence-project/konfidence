@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.4.1 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296
+**Version:** 0.4.2 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296, D-495, D-508
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 A job is work that the core hands to one component, such as building a release.
@@ -102,12 +102,12 @@ package catalog
 // Builds holds release builds. The builder handles them.
 var Builds = jobs.Queue{Name: "builds", Owner: "builder"}
 
-// BuildRelease builds one release from its source.
+// BuildRelease runs one build, which makes a release from its sources (D-495).
 var BuildRelease = jobs.NewKind[*jobsv1alpha1.BuildRelease](Builds).
 	Timeout(15 * time.Minute).
 	Attempts(10).
 	Priority(jobs.PriorityNormal).
-	Right("release.build")
+	Right("release.create")
 ```
 
 - The catalog MUST hold one file per owning component, named after the component.
@@ -523,7 +523,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.4.1 does not cover these cases
+## 17. Version 0.4.2 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
@@ -540,7 +540,7 @@ The repository has no component code yet. The example shows the intended code, n
 ```go
 // controlplane/builder/builder.go
 func New(ctx context.Context, env runtime.Env, cfg Config) (runtime.Service, error) {
-	b := build.New(releasev1alpha1connect.NewReleaseServiceClient(env.Core), render.New(), pull.New(cfg.CacheDir))
+	b := build.New(releasev1alpha1connect.NewBuildServiceClient(env.Core), render.New(), pull.New(cfg.CacheDir))
 	return jobs.Subscribe(env).
 		Queue(catalog.Builds, cfg.Concurrency).
 		Handle(catalog.BuildRelease.With(b.BuildRelease)).
@@ -550,12 +550,12 @@ func New(ctx context.Context, env runtime.Env, cfg Config) (runtime.Service, err
 // controlplane/builder/internal/build/release.go
 func (b *Builder) BuildRelease(ctx context.Context, job jobs.Job[*jobsv1alpha1.BuildRelease]) error {
 	// ctx carries the lease, so the core checks this read against the scope of the job.
-	rel, err := b.releases.GetRelease(ctx, &releasev1alpha1.GetReleaseRequest{Id: job.Args.GetReleaseId()})
+	build, err := b.builds.GetBuild(ctx, &releasev1alpha1.GetBuildRequest{Id: job.Args.GetBuildId()})
 	if err != nil {
-		return fmt.Errorf("read release %s: %w", job.Args.GetReleaseId(), err)
+		return fmt.Errorf("read build %s: %w", job.Args.GetBuildId(), err)
 	}
-	if rel.GetSource() == nil {
-		return jobs.GiveUp(jobs.Public("the release has no source", nil))
+	if len(build.GetSources()) == 0 {
+		return jobs.GiveUp(jobs.Public("the application has no source", nil))
 	}
 	// Render, pull, and store the result through the core. Storing accepts the same result twice.
 	return nil
@@ -586,9 +586,9 @@ return jobs.Subscribe(env.Env).
 
 ```go
 // controlplane/core/internal/release/create.go
-job := catalog.BuildRelease.Job(&jobsv1alpha1.BuildRelease{ReleaseId: rel.ID}).
+job := catalog.BuildRelease.Job(&jobsv1alpha1.BuildRelease{BuildId: build.ID}).
 	Priority(jobs.PriorityInteractive) // a person just started the build
 if err := broker.Enqueue(ctx, tx, job); err != nil {
-	return fmt.Errorf("enqueue build of release %s: %w", rel.ID, err)
+	return fmt.Errorf("enqueue build %s: %w", build.ID, err)
 }
 ```
