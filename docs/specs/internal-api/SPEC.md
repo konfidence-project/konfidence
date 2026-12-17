@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.1.2 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -45,9 +45,12 @@ issuer ─────── IssuerService ────────────�
 ## 4. Each package carries a stable version
 
 ```text
-proto/konfidence/internal/<component>/v1/<component>_service.proto
+proto/konfidence/internal/<component>/v1/<service>_service.proto
 package konfidence.internal.<component>.v1;
 ```
+
+- The package of a component MUST hold the services it serves and the services the core serves for it.
+- Each service MUST live in a file named after it, such as `passkey_service.proto` for `PasskeyService`.
 
 - An internal package MUST use a stable version, such as `v1` (D-552).
 - `buf breaking` MUST guard every internal package, as for a stable public package (TC-63).
@@ -64,13 +67,15 @@ package konfidence.internal.<component>.v1;
 | `promoter` | `JobService` on its queues, `PromoterService` | none |
 | `signer` | `JobService` on its queues, `SignerService` | none |
 | `notifier` | `JobService` on its queues, `NotifierService` | none |
-| `issuer` | `IssuerService` | `konfidence.auth.v1alpha1.AuthService`, `/auth/` |
+| `issuer` | `IssuerService` | `konfidence.auth.v1alpha1.AuthService`, `/auth/`, `PasskeyService` |
 | `keyring` | none | `KeyringService` |
 
 - The code of `controlplane/core/internal/access` MUST mirror this table (D-559).
 - A change of the table MUST change this section and the code in one commit. Review keeps both equal.
 - The core MUST answer `permission_denied` to a call that the table does not allow for the caller (D-277).
 - The jobs spec names the queues of each component in its catalog.
+- The access table and its code arrive in P3 with the keyring (D-598). The core serves no internal service before then.
+- A request-path component checks its caller itself (runtime spec §10). The access table plays no part in that check.
 
 ## 6. A finishing method writes the result and completes the job at once
 
@@ -125,6 +130,27 @@ message SignResponse { bytes signature = 1; string key_id = 2; }
 - `Decrypt` MUST return a credential only to the worker whose job names it.
 - The keyring MUST use the KMS when one is configured (D-488).
 
+## 7a. The issuer registers passkeys for the core
+
+```proto
+package konfidence.internal.issuer.v1;
+
+service PasskeyService {
+  rpc BeginRegistration(BeginRegistrationRequest) returns (BeginRegistrationResponse);
+  rpc FinishRegistration(FinishRegistrationRequest) returns (FinishRegistrationResponse);
+}
+```
+
+| Method | The core calls it for |
+| --- | --- |
+| `BeginRegistration` | `SetupService.BeginSetup` (setup spec) |
+| `FinishRegistration` | `SetupService.FinishSetup` (setup spec) |
+
+- The issuer spec §5.1 fixes the messages and the rules of both methods (D-600).
+- `PasskeyService` MUST hold no state. The core stores the ceremony and the passkey.
+- The core MUST call `PasskeyService` outside every transaction (D-300).
+- In P2 the issuer calls nothing on the core. `IssuerService` stays without methods.
+
 ## 8. Calls to request-path components end after 5 seconds
 
 - A call from the core to the issuer or the keyring MUST carry a deadline of 5 s (D-557).
@@ -156,8 +182,11 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
-## 11. Version 0.1.2 does not cover these cases
+## 11. Version 0.2.0 does not cover these cases
+
+- The code of the access table. P3 builds it with the keyring and `IssuerService` (D-598).
 
 - The methods of `PromoterService`, `SignerService`, `NotifierService`, and `IssuerService`. Their component specs add them.
+- The passkey login. P3 adds its methods to `PasskeyService` or to another service of the issuer.
 - How the keyring stores keys without a KMS, and how keys rotate.
 - The queues of each component. The jobs spec holds them in its catalog.
