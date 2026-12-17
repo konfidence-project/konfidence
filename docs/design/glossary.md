@@ -88,7 +88,7 @@ D-036 to D-040 say "running copy" for an application instance.
 | Connection mode | How a landscape reaches the control plane: online, airgapped, or offline. | D-324 | D, Q |
 | Pairing screen | The screen where a landscape operator enters the key fingerprint of a new online bridge. | D-325 | D |
 | Root key | The key of the signer that signs each keyset. A bridge pins it first. | D-347, D-352 | D, S |
-| Keyset | A numbered, signed list of the intent key, the manifest key, and the bundle key, each with an expiry. | D-347, D-383 | D, S |
+| Keyset | A numbered, signed list of the intent, manifest, bundle, and log keys, each with an expiry. | D-347, D-383, D-462 | D, S |
 | Rotation statement | A record of a new bridge key that carries signatures of both the old key and the new key. | D-348 | D, S |
 
 ## A promotion moves a release across landscapes
