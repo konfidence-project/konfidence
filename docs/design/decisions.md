@@ -7276,3 +7276,37 @@ The operator accepts that risk while Konfidence is in development. P5 MUST close
 - Replaces: none
 
 The build answered these cases between gate A and gate B, as D-595 allows.
+
+## D-666 logs a reset link that the server creates
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `konfidence superadmin reset` logs `reset link created` with the account ID to stderr. The line has no `by_account_id`, because no superadmin calls the command.
+- Rejected: No line until somebody uses the link. An operator could then not see that a link exists.
+- Replaces: none
+
+## D-667 keeps the stored sign count when a login does not raise it
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: When the sign count of a login does not grow, the core keeps the stored count. The login passes with a warning, as D-644 states.
+- Rejected: Storing the lower count. A cloned passkey could then log in without a further warning.
+- Replaces: none
+
+## D-668 lets the new key file stay when the folder sync fails
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: After the rename, a failed sync of the folder fails the call. The new key file may stay, and the keyring does not use its new key.
+- Rejected: Restoring the old file. That needs a second rename and sync in the same failing folder.
+- Replaces: none
+
+## D-669 confirms the open choices of P3
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: One pepper serves all organisations. The group may access the key file. Until P4, a network error at login shows `Login failed. Try again.`, and `CheckLink` answers `SUPERADMIN_LINK_INVALID` for an invite of an organisation. Only the row lock keeps one live invite per address. The four answers of D-665 stand.
+- Rejected: A unique index for the live invite. The lock on the organisation row already orders the calls.
+- Replaces: none
+
+The operator confirmed these choices at gate B.
