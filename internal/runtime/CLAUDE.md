@@ -7,6 +7,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A worker gets `Env`, a request-path component `RequestPathEnv`, the core `CoreEnv`. Only the core can `Dial`.
 - Build generated clients on `Env.Core` or on a `Dial` client. Never build a transport.
 - Only the core opens the public and bridge ports. A request-path component opens the internal port only without the core beside it.
+- The core adds REST, the UI, and other plain HTTP routes on `CoreEnv.Public`. The runtime mounts the public Connect server on it.
 - The core section holds `address`, `listen`, and `upstreams.<component>.address`. A request-path section holds `listen`. `identity` names the certificate of the pod.
 - `identity` names each component of the pod in a URI SAN. The core authorizes internal calls through its compiled access table.
 - A process expands and checks only its own sections. `konfidence config validate` checks all of them.
