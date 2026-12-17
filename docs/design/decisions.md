@@ -5255,7 +5255,7 @@ D-461 extends D-371 and answers Q-473.
 - Date: 2026-12-17
 - Stage: 5
 - Decision: The checkpoint holds the fields of C2SP `tlog-checkpoint`: origin, size, and root hash. It travels as protobuf in a DSSE envelope. A log key of the keyset signs it. Consistency proofs follow RFC 9162.
-- Rejected: A C2SP signed note, which has no ML-DSA signature type.
+- Rejected: A C2SP signed note. It defines ML-DSA-44 only, and only for cosignatures.
 - Replaces: none
 
 D-462 adds the log key to the keyset of D-347 and D-383.
