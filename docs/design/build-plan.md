@@ -16,11 +16,11 @@ The local worktree is `konfidence-v2/`, next to `konfidence/`.
 | Phase | Question | Status |
 |-------|----------|--------|
 | 1 | Which deployables exist, and what does each own? | active |
-| 2 | How do the directories, modules, binaries, and commands look? | active |
-| 3 | Which tools build, test, and run each end on its own? | open |
+| 2 | How do the directories, modules, binaries, and commands look? | done |
+| 3 | Which tools build, test, and run each end on its own? | done |
 | 4 | What does the mock bridge simulate? | open |
-| 5 | Which messages cross each boundary? | open |
-| 6 | Do the first interactions and transactions work end to end? | open |
+| 5 | Which messages cross each boundary? | active |
+| 6 | Do the first interactions and transactions work end to end? | active |
 
 Status values: open, active, done.
 A phase ends when its exit check ran and passed.
@@ -45,6 +45,7 @@ Exit check: the design owner signs off one table of deployables and one boundary
 - [x] Specify how a control-plane process starts its components (`internal/runtime/SPEC.md`).
 
 Exit check: the repository runner builds every binary from a clean clone.
+CI run 49983543619 on `ccd4eac8` built every end from a clean clone and passed.
 
 ## Phase 3 settles local development and tooling
 
@@ -94,5 +95,14 @@ Exit check: the protobuf files lint, and the breaking-change check runs in CI.
 - [ ] The builder takes the job from its queue and writes the result back (D-117, D-218).
 - [ ] A mock bridge sends an attestation, and the core stores it (D-112).
 - [ ] A person logs in e-mail first and reaches an organisation, from `platforms/web/SPEC.md` (D-386, D-408).
+
+The login runs as four feature slices, in order (D-566).
+Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
+
+- [ ] Write the keyring, account, and tenancy specs before the plans that need them.
+- [ ] P1: the core skeleton serves the UI and answers one call through the access chain.
+- [ ] P2: the keyring signs with a key file, and the first superadmin finishes setup (D-569, D-570).
+- [ ] P3: a person logs in with a password and TOTP, and logs out (D-567).
+- [ ] P4: a superadmin creates an organisation and a project, and grants a role (D-568, D-571).
 
 Exit check: one end-to-end test runs these steps against a local Postgres in CI.
