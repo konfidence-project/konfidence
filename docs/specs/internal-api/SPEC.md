@@ -258,8 +258,9 @@ message StartPasswordLoginRequest { string email = 1; }
 message StartPasswordLoginResponse {
   string account_id = 1;            // empty without an account that has a password
   string password_hash = 2;         // empty without an account that has a password
+  string attempt_id = 3;
 }
-message AcceptPasswordRequest { string email = 1; string account_id = 2; }
+message AcceptPasswordRequest { string email = 1; string account_id = 2; string attempt_id = 3; }
 message AcceptPasswordResponse { string challenge_id = 1; }
 
 message StartCodeLoginRequest { string challenge_id = 1; }
@@ -267,6 +268,7 @@ message StartCodeLoginResponse {
   string account_id = 1;
   string email = 2;
   EncryptedSecret secret = 3;
+  string attempt_id = 4;
 }
 message FinishCodeLoginRequest {
   string challenge_id = 1;
@@ -279,6 +281,7 @@ message UseRecoveryCodeRequest {
   string challenge_id = 1;
   RecoveryCodeHash code = 2;
   EncryptedSecret new_secret = 3;   // the authenticator that the person adds next
+  string attempt_id = 4;
 }
 message UseRecoveryCodeResponse {}
 
