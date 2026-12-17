@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584
+**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -86,12 +86,14 @@ type TxOptions struct {
 }
 
 func Open(ctx context.Context, cfg Config) (*Pool, error)
+func (p *Pool) Close()
 func (p *Pool) InTx(ctx context.Context, opts TxOptions, fn func(ctx context.Context, tx Tx) error) error
 func (p *Pool) InReadTx(ctx context.Context, fn func(ctx context.Context, r Reader) error) error
 func Migrate(ctx context.Context, url string, migrations fs.FS) error
 ```
 
 - `*Pool` MUST satisfy `Reader`, and MUST NOT satisfy `Tx`.
+- The caller of `Open` MUST close the pool. `Close` waits until every connection is back.
 - An exported write function MUST take a `Tx` (D-289, D-296).
 - An exported read function MUST take a `Reader`.
 - Only an opener MAY hold a `*Pool`. No exported function of a capability MAY take one (D-297).
@@ -238,7 +240,7 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | Make a column nullable | no | Release the migration and the readers first. Write NULL only in a later release. |
 | Move a table to another owner | no | Create it in the new schema, write both, move the readers, then drop the old table. |
 
-## 14. Version 0.3.0 leaves these cases to the operator
+## 14. Version 0.3.1 leaves these cases to the operator
 
 - Backups and restores of the database (D-323).
 - Major upgrades of PostgreSQL. The core supports version 18 and later.
