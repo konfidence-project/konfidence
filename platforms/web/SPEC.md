@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.3.2 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612
+**Version:** 0.3.3 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618, D-619
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The web UI is the browser client of the control plane. It covers the setup, login, organisations, and the sign-in settings in this version.
@@ -55,9 +55,10 @@ The UI never holds a token. The identity service sets the session cookie, and th
 | Forms | TanStack Form 1 | D-405 |
 | Translation catalogue | Lingui 6, compiled at build time | D-407, D-413 |
 | Lint and format | ESLint 10 with `eslint-plugin-react-hooks` 7, and Prettier 3 | D-406 |
-| Tests | Vitest 5 and Testing Library, Playwright for flows | TC-53 |
+| Tests | Vitest 5, Playwright for flows | TC-53, D-619 |
 
 - The implementation MUST NOT add a second library for a concern in this table.
+- Component tests find elements through small helpers of their own, by role and accessible name. They need no Testing Library (D-619).
 - P2 adds TanStack Router, TanStack Form, connect-query with connect-es and TanStack Query, Lingui, React Aria Components, and Tailwind (D-606).
 - P2 also adds `protovalidate-es`, because public API spec §11 requires it for every form.
 - P2 themes Tailwind with its defaults. The Figma tokens follow in P3 (D-606).
@@ -96,7 +97,8 @@ platforms/web/
 | `/<slug>/settings/sign-in` | Sign-in settings | D-101, D-401 |
 | `/admin/organisations` | Organisations of the installation, for superadmins | D-393 |
 
-- Every page MUST show breadcrumbs from its root to itself (D-102).
+- Every page after login MUST show breadcrumbs from its root to itself (D-102).
+- Pages before login, such as `/`, `/setup`, and `/login`, need no breadcrumbs (D-619).
 - The user menu MUST be the only place to switch the organisation (D-083).
 - A settings page MUST be a full page, with sections on the left and controls on the right (D-101).
 - A person without a membership MUST see a page that names no detail of the organisation (D-047).
@@ -157,6 +159,8 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 - `/` MUST call `GetSetupState` and lead to `/setup` while it answers `SETUP_PHASE_REQUIRED` (D-606).
 - `/` MUST show the start page when the call answers `not_found`.
 - `/setup` MUST read the token from the URL fragment only. It MUST NOT put the token into a path, a query, storage, or a log (D-606).
+- The page MUST read the token once, from the location of the router, and keep it in memory only (D-618).
+- The page MUST then replace the history entry with `/setup` without a fragment. A reload then needs the link again.
 - The page MUST send the token only in the bodies of `BeginSetup` and `FinishSetup`.
 - The page MUST ask for a name and an e-mail address, and check them with the rules of `BeginSetupRequest`.
 - The page MUST turn `creation_options_json` into the options of `navigator.credentials.create()`.
@@ -166,7 +170,7 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 | State | When | The page shows |
 | --- | --- | --- |
 | Loading | `GetSetupState` has not answered | a progress indicator |
-| Missing token | the fragment is empty | that a setup link is needed, and the command `konfidence superadmin invite` |
+| Missing token | the page opened without a fragment, or a reload lost the token | that a setup link is needed, and the command `konfidence superadmin invite` |
 | Form | a token and `SETUP_PHASE_REQUIRED` | the fields for name and e-mail address, and a button that creates the passkey |
 | Creating | a call or the passkey dialog runs | the form, with the button disabled |
 | Invalid link | `SETUP_LINK_INVALID` | that the link is wrong, used, or expired, and how to get a new one |
@@ -205,6 +209,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person submits the setup form with an expired link | The page says the link is invalid and names how to get a new one. |
 | A person opens a setup link after the setup | The page says that the installation is set up. |
 | A person opens `/setup` without a token | The page names the command that prints a setup link. |
+| A person opens a setup link | The address bar shows no token, and the setup still finishes with it. |
 
 - Component tests MUST run against an in-memory API, built with `createRouterTransport` of connect-es.
 - The setup flow MUST run in Playwright against the built binary, with a database of its own (D-612).
@@ -222,7 +227,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.3.2 does not cover these cases
+## 13. Version 0.3.3 does not cover these cases
 
 - The Figma tokens and the final look of the setup page. P3 adds them (D-606).
 - Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
