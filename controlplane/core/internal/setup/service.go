@@ -5,26 +5,19 @@ package setup
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
-	"time"
 
 	connect "connectrpc.com/connect/v2"
 
-	issuerv1 "konfidence.cloud/api/konfidence/internalapi/issuer/v1"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
 	setupv1alpha1 "konfidence.cloud/api/konfidence/setup/v1alpha1"
 	"konfidence.cloud/api/konfidence/setup/v1alpha1/setupv1alpha1connect"
+	"konfidence.cloud/controlplane/core/internal/access"
 	"konfidence.cloud/controlplane/core/internal/account"
 	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/controlplane/core/internal/db"
+	"konfidence.cloud/controlplane/core/internal/login"
 )
-
-// issuerDeadline is the limit of every call to the issuer (internal API §8).
-const issuerDeadline = 5 * time.Second
-
-// superadminSuffix tells a person the passkeys of two accounts apart (D-607).
-const superadminSuffix = " (superadmin)"
 
 // Service implements SetupService.
 type Service struct {
@@ -50,13 +43,6 @@ func errLinkInvalid() error {
 
 func errPasskeyInvalid() error {
 	return apierror.New(connect.CodeFailedPrecondition, setupv1alpha1.SetupErrorReason_SETUP_PASSKEY_INVALID, "passkey registration failed, register again")
-}
-
-// errIssuer reports a failed call of the issuer. It formats err instead of
-// wrapping it, or the chain would pass the code of the issuer on to the client.
-// The chain logs the text and answers internal (public API spec §10).
-func errIssuer(call string, err error) error {
-	return fmt.Errorf("setup: call %s of the issuer: %s", call, err.Error())
 }
 
 // checkOpen answers SETUP_CLOSED while a superadmin exists (setup §7).
@@ -112,22 +98,16 @@ func (s *Service) BeginSetup(ctx context.Context, req *setupv1alpha1.BeginSetupR
 		return nil, err
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, issuerDeadline)
-	defer cancel()
-	res, err := s.passkeys.BeginRegistration(callCtx, &issuerv1.BeginRegistrationRequest{
-		UserHandle:      handle,
-		UserName:        req.GetEmail() + superadminSuffix,
-		UserDisplayName: req.GetName() + superadminSuffix,
-	})
+	optionsJSON, ceremony, err := login.BeginRegistration(ctx, s.passkeys, handle, req.GetName(), req.GetEmail())
 	if err != nil {
-		return nil, errIssuer("BeginRegistration", err)
+		return nil, err
 	}
 
 	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.ReadCommitted}, func(ctx context.Context, tx db.Tx) error {
 		_, err := account.CreateChallenge(ctx, tx, account.Challenge{
 			LinkID:     link.ID,
 			UserHandle: handle,
-			Ceremony:   res.GetCeremony(),
+			Ceremony:   ceremony,
 			Name:       req.GetName(),
 			Email:      req.GetEmail(),
 		})
@@ -136,7 +116,7 @@ func (s *Service) BeginSetup(ctx context.Context, req *setupv1alpha1.BeginSetupR
 	if err != nil {
 		return nil, err
 	}
-	return &setupv1alpha1.BeginSetupResponse{CreationOptionsJson: res.GetCreationOptionsJson()}, nil
+	return &setupv1alpha1.BeginSetupResponse{CreationOptionsJson: optionsJSON}, nil
 }
 
 // FinishSetup runs the steps of setup §5.
@@ -153,22 +133,20 @@ func (s *Service) FinishSetup(ctx context.Context, req *setupv1alpha1.FinishSetu
 		return nil, err
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, issuerDeadline)
-	defer cancel()
-	passkey, err := s.passkeys.FinishRegistration(callCtx, &issuerv1.FinishRegistrationRequest{
-		Ceremony:     challenge.Ceremony,
-		UserHandle:   challenge.UserHandle,
-		ResponseJson: req.GetResponseJson(),
-	})
+	passkey, err := login.FinishRegistration(ctx, s.passkeys, challenge, req.GetResponseJson())
+	if errors.Is(err, login.ErrRegistrationRefused) {
+		return nil, errPasskeyInvalid()
+	}
 	if err != nil {
-		if connect.CodeOf(err) == connect.CodeInvalidArgument {
-			return nil, errPasskeyInvalid()
-		}
-		return nil, errIssuer("FinishRegistration", err)
+		return nil, err
 	}
 
 	// The transaction may run again after a serialization failure, so it
 	// checks everything again (setup §8).
+	var (
+		value   account.SessionValue
+		session account.Session
+	)
 	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.Serializable}, func(ctx context.Context, tx db.Tx) error {
 		if err := account.LockSetup(ctx, tx); err != nil {
 			return err
@@ -187,50 +165,31 @@ func (s *Service) FinishSetup(ctx context.Context, req *setupv1alpha1.FinishSetu
 		if current.ID != challenge.ID {
 			return errPasskeyInvalid()
 		}
-		if _, err := account.CreateSuperadmin(ctx, tx, account.NewSuperadmin{
+		id, err := account.CreateSuperadmin(ctx, tx, account.NewSuperadmin{
 			Name:       challenge.Name,
 			Email:      challenge.Email,
 			UserHandle: challenge.UserHandle,
-			Passkey: account.Passkey{
-				CredentialID:   passkey.GetCredentialId(),
-				PublicKey:      passkey.GetPublicKey(),
-				SignCount:      passkey.GetSignCount(),
-				AAGUID:         passkey.GetAaguid(),
-				Transports:     passkey.GetTransports(),
-				BackupEligible: passkey.GetBackupEligible(),
-				BackupState:    passkey.GetBackupState(),
-			},
-		}); err != nil {
+			Passkey:    passkey,
+		})
+		if err != nil {
 			return err
 		}
 		if err := account.DeleteChallenges(ctx, tx, account.LinkSetup); err != nil {
 			return err
 		}
-		return account.EndLinks(ctx, tx, account.LinkSetup, link.ID)
+		if err := account.EndLinks(ctx, tx, account.LinkSetup, link.ID); err != nil {
+			return err
+		}
+		// The session replaces the one of the caller (account spec §8b).
+		value, session, err = account.CreateSession(ctx, tx, id, access.CallerFrom(ctx).SessionID)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &setupv1alpha1.FinishSetupResponse{}, nil
-}
-
-// Methods returns the methods of SetupService with their handlers unwrapped,
-// so the core wraps them with its own chain. The core passes an unimplemented
-// handler to check the access rules before it opens the pool (D-580).
-func Methods(h setupv1alpha1connect.SetupServiceHandler) []connect.Method {
-	// The generated code only registers on a *connect.Server, so an
-	// interceptor captures each handler as Register passes it in, before any
-	// chain wraps it. Specs yields the methods in registration order.
-	var handlers []connect.ServerFunc
-	server := connect.NewServer(func(next connect.ServerFunc) connect.ServerFunc {
-		handlers = append(handlers, next)
-		return next
-	})
-	setupv1alpha1connect.RegisterSetupServiceHandler(server, h)
-
-	var methods []connect.Method
-	for spec := range server.Specs() {
-		methods = append(methods, connect.Method{Spec: spec, Handler: handlers[len(methods)]})
+	// Only a committed setup sets the cookie, so a loser logs nobody in.
+	if server, ok := connect.CallInfoForServerContext(ctx); ok {
+		server.ResponseHeader().Add("Set-Cookie", login.SessionCookie(s.publicURL, value, session.ExpiresAt))
 	}
-	return methods
+	return &setupv1alpha1.FinishSetupResponse{}, nil
 }
