@@ -204,31 +204,14 @@ D-466 and D-467 answered Q-467 on the same day.
 
 | ID | Question | Answer as |
 |----|----------|-----------|
-| Q-477 | Does the issuer spec cover logins, sessions, tokens, and statements, while the issuer of each project (D-012) gets a spec of its own? | yes or no |
-| Q-478 | Does the first release build the own database of D-069, or does the issuer reach all data through the core? | choice |
-| Q-479 | Is the session cookie an opaque ID that the core looks up, served on the origin of the UI? | yes or no |
 | Q-480 | Which hash and which rules protect a built-in password? | prose |
-| Q-481 | Does TOTP follow RFC 6238 with 6 digits and 30 s, plus 10 recovery codes? | yes or no |
-| Q-482 | Does a passkey require user verification, and may an account hold several passkeys? | yes or no each |
-| Q-483 | Who resets a built-in user who lost the second factor, and how long does a reset link live? | role and duration |
-| Q-484 | How long does an invite link live, and does it work once? | duration and yes or no |
-| Q-485 | Does single sign-on accept only logins that Konfidence starts, with signed SAML assertions? | yes or no |
-| Q-486 | Which value links a login through single sign-on to an account: the e-mail address, or issuer and subject? | choice |
-| Q-487 | Which claim or attribute carries the groups, and what happens above the group limit of Entra ID? | prose |
-| Q-488 | Which tokens does `kden` hold after `kden login`, and for how long (D-142)? | prose |
-| Q-489 | Does a service account exchange an issuer token for a token of Konfidence, or present it on every call? | choice |
-| Q-490 | Do tokens for people and service accounts use the signed envelope of the bridge token (D-455)? | yes or no |
 | Q-491 | Where do the token keys of the issuer live, given that the issuer parses SAML and OIDC (D-079)? | choice |
-| Q-492 | What does a signed statement of a person hold for the signer, and which key signs it (D-129)? | list and key |
-| Q-493 | How does the issuer slow down guessed passwords and codes? | prose |
-| Q-494 | May a superadmin invite another superadmin, and how long does the setup link of the install live (D-393)? | yes or no and duration |
-| Q-495 | Does the notifier deliver invites and reset links, through the e-mail delivery spec (D-139, D-394)? | yes or no |
-| Q-496 | During development, does Vite forward API calls to the core (TC-51), or does the core forward UI paths to Vite? | choice |
-| Q-497 | Which Go package embeds the built UI, given that `platforms/` holds no Go module (D-468)? | path |
 
 The design owner opened this topic on 2026-12-17.
 D-012, D-025, D-027, D-052, D-069, D-079, D-120, D-129, D-142, and D-386 to D-410 already decide parts of it.
 The stage file `stages/02-tenancy-and-identity.md` lists the owners of keys.
+D-469 to D-487 answered every other question of this topic on 2026-12-17.
+A research agent prepares Q-480 with post-quantum guidance in mind.
 
 ## The toolchain spec has no open question
 

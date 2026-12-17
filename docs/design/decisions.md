@@ -5329,3 +5329,201 @@ D-467 answers Q-467.
 The UI, the API, and the login callbacks then share one origin, so the session cookie needs no cross-origin rules.
 Q-496 asks which way the development servers forward, and Q-497 asks where the embedded files live.
 D-468 completes D-165.
+
+## D-469 lets the core forward UI paths to Vite during development
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: During development, the browser opens the public port of the core. The core forwards every path outside the API and the login callbacks to the Vite dev server. Without a dev server configured, it serves the `embed.FS`.
+- Rejected: A Vite dev server that forwards API calls to the core.
+- Replaces: none
+
+The session cookie, the redirects of identity providers, and the headers then match production.
+D-469 changes TC-51 and answers Q-496.
+
+## D-470 embeds the UI through the package webui of the core
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `controlplane/core/internal/webui` embeds the built UI. `task web:build` copies `platforms/web/dist` there, and git ignores the copy. A committed placeholder page lets the core build without the UI.
+- Rejected: A Go module inside `platforms/`.
+- Replaces: none
+
+D-470 answers Q-497.
+
+## D-471 gives the issuer and the issuer of each project separate specs
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The issuer spec covers logins, sessions, tokens, and signed statements of people. The issuer of each project (D-012) gets a spec of its own.
+- Rejected: One spec for both.
+- Replaces: none
+
+D-471 answers Q-477.
+
+## D-472 lets the issuer reach all data through the core
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The issuer reaches all data through the internal API of the core. A capability `account` of the core owns accounts, memberships, credentials, and sessions. The first release has no database of the issuer.
+- Rejected: The own database of D-069 in the first release.
+- Replaces: none
+
+D-069 stays possible for a later release.
+D-472 answers Q-478.
+
+## D-473 keeps the session as an opaque cookie on the origin of the UI
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The session cookie holds an opaque ID that the core looks up. It is `HttpOnly` and `SameSite=Lax`. The issuer serves its callbacks under `/auth/` on the origin of the UI.
+- Rejected: A signed token in the cookie.
+- Replaces: none
+
+A setting turns the `Secure` flag off for `task dev` on `http://localhost`. It is on by default.
+With `Secure` on, the cookie carries the prefix `__Host-`, which needs `Secure`.
+D-473 answers Q-479.
+
+## D-474 follows RFC 6238 for one-time codes
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: One-time codes follow RFC 6238 with 6 digits and 30 s steps. The issuer accepts one step before and after. Each account gets 10 recovery codes that work once.
+- Rejected: Codes without recovery.
+- Replaces: none
+
+D-474 answers Q-481.
+
+## D-475 requires user verification for passkeys
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A passkey login requires user verification. An account MAY hold several passkeys.
+- Rejected: One passkey per account.
+- Replaces: none
+
+D-475 answers Q-482.
+
+## D-476 resets a lost second factor through a link
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: An administrator resets a member, and a superadmin resets an administrator (D-410). A reset link lives 24 hours and works once. Recovery codes cover the case without help.
+- Rejected: A reset that the person starts alone by e-mail.
+- Replaces: none
+
+D-476 answers Q-483.
+
+## D-477 lets an invite link live 7 days
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: An invite link lives 7 days and works once.
+- Rejected: Links without expiry.
+- Replaces: none
+
+D-477 answers Q-484.
+
+## D-478 slows down guesses per account
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: After 5 failed attempts, the issuer delays each further attempt on that account, with a growing delay. No attempt locks the account. The first release has no limit per IP address.
+- Rejected: A lockout, which lets anyone lock out others. A limit per IP address in the first release.
+- Replaces: none
+
+D-478 answers Q-493.
+
+## D-479 accepts only logins that Konfidence starts
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The issuer accepts a single sign-on login only when it started that login itself. A SAML assertion MUST carry a valid signature.
+- Rejected: Logins that the identity provider starts, which allow login CSRF.
+- Replaces: none
+
+D-479 answers Q-485.
+
+## D-480 links single sign-on to an account by issuer and subject
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: On the first login, the issuer stores the issuer and the subject of the identity provider. Later logins link by them. The e-mail address links only on that first login, and only within a verified domain (D-399).
+- Rejected: A link by e-mail address on every login.
+- Replaces: none
+
+D-480 answers Q-486.
+
+## D-481 reads groups from a configurable claim
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The name of the groups claim or attribute is a setting, `groups` by default. Above the group limit of Entra ID, the issuer logs a warning and grants no group roles.
+- Rejected: A fixed claim name.
+- Replaces: none
+
+A later release fetches the groups from Entra ID in that case.
+D-481 answers Q-487.
+
+## D-482 gives kden an access token and a refresh token
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: After `kden login`, `kden` holds an access token for one hour and a refresh token that ends with the session (D-391). Both live in the keychain of the system.
+- Rejected: One long-lived token.
+- Replaces: none
+
+D-482 answers Q-488.
+
+## D-483 exchanges issuer tokens of service accounts at the issuer
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A service account exchanges a token of a trusted issuer at the issuer, by RFC 8693. It gets a token of Konfidence for one hour. An API token works on every call without exchange.
+- Rejected: Issuer tokens on every call.
+- Replaces: none
+
+Only the issuer then talks to outside token issuers.
+D-483 answers Q-489.
+
+## D-484 uses one token format for people, service accounts, and bridges
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: Tokens for people and service accounts use the signed envelope of the bridge token (D-455). The core checks them with the public keys of the issuer.
+- Rejected: A JWT for people and an envelope for bridges.
+- Replaces: none
+
+D-484 answers Q-490.
+
+## D-485 defines the signed statement of a person
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A statement holds the person, the action, the object digest, the time, and the last second factor. A statement key of its own signs it.
+- Rejected: Statements signed with the token key.
+- Replaces: none
+
+D-079 gives each purpose its own key.
+D-485 answers Q-492 and completes D-129.
+
+## D-486 lets a superadmin invite another superadmin
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A superadmin MAY invite another superadmin. The setup link of the Helm install lives 24 hours and works once.
+- Rejected: One superadmin per installation.
+- Replaces: none
+
+D-486 answers Q-494.
+
+## D-487 sends invites and reset links through the notifier
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The notifier delivers invites and reset links by e-mail. Without a mail server, the sender passes the link on (D-394).
+- Rejected: Mail delivery inside the issuer.
+- Replaces: none
+
+The e-mail delivery spec fixes the mails.
+D-487 answers Q-495.
