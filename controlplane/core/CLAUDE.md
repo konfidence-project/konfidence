@@ -7,6 +7,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A route whose owner does not run in the process answers 404.
 - Every public call passes authenticate, validate, access, and the handler, over Connect, gRPC, and REST alike.
 - The core refuses to start when a public method lacks an access rule.
+- Build every error of the public API with `internal/apierror`. An error without a reason reaches the client only as `INTERNAL`.
 - With `core.ui.devServer` set, UI paths go to Vite, WebSockets included. Otherwise the embedded UI answers.
 - An unknown UI path answers `index.html`. A missing file under `/assets/` answers 404.
 - The core never migrates on start. It turns ready once the database holds every embedded migration.
