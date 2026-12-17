@@ -170,7 +170,8 @@ Passwords follow D-489:
 
 - A login MUST rehash a password whose stored parameters or pepper key differ from the current ones.
 - The issuer MUST limit parallel hashing, so logins cannot exhaust its memory.
-- After 5 failed attempts for an address, each further attempt MUST wait 1 s, doubling up to 5 minutes (D-478).
+- After 5 failed attempts for an address, each further attempt MUST wait (D-478, D-627).
+- The wait MUST start at 1 s and double up to 5 minutes (D-478).
 - The count MUST belong to the submitted address, whether or not an account exists (D-627).
 - A success MUST reset the delay. No number of failures locks the account.
 - Every failure MUST answer with the same message, whatever failed.
