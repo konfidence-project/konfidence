@@ -6590,3 +6590,22 @@ Go tests prove the embedded UI, the forwarding to Vite, and the API call.
 
 The runtime also exports `ValidateConfig`, `WriteDefaults`, and `LoadSection` for the commands that start no process.
 The plan of P1 proposed it at gate A, because the core spec needs it.
+
+## D-594 fixes the model of each role in a feature slice
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Fable orchestrates a slice, Opus writes tests and reviews, and Sonnet implements, fixes, and runs the gate.
+- Rejected: Haiku for the gate and the test commit.
+- Replaces: none
+
+## D-595 answers questions of the build without the operator
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Between the two sign-offs, the orchestrator or one Opus agent answers a question, or it becomes an open question.
+- Rejected: A build that waits for the operator on every question.
+- Replaces: none
+
+The operator sees every such answer at the final sign-off and can overturn it.
+Sections 8 and 9 of the feature-delivery skill hold the rules.
