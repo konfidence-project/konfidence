@@ -12,9 +12,11 @@ import {
   SetupPhase,
   SetupService,
 } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
+import { EntryLayout } from "../../ui/EntryLayout";
+import { Progress } from "../../ui/Progress";
 import { TextField } from "../../ui/TextField";
 import { createPasskey, passkeysSupported } from "./passkey";
 
@@ -50,15 +52,6 @@ function outcomeOf(err: unknown): Outcome {
   return "error";
 }
 
-function Page(props: { title: string; children?: ReactNode }) {
-  return (
-    <main className="mx-auto max-w-md space-y-4 p-8">
-      <h1 className="text-2xl font-semibold">{props.title}</h1>
-      {props.children}
-    </main>
-  );
-}
-
 export function SetupPage() {
   const { t } = useLingui();
   // The token comes from the fragment once and then lives in memory only. The router location
@@ -72,13 +65,19 @@ export function SetupPage() {
   const finishSetup = useMutation(SetupService.method.finishSetup);
   const [outcome, setOutcome] = useState<Outcome>("idle");
 
+  // A new link opened in this tab brings a new fragment and replaces the token and the outcome.
   // The replace drops the fragment and re-renders with an empty one, which must not clear the
-  // token. A new link opened in this tab brings a new fragment and replaces the token. The effect
-  // is safe to run twice under StrictMode.
+  // token. The comparison runs while rendering, so no stale token shows for a frame.
+  const [seenFragment, setSeenFragment] = useState(fragment);
+  if (fragment !== seenFragment) {
+    setSeenFragment(fragment);
+    if (fragment !== "") {
+      setToken(fragment);
+      setOutcome("idle");
+    }
+  }
   useEffect(() => {
     if (fragment === "") return;
-    setToken(fragment);
-    setOutcome("idle");
     void navigate({ to: "/setup", replace: true });
   }, [fragment, navigate]);
 
@@ -110,109 +109,114 @@ export function SetupPage() {
   const notice = t`Run konfidence superadmin invite on the server to print a new setup link.`;
 
   if (outcome === "set-up") {
-    return <Page title={t`Konfidence is set up`} />;
+    return <EntryLayout title={t`Konfidence is set up`} />;
   }
   if (state.isPending) {
     return (
-      <Page title={t`Set up Konfidence`}>
-        <progress className="w-full" aria-label={t`Loading`} />
-      </Page>
+      <EntryLayout title={t`Set up Konfidence`}>
+        <Progress label={t`Loading`} />
+      </EntryLayout>
     );
   }
   if (state.error !== null && outcomeOf(state.error) === "set-up") {
-    return <Page title={t`Konfidence is set up`} />;
+    return <EntryLayout title={t`Konfidence is set up`} />;
   }
   if (state.error !== null || state.data?.setupState?.phase !== SetupPhase.REQUIRED) {
     return (
-      <Page title={t`Set up Konfidence`}>
+      <EntryLayout title={t`Set up Konfidence`}>
         <Alert>{t`Something went wrong. Try again.`}</Alert>
         <Button onPress={() => void state.refetch()}>{t`Try again`}</Button>
-      </Page>
+      </EntryLayout>
     );
   }
   if (token === "") {
     return (
-      <Page title={t`A setup link is needed`}>
-        <p>{notice}</p>
-      </Page>
+      <EntryLayout title={t`A setup link is needed`}>
+        <p className="text-body-regular text-text-primary">{notice}</p>
+      </EntryLayout>
     );
   }
   if (outcome === "invalid-link") {
     return (
-      <Page title={t`This setup link does not work`}>
-        <p>{t`The link is wrong, used, or expired.`}</p>
-        <p>{notice}</p>
-      </Page>
+      <EntryLayout title={t`This setup link does not work`}>
+        <p className="text-body-regular text-text-primary">{t`The link is wrong, used, or expired.`}</p>
+        <p className="text-body-regular text-text-primary">{notice}</p>
+      </EntryLayout>
     );
   }
   if (!passkeysSupported()) {
     return (
-      <Page title={t`Set up Konfidence`}>
+      <EntryLayout title={t`Set up Konfidence`}>
         <Alert>{t`This browser cannot create a passkey. Open the setup link in a current browser.`}</Alert>
-      </Page>
+      </EntryLayout>
     );
   }
 
   const creating = outcome === "creating";
   return (
-    <Page title={t`Set up Konfidence`}>
+    <EntryLayout
+      title={t`Set up Konfidence`}
+      subtitle={t`Create the first superadmin with a passkey.`}
+    >
       {outcome === "passkey-failed" && <Alert>{t`The passkey was not created`}</Alert>}
       {outcome === "error" && <Alert>{t`Something went wrong. Try again.`}</Alert>}
       <form
-        className="space-y-4"
+        className="flex flex-col gap-6"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void form.handleSubmit();
         }}
       >
-        <form.Field
-          name="name"
-          validators={{
-            onChange: ({ value, fieldApi }) =>
-              invalidFields(token, value, fieldApi.form.getFieldValue("email")).has("name")
-                ? t`Enter a name of up to 100 characters.`
-                : undefined,
-          }}
-        >
-          {(field) => (
-            <TextField
-              label={t`Name`}
-              autoComplete="name"
-              value={field.state.value}
-              onChange={field.handleChange}
-              onBlur={field.handleBlur}
-              error={field.state.meta.errors[0]}
-              isDisabled={creating}
-            />
-          )}
-        </form.Field>
-        <form.Field
-          name="email"
-          validators={{
-            onChange: ({ value, fieldApi }) =>
-              invalidFields(token, fieldApi.form.getFieldValue("name"), value).has("email")
-                ? t`Enter a valid e-mail address.`
-                : undefined,
-          }}
-        >
-          {(field) => (
-            <TextField
-              label={t`E-mail address`}
-              type="email"
-              autoComplete="email"
-              value={field.state.value}
-              onChange={field.handleChange}
-              onBlur={field.handleBlur}
-              error={field.state.meta.errors[0]}
-              isDisabled={creating}
-            />
-          )}
-        </form.Field>
+        <div className="flex flex-col gap-4">
+          <form.Field
+            name="name"
+            validators={{
+              onChange: ({ value, fieldApi }) =>
+                invalidFields(token, value, fieldApi.form.getFieldValue("email")).has("name")
+                  ? t`Enter a name of up to 100 characters.`
+                  : undefined,
+            }}
+          >
+            {(field) => (
+              <TextField
+                label={t`Name`}
+                autoComplete="name"
+                value={field.state.value}
+                onChange={field.handleChange}
+                onBlur={field.handleBlur}
+                error={field.state.meta.errors[0]}
+                isDisabled={creating}
+              />
+            )}
+          </form.Field>
+          <form.Field
+            name="email"
+            validators={{
+              onChange: ({ value, fieldApi }) =>
+                invalidFields(token, fieldApi.form.getFieldValue("name"), value).has("email")
+                  ? t`Enter a valid e-mail address.`
+                  : undefined,
+            }}
+          >
+            {(field) => (
+              <TextField
+                label={t`E-mail address`}
+                type="email"
+                autoComplete="email"
+                value={field.state.value}
+                onChange={field.handleChange}
+                onBlur={field.handleBlur}
+                error={field.state.meta.errors[0]}
+                isDisabled={creating}
+              />
+            )}
+          </form.Field>
+        </div>
         <Button type="submit" isDisabled={creating}>
           {t`Create passkey`}
         </Button>
       </form>
-    </Page>
+    </EntryLayout>
   );
 }

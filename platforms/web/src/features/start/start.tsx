@@ -5,6 +5,8 @@ import { Navigate } from "@tanstack/react-router";
 import { SetupPhase, SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
+import { EntryLayout } from "../../ui/EntryLayout";
+import { Progress } from "../../ui/Progress";
 
 export function StartPage() {
   const { t } = useLingui();
@@ -12,9 +14,9 @@ export function StartPage() {
 
   if (state.isPending) {
     return (
-      <main className="mx-auto max-w-md p-8">
-        <progress className="w-full" aria-label={t`Loading`} />
-      </main>
+      <EntryLayout>
+        <Progress label={t`Loading`} />
+      </EntryLayout>
     );
   }
   if (state.data?.setupState?.phase === SetupPhase.REQUIRED) {
@@ -23,15 +25,11 @@ export function StartPage() {
   // not_found is the answer of an installation that is set up (setup spec §6).
   if (state.error !== null && state.error.code !== Code.NotFound) {
     return (
-      <main className="mx-auto max-w-md space-y-4 p-8">
+      <EntryLayout>
         <Alert>{t`Something went wrong. Try again.`}</Alert>
         <Button onPress={() => void state.refetch()}>{t`Try again`}</Button>
-      </main>
+      </EntryLayout>
     );
   }
-  return (
-    <main className="mx-auto max-w-md p-8">
-      <h1 className="text-2xl font-semibold">{t`Konfidence`}</h1>
-    </main>
-  );
+  return <EntryLayout title={t`Konfidence`} />;
 }
