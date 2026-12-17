@@ -10,3 +10,6 @@ core:
     internal: { address: "127.0.0.1:${KONFIDENCE_E2E_INTERNAL_PORT}" }
   database:
     url: "${KONFIDENCE_DATABASE_URL}"
+
+keyring:
+  file: "${KONFIDENCE_KEYRING_FILE}"

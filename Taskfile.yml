@@ -127,6 +127,8 @@ tasks:
       KONFIDENCE_INTERNAL_PORT: '{{.INTERNAL_PORT}}'
       KONFIDENCE_OPERATIONS_PORT: '{{.OPERATIONS_PORT}}'
       KONFIDENCE_VITE_PORT: '{{.VITE_PORT}}'
+      # Per checkout, so two checkouts never share keys (TC-41c).
+      KONFIDENCE_KEYRING_FILE: '{{.ROOT_DIR}}/tmp/keyring.json'
     cmds:
       # Air creates only the last folder of its tmp_dir.
       - mkdir -p tmp
@@ -269,8 +271,12 @@ tasks:
       KONFIDENCE_E2E_INTERNAL_PORT: '{{.E2E_INTERNAL_PORT}}'
       KONFIDENCE_E2E_OPERATIONS_PORT: '{{.E2E_OPERATIONS_PORT}}'
       KONFIDENCE_DATABASE_URL: 'postgres://konfidence@127.0.0.1:{{.E2E_POSTGRES_PORT}}/konfidence?sslmode=disable'
+      KONFIDENCE_KEYRING_FILE: '{{.ROOT_DIR}}/tmp/keyring-e2e.json'
     cmds:
       - task: build
+      # The run starts without a key file (TC-41d). The lock file may stay.
+      - mkdir -p tmp
+      - rm -f tmp/keyring-e2e.json
       - defer: docker rm --force --volumes konfidence-e2e-{{.CHECKOUT_ID}}
       # A leftover of a killed run would hold the name.
       - docker rm --force --volumes konfidence-e2e-{{.CHECKOUT_ID}} >/dev/null 2>&1 || true

@@ -11,8 +11,8 @@ import (
 func NewCommand(d deps.Deps) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "superadmin",
-		Short: "Manage the first superadmin of the control plane",
+		Short: "Manage the superadmins of the control plane",
 	}
-	c.AddCommand(newInviteCommand(d))
+	c.AddCommand(newInviteCommand(d), newResetCommand(d))
 	return c
 }
