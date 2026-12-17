@@ -205,13 +205,13 @@ D-466 and D-467 answered Q-467 on the same day.
 | ID | Question | Answer as |
 |----|----------|-----------|
 | Q-480 | Which hash and which rules protect a built-in password? | prose |
-| Q-491 | Where do the token keys of the issuer live, given that the issuer parses SAML and OIDC (D-079)? | choice |
 
 The design owner opened this topic on 2026-12-17.
 D-012, D-025, D-027, D-052, D-069, D-079, D-120, D-129, D-142, and D-386 to D-410 already decide parts of it.
 The stage file `stages/02-tenancy-and-identity.md` lists the owners of keys.
 D-469 to D-487 answered every other question of this topic on 2026-12-17.
 A research agent prepares Q-480 with post-quantum guidance in mind.
+D-488 answered Q-491 for now on the same day.
 
 ## The toolchain spec has no open question
 

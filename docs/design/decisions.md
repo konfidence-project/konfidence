@@ -5527,3 +5527,15 @@ D-486 answers Q-494.
 
 The e-mail delivery spec fixes the mails.
 D-487 answers Q-495.
+
+## D-488 keeps the token keys of the issuer outside its process
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The issuer holds no private key. It asks the keyring for each signature of a token or a statement, or the KMS when one is configured.
+- Rejected: Token keys inside the issuer, which parses SAML and OIDC from outside.
+- Replaces: none
+
+D-488 keeps the rule of D-079 for the issuer and costs one internal call per signature.
+The design owner accepted D-488 for now on 2026-12-17 and may revisit it.
+D-488 answers Q-491.
