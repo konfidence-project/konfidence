@@ -7266,3 +7266,13 @@ D-663 applies D-079, which gives every purpose and every tenant scope its own ke
 
 With `identity: disabled`, anyone who reaches the port can claim to be the issuer. They can then create a session and get a signature.
 The operator accepts that risk while Konfidence is in development. P5 MUST close it, and the build plan holds that item.
+
+## D-665 answers the open cases of the P3 build
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `GetSession` answers `unauthenticated` once the session has ended. Of two people who finish one link at once, the loser gets `SUPERADMIN_LINK_INVALID`. A link that belongs to the other page shows the page for a dead link. `superadmin reset` exits with 1 for an unknown address and prints no link.
+- Rejected: An answer of its own for each case. A caller could then tell a used link from a wrong one.
+- Replaces: none
+
+The build answered these cases between gate A and gate B, as D-595 allows.
