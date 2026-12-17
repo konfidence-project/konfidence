@@ -1,6 +1,6 @@
 # Public API specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The public API is the one contract that the UI, `kden`, the Terraform provider, and CI systems call.
@@ -56,6 +56,8 @@ service <Resource>Service { … }
 | `organisation` | organisations, memberships, sign-in settings, verified domains | web spec, issuer spec |
 | `access` | roles, bindings, service accounts, claim rules | access spec |
 | `auth` | discovery and built-in login | issuer spec |
+| `setup` | the state of the setup and the first superadmin | setup spec |
+| `api` | reasons that no single area owns | this spec, §10 |
 | `project` | projects, repositories, credentials, grants | to come |
 | `application` | applications, values, dependencies, rollout graphs | to come |
 | `release` | releases and their manifests | builder spec |
@@ -150,6 +152,9 @@ service <Resource>Service { … }
 
 - Every error MUST carry an `ErrorInfo` detail with the domain `konfidence.cloud` and a reason (D-539).
 - Each area MUST declare its reasons as an enum `<Area>ErrorReason`. The reason string is the name of the value.
+- A reason that no single area owns MUST live in the enum `ApiErrorReason` of `konfidence.api.v1alpha1` (D-578).
+- `ApiErrorReason` holds `INVALID_REQUEST`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `NOT_FOUND`, `STALE_ETAG`, `REQUEST_ID_REUSED`, and `CLIENT_TOO_OLD`.
+- An area MUST NOT declare a reason that `ApiErrorReason` already holds.
 - A reason MUST NOT change its meaning or its name once its package is stable.
 - The message MUST be English and helps developers only. The UI shows the text that its catalogue holds for the reason.
 
@@ -212,7 +217,7 @@ Each area tests its own features in its own spec.
 | Turn a package stable | no | Copy it to `v1`, serve both, then deprecate `v1alpha1`. |
 | Tighten a validation rule | no | Accept old values on read, refuse them on write, and announce the change first. |
 
-## 16. Version 0.1.0 does not cover these cases
+## 16. Version 0.2.0 does not cover these cases
 
 - The syntax of filters and orderings for lists.
 - Streaming methods for live changes (D-542).
