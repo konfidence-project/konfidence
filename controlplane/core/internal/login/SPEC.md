@@ -46,9 +46,10 @@ browser ── AuthService ──► core: chain ──► login: forward ──
 
 ### 4.1 A failed login keeps its reason on the way to the client
 
-- For an issuer error with a reason, the forwarder MUST build a new error. It copies the code, the message, and the details.
-- It MUST NOT return the error of its client. Connect turns a remote error into `internal` and drops the reason.
-- Any other error of the issuer MUST reach the client as `internal`, without the code of the issuer.
+- `apierror.Forward(err error) error` MUST turn the error of an internal call into one for the caller of the core.
+- For an error with a reason, it MUST build a new error. It copies the code, the message, and the details.
+- It MUST NOT return the error itself. Connect turns a remote error into `internal` and drops the reason.
+- The forwarder MUST pass every error of the issuer through it. One without a reason MUST reach the client as `internal`, without the code of the issuer.
 - Every forwarded call MUST carry a deadline of 5 s (internal API spec §8).
 
 ## 5. One package builds and reads the cookie
