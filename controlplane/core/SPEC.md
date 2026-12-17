@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603
+**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603
 **Implementation plan:** `docs/plans/01-core-skeleton.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -207,7 +207,7 @@ process: konfidence run all
 | the core turns ready after the migration | run `schema migrate`, expect 200 on `/readyz` |
 | the public port serves TLS from files | start with a certificate, call over HTTPS, expect the certificate |
 | a core without a public URL stops the start | leave `publicURL` empty, expect exit 1 and the key |
-| a development start shows a setup link | start with `konfidence.dev.yaml`, expect the `setup link` line on stderr |
+| a development start shows a setup link | start with `core.setup.logLink: true`, expect the `setup link` line in the log |
 
 The test of the handler call counts no calls. It reads a value that only the handler writes.
 
@@ -222,7 +222,7 @@ The test of the handler call counts no calls. It reads a value that only the han
 | Add a migration | yes | Run `schema migrate` before the new replicas. Old replicas stay ready. |
 | Rename a key | no | Accept both for one release with a warning, then drop the old one. |
 
-## 12. Version 0.3.0 does not cover these cases
+## 12. Version 0.3.1 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
 - The internal port. It opens without a service until P3 brings the keyring and the access table (D-598).
