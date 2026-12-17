@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341, D-390 to D-400, D-429 to D-451
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341, D-390 to D-400, D-429 to D-451, D-508, D-523
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -105,7 +105,8 @@ The protocol spec of D-284 fixes the protobuf package of the option.
 | `application.read` | applications, releases, and promotions |
 | `application.edit` | applications, settings, and dependencies |
 | `rollout.edit` | the rollout graph and "feedback required" (D-416) |
-| `values.edit` | values on the project and application levels |
+| `values.edit` | values of an application on every level, from the project to the landscape (D-523) |
+| `release.create` | a release on demand (D-508) |
 | `promotion.start` | promotions and rollbacks |
 | `promotion.pause` | pausing and resuming a running promotion |
 | `promotion.cancel` | cancelling a running promotion |
@@ -133,7 +134,7 @@ The protocol spec of D-284 fixes the protobuf package of the option.
 | `role.bind` | org | own | no | no | no |
 | `project.read`, `application.read`, `landscape.read` | org | own | own | own | own |
 | `project.edit`, `grant.request` | org | own | no | no | no |
-| `application.edit`, `values.edit`, `promotion.start`, `promotion.pause`, `promotion.cancel` | org | own | own | own | no |
+| `application.edit`, `values.edit`, `release.create`, `promotion.start`, `promotion.pause`, `promotion.cancel` | org | own | own | own | no |
 | `rollout.edit` | org | own | own | no | no |
 
 "org" means a binding on the organisation. "own" means the scope of the binding and everything below it.
@@ -262,7 +263,7 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.2.0 does not cover these cases
+## 18. Version 0.2.1 does not cover these cases
 
 - The events of the audit log (Q-398).
 - The tables of roles, bindings, service accounts, and accounts. Their capabilities name them.
