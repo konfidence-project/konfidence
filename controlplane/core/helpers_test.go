@@ -180,7 +180,7 @@ func start(component runtime.Component, s settings) *process {
 	}()
 	DeferCleanup(func() {
 		cancel()
-		Eventually(done, 35*time.Second).Should(Receive())
+		Eventually(done, 35*time.Second).Should(Receive(BeNil()), "a process exits with 0 after a signal")
 	})
 
 	Eventually(func() error {
