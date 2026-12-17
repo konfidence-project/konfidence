@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281, D-300
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281, D-300, D-593
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -97,6 +97,7 @@ type RequestPathEnv struct {
 
 type CoreEnv struct {
 	Servers *Servers
+	Public  *http.ServeMux // the mux of the public port, for routes that are no Connect service
 	Dial    func(component string) (*connect.Client, error)
 	Logger  *slog.Logger
 	Meter   metric.Meter
@@ -114,6 +115,9 @@ type Servers struct {
 - `Env.Core` MUST carry the client interceptors of the runtime (D-225).
 - `CoreEnv.Dial` MUST return an error for a name that is not a request-path component.
 - Only the core MAY register handlers on `Servers.Public` and `Servers.Bridge`.
+- The core MAY register plain HTTP handlers on `CoreEnv.Public`, such as REST, the UI, and reserved routes (D-593).
+- The runtime MUST mount `Servers.Public` on `CoreEnv.Public` with `connecthttp.Mount`, and serve that mux on the public port.
+- A path that no Connect service claims MUST fall through to the handlers of `CoreEnv.Public`.
 - A request-path component MUST register only its own services on `RequestPathEnv.Internal`.
 - A generated client MUST wrap `Env.Core` or a client from `Dial`. A component MUST NOT build a transport itself.
 
@@ -250,9 +254,22 @@ builder:
 
 ### 11.2 Two commands check the file without a start
 
+```go
+// ValidateConfig expands, decodes, and validates every section of the registry.
+func ValidateConfig(configPath string, registry []Component) error
+
+// WriteDefaults writes every section of the registry with its defaults, as YAML.
+func WriteDefaults(w io.Writer, registry []Component) error
+
+// LoadSection expands, decodes, and validates one section, for a command that starts no process.
+func LoadSection[C any](configPath, name string, defaults C) (C, error)
+```
+
 - `konfidence config validate --config <file>` MUST run the expansion, the decode, and `Validate` for every section of the registry.
 - `konfidence config validate` MUST report every unset variable, not only the first.
 - `konfidence config defaults` MUST print every section of the registry with its defaults.
+- `LoadSection` MUST apply the rules of section 11 to its section, and strip the keys that the runtime owns.
+- `konfidence schema migrate` MUST read `core.database.url` through `LoadSection` (D-593).
 
 ## 12. Each process exports logs and metrics through OpenTelemetry
 
@@ -334,7 +351,7 @@ builder:
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.7.0 does not cover these cases
+## 18. Version 0.8.0 does not cover these cases
 
 - The values and templates of the Helm chart. Its own spec decides them.
 - Reloading the CA bundle. `certwatcher` reloads only a certificate and its key.
