@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-579 to D-581
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-579 to D-581, D-645, D-653 to D-655
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -74,7 +74,7 @@ message Permission {
 enum Open {
   OPEN_UNSPECIFIED = 0;
   OPEN_ANONYMOUS = 1;      // login discovery, before any session
-  OPEN_AUTHENTICATED = 2;  // any principal, such as "list my organisations"
+  OPEN_AUTHENTICATED = 2;  // any caller with a session, such as "log out"
   OPEN_SUPERADMIN = 3;     // only a superadmin, under /admin
 }
 ```
@@ -89,10 +89,33 @@ enum Open {
 - The interceptor MUST answer `permission_denied` to a method without an access rule.
 - An `OPEN_ANONYMOUS` method MUST answer even when the request carries an invalid or expired credential (D-579).
 - An `OPEN_AUTHENTICATED` or `OPEN_SUPERADMIN` method MUST answer `unauthenticated` to an anonymous caller.
+- An `OPEN_AUTHENTICATED` method MUST admit a superadmin too (D-655). It MUST show only what belongs to the caller.
+- An `OPEN_SUPERADMIN` method MUST answer `permission_denied` to a caller who is no superadmin.
 - A handler MUST NOT check permissions of its own RPC again.
 - A handler MAY call `access.Allowed` for a second object that the request touches.
 
 The protocol spec of D-284 fixes the protobuf package of the option.
+
+### 4.1 The session cookie names the caller
+
+```go
+// Caller is who the authenticate step resolved a request to.
+type Caller struct {
+	Kind      CallerKind // Anonymous or Superadmin
+	AccountID uuid.UUID  // zero for Anonymous
+	SessionID uuid.UUID  // zero for Anonymous
+}
+
+// Sessions finds the caller behind the value of a session cookie.
+type Sessions interface {
+	FindCaller(ctx context.Context, value string) (Caller, error)
+}
+```
+
+- The interceptor MUST read only the session cookie of issuer spec §7. No other credential exists in version 0.4.0.
+- A missing, unknown, ended, or expired session MUST resolve to `Anonymous`, never to an error (D-579).
+- A failure of the database MUST answer `internal`. It MUST NOT resolve to `Anonymous`.
+- The interceptor MUST look the session up on every request, so an ended session stops at once on every replica.
 
 ## 5. The catalogue holds every permission
 
@@ -166,7 +189,7 @@ The protocol spec of D-284 fixes the protobuf package of the option.
 - A request whose scope belongs to another organisation MUST end in `not_found`.
 - A request for a scope that the caller cannot read MUST end in `not_found` (D-442).
 - A request for a readable scope without the permission MUST end in `permission_denied`.
-- A superadmin MUST reach only RPCs with `OPEN_SUPERADMIN` (D-393).
+- A superadmin MUST reach only open methods, never one with a permission (D-393, D-655).
 - A superadmin account MUST NOT hold a membership or a binding (D-438).
 
 ## 9. A member sees only what their roles reach
@@ -222,6 +245,9 @@ The protocol spec of D-284 fixes the protobuf package of the option.
 - The table MUST map each component name to the internal procedures it may call.
 - The table MUST change only through code review. No configuration key extends it.
 - The runtime spec fixes how the core learns the component of a caller.
+- Version 0.4.0 of the table MUST hold one row: `issuer` may call every method of `IssuerService` (D-653).
+- A call without a component MUST answer `permission_denied`. Every call over the network has none yet (D-654).
+- The core MUST stop at start when an internal service has no row in the table.
 
 ## 15. The landscape keeps its own access
 
@@ -256,6 +282,9 @@ Each states an outcome that a person or an operator notices.
 | A person overrides a gate more than one hour after their second factor | the core sends them to a fresh login |
 | A member without any binding opens the organisation | every list is empty |
 | A superadmin reads a project | `not_found` |
+| A superadmin logs out | the next call with the old cookie answers `unauthenticated` |
+| A person without a session lists the organisations | `unauthenticated` |
+| Someone calls `IssuerService` on the internal port | `permission_denied`, and no session exists |
 | A browser with an expired session cookie opens the login | the anonymous discovery call answers |
 | A custom role with `gate.override` on the group `edge` overrides a gate outside `edge` | `permission_denied` |
 
@@ -269,9 +298,10 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.3.1 does not cover these cases
+## 18. Version 0.4.0 does not cover these cases
 
 - The events of the audit log (Q-398).
+- The callers `principal` and `service account`, and every permission. P4 adds the first ones.
 - The tables of roles, bindings, service accounts, and accounts. Their capabilities name them.
 - A test double for the handler tests of other capabilities.
 - SCIM (D-395).

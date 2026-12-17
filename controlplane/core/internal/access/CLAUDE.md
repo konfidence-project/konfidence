@@ -12,5 +12,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Roles only allow. Built-in roles hold the permissions of section 6, and nobody changes them per organisation.
 - A caller binds a role only when they hold all its permissions on that scope.
 - One person counts once toward an approval rule.
-- Internal calls of components go through the compiled table. Only code review changes it.
+- Internal calls of components go through the compiled table. Only code review changes it. A call over the network names no component yet and fails.
+- The session cookie names the caller. A stale one means anonymous, and a failing database means `internal`.
+- `OPEN_AUTHENTICATED` admits superadmins too, and shows only what belongs to the caller.
 - Test outcomes a person notices, through the public API, as section 16 lists.
