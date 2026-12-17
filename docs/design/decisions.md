@@ -5281,3 +5281,15 @@ D-463 answers Q-475.
 
 A broken format leaves landscapes without updates, so these vectors protect a business outcome (TC-39).
 D-464 answers Q-476.
+
+## D-465 holds a sync call for 5 minutes by default
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: The core holds a sync call for 5 minutes by default, and a setting changes it. The bridge sets its deadline 30 s above the hold time. A bridge with a new attestation cancels its held call and syncs at once.
+- Rejected: A hold time tied to the duration of a deployment.
+- Replaces: none
+
+The hold time only sets how often an idle bridge reconnects.
+Every proxy on the path MUST allow an idle request longer than the hold time.
+D-465 answers Q-468.
