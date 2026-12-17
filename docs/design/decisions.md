@@ -6609,3 +6609,23 @@ The plan of P1 proposed it at gate A, because the core spec needs it.
 
 The operator sees every such answer at the final sign-off and can overturn it.
 Sections 8 and 9 of the feature-delivery skill hold the rules.
+
+## D-596 names internal errors without their cause
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: An error without a reason reaches the client only as `internal` with `INTERNAL`. The core logs its cause.
+- Rejected: Passing the text of the error on, because it can name a database, a user, or a query.
+- Replaces: none
+
+An unknown procedure answers `not_found`. Over gRPC, that is status 5 in an HTTP 200 answer.
+
+## D-597 closes idle connections after two minutes
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Every port closes a connection that carries no call for 2 minutes.
+- Rejected: No limit, because an anonymous client then holds connections until the process runs out of them.
+- Replaces: none
+
+A limit for slow request bodies stays open, because it must not end a stream.
