@@ -6381,3 +6381,201 @@ New specs and design records still go to `v2` directly.
 - Decision: P1 to P4 run and test in single-binary mode only. A later slice tests split mode.
 - Rejected: none discussed
 - Replaces: none
+
+## D-573 makes the setup state the first anonymous call
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: P1 serves `konfidence.setup.v1alpha1.SetupService/GetSetupState` as `OPEN_ANONYMOUS`, also as `GET /api/v1alpha1/setup`.
+- Rejected: A version call `GetInstallation`, because nobody needs it yet. A well-known document, because plain HTTP skips the Connect chain.
+- Replaces: none
+
+In P1 the call answers `SETUP_REQUIRED`, which holds because no superadmin can exist yet.
+P2 adds the superadmin check and the other methods of the service.
+
+## D-574 closes the setup service once a superadmin exists
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: Every call of `SetupService` answers `not_found` once a superadmin exists, checked on each call.
+- Rejected: Mounting the service only at start, because replicas then disagree until each restarts.
+- Replaces: none
+
+The UI reads `not_found` on `GetSetupState` as an installation that is set up.
+The operator left the choice to the recommendation. The setup spec of P2 implements it.
+
+## D-575 gives every public path of the core one owner
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `controlplane/core/SPEC.md` lists every path of the public port with its owner, and a path without a running owner answers 404.
+- Rejected: Owners that claim paths in their own specs, because the UI catch-all could then answer an API path.
+- Replaces: none
+
+The core spec reserves the API, `/auth/`, `/.well-known/`, and `/mcp`.
+The issuer spec defines the OIDC and MCP documents in P3. The setup spec defines the setup flow in P2.
+The core spec also holds a full example of the configuration file.
+
+## D-576 registers MCP clients through Client ID Metadata Documents
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The issuer accepts MCP clients through Client ID Metadata Documents and advertises no `registration_endpoint`.
+- Rejected: Dynamic Client Registration of RFC 7591, because MCP deprecated it in protocol version 2026-07-28.
+- Replaces: none
+
+The MCP endpoint is `/mcp`, and its protected resource metadata of RFC 9728 lives at `/.well-known/oauth-protected-resource/mcp`.
+A later slice builds the MCP server. An issue tracks it.
+
+## D-577 proves the order of the request chain with a test service
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: A test-only protobuf service of the core proves the chain order, and the binary never registers it.
+- Rejected: Testing only a successful call in P1, because a wrong order then ships unnoticed until P2.
+- Replaces: none
+
+The service holds one validated field and one RPC per open kind.
+
+## D-578 puts reasons of every area into konfidence.api.v1alpha1
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Reasons that no single area owns live in the enum `ApiErrorReason` of the package `konfidence.api.v1alpha1`.
+- Rejected: A copy of each reason per area, because one cause then carries several names.
+- Replaces: none
+
+`STALE_ETAG`, `REQUEST_ID_REUSED`, and `CLIENT_TOO_OLD` belong there.
+P1 adds `INVALID_REQUEST`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, and `NOT_FOUND`.
+
+## D-579 answers an anonymous call whatever credential it carries
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: An `OPEN_ANONYMOUS` method answers even when the request carries an invalid or expired credential.
+- Rejected: Refusing such a request, because a stale cookie would then block login discovery and the setup.
+- Replaces: none
+
+Before P3 builds sessions, authentication resolves every caller to anonymous.
+
+## D-580 refuses to start with a public method that lacks an access rule
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The core stops at start when a public method has no access rule or has `OPEN_UNSPECIFIED`.
+- Rejected: Relying on the lint alone, because a gap in the lint would open a method to everyone.
+- Replaces: none
+
+The interceptor also refuses a call of such a method.
+
+## D-581 defers the protobuf lint of access rules
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The lint of access rules and of HTTP annotations follows in an issue, and D-580 guards P1 until then.
+- Rejected: Building the lint in P1, because no linter of the toolchain checks protobuf options yet.
+- Replaces: none
+
+## D-582 commits a placeholder beside the ignored UI copy
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `webui` commits `dist/.gitkeep` and `placeholder/index.html`, git ignores `dist/*`, and the core serves `dist` when it holds an `index.html`.
+- Rejected: A committed `dist/index.html` that `task web:build` overwrites, because every build would then change a tracked file.
+- Replaces: none
+
+The root `task build` runs `web:build` before the Go build, so the binary embeds the UI.
+
+## D-583 runs migrations through konfidence schema migrate in development
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Air runs `konfidence schema migrate` before `konfidence run all`, and the core never migrates on start.
+- Rejected: Migrating at start of the core in development only, because production then runs code that development never runs.
+- Replaces: none
+
+The database and layout specs still said `konfidence migrate`. D-234 and the commands spec name `schema migrate`.
+
+## D-584 builds the database package without tables in P1
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: P1 builds `Open`, `InTx`, `InReadTx`, `Migrate`, and `dbtest`, and P2 adds sqlc, the ownership test, the query tracer, and `ErrStale`.
+- Rejected: The whole package in P1, because the ownership test and sqlc need a capability with tables.
+- Replaces: none
+
+The suite of `db` runs its own SQL, so it runs without the query tracer.
+
+## D-585 gives Go tests their database through Task and CI services
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `task test` starts the Postgres of the checkout, and CI runs it as a GitHub Actions service.
+- Rejected: A Postgres that each suite starts itself, because it adds a container per suite.
+- Replaces: none
+
+The service uses the image of `compose.yaml`, in the jobs of the control plane only.
+
+Both hand the URL to the tests as `KONFIDENCE_TEST_DATABASE_URL`.
+
+## D-586 commits konfidence.dev.yaml for task dev
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `konfidence.dev.yaml` at the repository root configures `task dev`, with ports from variables that Task derives from the checkout.
+- Rejected: A configuration generated per checkout, because nobody can then read the file that runs.
+- Replaces: none
+
+D-586 closes the first open case of toolchain §16.
+
+## D-587 lets the single binary serve TLS
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The single binary accepts certificates on all three ports, and P1 builds the server side of runtime §10.
+- Rejected: Refusing every setting but `disabled` in single-binary mode, because an installation without an ingress needs TLS on the binary.
+- Replaces: none
+
+Network clients of the core and `Dial` follow with split mode, because the single binary makes no network hop.
+
+## D-588 registers only the core in P1
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The registry of `cmd/konfidence` holds only `core` in P1, and each other component joins with its slice.
+- Rejected: Empty services for every component, because they only block and prove nothing.
+- Replaces: none
+
+## D-589 builds the internal access table with the first internal service
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: P1 opens the internal port without a service, and the keyring of P2 brings the access table.
+- Rejected: An empty table in P1, because no call can show that it works.
+- Replaces: none
+
+## D-590 serves REST and OpenAPI from P1
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: P1 serves REST through Vanguard and `/api/openapi.json`, generated by `protoc-gen-connect-openapi` v0.30.0.
+- Rejected: Version v0.31.0, because it is younger than the 7 days of TC-03.
+- Replaces: none
+
+## D-591 keeps the P1 UI away from the API
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The UI of P1 calls no API.
+- Rejected: A first page that calls `GetSetupState`, because it pulls connect-query and Lingui into P1.
+- Replaces: none
+
+Go tests prove the embedded UI, the forwarding to Vite, and the API call.
+
+## D-592 writes specs in the checkout of v2
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Spec and design commits of a slice land in the checkout of `v2`, before the slice branch starts.
+- Rejected: Committing specs on the slice branch, because D-563 sends them to `v2` directly.
+- Replaces: none
