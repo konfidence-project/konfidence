@@ -222,6 +222,11 @@ D-528 answered Q-535 on the same day.
 D-529 to D-533 answered Q-524 and Q-525 on the same day.
 D-011, D-018, D-019, D-032, D-034, D-109, D-122, D-123, D-143, D-146, D-148, D-152, and D-383 already decide parts of it.
 
+## The public API has no open question
+
+The design owner asked for the spec of the public API and the internal API on 2026-12-17.
+The questions ran in the session as API-1 to API-18, and D-534 to D-551 answered them on the same day.
+
 ## The toolchain spec has no open question
 
 D-166 answered Q-274 to Q-278 on 2026-12-15.

@@ -6035,3 +6035,159 @@ D-532 answers Q-525.
 - Replaces: none
 
 macOS has neither Landlock nor seccomp.
+
+## D-534 gives each area of the public API its own package
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Each area of the public API has its own protobuf package, such as `konfidence.project.v1alpha1`. Services carry the name `<Resource>Service`.
+- Rejected: One package for the whole public API.
+- Replaces: none
+
+## D-535 follows a light form of the Google API guidelines
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Resources use the standard methods Get, List, Create, Update, and Delete. Other actions are named methods, such as `StartPromotion`. Every resource sits below its organisation.
+- Rejected: Free-form methods per service. The full set of the Google guidelines.
+- Replaces: none
+
+## D-536 prefixes every ID with its type
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: An ID of the public API is a type prefix plus the base32 form of the UUIDv7, such as `prj_01jf…`. The API takes IDs only. The UI resolves the slug of an organisation through one call.
+- Rejected: Bare UUIDs. Slugs inside the API.
+- Replaces: none
+
+D-302 keeps UUIDv7 as the key of every row.
+
+## D-537 pages lists by token and reports the total
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: A list takes an opaque `page_token` and a `page_size` of 50 by default and 1000 at most. Each response carries `total_size`, which tables of the UI need.
+- Rejected: Lists without a total.
+- Replaces: none
+
+## D-538 updates through field masks and an etag
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: An update names its fields through a field mask. It carries the `etag` that the read returned, built from the row version. A stale etag ends in `aborted`.
+- Rejected: Updates that replace the whole resource.
+- Replaces: none
+
+D-538 builds on D-320.
+
+## D-539 reports errors through codes and stable reasons
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: An error carries a Connect code and an `ErrorInfo` detail. Its `reason`, such as `SSO_NEEDS_ADMIN`, is part of the contract. Invalid input adds a `BadRequest` detail with field violations.
+- Rejected: Error messages as the only detail.
+- Replaces: none
+
+## D-540 validates input through protovalidate
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The schema states input rules through `buf.validate`. The core checks them in an interceptor. The UI checks the same rules in its forms through `protovalidate-es`.
+- Rejected: Checks written by hand in each handler.
+- Replaces: none
+
+## D-541 makes create and start calls safe to retry
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Every call that creates or starts something takes a `request_id`. A retry with the same ID returns the first result and creates nothing new.
+- Rejected: Retries that create duplicates.
+- Replaces: none
+
+Terraform and CI systems retry calls, so they need this.
+
+## D-542 lets the UI poll for changes in the first release
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The UI refreshes running work every 5 s through TanStack Query. Streaming calls for live changes come later.
+- Rejected: Streaming calls in the first release.
+- Replaces: none
+
+## D-543 puts REST paths below /api/
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: REST paths start with `/api/<version>/organisations/{organisation}/`, such as `/api/v1alpha1/…`.
+- Rejected: REST paths without a common prefix.
+- Replaces: none
+
+One prefix lets the core tell API paths from paths of the UI (D-469).
+
+## D-544 publishes an OpenAPI description
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `protoc-gen-connect-openapi` generates the OpenAPI description of the REST paths, and the core serves it.
+- Rejected: An OpenAPI description written by hand.
+- Replaces: none
+
+## D-545 sets no rate limits on the public API
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The first release limits no rate and sets no quota on the public API.
+- Rejected: Limits per organisation or per service account.
+- Replaces: none
+
+## D-546 supports clients three minor versions back
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The core serves `kden`, the Terraform provider, and other clients up to three minor versions older than itself.
+- Rejected: Clients that must match the core.
+- Replaces: none
+
+D-546 extends D-128 from bridges to every client of the public API.
+
+## D-547 removes a stable element only after three minor versions
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: A stable package marks an element as deprecated, keeps it for three minor versions, and only then removes it. `buf breaking` blocks a faster removal.
+- Rejected: Removals within a minor version.
+- Replaces: none
+
+## D-548 versions packages apart from the product
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The version of a package states the stability of its contract. It does not follow the version of the product.
+- Rejected: Package versions that follow product releases.
+- Replaces: none
+
+## D-549 lists every internal service in one spec
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: One internal API spec lists every internal service and its callers. The jobs spec keeps the hand-off of jobs.
+- Rejected: Internal services spread across component specs.
+- Replaces: none
+
+## D-550 keeps internal APIs compatible across one minor version
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: Internal APIs stay compatible across one minor version, for rolling upgrades in split mode.
+- Rejected: The window of three minor versions of the public API.
+- Replaces: none
+
+Every component ships in one binary (D-070), so a longer window serves nobody.
+
+## D-551 tests only rules that cross the whole API
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: The public API spec tests stable pages under changing data, stale updates, and retried creates. It also tests equal answers over REST and Connect, and a client three minor versions old. Each feature keeps its tests in its own spec.
+- Rejected: Tests per RPC in the API spec.
+- Replaces: none
