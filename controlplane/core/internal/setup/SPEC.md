@@ -1,6 +1,6 @@
 # Setup specification
 
-**Version:** 0.2.5 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612, D-616 to D-618, D-642
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612, D-616 to D-618, D-632, D-642, D-645, D-647
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `setup` lets the first superadmin create an account and a passkey from a setup link.
@@ -38,13 +38,13 @@ browser at /setup#<token>                 core                                  
   │ FinishSetup(token, response_json) ───►│ closed? link live? challenge?  (pool)
   │                                       │ FinishRegistration ─────────────────►│ verified passkey
   │                                       │ InTx Serializable: closed? link? challenge?
-  │                                       │   CreateSuperadmin, DeleteChallenges, EndLinks
-  │◄──── FinishSetupResponse ─────────────┤
+  │                                       │   CreateSuperadmin, DeleteChallenges, EndLinks, CreateSession
+  │◄──── FinishSetupResponse, Set-Cookie ─┤
 ```
 
 - The core MUST call the issuer through `CoreEnv.Dial("issuer")` and the generated `PasskeyServiceClient` (D-600).
 - No call of the issuer MUST happen inside a transaction (D-300). The client of the runtime refuses it.
-- The setup MUST create no session. The UI then says that the installation is set up (D-604).
+- A finished setup MUST log the person in, so the browser opens the organisations without a second passkey dialog (D-632).
 
 ## 4. GetSetupState answers anonymously
 
@@ -142,11 +142,13 @@ enum SetupErrorReason {
 2. Find the live setup link of the token, or answer `SETUP_LINK_INVALID`.
 3. Find the live challenge of the link, or answer `SETUP_PASSKEY_INVALID`.
 4. Call `FinishRegistration` with the ceremony, the user handle, and `response_json`.
-5. Open one Serializable transaction, take the setup lock, and run the steps 6 to 9 in it (D-610, D-642).
+5. Open one Serializable transaction, take the setup lock, and run the steps 6 to 10 in it (D-610, D-642).
 6. Answer `SETUP_CLOSED` while a superadmin exists.
 7. Find the link again, or answer `SETUP_LINK_INVALID`. Find the same challenge again, or answer `SETUP_PASSKEY_INVALID`.
 8. Create the superadmin with the name, the address, the user handle, and the verified passkey.
 9. Delete every challenge of every setup link, and end every live setup link (account spec §7, §8).
+10. Create a session for the new superadmin. It replaces the session of the caller (account spec §8b).
+11. After the commit, set the session cookie (login spec §5).
 
 ## 6. Each failure answers one code and one reason
 
@@ -169,7 +171,8 @@ enum SetupErrorReason {
 - A call that fails validation answers `invalid_argument` first, because validation runs before the handler (public API §3, §11).
 - The check MUST run on each call, so every replica closes at the same time without a restart.
 - The UI MUST read `not_found` on `GetSetupState` as an installation that is set up.
-- A retry of `FinishSetup` after its success MUST answer `SETUP_CLOSED` (D-609).
+- A retry of `FinishSetup` after its success MUST answer `SETUP_CLOSED` and set no cookie (D-609). The person then logs in on `/login`.
+- Further superadmins join through `SuperadminService`, never through `SetupService` (D-647).
 - A reset of a superadmin MUST keep the setup closed (D-605).
 
 ## 8. The first finished setup wins
@@ -225,6 +228,8 @@ The tests drive the passkey with `github.com/descope/virtualwebauthn` v1.0.5 (D-
 | A browser with a stale cookie still reaches the setup | send an invalid session cookie, expect `SETUP_PHASE_REQUIRED` |
 | The setup page reads the state over REST | GET `/api/v1alpha1/setup`, expect `"phase": "SETUP_PHASE_REQUIRED"` |
 | The first superadmin finishes the setup | create a link, call `BeginSetup` and `FinishSetup`, expect success, then `GetSetupState` answers `not_found` |
+| The first superadmin is logged in after the setup | finish a setup, call `GetSession` with its cookie, expect the name and the address |
+| A setup that loses logs nobody in | finish two setups at once, expect a cookie only for the winner |
 | An installation with a superadmin closes every method | after a setup, call each method with valid fields, expect `not_found` and `SETUP_CLOSED` |
 | A link used twice fails | finish a setup with a link, call `BeginSetup` with the same link, expect `SETUP_CLOSED` |
 | A retried finish after success fails safely | repeat the successful `FinishSetup`, expect `SETUP_CLOSED` and one superadmin |
@@ -244,11 +249,11 @@ The tests drive the passkey with `github.com/descope/virtualwebauthn` v1.0.5 (D-
 | A production start shows no link | start without `core.setup.logLink`, expect no `setup link` line |
 | A setup call over REST answers like Connect | POST `/api/v1alpha1/setup:begin` with a wrong token, expect `failed_precondition` and `SETUP_LINK_INVALID` |
 
-The exit check of P2 is one Playwright flow, and CI runs it (D-612):
+One Playwright flow covers the setup in a real browser, and CI runs it (D-612). Web spec §11 continues it up to the second login:
 
 | Outcome | Test |
 | --- | --- |
-| A person sets up an installation in a real browser | run `konfidence superadmin invite`, open the URL in Chrome with its virtual authenticator, enter a name and an address, expect the page that says the installation is set up |
+| A person sets up an installation in a real browser | run `konfidence superadmin invite`, open the URL in Chrome with its virtual authenticator, enter a name and an address, expect the empty list of organisations (D-632) |
 
 - The flow MUST open the host of `publicURL`, such as `localhost`, never `127.0.0.1`. Only then does Chrome check the relying party ID against the origin.
 
@@ -261,9 +266,8 @@ The exit check of P2 is one Playwright flow, and CI runs it (D-612):
 | Add a reason | yes | Add it to `SetupErrorReason`. An old UI shows its generic error. |
 | Change a validation rule | no | Loosen it first, then tighten it after the UI follows. |
 
-## 12. Version 0.2.5 does not cover these cases
+## 12. Version 0.3.0 does not cover these cases
 
-- The login after the setup. P3 adds the link to `/login` (D-604).
-- The reset of a superadmin and invites of further superadmins (D-605). P3 and later slices add them.
+- The reset of a superadmin and invites of further superadmins. The [superadmin spec](../superadmin/SPEC.md) fixes them.
 - How the Helm install prints the setup link of D-486. The Helm chart spec decides it.
 - A limit of `BeginSetup` calls per link. Only a holder of a live link reaches the issuer.
