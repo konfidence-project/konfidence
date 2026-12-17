@@ -73,10 +73,10 @@ The mock gets built in phase 6, once the protocol of phase 5 exists.
 - [x] Write the bridge SPEC.md: keys and pins on disk, configuration, enrolment states, drain, and adapters (D-284).
 - [x] Define the bridge API: enrolment, sync, attestation, and download, in a spec of its own (D-284, D-452).
 - [ ] Define the internal API of the core for job hand-off (D-117).
-- [ ] Define the outside API for the UI, the CLI, and CI (D-162).
+- [x] Define the outside API for the UI, the CLI, and CI (D-162, D-534 to D-551).
 - [x] Pick the handler for the HTTP calls of the UI (D-165).
 - [x] Pick the library for the bridge API and the internal API: connect-go v2 (D-170).
-- [ ] Settle compatibility rules and breaking-change checks (D-128).
+- [x] Settle compatibility rules and breaking-change checks (D-128, D-546 to D-550).
 - [x] Name the component in its certificate, and decide who issues it and who authorizes (D-276, D-277).
 - [x] Write the access SPEC.md for people, service accounts, and components (D-429 to D-449).
 - [x] Write the scanner and builder SPEC.md: change detection, release hash, and sandbox (D-490 to D-533).
