@@ -23,8 +23,10 @@ import (
 )
 
 const (
-	errorDomain         = "konfidence.cloud"
-	registrationTimeout = 5 * time.Minute
+	errorDomain = "konfidence.cloud"
+	// CeremonyLifetime is how long a registration or a login ceremony lives
+	// (issuer spec §5.1, §5.2).
+	CeremonyLifetime = 5 * time.Minute
 )
 
 // Service implements PasskeyService.
@@ -36,10 +38,20 @@ type Service struct {
 
 // New builds the service. The relying party comes only from publicURL.
 func New(publicURL *url.URL, now func() time.Time) (*Service, error) {
+	w, err := NewWebAuthn(publicURL)
+	if err != nil {
+		return nil, err
+	}
+	return &Service{webauthn: w, now: now}, nil
+}
+
+// NewWebAuthn builds the relying party of the installation, for registration
+// and login alike. It comes only from publicURL (issuer spec §2).
+func NewWebAuthn(publicURL *url.URL) (*webauthn.WebAuthn, error) {
 	if publicURL == nil {
 		return nil, errors.New("passkey: publicURL is empty")
 	}
-	timeout := webauthn.TimeoutConfig{Enforce: true, Timeout: registrationTimeout, TimeoutUVD: registrationTimeout}
+	timeout := webauthn.TimeoutConfig{Enforce: true, Timeout: CeremonyLifetime, TimeoutUVD: CeremonyLifetime}
 	w, err := webauthn.New(&webauthn.Config{
 		RPID:                  publicURL.Hostname(),
 		RPDisplayName:         "Konfidence",
@@ -54,7 +66,7 @@ func New(publicURL *url.URL, now func() time.Time) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("passkey: %w", err)
 	}
-	return &Service{webauthn: w, now: now}, nil
+	return w, nil
 }
 
 // user is the account the core is about to create, as go-webauthn sees it.
@@ -85,7 +97,7 @@ func (s *Service) BeginRegistration(_ context.Context, req *issuerv1.BeginRegist
 	}
 	// The ceremony lives by the clock of the issuer, not the wall clock of
 	// go-webauthn, so a test moves it and both agree in production.
-	session.Expires = s.now().Add(registrationTimeout)
+	session.Expires = s.now().Add(CeremonyLifetime)
 	ceremony, err := json.Marshal(session)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "encode ceremony")
