@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -12,7 +12,7 @@ It also fixes how a capability shares its tables with another, and the test that
 Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
 
 "The implementation" means `konfidence.cloud/controlplane/core/internal/db`.
-"A capability" means a package directly below `controlplane/core/internal/`, other than `db` and `access`.
+"A capability" means a package directly below `controlplane/core/internal/`, other than `db`, `access`, and `webui`.
 
 ## 2. Each term has one meaning
 
@@ -237,7 +237,7 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | Make a column nullable | no | Release the migration and the readers first. Write NULL only in a later release. |
 | Move a table to another owner | no | Create it in the new schema, write both, move the readers, then drop the old table. |
 
-## 14. Version 0.2.0 leaves these cases to the operator
+## 14. Version 0.2.1 leaves these cases to the operator
 
 - Backups and restores of the database (D-323).
 - Major upgrades of PostgreSQL. The core supports version 18 and later.
