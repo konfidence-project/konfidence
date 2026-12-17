@@ -1,6 +1,6 @@
 # Account specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-287, D-296, D-302, D-306, D-393, D-438, D-472, D-475. Also D-486, D-601, D-603, D-605, D-607, D-608, D-616, D-617, D-632, D-642 to D-648
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-287, D-296, D-302, D-306, D-393, D-438, D-472, D-475. Also D-486, D-601, D-603, D-605, D-607, D-608, D-616, D-617, D-632, D-642 to D-648, D-667
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `account` owns the accounts of an installation, their passkeys, links, and sessions. It also owns the challenges of passkey registrations and logins.
@@ -320,7 +320,8 @@ func EndSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
 - `CreateSuperadmin` MUST NOT verify the address. A superadmin proves nothing about it (D-607).
 - `CreateSuperadmin` MUST return `ErrEmailTaken` when the address belongs to another superadmin, in any letter case.
 - `AddPasskey` MUST keep every earlier passkey and every session of the account (D-646).
-- `UsePasskey` MUST store the sign count and the backup state of the login.
+- `UsePasskey` MUST store the sign count and the backup state that its caller passes.
+- The sign count MUST NOT fall. For a count that does not grow, the issuer passes the stored one again (D-667).
 - `FindSuperadminByEmail` MUST compare with `lower(email)`.
 - `ListSuperadmins` MUST order by `id`, which grows with time, and start after the ID `after`.
 - No function MUST delete an account or a passkey (D-646, D-651).
@@ -349,7 +350,7 @@ The flow tests live in the specs of `setup`, `superadmin`, `login`, and `organis
 | Change the lifetime of a kind of link | yes | Change the code. Live links keep their `expires_at`. |
 | Change the format of a token | no | Accept both formats in `FindLink` for one release, then create only the new one. |
 
-## 12. Version 0.2.0 does not cover these cases
+## 12. Version 0.2.1 does not cover these cases
 
 - Members, memberships, passwords, TOTP, recovery codes, and the acceptance of an invite. P4 adds them.
 - A challenge without a link, such as a second passkey of a logged-in person. `link_id` stays `NOT NULL` until then.
