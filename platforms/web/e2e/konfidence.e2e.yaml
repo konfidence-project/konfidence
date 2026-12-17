@@ -1,0 +1,12 @@
+# Configuration of task web:e2e. Task sets each variable from the checkout.
+publicURL: "${KONFIDENCE_E2E_PUBLIC_URL}"
+identity: disabled
+operations: { address: "127.0.0.1:${KONFIDENCE_E2E_OPERATIONS_PORT}" }
+
+core:
+  listen:
+    public:   { address: "127.0.0.1:${KONFIDENCE_E2E_PUBLIC_PORT}", tls: disabled }
+    bridge:   { address: "127.0.0.1:${KONFIDENCE_E2E_BRIDGE_PORT}", tls: disabled }
+    internal: { address: "127.0.0.1:${KONFIDENCE_E2E_INTERNAL_PORT}" }
+  database:
+    url: "${KONFIDENCE_DATABASE_URL}"

@@ -1,0 +1,202 @@
+import { create } from "@bufbuild/protobuf";
+import { createValidator } from "@bufbuild/protovalidate";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
+import { useLingui } from "@lingui/react/macro";
+import { useForm } from "@tanstack/react-form";
+import { useLocation } from "@tanstack/react-router";
+import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
+import {
+  BeginSetupRequestSchema,
+  SetupErrorReason,
+  SetupPhase,
+  SetupService,
+} from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
+import { useState, type ReactNode } from "react";
+import { Alert } from "../../ui/Alert";
+import { Button } from "../../ui/Button";
+import { TextField } from "../../ui/TextField";
+import { createPasskey, passkeysSupported } from "./passkey";
+
+type Outcome = "idle" | "creating" | "passkey-failed" | "invalid-link" | "set-up" | "error";
+
+const validator = createValidator();
+
+// Returns the names of the fields of BeginSetupRequest that break its rules.
+function invalidFields(token: string, name: string, email: string): Set<string> {
+  const result = validator.validate(BeginSetupRequestSchema, create(BeginSetupRequestSchema, { token, name, email }));
+  const fields = new Set<string>();
+  if (result.kind === "invalid") {
+    for (const violation of result.violations) {
+      const first = violation.field.at(0);
+      if (first?.kind === "field") fields.add(first.name);
+    }
+  }
+  return fields;
+}
+
+// The reason of an error is the name of a SetupErrorReason in its ErrorInfo (public API spec §10).
+function outcomeOf(err: unknown): Outcome {
+  const connectError = ConnectError.from(err);
+  const reason = connectError.findDetails(ErrorInfoSchema)[0]?.reason;
+  if (reason === SetupErrorReason[SetupErrorReason.SETUP_CLOSED]) return "set-up";
+  if (reason === SetupErrorReason[SetupErrorReason.SETUP_LINK_INVALID]) return "invalid-link";
+  if (reason === SetupErrorReason[SetupErrorReason.SETUP_PASSKEY_INVALID]) return "passkey-failed";
+  // not_found on any call means the installation is set up (setup spec §6).
+  if (connectError.code === Code.NotFound) return "set-up";
+  return "error";
+}
+
+function Page(props: { title: string; children?: ReactNode }) {
+  return (
+    <main className="mx-auto max-w-md space-y-4 p-8">
+      <h1 className="text-2xl font-semibold">{props.title}</h1>
+      {props.children}
+    </main>
+  );
+}
+
+export function SetupPage() {
+  const { t } = useLingui();
+  // The token lives in the fragment only. The router location carries it, window.location never
+  // is read, and the token goes into request bodies and nowhere else (web spec §9a).
+  const token = useLocation({ select: (location) => location.hash.replace(/^#/, "") });
+  const state = useQuery(SetupService.method.getSetupState);
+  const beginSetup = useMutation(SetupService.method.beginSetup);
+  const finishSetup = useMutation(SetupService.method.finishSetup);
+  const [outcome, setOutcome] = useState<Outcome>("idle");
+
+  const form = useForm({
+    defaultValues: { name: "", email: "" },
+    onSubmit: async ({ value }) => {
+      if (invalidFields(token, value.name, value.email).has("token")) {
+        setOutcome("invalid-link");
+        return;
+      }
+      setOutcome("creating");
+      try {
+        const begun = await beginSetup.mutateAsync({ token, name: value.name, email: value.email });
+        let responseJson: string;
+        try {
+          responseJson = await createPasskey(begun.creationOptionsJson);
+        } catch {
+          setOutcome("passkey-failed");
+          return;
+        }
+        await finishSetup.mutateAsync({ token, responseJson });
+        setOutcome("set-up");
+      } catch (err) {
+        setOutcome(outcomeOf(err));
+      }
+    },
+  });
+
+  const notice = t`Run konfidence superadmin invite on the server to print a new setup link.`;
+
+  if (outcome === "set-up") {
+    return <Page title={t`Konfidence is set up`} />;
+  }
+  if (state.isPending) {
+    return (
+      <Page title={t`Set up Konfidence`}>
+        <progress className="w-full" aria-label={t`Loading`} />
+      </Page>
+    );
+  }
+  if (state.error !== null && outcomeOf(state.error) === "set-up") {
+    return <Page title={t`Konfidence is set up`} />;
+  }
+  if (state.error !== null || state.data?.setupState?.phase !== SetupPhase.REQUIRED) {
+    return (
+      <Page title={t`Set up Konfidence`}>
+        <Alert>{t`Something went wrong. Try again.`}</Alert>
+        <Button onPress={() => void state.refetch()}>{t`Try again`}</Button>
+      </Page>
+    );
+  }
+  if (token === "") {
+    return (
+      <Page title={t`A setup link is needed`}>
+        <p>{notice}</p>
+      </Page>
+    );
+  }
+  if (outcome === "invalid-link") {
+    return (
+      <Page title={t`This setup link does not work`}>
+        <p>{t`The link is wrong, used, or expired.`}</p>
+        <p>{notice}</p>
+      </Page>
+    );
+  }
+  if (!passkeysSupported()) {
+    return (
+      <Page title={t`Set up Konfidence`}>
+        <Alert>{t`This browser cannot create a passkey. Open the setup link in a current browser.`}</Alert>
+      </Page>
+    );
+  }
+
+  const creating = outcome === "creating";
+  return (
+    <Page title={t`Set up Konfidence`}>
+      {outcome === "passkey-failed" && <Alert>{t`The passkey was not created`}</Alert>}
+      {outcome === "error" && <Alert>{t`Something went wrong. Try again.`}</Alert>}
+      <form
+        className="space-y-4"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <form.Field
+          name="name"
+          validators={{
+            onChange: ({ value, fieldApi }) =>
+              invalidFields(token, value, fieldApi.form.getFieldValue("email")).has("name")
+                ? t`Enter a name of up to 100 characters.`
+                : undefined,
+          }}
+        >
+          {(field) => (
+            <TextField
+              label={t`Name`}
+              autoComplete="name"
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={field.state.meta.errors[0]}
+              isDisabled={creating}
+            />
+          )}
+        </form.Field>
+        <form.Field
+          name="email"
+          validators={{
+            onChange: ({ value, fieldApi }) =>
+              invalidFields(token, fieldApi.form.getFieldValue("name"), value).has("email")
+                ? t`Enter a valid e-mail address.`
+                : undefined,
+          }}
+        >
+          {(field) => (
+            <TextField
+              label={t`E-mail address`}
+              type="email"
+              autoComplete="email"
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={field.state.meta.errors[0]}
+              isDisabled={creating}
+            />
+          )}
+        </form.Field>
+        <Button type="submit" isDisabled={creating}>
+          {t`Create passkey`}
+        </Button>
+      </form>
+    </Page>
+  );
+}
