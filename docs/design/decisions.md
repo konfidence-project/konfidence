@@ -5674,7 +5674,7 @@ D-499 answers Q-532.
 
 - Date: 2026-12-17
 - Stage: 3
-- Decision: If an OCM component pins an image and the render finds the same image, the digest of the component wins.
+- Decision: An OCM component may pin an image that the render also finds. Then the digest of the component wins.
 - Rejected: The digest that the registry serves at build time.
 - Replaces: none
 
@@ -5694,7 +5694,7 @@ D-501 answers Q-503.
 
 - Date: 2026-12-17
 - Stage: 3
-- Decision: A commit starts a release only if it changes a configured path of the application. If an application has several repositories, a change in any of them starts a release with the newest commit of each. An application whose own content did not change gets no release.
+- Decision: A commit starts a release only if it changes a configured path of the application. With several repositories, a change in any of them starts a release with the newest commit of each. An application whose own content did not change gets no release.
 - Rejected: A release for every commit of the repository.
 - Replaces: D-032, for commits as build inputs
 
@@ -5793,8 +5793,8 @@ D-510 answers Q-523.
 
 - Date: 2026-12-17
 - Stage: 7
-- Decision: An edit of values in Konfidence starts a values rollout: a promotion that keeps the release of each landscape and changes only its values. It passes the rings, gates, and approvals of the application. It skips every landscape whose merged values stay the same.
-- Rejected: A copy of the values in each release, because an undone edit recreates an old hash and looks like a downgrade. An edit that reaches all landscapes at once, because no ring stops a bad value. Separate revisions of values, because two things would move through the same rings.
+- Decision: An edit of values in Konfidence starts a values rollout. That promotion keeps the release of each landscape and changes only its values. It passes the rings, gates, and approvals of the application. It skips every landscape whose merged values stay the same.
+- Rejected: A copy of the values in each release. An undone edit would recreate an old hash and look like a downgrade. An edit that reaches all landscapes at once, because no ring stops a bad value. Separate revisions of values, because two things would move through the same rings.
 - Replaces: D-126. Also D-496, for the release on demand
 
 The design owner accepted the recommendation of a review by an agent.
@@ -5802,7 +5802,7 @@ Project, application, ring, group, and landscape values stay out of the release 
 Their effect on images stays in it (D-497).
 Each affected application gets a values rollout of its own, because each has its own graph (D-418).
 A ring without a changed landscape counts as completed (D-097).
-An edit on one large ring reaches all its landscapes at once, because waves are the only unit of concurrency (D-039).
+An edit on one large ring reaches all its landscapes at once. Waves are the only unit of concurrency (D-039).
 D-511 answers Q-531.
 
 ## D-512 starts a values rollout when the user saves
@@ -5819,7 +5819,7 @@ The values rollout freezes the merged values of each landscape when it starts.
 
 - Date: 2026-12-17
 - Stage: 7
-- Decision: A values rollout replaces a running promotion, takes over its release, and starts again at the first ring. A new release carries the newest saved values, and it replaces a values rollout only in the slots that it writes.
+- Decision: A values rollout replaces a running promotion, takes over its release, and starts again at the first ring. A new release carries the newest saved values. It replaces a values rollout only in the slots that it writes.
 - Rejected: A new release that stops the whole values rollout. Frequent releases that end at early rings (R-016) would then keep an edit from production.
 - Replaces: D-011, for a values rollout that a new release meets
 
@@ -5829,7 +5829,7 @@ Approvals are collected again, because the content changed.
 
 - Date: 2026-12-17
 - Stage: 7
-- Decision: A rollback of a release keeps the current values, and the UI shows what changed since that release last ran. To undo an edit, a user saves the old values again.
+- Decision: A rollback of a release keeps the current values. The UI shows what changed since that release last ran. To undo an edit, a user saves the old values again.
 - Rejected: A rollback that restores old values, because it would silently undo a later fix.
 - Replaces: none
 
@@ -5870,7 +5870,7 @@ The intent already carries the values digest and the promotion ID.
 
 - Date: 2026-12-17
 - Stage: 4
-- Decision: The store keeps the newest releases up to the count of D-360, and also every release that a slot names.
+- Decision: The store keeps the newest releases up to the count of D-360. It also keeps every release that a slot names.
 - Rejected: A fixed count alone, because the release in production can be older than the newest 10.
 - Replaces: D-149 and D-360, for releases that still run
 
@@ -5880,7 +5880,7 @@ A values rollout needs the bundle of each release that runs (D-511).
 
 - Date: 2026-12-17
 - Stage: 3
-- Decision: One periodic job runs every minute, finds the repositories without a scan in the last 3 min, and starts one scan job for each.
+- Decision: One periodic job runs every minute and finds the repositories without a scan in the last 3 min. It starts one scan job for each.
 - Rejected: One schedule per repository, which D-269 does not allow.
 - Replaces: none
 
@@ -5900,7 +5900,7 @@ D-520 answers Q-509.
 
 - Date: 2026-12-17
 - Stage: 3
-- Decision: After 3 failed scans in a row, Konfidence scans the repository less and less often, down to once per hour. The UI shows the error, and the notifier tells the project. A webhook or a scan by hand retries at once.
+- Decision: After 3 failed scans in a row, Konfidence scans the repository less often, down to once per hour. The UI shows the error, and the notifier tells the project. A webhook or a scan by hand retries at once.
 - Rejected: none discussed
 - Replaces: none
 
@@ -5971,13 +5971,13 @@ D-527 answers Q-527.
 
 - Date: 2026-12-17
 - Stage: 7
-- Decision: The event "bundle done" starts a compliance scanner outside Konfidence, such as Trivy. The scanner checks the image digests of the release manifest and sets a gate with its result and a link to the report. Each ring decides whether that gate is mandatory or only warns.
+- Decision: The event "bundle done" starts a compliance scanner outside Konfidence, such as Trivy. The scanner checks the image digests of the release manifest. It sets a gate with its result and a link to the report. Each ring decides whether that gate is mandatory or only warns.
 - Rejected: A scanner that ships with Konfidence. A result that expires, for now.
 - Replaces: none
 
 One result counts for every ring, because every ring gets the same digests.
 A values rollout needs no new scan, because the images stay the same (D-511, D-516).
-The scanner pulls the images from their source registry with its own login, or it downloads the release archive from Konfidence.
+The scanner pulls the images from their source registry with its own login. It may instead download the release archive from Konfidence.
 D-528 applies D-051 and R-040, and answers Q-535.
 
 ## D-529 lists refs first and fetches one commit only on a change
@@ -5994,7 +5994,7 @@ D-529 refines D-525 and D-502.
 
 - Date: 2026-12-17
 - Stage: 3
-- Decision: The defaults are 500 MB fetched per repository, 10 MB for the configured paths of an application, 20 MiB per chart, and 10 GiB per image. Listing refs may take 15 s, and a fetch 60 s. A worker runs 10 fetches at once. Every limit is configurable.
+- Decision: A fetch reads at most 500 MB per repository. The configured paths of an application hold at most 10 MB. A chart holds at most 20 MiB, and an image 10 GiB. Listing refs may take 15 s, and a fetch 60 s. A worker runs 10 fetches at once. Every limit is configurable.
 - Rejected: none discussed
 - Replaces: none
 

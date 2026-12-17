@@ -211,7 +211,7 @@ D-489 answered Q-480 on the same day.
 
 ## Ingest has no open question
 
-Ingest covers the scanner and the builder, up to the bundle and its signed release manifest.
+Ingest covers the scanner and the builder. It ends with the bundle and its signed release manifest.
 
 The design owner opened this topic on 2026-12-17.
 D-490 to D-498 answered Q-498, Q-501, Q-505, Q-515, Q-517, Q-518, Q-520, and Q-528 to Q-530 on the same day.
