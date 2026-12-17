@@ -1,6 +1,6 @@
 # Runtimetest specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274, D-277
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274, D-277, D-602
 **Implementation plan:** `docs/design/build-plan.md`: phases 2 and 6
 
 The package `konfidence.cloud/internal/runtime/runtimetest` runs one component against an in-process fake core.
@@ -69,6 +69,7 @@ func (c *Core) Jobs() *Jobs
 - The in-process transport MUST keep its default `ProtoCopy`, as in the runtime (runtime section 9).
 - `Env` MUST give a logger that writes to `tb.Output()` and carries the attribute `component`.
 - `Env` MUST give a meter that drops every value.
+- `Env` and `RequestPathEnv` MUST set `PublicURL` to `http://localhost`, or to the URL of `WithPublicURL` (D-602).
 - `RequestPathEnv` MUST create one internal server per name, and `Dial` MUST return a client on it.
 - `Dial` MUST fail the test for a name without a `RequestPathEnv`.
 - `Start` MUST call `Run` in its own goroutine and wait until `Ready` returns nil.
@@ -85,6 +86,7 @@ func WithLeaseTime(d time.Duration) Option                    // default 2 s
 func WithClaimWait(d time.Duration) Option                    // default 100 ms
 func WithBackoff(fn func(attempt int) time.Duration) Option   // default: no delay
 func WithDrainTimeout(d time.Duration) Option                 // default 100 ms
+func WithPublicURL(u *url.URL) Option                          // default http://localhost
 ```
 
 - The fake job queue MUST use real time. A handler sees a real deadline in its context.
@@ -153,7 +155,7 @@ A fake job queue that differs from the broker lets a component test pass on code
 | Change a default of section 5 | yes | Run every component test once. |
 | Remove a method | no | Change the tests of every component first. |
 
-## 10. Version 0.3.0 does not cover these cases
+## 10. Version 0.4.0 does not cover these cases
 
 - The client interceptors of the runtime. Runtimetest MUST apply them once the runtime spec names them (D-225).
 - Tests of the configuration file. They start `konfidence run` or `runtime.Run`, as the runtime spec states.
