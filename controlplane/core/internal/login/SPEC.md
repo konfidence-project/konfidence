@@ -150,6 +150,7 @@ The tests of the password login act as the issuer. They call `IssuerService` on 
 | a person with a new authenticator has 10 new recovery codes | finish the new authenticator, expect the old codes to fail and a new one to work |
 | an unfinished change of the authenticator keeps the old one | call only `UseRecoveryCode`, expect the old authenticator to log in |
 | an unknown address waits like a known one | start 5 logins for each, expect the same answers and `LOGIN_DELAYED` with the same time for the sixth |
+| another letter case gives no further attempts | start 5 logins for one address in different letter case, expect `LOGIN_DELAYED` for the sixth |
 | guesses at the same time count one by one | start 20 logins for one address at once, expect 5 to pass |
 | a correct password does not clear the count of others | fail 4 times, accept a password, fail once, expect the next attempt to wait |
 | a complete login clears the count | fail 4 times, finish a login, expect 4 more attempts without a wait |
