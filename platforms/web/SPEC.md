@@ -335,6 +335,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A passkey login fails | The login page stays open and shows one message without a cause. |
 | A second superadmin opens an invite | The form of the setup creates the account, and the list of organisations opens. |
 | A superadmin replaces a lost passkey | The reset page names the address, and the list of organisations opens afterwards. |
+| A superadmin invites a second one, or helps with a lost passkey | The page lists every superadmin, and the new link shows once. |
 | A person opens a dead reset link | The page says that the link does not work and names both ways to a new one. |
 | A person opens `/` after the setup | The login opens, or the list of organisations with a live session. |
 | A person submits the setup form with an expired link | The page says the link is invalid and names how to get a new one. |
