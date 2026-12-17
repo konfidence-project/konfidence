@@ -32,6 +32,24 @@ vars:
     sh: printf '%s' "{{.ROOT_DIR}}" | cksum | cut -d ' ' -f 1
   POSTGRES_PORT:
     sh: echo "${KONFIDENCE_POSTGRES_PORT:-$(( 20000 + {{.CHECKOUT_ID}} % 10000 ))}"
+  # The dev ports (TC-41b) sit in one band each below the Postgres band, so
+  # the five never collide within a checkout, and the offset differs per
+  # checkout. Each variable overrides its port.
+  PORT_OFFSET:
+    sh: echo $(( {{.CHECKOUT_ID}} % 1000 ))
+  PUBLIC_PORT:
+    sh: echo "${KONFIDENCE_PUBLIC_PORT:-$(( 10000 + {{.PORT_OFFSET}} ))}"
+  BRIDGE_PORT:
+    sh: echo "${KONFIDENCE_BRIDGE_PORT:-$(( 11000 + {{.PORT_OFFSET}} ))}"
+  INTERNAL_PORT:
+    sh: echo "${KONFIDENCE_INTERNAL_PORT:-$(( 12000 + {{.PORT_OFFSET}} ))}"
+  OPERATIONS_PORT:
+    sh: echo "${KONFIDENCE_OPERATIONS_PORT:-$(( 13000 + {{.PORT_OFFSET}} ))}"
+  VITE_PORT:
+    sh: echo "${KONFIDENCE_VITE_PORT:-$(( 14000 + {{.PORT_OFFSET}} ))}"
+  # CI sets the URL of its Postgres service, so a set variable wins (TC-32b).
+  TEST_DATABASE_URL:
+    sh: echo "${KONFIDENCE_TEST_DATABASE_URL:-postgres://konfidence@127.0.0.1:{{.POSTGRES_PORT}}/konfidence?sslmode=disable}"
 
 tasks:
   default:
@@ -41,15 +59,19 @@ tasks:
   build:
     desc: Build every end
     cmds:
+      # The core embeds the UI, so the UI builds first (TC-51b).
+      - task: web:build
       - task: go:build
         vars:
           MODULES: '{{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}} {{.BRIDGE_MODULES}} {{.CLI_MODULES}}'
           BINARIES: '{{.CONTROLPLANE_BINARIES}} {{.BRIDGE_BINARIES}} {{.CLI_BINARIES}}'
-      - task: web:build
 
   test:
     desc: Run the tests of every end
     cmds:
+      # CI runs Postgres as a service (TC-32c).
+      - task: postgres:start
+        if: '[ -z "$CI" ]'
       - task: go:test
         vars:
           MODULES: '{{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}} {{.BRIDGE_MODULES}} {{.CLI_MODULES}}'
@@ -84,12 +106,21 @@ tasks:
     desc: Run the control plane under Air, reloading on every Go change
     env:
       KONFIDENCE_DATABASE_URL: 'postgres://konfidence@127.0.0.1:{{.POSTGRES_PORT}}/konfidence?sslmode=disable'
+      KONFIDENCE_PUBLIC_PORT: '{{.PUBLIC_PORT}}'
+      KONFIDENCE_BRIDGE_PORT: '{{.BRIDGE_PORT}}'
+      KONFIDENCE_INTERNAL_PORT: '{{.INTERNAL_PORT}}'
+      KONFIDENCE_OPERATIONS_PORT: '{{.OPERATIONS_PORT}}'
+      KONFIDENCE_VITE_PORT: '{{.VITE_PORT}}'
     cmds:
+      # Air creates only the last folder of its tmp_dir.
+      - mkdir -p tmp
       - air -c .air.controlplane.toml
 
   bridge:dev:
     desc: Run the bridge with the fake engine adapter under Air
     cmds:
+      # Air creates only the last folder of its tmp_dir.
+      - mkdir -p tmp
       - air -c .air.bridge.toml
 
   web:dev:
@@ -97,7 +128,8 @@ tasks:
     dir: platforms
     deps: [web:install]
     cmds:
-      - pnpm --filter web run dev
+      # The core forwards to 127.0.0.1, and Vite picks ::1 on its own.
+      - pnpm --filter web run dev --host 127.0.0.1 --port {{.VITE_PORT}} --strictPort
 
   controlplane:build:
     desc: Build the control plane
@@ -110,6 +142,9 @@ tasks:
   controlplane:test:
     desc: Test the control plane
     cmds:
+      # CI runs Postgres as a service (TC-32c).
+      - task: postgres:start
+        if: '[ -z "$CI" ]'
       - task: go:test
         vars:
           MODULES: '{{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}}'
@@ -174,6 +209,12 @@ tasks:
     deps: [web:install]
     cmds:
       - pnpm --filter web run build
+      # Replace the old copy and keep dist/.gitkeep (TC-51a, D-582).
+      - |
+        dest="{{.ROOT_DIR}}/controlplane/core/internal/webui/dist"
+        mkdir -p "$dest"
+        find "$dest" -mindepth 1 -not -name .gitkeep -delete
+        cp -R web/dist/. "$dest/"
 
   web:test:
     desc: Test the UI
@@ -232,6 +273,8 @@ tasks:
     internal: true
     requires:
       vars: [MODULES]
+    env:
+      KONFIDENCE_TEST_DATABASE_URL: '{{.TEST_DATABASE_URL}}'
     cmds:
       - >-
         ginkgo run -r --race --randomize-all --fail-on-pending
@@ -285,4 +328,8 @@ tasks:
           buf generate
         else
           echo "proto/ holds no .proto files, nothing to generate"
+        fi
+      - |
+        if [ -f buf.gen.chaintest.yaml ]; then
+          buf generate --template buf.gen.chaintest.yaml
         fi
