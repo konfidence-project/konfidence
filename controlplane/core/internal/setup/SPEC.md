@@ -1,6 +1,6 @@
 # Setup specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612, D-616 to D-618, D-632, D-642, D-645, D-647
+**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612, D-616 to D-618, D-632, D-642, D-645, D-647
 **Implementation plan:** `docs/design/build-plan.md`, P2
 
 The capability `setup` lets the first superadmin create an account and a passkey from a setup link.
@@ -219,6 +219,7 @@ The Go tests run against the core and a clone of the template database.
 Layout spec §7 forbids a test of the core to import the issuer.
 The suite therefore registers a test issuer under the name `issuer`, through `runtime.DefineRequestPath`.
 It serves `PasskeyService` on `github.com/go-webauthn/webauthn` v0.18.2, by the rules of issuer spec §5.1.
+For the member spec, the test issuer also serves `CredentialService`, by the rules of issuer spec §5.3.
 The issuer spec §16 tests the real issuer. The Playwright flow tests the binary.
 The tests drive the passkey with `github.com/descope/virtualwebauthn` v1.0.5 (D-612).
 
@@ -266,7 +267,7 @@ One Playwright flow covers the setup in a real browser, and CI runs it (D-612). 
 | Add a reason | yes | Add it to `SetupErrorReason`. An old UI shows its generic error. |
 | Change a validation rule | no | Loosen it first, then tighten it after the UI follows. |
 
-## 12. Version 0.3.0 does not cover these cases
+## 12. Version 0.3.1 does not cover these cases
 
 - The reset of a superadmin and invites of further superadmins. The [superadmin spec](../superadmin/SPEC.md) fixes them.
 - How the Helm install prints the setup link of D-486. The Helm chart spec decides it.
