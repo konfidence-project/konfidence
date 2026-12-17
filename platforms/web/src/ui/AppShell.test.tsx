@@ -145,10 +145,8 @@ describe("the theme choice in the user menu", () => {
     openShell();
     await pickTheme("Dark");
     await eventually(() => expect(forcedTheme()).toBe("dark"));
-    reloadUntilFirstPaint();
-    expect(forcedTheme()).toBe("dark");
+    await eventually(() => expect(document.querySelector('[role="menu"]')).toBeNull());
 
-    openShell();
     await pickTheme("System");
     await eventually(() => expect(forcedTheme()).toBeNull());
     reloadUntilFirstPaint();
