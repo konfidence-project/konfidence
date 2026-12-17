@@ -28,6 +28,10 @@ jobs:
       matrix:
         end: [controlplane, bridge, cli]
         step: [lint, build, test]
+        exclude:
+          # Runs below, with a Postgres service (TC-32c, TC-32d).
+          - end: controlplane
+            step: test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +99,71 @@ jobs:
             ${{ steps.go-paths.outputs.lint }}
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
+  go-controlplane-test:
+    # One job per end and step, so each end proves it builds, tests, and
+    # lints without the code of another end (TC-13, TC-15).
+    name: Go / controlplane:test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        # Image and digest of compose.yaml (TC-32c). Keep both in step.
+        image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_USER: konfidence
+          POSTGRES_DB: konfidence
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready --username=konfidence --dbname=konfidence"
+          --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      KONFIDENCE_TEST_DATABASE_URL: postgres://konfidence@127.0.0.1:5432/konfidence?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Install only the Go tools (TC-20b). The action caches them per list.
+      - uses: ./.github/actions/mise
+        with:
+          tools: go task ginkgo golangci-lint buf
+      - name: Find the Go caches
+        id: go-paths
+        run: |
+          {
+            echo "mod=$(go env GOMODCACHE)"
+            echo "build=$(go env GOCACHE)"
+            echo "lint=$(golangci-lint cache status | sed -n 's/^Dir: //p')"
+          } >> "$GITHUB_OUTPUT"
+      # Each job keeps its own entry, because lint, build, and the
+      # race-enabled tests compile different objects. The sha suffix makes
+      # every save a new entry, and the prefix restores the newest one.
+      - name: Restore the Go caches
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.mod }}
+            ${{ steps.go-paths.outputs.build }}
+            ${{ steps.go-paths.outputs.lint }}
+          key: go-${{ runner.os }}-controlplane-test-${{ hashFiles('**/go.sum', 'go.work.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-controlplane-test-${{ hashFiles('**/go.sum', 'go.work.sum') }}-
+            go-${{ runner.os }}-controlplane-test-
+      - run: task controlplane:test
+      # Only pushes to v2 save. Pull requests restore from v2 and never write
+      # an entry that a later run trusts (TC-20).
+      - name: Save the Go caches
+        if: github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.mod }}
+            ${{ steps.go-paths.outputs.build }}
+            ${{ steps.go-paths.outputs.lint }}
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
   web:
     name: Web / ${{ matrix.step }}
     runs-on: ubuntu-24.04
@@ -141,7 +210,7 @@ jobs:
     # The ruleset requires the check "CI Gate / CI Gate" (TC-16). It fails
     # when any job it needs failed or was cancelled.
     name: CI Gate
-    needs: [go, web, workflow-security]
+    needs: [go, go-controlplane-test, web, workflow-security]
     if: always()
     uses: konfidence-project/.github/.github/workflows/ci-gate.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
