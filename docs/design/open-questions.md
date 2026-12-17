@@ -177,11 +177,7 @@ D-425 answered Q-181 on 2026-12-16: the journey covers a new and a running appli
 A developer journey draft exists since 2026-12-11 on the page "Developer journey · redesign 2026-12".
 It follows one change to a running application, and `drafts/developer-journey.png` holds a copy.
 
-## The access model asks who may do what
-
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-446 | Do several approvals of one rule need different people, or may one person give two (D-076, D-447)? | yes or no |
+## The access model has no open question
 
 The design owner opened this topic on 2026-12-16.
 D-040, D-047, D-104, D-341, D-392, D-393, and D-400 already decide parts of it.
@@ -189,8 +185,8 @@ D-429 and D-430 answered Q-448 on 2026-12-16 and raised Q-458.
 D-431 to D-435 answered Q-441 to Q-445 on 2026-12-16, and D-434 raised Q-459.
 D-436 to D-446 answered Q-447 and Q-449 to Q-458 on the same day.
 D-447 answered the first half of Q-446 on the same day.
-
 D-448 answered Q-459 on the same day and added `values.edit` for the Product manager.
+D-449 answered the rest of Q-446 on the same day.
 
 ## The toolchain spec has no open question
 

@@ -5111,3 +5111,14 @@ D-447 answers Q-446 in part.
 
 An approval needs no permission, because the rule names a role and a count (D-104).
 D-448 answers Q-459.
+
+## D-449 counts one person as one approval
+
+- Date: 2026-12-16
+- Stage: 7
+- Decision: A person counts once toward the approvals of a rule, even when they hold several matching roles. A rule that needs two approvals needs two people.
+- Rejected: Several approvals from one person.
+- Replaces: none
+
+D-447 still lets the starter of a promotion count as one of them.
+D-449 answers the rest of Q-446.
