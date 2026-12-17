@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611
+**Version:** 0.4.1 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611, D-619
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -74,8 +74,9 @@ const (
 )
 
 type Config struct {
-	URL      string // core.database.url
-	MaxConns int32  // core.database.maxConns; 0 keeps the pgxpool default (D-317)
+	URL      string          // core.database.url
+	MaxConns int32           // core.database.maxConns; 0 keeps the pgxpool default (D-317)
+	Tracer   pgx.QueryTracer // nil in production
 }
 
 type TxOptions struct {
@@ -94,6 +95,7 @@ func Migrate(ctx context.Context, url string, migrations fs.FS) error
 - An exported write function MUST take a `Tx` (D-289, D-296).
 - An exported read function MUST take a `Reader`.
 - Only an opener MAY hold a `*Pool`. No exported function of a capability MAY take one (D-297).
+- Production code MUST leave `Tracer` nil. Tests set it to the query tracer of `dbtest` (section 12).
 
 `ErrStale` arrives with the first slice that updates a row from a version its caller read (D-611):
 
@@ -224,7 +226,11 @@ The ownership test creates roles idempotently, because roles span the whole Post
 
 The package `dbtest` builds the template database, clones it per suite (D-303), and installs the query tracer.
 The suite of `db` runs its own SQL, so it MUST use a pool without the query tracer (D-584).
-The tracer also allows the statements that `db` and pgx send for transactions and settings.
+The tracer also allows the transaction statements that `db` and pgx v5 send: `begin` with the isolation of section 4, `commit`, and `rollback`.
+It allows no `SET`, because `db` sends its settings in the startup message (section 6).
+The tracer collects each violation and fails the spec at its end, on the goroutine of the spec (D-619).
+A statement on a server goroutine then fails the spec cleanly, without a panic or a hung drain.
+Every pool of a test runs the tracer, also the pool of `InviteSuperadmin`.
 
 Each row of the suite of `db` guards an outcome that a person or an operator would notice (TC-39).
 
@@ -253,7 +259,7 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | Make a column nullable | no | Release the migration and the readers first. Write NULL only in a later release. |
 | Move a table to another owner | no | Create it in the new schema, write both, move the readers, then drop the old table. |
 
-## 14. Version 0.4.0 does not cover these cases
+## 14. Version 0.4.1 does not cover these cases
 
 - `ErrStale` and its test. The first slice with an update from a read version adds them (D-611).
 
