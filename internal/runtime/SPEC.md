@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.8.2 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281, D-300, D-593, D-597
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -28,6 +28,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Split mode | A deployment where each process runs some components, and the core runs apart from them. |
 | Operations port | The port of every process for liveness, readiness, and metrics (D-186). |
 | Drain | The steps between SIGTERM and the exit of a process. |
+| Public URL | The address of the installation in the top-level key `publicURL`, such as `https://konfidence.example.com` (D-602). |
 
 ## 3. A component reaches the core through one client
 
@@ -84,10 +85,11 @@ func DrainDeadline(ctx context.Context) (time.Time, bool)
 
 ```go
 type Env struct {
-	Name   string          // the name of the component, such as "builder"
-	Core   *connect.Client // interceptors of the runtime applied
-	Logger *slog.Logger    // carries component=<name>
-	Meter  metric.Meter    // go.opentelemetry.io/otel/metric, scoped to the component
+	Name      string          // the name of the component, such as "builder"
+	Core      *connect.Client // interceptors of the runtime applied
+	PublicURL *url.URL        // publicURL, nil while the key is empty
+	Logger    *slog.Logger    // carries component=<name>
+	Meter     metric.Meter    // go.opentelemetry.io/otel/metric, scoped to the component
 }
 
 type RequestPathEnv struct {
@@ -96,11 +98,12 @@ type RequestPathEnv struct {
 }
 
 type CoreEnv struct {
-	Servers *Servers
-	Public  *http.ServeMux // the mux of the public port, for routes that are no Connect service
-	Dial    func(component string) (*connect.Client, error)
-	Logger  *slog.Logger
-	Meter   metric.Meter
+	Servers   *Servers
+	Public    *http.ServeMux // the mux of the public port, for routes that are no Connect service
+	Dial      func(component string) (*connect.Client, error)
+	PublicURL *url.URL // publicURL, nil while the key is empty
+	Logger    *slog.Logger
+	Meter     metric.Meter
 }
 
 type Servers struct {
@@ -113,6 +116,8 @@ type Servers struct {
 - The runtime MUST hand `Env` to a worker, `RequestPathEnv` to a request-path component, and `CoreEnv` to the core (D-226).
 - `Env.Name` MUST hold the registered name of the component. `internal/jobs` checks queue owners with it.
 - `Env.Core` MUST carry the client interceptors of the runtime (D-225).
+- `Env.PublicURL` and `CoreEnv.PublicURL` MUST hold the checked value of `publicURL`, or nil while it is empty (section 11.3).
+- A component that needs the public URL MUST fail its constructor while it is nil, with an error that names `publicURL`.
 - `CoreEnv.Dial` MUST return an error for a name that is not a request-path component.
 - Only the core MAY register handlers on `Servers.Public` and `Servers.Bridge`.
 - The core MAY register plain HTTP handlers on `CoreEnv.Public`, such as REST, the UI, and reserved routes (D-593).
@@ -163,6 +168,19 @@ func InTransaction(ctx context.Context) bool
 - A process that runs the core MUST require an upstream for each request-path component outside it.
 - One shared file then forbids a request-path component beside one core replica only (D-227).
 
+### 8.1 Version 0.9.0 runs request-path components in the process of the core only
+
+P2 builds the issuer as the first request-path component (D-600).
+Network clients and `Dial` over the network follow with split mode (D-587).
+
+- The runtime MUST build `DefineRequestPath` and `RequestPathEnv` of section 4 and 5.
+- `CoreEnv.Dial` MUST return an in-process client for a request-path component in the process of the core.
+- That client MUST refuse a call inside a transaction, as section 5 states (D-300).
+- The runtime MUST stop a process that runs a request-path component without the core. The error MUST name split mode.
+- The runtime MUST stop a process that runs the core without a request-path component of the registry. The error MUST name the component.
+- `run all` therefore remains the only way to start the core with the issuer.
+- The runtime MUST refuse `core.upstreams` and `<component>.listen` until split mode exists.
+
 ## 9. Every client is in-process or TLS
 
 | Client | The target runs in this process | The target runs elsewhere |
@@ -212,6 +230,7 @@ The core authorizes each internal call by the component of its caller (D-277):
 ## 11. One YAML file configures every process
 
 ```yaml
+publicURL:  https://konfidence.example.com
 identity:   { cert: /tls/tls.crt, key: /tls/tls.key, ca: /tls/ca.crt }
 operations: { address: ":9090" }
 telemetry:
@@ -236,7 +255,7 @@ builder:
 ```
 
 - One file MUST configure every process (D-214).
-- The top-level keys MUST be `identity`, `operations`, `telemetry`, and the sections of components of the registry.
+- The top-level keys MUST be `publicURL`, `identity`, `operations`, `telemetry`, and the sections of components of the registry.
 - A component MAY have no section. It then runs with its defaults.
 - The runtime MUST own `address`, `listen`, and `upstreams` in the core section, and `listen` in a request-path section (D-232, D-266).
 - The runtime MUST strip these keys before it decodes a section into the struct of the component.
@@ -265,6 +284,10 @@ func WriteDefaults(w io.Writer, registry []Component) error
 
 // LoadSection expands, decodes, and validates one section, for a command that starts no process.
 func LoadSection[C any](configPath, name string, defaults C) (C, error)
+
+// LoadPublicURL expands and checks publicURL, for a command that starts no process.
+// It returns nil while the key is empty.
+func LoadPublicURL(configPath string) (*url.URL, error)
 ```
 
 - `konfidence config validate --config <file>` MUST run the expansion, the decode, and `Validate` for every section of the registry.
@@ -272,6 +295,27 @@ func LoadSection[C any](configPath, name string, defaults C) (C, error)
 - `konfidence config defaults` MUST print every section of the registry with its defaults.
 - `LoadSection` MUST apply the rules of section 11 to its section, and strip the keys that the runtime owns.
 - `konfidence schema migrate` MUST read `core.database.url` through `LoadSection` (D-593).
+- `LoadPublicURL` MUST apply the rules of section 11.3.
+- A command that prints a link MUST read the public URL through `LoadPublicURL`, such as `konfidence superadmin invite`.
+
+### 11.3 publicURL names the one address of the installation
+
+The runtime owns `publicURL` and hands it to every component (D-602).
+Its host is the relying party ID of every passkey. Its origin is the only origin that a passkey accepts.
+
+| Part | Rule |
+| --- | --- |
+| Scheme | `https`, or `http` with the host `localhost` |
+| Host | a DNS name. An IP address is refused, because WebAuthn Level 3 §5.1.3 refuses it. |
+| Port | optional |
+| Path | empty or `/` |
+| User info, query, fragment | refused |
+
+- The runtime MUST expand `publicURL` in every process, as a top-level key (section 11.1).
+- A set `publicURL` that breaks a rule of the table MUST stop the start. The error names the key and the rule.
+- An empty `publicURL` MUST NOT stop the runtime. The components that need it stop instead (section 5).
+- The runtime MUST hand components the URL without a trailing `/`, so a component appends a path directly.
+- `konfidence config validate` MUST check `publicURL` by the same rules.
 
 ## 12. Each process exports logs and metrics through OpenTelemetry
 
@@ -320,6 +364,7 @@ func LoadSection[C any](configPath, name string, defaults C) (C, error)
 ## 16. Conformance is tested through the binary and runtimetest
 
 - Tests MUST start `konfidence run` or `runtime.Run` and assert what an operator sees: ports, status codes, exit codes, and logs.
+- Rows that start a request-path component apart from the core wait for split mode (section 8.1).
 - A component test MUST run the component against the fake core of [`runtimetest`](runtimetest/SPEC.md) (D-228).
 - The compiler enforces section 5. No test checks that a worker cannot dial.
 
@@ -340,6 +385,8 @@ func LoadSection[C any](configPath, name string, defaults C) (C, error)
 | `config defaults` prints every component | run it, expect each section with its defaults |
 | `/metrics` shows a meter of a component | record a value, read `/metrics` |
 | a renewed certificate reaches new connections | replace the files, open a call, read the peer certificate |
+| an IP address in `publicURL` stops the start | set `publicURL: https://10.0.0.1`, expect exit 1 and the key |
+| `run core` without the issuer stops before split mode | start `run core` with core and issuer in the registry, expect exit 1 and the name `issuer` |
 | a slow issuer cannot hold a database transaction of the core open | call the issuer inside `InTx`, expect `failed_precondition` and no request at the issuer |
 
 ## 17. The runtime changes safely in these steps
@@ -353,7 +400,9 @@ func LoadSection[C any](configPath, name string, defaults C) (C, error)
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.8.2 does not cover these cases
+## 18. Version 0.9.0 does not cover these cases
+
+- Network clients of the core, `Dial` over the network, and request-path components outside the core process. They follow with split mode (D-587).
 
 - A time limit for a slow request body. It must not end a stream (D-597).
 - The values and templates of the Helm chart. Its own spec decides them.

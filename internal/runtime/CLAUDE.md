@@ -11,6 +11,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The core section holds `address`, `listen`, and `upstreams.<component>.address`. A request-path section holds `listen`. `identity` names the certificate of the pod.
 - `identity` names each component of the pod in a URI SAN. The core authorizes internal calls through its compiled access table.
 - A process expands and checks only its own sections. `konfidence config validate` checks all of them.
+- The top-level key `publicURL` names the address of the installation. The runtime checks it and hands it to every component. Commands read it with `LoadPublicURL`.
+- Until split mode, a request-path component runs only in the process of the core, and `Dial` is in-process.
 - Metrics go through the OpenTelemetry meter in the environment, to `/metrics` and to OTLP.
 - A client of the core resolves `core.address` to every replica and spreads calls round-robin.
 - One failed component stops the process. A drain stops every other component first, then the core, within 30 s.
