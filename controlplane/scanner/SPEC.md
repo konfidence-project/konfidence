@@ -1,11 +1,11 @@
 # Scanner specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
-The scanner finds out which applications changed in Git and tells the core.
+The scanner finds out which applications changed in Git and reports them to the core.
 It builds nothing and decides nothing about a rollout.
-Engineers and AI agents read this spec before they change a scan, a webhook, or the rule that starts a build.
+Read this spec before you change a scan, a webhook, or the rule that starts a build.
 
 ## 1. Key words follow RFC 2119
 
@@ -95,8 +95,9 @@ Measured on 2026-12-17 against `github.com/kubernetes/kubernetes`, from one deve
 ## 7. The core starts a build for each changed application
 
 ```proto
-// Internal API of the core. The caller holds the lease of its scan (D-258).
-service ScanService {
+// proto/konfidence/internal/scanner/v1/scanner_service.proto (D-552, D-553)
+// The caller holds the lease of its job (D-258).
+service ScannerService {
   rpc StartDueScans(StartDueScansRequest) returns (StartDueScansResponse);
   rpc GetScan(GetScanRequest) returns (GetScanResponse);          // sources, recorded tips, credential
   rpc RecordScan(RecordScanRequest) returns (RecordScanResponse); // tips and path states, or a failure
@@ -106,6 +107,7 @@ service ScanService {
 - `RecordScan` MUST compare the path states of each application with the recorded ones, and store the new ones.
 - A difference MUST create one build with the newest known commit of every source of the application (D-502).
 - The core MUST create the build, its release number, and the job `BuildRelease` in the transaction of `RecordScan`.
+- `RecordScan` MUST complete the job `ScanRepository` in the same transaction (D-555). The ack of the jobs library afterwards changes nothing.
 - An application whose path states stay the same MUST get no build, even if its repository has a new commit.
 - An application without a recorded state counts as changed. It MUST wait until each of its repositories has one scan.
 - The core MUST refuse the result of a scan that started before the last recorded scan of the same repository.
@@ -138,7 +140,7 @@ service ScanService {
 ## 10. A failing repository gets fewer scans
 
 - A failed scan MUST report its failure through `RecordScan` and then return nil. The next sweep retries it.
-- After 3 failures in a row, the core MUST double the scan interval with each further failure, up to 1 h (D-521).
+- After 3 failures in a row, each further failure MUST double the scan interval, up to 1 h (D-521).
 - A success MUST reset the interval to 3 min.
 - A webhook and "Scan now" MUST start a scan at once, whatever the interval.
 - On the third failure, the core MUST start one job for the notifier. It MUST NOT repeat that message before a success.
