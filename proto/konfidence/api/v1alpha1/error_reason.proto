@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package konfidence.api.v1alpha1;
+
+// ApiErrorReason holds the reasons that no single area owns (public API §10).
+// The reason string of an error is the name of the value.
+enum ApiErrorReason {
+  API_ERROR_REASON_UNSPECIFIED = 0;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  INVALID_REQUEST = 1;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  UNAUTHENTICATED = 2;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  PERMISSION_DENIED = 3;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  NOT_FOUND = 4;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  STALE_ETAG = 5;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  REQUEST_ID_REUSED = 6;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  CLIENT_TOO_OLD = 7;
+}

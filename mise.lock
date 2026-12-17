@@ -139,6 +139,11 @@ version = "2.1.0"
 backend = "go:connectrpc.com/connect/v2/cmd/protoc-gen-connect-go"
 specifiers = ["2.1.0"]
 
+[[tools."go:connectrpc.com/protoc-gen-connect-openapi"]]
+version = "0.30.0"
+backend = "go:connectrpc.com/protoc-gen-connect-openapi"
+specifiers = ["0.30.0"]
+
 [[tools.golangci-lint]]
 version = "2.15.0"
 backend = "aqua:golangci/golangci-lint"

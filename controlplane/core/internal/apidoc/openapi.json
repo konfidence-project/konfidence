@@ -1,0 +1,191 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API",
+    "description": "API documentation for API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1alpha1/setup": {
+      "get": {
+        "tags": [
+          "konfidence.setup.v1alpha1.SetupService"
+        ],
+        "summary": "GetSetupState",
+        "operationId": "konfidence.setup.v1alpha1.SetupService.GetSetupState",
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.setup.v1alpha1.GetSetupStateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "google.protobuf.Any": {
+        "type": "object",
+        "properties": {
+          "@type": {
+            "type": "string",
+            "description": "A URL/resource name that uniquely identifies the type of the serialized message."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Contains an arbitrary serialized message along with a @type that describes the type of the serialized message."
+      },
+      "google.rpc.Status": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The status code, which should be an enum value of google.rpc.Code."
+          },
+          "message": {
+            "type": "string",
+            "description": "A developer-facing error message."
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/google.protobuf.Any"
+            },
+            "description": "A list of messages that carry the error details."
+          }
+        },
+        "description": "The Status type defines a logical error model suitable for gRPC and REST APIs."
+      },
+      "konfidence.access.v1alpha1.AccessRule": {
+        "type": "object",
+        "not": {
+          "required": [
+            "permission",
+            "open"
+          ]
+        },
+        "properties": {
+          "permission": {
+            "title": "permission",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Permission"
+          },
+          "open": {
+            "title": "open",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Open"
+          }
+        },
+        "title": "AccessRule",
+        "additionalProperties": false,
+        "description": "At most one of `permission`, `open` may be set."
+      },
+      "konfidence.access.v1alpha1.Open": {
+        "type": "string",
+        "title": "Open",
+        "enum": [
+          "OPEN_UNSPECIFIED",
+          "OPEN_ANONYMOUS",
+          "OPEN_AUTHENTICATED",
+          "OPEN_SUPERADMIN"
+        ]
+      },
+      "konfidence.access.v1alpha1.Permission": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "name",
+            "description": "The permission name, such as \"promotion.start\"."
+          },
+          "scopeField": {
+            "type": "string",
+            "title": "scope_field",
+            "description": "A field of the request that holds the ID of one scope, such as \"application_id\"."
+          }
+        },
+        "title": "Permission",
+        "additionalProperties": false
+      },
+      "konfidence.api.v1alpha1.ApiErrorReason": {
+        "type": "string",
+        "title": "ApiErrorReason",
+        "enum": [
+          "API_ERROR_REASON_UNSPECIFIED",
+          "INVALID_REQUEST",
+          "UNAUTHENTICATED",
+          "PERMISSION_DENIED",
+          "NOT_FOUND",
+          "STALE_ETAG",
+          "REQUEST_ID_REUSED",
+          "CLIENT_TOO_OLD"
+        ],
+        "description": "ApiErrorReason holds the reasons that no single area owns (public API §10).\n The reason string of an error is the name of the value."
+      },
+      "konfidence.setup.v1alpha1.GetSetupStateRequest": {
+        "type": "object",
+        "title": "GetSetupStateRequest",
+        "additionalProperties": false
+      },
+      "konfidence.setup.v1alpha1.GetSetupStateResponse": {
+        "type": "object",
+        "properties": {
+          "setupState": {
+            "title": "setup_state",
+            "$ref": "#/components/schemas/konfidence.setup.v1alpha1.SetupState"
+          }
+        },
+        "title": "GetSetupStateResponse",
+        "additionalProperties": false
+      },
+      "konfidence.setup.v1alpha1.SetupErrorReason": {
+        "type": "string",
+        "title": "SetupErrorReason",
+        "enum": [
+          "SETUP_ERROR_REASON_UNSPECIFIED",
+          "SETUP_CLOSED"
+        ]
+      },
+      "konfidence.setup.v1alpha1.SetupPhase": {
+        "type": "string",
+        "title": "SetupPhase",
+        "enum": [
+          "SETUP_PHASE_UNSPECIFIED",
+          "SETUP_PHASE_REQUIRED"
+        ]
+      },
+      "konfidence.setup.v1alpha1.SetupState": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "title": "phase",
+            "$ref": "#/components/schemas/konfidence.setup.v1alpha1.SetupPhase"
+          }
+        },
+        "title": "SetupState",
+        "additionalProperties": false
+      }
+    }
+  },
+  "security": [],
+  "tags": [
+    {
+      "name": "konfidence.setup.v1alpha1.SetupService"
+    }
+  ]
+}
