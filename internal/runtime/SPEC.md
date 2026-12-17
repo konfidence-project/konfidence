@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-654
+**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -135,17 +135,17 @@ func InTransaction(ctx context.Context) bool
 - A client from `Dial` MUST refuse a call with a marked context, with `failed_precondition`, before it sends anything.
 
 ```go
-// CallerComponent returns the component that calls an internal service of the core.
-// It returns false for a caller that the runtime cannot name.
-func CallerComponent(ctx context.Context) (name string, ok bool)
+// CallerComponents returns the components that the caller of an internal service of the core names.
+// It returns none for a caller that names no component.
+func CallerComponents(ctx context.Context) []string
 
 // CallAs returns the interceptor that names the caller on an in-process client.
 func CallAs(name string) connect.ClientInterceptor
 ```
 
-- `CallerComponent` MUST return the registered name for a call through `Env.Core` in the same process (D-653).
-- `CallerComponent` MUST return false for every call that arrives on the internal port over the network (D-654).
-- No header and no field of a request MUST change its answer.
+- `CallerComponents` MUST return the registered name for a call through `Env.Core` in the same process (D-653).
+- For a call over the network, it MUST return the names of section 10 (D-664).
+- No header MUST change its answer for a call in the same process, or for a caller with a certificate.
 - Only the runtime and runtimetest MUST call `CallAs`. A component receives its client with the name already set.
 
 ## 6. A component listens only for the core
@@ -237,12 +237,12 @@ Network clients and `Dial` over the network follow with split mode (D-587).
 - The operations port MAY run without TLS. It serves no data of a project.
 
 The core authorizes each internal call by the component of its caller (D-277).
-Version 0.10.0 builds only the rule for in-process callers. The rules for network callers follow with split mode (D-654):
+Version 0.10.0 builds these rules for callers in the process and over the network (D-664):
 
-- The core MUST read the components of a network caller from the URI SANs of its peer certificate.
+- The runtime MUST read the components of a network caller from the URI SANs of its peer certificate.
 - The runtime MUST put the component of an in-process caller into the context of the call.
 - With `identity: disabled`, a client MUST send its component in the header `Konfidence-Component`.
-- The core MUST read that header only under `identity: disabled`, and MUST ignore it otherwise.
+- The runtime MUST read that header only on the internal port, only under `identity: disabled`, and MUST ignore it otherwise.
 - The core MUST check every internal call against the access table in `controlplane/core/internal/access`.
 - The core MUST answer `permission_denied` to a call that the table does not allow for any component of the caller.
 - Only code review changes the access table. No configuration key extends it.
@@ -409,7 +409,8 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | `run core` without the issuer stops before split mode | start `run core` with core and issuer in the registry, expect exit 1 and the name `issuer` |
 | a foreign web page cannot act for a logged-in person | POST to the public port with `Sec-Fetch-Site: cross-site`, expect 403 and no change |
 | a tool without a browser still calls the API | POST to the public port without `Origin` and `Sec-Fetch-Site`, expect the answer of the handler |
-| nobody creates a session over the internal port | call `IssuerService` on the internal port with the header `Konfidence-Component: issuer`, expect `permission_denied` |
+| a component without a certificate reaches the core | call with `identity: disabled` and the header `Konfidence-Component: issuer`, expect that the core sees `issuer` |
+| a caller that names no component reaches nothing | call `IssuerService` on the internal port without the header, expect `permission_denied` |
 | a slow issuer cannot hold a database transaction of the core open | call the issuer inside `InTx`, expect `failed_precondition` and no request at the issuer |
 
 ## 17. The runtime changes safely in these steps
@@ -426,7 +427,6 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 ## 18. Version 0.10.0 does not cover these cases
 
 - Network clients of the core, `Dial` over the network, and request-path components outside the core process. They follow with split mode (D-587).
-- The component of a network caller, from its certificate or the header of section 10. The build plan holds this item (D-654).
 
 - A time limit for a slow request body. It must not end a stream (D-597).
 - The values and templates of the Helm chart. Its own spec decides them.

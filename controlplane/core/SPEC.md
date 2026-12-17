@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664
 **Implementation plan:** `docs/plans/01-core-skeleton.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -238,7 +238,7 @@ The test of the handler call counts no calls. It reads a value that only the han
 ## 12. Version 0.4.0 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
-- Calls on the internal port over the network. The core refuses each one until split mode (D-654).
+- Proof of the caller on the internal port with `identity: disabled` (D-664).
 - The content of `/auth/`, of the OIDC metadata, and of Client ID Metadata Documents. The issuer spec adds them.
 - The MCP server and its protected resource metadata (D-576).
 - Network clients of the core and `CoreEnv.Dial` over the network. They follow with split mode (D-587).

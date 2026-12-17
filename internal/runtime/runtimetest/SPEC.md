@@ -65,7 +65,7 @@ func (c *Core) Jobs() *Jobs
 - `Server` MUST already serve the fake job queue. A test MUST NOT register its own `JobService`.
 - A test MUST register fake services with the generated `Register<Service>Handler(c.Server(), svc)`.
 - `Env` MUST set `Name`, and MUST build `Core` with `connectinprocess.New` on `Server`.
-- Every call through `Env.Core` MUST carry `name` as the caller, as `runtime.CallerComponent` returns it (D-277, D-619, D-653).
+- Every call through `Env.Core` MUST carry `name` as the caller, as `runtime.CallerComponents` returns it (D-277, D-619, D-653).
 - The in-process transport MUST keep its default `ProtoCopy`, as in the runtime (runtime section 9).
 - `Env` MUST give a logger that writes to `tb.Output()` and carries the attribute `component`.
 - `Env` MUST give a meter that drops every value.

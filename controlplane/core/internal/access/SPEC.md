@@ -246,7 +246,7 @@ type Sessions interface {
 - The table MUST change only through code review. No configuration key extends it.
 - The runtime spec fixes how the core learns the component of a caller.
 - Version 0.4.0 of the table MUST hold one row. `issuer` may call every method of `IssuerService`, and `Sign` and `Hmac` of `KeyringService` (D-653, D-661).
-- A call without a component MUST answer `permission_denied`. Every call over the network has none yet (D-654).
+- A call without a component MUST answer `permission_denied`. A caller that names several passes when the table allows one of them.
 - The core MUST stop at start when an internal service has no row in the table.
 
 ## 15. The landscape keeps its own access

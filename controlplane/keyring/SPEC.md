@@ -204,7 +204,7 @@ Component tests run the keyring in `runtimetest` with a key file in a temporary 
 | the issuer gets a signature through the core | call `Sign` as the issuer for an existing organisation, expect a signature |
 | an unknown organisation gets no key | call `Sign` as the issuer for an unknown organisation, expect `not_found`, and no call at the keyring |
 | an operator sees the setting without the folder of a person | run `config defaults`, expect `keyring` with an empty `file` |
-| nobody on the network gets a signature | call `Sign` on the internal port, expect `permission_denied` |
+| a component that signs nothing gets no signature | call `Sign` on the internal port as `builder`, expect `permission_denied` |
 
 ## 9. The keyring changes safely in these steps
 

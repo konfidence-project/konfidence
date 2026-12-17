@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-654
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -78,7 +78,7 @@ package konfidence.internal.<component>.v1;
 - The core MUST answer `permission_denied` to a call that the table does not allow for the caller (D-277).
 - The jobs spec names the queues of each component in its catalog.
 - P3 builds the table with its first row, `issuer` (D-653, D-661).
-- The core MUST refuse every internal call that comes over the network until split mode (D-654).
+- The core MUST accept a call over the network, and check the component that it names (runtime spec §10, D-664).
 - A request-path component checks its caller itself (runtime spec §10). The access table plays no part in that check.
 
 ## 6. A finishing method writes the result and completes the job at once
@@ -250,7 +250,7 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Test | Outcome |
 | --- | --- |
 | The builder calls `ScannerService` | `permission_denied`, and nothing changes |
-| Someone on the network calls `CreateSession` on the internal port | `permission_denied`, and no session exists |
+| A caller that names no component calls `CreateSession` on the internal port | `permission_denied`, and no session exists |
 | A builder one minor version older finishes a build against a newer core | the release exists, and the job completes |
 
 ## 10. The internal API changes safely in these steps
@@ -264,7 +264,7 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 
 ## 11. Version 0.4.0 does not cover these cases
 
-- Internal calls over the network. Split mode opens them with the identity of the caller (D-654).
+- Proof of the caller with `identity: disabled`. Anyone who reaches the port can name a component (D-664).
 
 - The methods of `PromoterService`, `SignerService`, and `NotifierService`. Their component specs add them.
 - How the keys of the keyring rotate.

@@ -120,7 +120,7 @@ The tests use the test issuer of setup spec §10. It also serves `AuthService`, 
 | a session ends after 12 hours | move its expiry into the past, expect `unauthenticated` |
 | a new login replaces the session of the browser | log in twice with the cookie jar of one browser, expect the first cookie to open nothing |
 | a script of a page cannot read the cookie, and it never leaves HTTPS | log in under an `https` public URL, expect `HttpOnly`, `Secure`, `SameSite=Lax`, and the `__Host-` name |
-| nobody outside the process creates a session | call `CreateSession` on the internal port, expect `permission_denied` and no session |
+| a caller that names no component creates no session | call `CreateSession` on the internal port without the header, expect `permission_denied` and no session |
 | the log names no person | log in and out, expect no name, address, or cookie in the log |
 
 ## 8. The login changes safely in these steps
