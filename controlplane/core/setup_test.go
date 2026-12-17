@@ -1,0 +1,207 @@
+package core_test
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/genproto/googleapis/rpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
+
+	"connectrpc.com/connect/v2"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	setupv1alpha1 "konfidence.cloud/api/konfidence/setup/v1alpha1"
+	"konfidence.cloud/controlplane/core"
+)
+
+var _ = Describe("the setup of an installation", func() {
+	var p *process
+
+	BeforeEach(func() {
+		p = startReady(core.NewTestComponent(nil, nil), settings{})
+	})
+
+	It("lets the first superadmin finish the setup with a passkey, and then reports it set up", func() {
+		token := p.invite()
+
+		Expect(p.finishSetup(token, p.createPasskey(token))).To(Succeed())
+
+		_, err := p.setupClient().GetSetupState(context.Background(), &setupv1alpha1.GetSetupStateRequest{})
+		Expect(outcome(err)).To(Equal(setupClosed))
+		Expect(p.superadmins()).To(Equal(1))
+	})
+
+	Context("after the first superadmin finished the setup", func() {
+		var usedToken, usedResponse string
+
+		BeforeEach(func() {
+			usedToken, usedResponse = p.setUp()
+		})
+
+		DescribeTable("closes every method of the setup to a call with valid fields",
+			func(call func() error) {
+				Expect(outcome(call())).To(Equal(setupClosed))
+			},
+			Entry("GetSetupState", func() error {
+				_, err := p.setupClient().GetSetupState(context.Background(), &setupv1alpha1.GetSetupStateRequest{})
+				return err
+			}),
+			Entry("BeginSetup", func() error {
+				_, err := p.beginSetup(randomToken())
+				return err
+			}),
+			Entry("FinishSetup", func() error {
+				return p.finishSetup(randomToken(), `{"id":"credential","type":"public-key"}`)
+			}),
+		)
+
+		It("refuses the used link a second time", func() {
+			_, err := p.beginSetup(usedToken)
+
+			Expect(outcome(err)).To(Equal(setupClosed))
+		})
+
+		It("refuses a retried finish of the browser and keeps one superadmin", func() {
+			err := p.finishSetup(usedToken, usedResponse)
+
+			Expect(outcome(err)).To(Equal(setupClosed))
+			Expect(p.superadmins()).To(Equal(1))
+		})
+
+		It("refuses an invite with the cause that a superadmin exists, and creates no link", func() {
+			links := p.count(`SELECT count(*) FROM account.link`)
+
+			link, _, err := core.InviteSuperadmin(context.Background(), p.configPath)
+
+			Expect(err).To(MatchError(core.ErrSetupClosed))
+			Expect(err.Error()).To(ContainSubstring("a superadmin exists"))
+			Expect(link).To(BeEmpty())
+			Expect(p.count(`SELECT count(*) FROM account.link`)).To(Equal(links))
+		})
+	})
+
+	It("refuses an expired link", func() {
+		token := p.invite()
+		p.sql(`UPDATE account.link SET expires_at = now() - interval '1 second' WHERE token_hash = $1`, tokenHash(token))
+
+		_, err := p.beginSetup(token)
+
+		Expect(outcome(err)).To(Equal(setupLinkInvalid))
+	})
+
+	It("refuses a link that the installation never created", func() {
+		p.invite()
+
+		_, err := p.beginSetup(randomToken())
+
+		Expect(outcome(err)).To(Equal(setupLinkInvalid))
+	})
+
+	It("refuses a malformed token as an invalid request", func() {
+		_, err := p.beginSetup("abcdefghij")
+
+		Expect(outcome(err)).To(Equal(setupInvalidRequest))
+	})
+
+	It("refuses a passkey that a browser created for another origin, and creates no superadmin", func() {
+		token := p.invite()
+		res, err := p.beginSetup(token)
+		Expect(err).NotTo(HaveOccurred())
+
+		err = p.finishSetup(token, browserCreatesPasskey(res.GetCreationOptionsJson(), "https://konfidence-login.example.net"))
+
+		Expect(outcome(err)).To(Equal(setupPasskeyInvalid))
+		Expect(p.superadmins()).To(BeZero())
+		state, err := p.setupClient().GetSetupState(context.Background(), &setupv1alpha1.GetSetupStateRequest{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(state.GetSetupState().GetPhase()).To(Equal(setupv1alpha1.SetupPhase_SETUP_PHASE_REQUIRED))
+	})
+
+	It("refuses a finish after the passkey challenge expired, and lets the person begin again with the same link", func() {
+		token := p.invite()
+		response := p.createPasskey(token)
+		p.sql(`UPDATE account.passkey_challenge SET expires_at = now() - interval '1 second'
+			WHERE link_id = (SELECT id FROM account.link WHERE token_hash = $1)`, tokenHash(token))
+
+		err := p.finishSetup(token, response)
+
+		Expect(outcome(err)).To(Equal(setupPasskeyInvalid))
+		Expect(p.finishSetup(token, p.createPasskey(token))).To(Succeed())
+	})
+
+	It("lets exactly one of two browsers that finish at the same time create the superadmin", func() {
+		tokens := []string{p.invite(), p.invite()}
+		responses := []string{p.createPasskey(tokens[0]), p.createPasskey(tokens[1])}
+
+		release := make(chan struct{})
+		outcomes := make(chan string, len(tokens))
+		for i := range tokens {
+			go func() {
+				defer GinkgoRecover()
+				<-release
+				outcomes <- outcome(p.finishSetup(tokens[i], responses[i]))
+			}()
+		}
+		close(release)
+
+		Expect([]string{<-outcomes, <-outcomes}).To(ConsistOf(setupSucceeded, setupClosed))
+		Expect(p.superadmins()).To(Equal(1))
+	})
+
+	It("refuses a setup link copied from the database, because it holds only the hash", func() {
+		p.invite()
+		var hash []byte
+		ctx := context.Background()
+		Expect(p.dbConn(ctx).QueryRow(ctx, `SELECT token_hash FROM account.link WHERE kind = 'setup'`).Scan(&hash)).To(Succeed())
+
+		_, err := p.beginSetup(base64.RawURLEncoding.EncodeToString(hash))
+
+		Expect(outcome(err)).To(Equal(setupLinkInvalid))
+	})
+
+	It("answers a setup call over REST with the same code and reason as over Connect", func() {
+		body := fmt.Sprintf(`{"token":%q,"name":%q,"email":%q}`, randomToken(), setupName, setupEmail)
+
+		res := p.do(http.MethodPost, "/api/v1alpha1/setup:begin", strings.NewReader(body),
+			http.Header{"Content-Type": {"application/json"}})
+
+		Expect(res.status).To(Equal(http.StatusBadRequest))
+		code, reason := restError(res)
+		Expect(code).To(Equal(connect.CodeFailedPrecondition))
+		Expect(reason).To(Equal("SETUP_LINK_INVALID"))
+	})
+})
+
+var _ = Describe("an installation with two replicas of the core", func() {
+	It("finishes a setup on one replica that the browser began on the other", func() {
+		shared := settings{databaseURL: migratedDatabase(), publicURL: fmt.Sprintf("http://localhost:%d", freePort())}
+		first := startReady(core.NewTestComponent(nil, nil), shared)
+		second := startReady(core.NewTestComponent(nil, nil), shared)
+		token := first.invite()
+
+		err := second.finishSetup(token, first.createPasskey(token))
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(second.superadmins()).To(Equal(1))
+	})
+})
+
+// restError decodes the google.rpc.Status that a REST client gets.
+func restError(res response) (connect.Code, string) {
+	stat := &status.Status{}
+	Expect(protojson.Unmarshal([]byte(res.body), stat)).To(Succeed(), res.body)
+	for _, d := range stat.GetDetails() {
+		info := &errdetails.ErrorInfo{}
+		if d.MessageIs(info) {
+			Expect(d.UnmarshalTo(info)).To(Succeed())
+			return connect.Code(stat.GetCode()), info.GetReason()
+		}
+	}
+	return connect.Code(stat.GetCode()), ""
+}

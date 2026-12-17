@@ -6,6 +6,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -29,6 +30,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/connect/v2/connectproto"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -37,7 +39,9 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	setupv1alpha1 "konfidence.cloud/api/konfidence/setup/v1alpha1"
 	"konfidence.cloud/api/konfidence/setup/v1alpha1/setupv1alpha1connect"
+	"konfidence.cloud/controlplane/core"
 	"konfidence.cloud/controlplane/core/internal/db/dbtest"
 	"konfidence.cloud/internal/runtime"
 )
@@ -91,6 +95,18 @@ type settings struct {
 	databaseURL string
 	devServer   string
 	publicTLS   *tlsFiles
+	// publicURL defaults to http://localhost and the public port, which a
+	// passkey accepts. Replicas behind one address share a value.
+	publicURL        string
+	withoutPublicURL bool
+	logLink          bool
+}
+
+func publicURLOf(p ports, s settings) string {
+	if s.publicURL != "" {
+		return s.publicURL
+	}
+	return fmt.Sprintf("http://localhost:%d", p.public)
 }
 
 func configFile(p ports, s settings) string {
@@ -102,7 +118,14 @@ func configFile(p ports, s settings) string {
 	if s.devServer != "" {
 		ui = fmt.Sprintf("  ui:\n    devServer: %q\n", s.devServer)
 	}
-	return fmt.Sprintf(`identity: disabled
+	if s.logLink {
+		ui += "  setup:\n    logLink: true\n"
+	}
+	publicURL := ""
+	if !s.withoutPublicURL {
+		publicURL = fmt.Sprintf("publicURL: %q\n", publicURLOf(p, s))
+	}
+	return publicURL + fmt.Sprintf(`identity: disabled
 operations: { address: "127.0.0.1:%d" }
 
 core:
@@ -158,18 +181,27 @@ func captureLogs() *logBuffer {
 	return logs
 }
 
-// process is one running `konfidence run all` with the core.
+// process is one running `konfidence run all` with the core and the issuer.
 type process struct {
-	ports      ports
-	configPath string
-	logs       *logBuffer
-	scheme     string
+	ports       ports
+	configPath  string
+	logs        *logBuffer
+	scheme      string
+	origin      string // the public URL, where a browser opens the UI
+	databaseURL string
+}
+
+// registry is what `konfidence run all` runs in P2: the core beside the
+// issuer (core spec §9).
+func registry(component runtime.Component) []runtime.Component {
+	return []runtime.Component{component, testIssuer()}
 }
 
 // start runs the core in the background until the test ends, and returns once
 // its public port accepts connections.
 func start(component runtime.Component, s settings) *process {
-	p := &process{ports: freePorts(), logs: captureLogs(), scheme: "http"}
+	p := &process{ports: freePorts(), logs: captureLogs(), scheme: "http", databaseURL: s.databaseURL}
+	p.origin = publicURLOf(p.ports, s)
 	if s.publicTLS != nil {
 		p.scheme = "https"
 	}
@@ -179,7 +211,7 @@ func start(component runtime.Component, s settings) *process {
 	done := make(chan error, 1)
 	go func() {
 		defer GinkgoRecover()
-		done <- runtime.Run(ctx, p.configPath, []string{"all"}, []runtime.Component{component})
+		done <- runtime.Run(ctx, p.configPath, []string{"all"}, registry(component))
 	}()
 	DeferCleanup(func() {
 		cancel()
@@ -218,7 +250,7 @@ func runUntilExit(component runtime.Component, configPath string) (string, error
 	logs := captureLogs()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	err := runtime.Run(ctx, configPath, []string{"all"}, []runtime.Component{component})
+	err := runtime.Run(ctx, configPath, []string{"all"}, registry(component))
 	Expect(ctx.Err()).NotTo(HaveOccurred(), "the process did not exit on its own")
 	return logs.String(), err
 }
@@ -385,4 +417,114 @@ func trustingClient(cert *x509.Certificate) *http.Client {
 		Timeout:   5 * time.Second,
 		Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}},
 	}
+}
+
+// The person of every setup in these tests.
+const (
+	setupName  = "Ada Lovelace"
+	setupEmail = "ada.lovelace@example.com"
+)
+
+// The outcomes of a setup call that a client tells apart: the code and the
+// reason of setup spec §6.
+const (
+	setupSucceeded      = "success"
+	setupClosed         = "not_found SETUP_CLOSED"
+	setupLinkInvalid    = "failed_precondition SETUP_LINK_INVALID"
+	setupPasskeyInvalid = "failed_precondition SETUP_PASSKEY_INVALID"
+	setupInvalidRequest = "invalid_argument INVALID_REQUEST"
+)
+
+// outcome names what a client sees of the answer to a setup call.
+func outcome(err error) string {
+	if err == nil {
+		return setupSucceeded
+	}
+	var connectErr *connect.Error
+	Expect(errors.As(err, &connectErr)).To(BeTrue(), "not a Connect error: %v", err)
+	info, _ := errorDetails(err)
+	return connectErr.Code().String() + " " + info.GetReason()
+}
+
+// invite asks for a setup link as `konfidence superadmin invite` does, and
+// returns the token of the link.
+func (p *process) invite() string {
+	link, _, err := core.InviteSuperadmin(context.Background(), p.configPath)
+	Expect(err).NotTo(HaveOccurred())
+	token, found := strings.CutPrefix(link, p.origin+"/setup#")
+	Expect(found).To(BeTrue(), "the link %q opens no setup page of %s", link, p.origin)
+	return token
+}
+
+func (p *process) beginSetup(token string) (*setupv1alpha1.BeginSetupResponse, error) {
+	return p.setupClient().BeginSetup(context.Background(), &setupv1alpha1.BeginSetupRequest{
+		Token: token, Name: setupName, Email: setupEmail,
+	})
+}
+
+func (p *process) finishSetup(token, responseJSON string) error {
+	_, err := p.setupClient().FinishSetup(context.Background(), &setupv1alpha1.FinishSetupRequest{
+		Token: token, ResponseJson: responseJSON,
+	})
+	return err
+}
+
+// createPasskey begins a setup with the link and lets a browser on the
+// public URL create the passkey. It returns the response of the browser.
+func (p *process) createPasskey(token string) string {
+	res, err := p.beginSetup(token)
+	Expect(err).NotTo(HaveOccurred())
+	return browserCreatesPasskey(res.GetCreationOptionsJson(), p.origin)
+}
+
+// setUp runs a whole setup from a new link, and returns the link and the
+// response of the browser that finished it.
+func (p *process) setUp() (token, responseJSON string) {
+	token = p.invite()
+	responseJSON = p.createPasskey(token)
+	Expect(p.finishSetup(token, responseJSON)).To(Succeed())
+	return token, responseJSON
+}
+
+// randomToken is a token of the right form that no link holds.
+func randomToken() string {
+	raw := make([]byte, 32)
+	_, err := rand.Read(raw)
+	Expect(err).NotTo(HaveOccurred())
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+// dbConn opens a connection of the test to the database of the process, as
+// an operator with psql has, until the test ends.
+func (p *process) dbConn(ctx context.Context) *pgx.Conn {
+	conn, err := pgx.Connect(ctx, p.databaseURL)
+	Expect(err).NotTo(HaveOccurred())
+	DeferCleanup(func() { _ = conn.Close(context.Background()) })
+	return conn
+}
+
+// sql changes the database of the process behind its back.
+func (p *process) sql(statement string, args ...any) {
+	ctx := context.Background()
+	_, err := p.dbConn(ctx).Exec(ctx, statement, args...)
+	Expect(err).NotTo(HaveOccurred())
+}
+
+func (p *process) count(query string, args ...any) int {
+	ctx := context.Background()
+	var n int
+	Expect(p.dbConn(ctx).QueryRow(ctx, query, args...).Scan(&n)).To(Succeed())
+	return n
+}
+
+func (p *process) superadmins() int {
+	return p.count(`SELECT count(*) FROM account.account WHERE kind = 'superadmin'`)
+}
+
+// tokenHash is what the database holds of a token (account spec §2).
+func tokenHash(token string) []byte {
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	Expect(err).NotTo(HaveOccurred())
+	sum := sha256.Sum256(raw)
+	return sum[:]
 }
