@@ -1,0 +1,178 @@
+syntax = "proto3";
+
+package konfidence.superadmin.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+service SuperadminService {
+  rpc ListSuperadmins(ListSuperadminsRequest) returns (ListSuperadminsResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
+    option (google.api.http) = {get: "/api/v1alpha1/superadmins"};
+  }
+  rpc CreateSuperadminLink(CreateSuperadminLinkRequest) returns (CreateSuperadminLinkResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/superadmins:createLink"
+      body: "*"
+    };
+  }
+  rpc CreateResetLink(CreateResetLinkRequest) returns (CreateResetLinkResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/superadmins/{superadmin_id}:createResetLink"
+      body: "*"
+    };
+  }
+  // The methods below are anonymous. The token is the proof.
+  rpc CheckLink(CheckLinkRequest) returns (CheckLinkResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/superadmins:checkLink"
+      body: "*"
+    };
+  }
+  rpc BeginSuperadmin(BeginSuperadminRequest) returns (BeginSuperadminResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/superadmins:begin"
+      body: "*"
+    };
+  }
+  rpc FinishSuperadmin(FinishSuperadminRequest) returns (FinishSuperadminResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/superadmins:finish"
+      body: "*"
+    };
+  }
+  rpc BeginReset(BeginResetRequest) returns (BeginResetResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/superadmins:beginReset"
+      body: "*"
+    };
+  }
+  rpc FinishReset(FinishResetRequest) returns (FinishResetResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/superadmins:finishReset"
+      body: "*"
+    };
+  }
+}
+
+message Superadmin {
+  // acc_…
+  string id = 1;
+  string name = 2;
+  string email = 3;
+}
+
+message SuperadminLink {
+  string url = 1;
+  google.protobuf.Timestamp expire_time = 2;
+}
+
+message ListSuperadminsRequest {
+  int32 page_size = 1 [(buf.validate.field).int32.gte = 0];
+  string page_token = 2 [(buf.validate.field).string.max_len = 1024];
+}
+
+message ListSuperadminsResponse {
+  repeated Superadmin superadmins = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message CreateSuperadminLinkRequest {}
+
+message CreateSuperadminLinkResponse {
+  SuperadminLink link = 1;
+}
+
+message CreateResetLinkRequest {
+  string superadmin_id = 1 [(buf.validate.field).string.pattern = "^acc_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message CreateResetLinkResponse {
+  SuperadminLink link = 1;
+}
+
+message CheckLinkRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+}
+
+message CheckLinkResponse {
+  LinkKind kind = 1;
+  // Only for a reset link.
+  string email = 2;
+}
+
+enum LinkKind {
+  LINK_KIND_UNSPECIFIED = 0;
+  LINK_KIND_SETUP = 1;
+  LINK_KIND_SUPERADMIN = 2;
+  LINK_KIND_RESET = 3;
+}
+
+message BeginSuperadminRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "\\S"
+  }];
+  string email = 3 [(buf.validate.field).string = {
+    email: true
+    max_len: 254
+  }];
+}
+
+message BeginSuperadminResponse {
+  // The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3.
+  string creation_options_json = 1;
+}
+
+message FinishSuperadminRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  // RegistrationResponseJSON of WebAuthn Level 3.
+  string response_json = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_bytes: 65536
+  }];
+}
+
+message FinishSuperadminResponse {}
+
+message BeginResetRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+}
+
+message BeginResetResponse {
+  // The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3.
+  string creation_options_json = 1;
+}
+
+message FinishResetRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  // RegistrationResponseJSON of WebAuthn Level 3.
+  string response_json = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_bytes: 65536
+  }];
+}
+
+message FinishResetResponse {}
+
+enum SuperadminErrorReason {
+  SUPERADMIN_ERROR_REASON_UNSPECIFIED = 0;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  SUPERADMIN_LINK_INVALID = 1;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  SUPERADMIN_PASSKEY_INVALID = 2;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  EMAIL_TAKEN = 3;
+}

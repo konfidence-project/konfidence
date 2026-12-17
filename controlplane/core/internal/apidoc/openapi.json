@@ -6,6 +6,338 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/v1alpha1/organisations": {
+      "get": {
+        "tags": [
+          "konfidence.organisation.v1alpha1.OrganisationService"
+        ],
+        "summary": "ListOrganisations",
+        "operationId": "konfidence.organisation.v1alpha1.OrganisationService.ListOrganisations",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.ListOrganisationsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "konfidence.organisation.v1alpha1.OrganisationService"
+        ],
+        "summary": "CreateOrganisation",
+        "operationId": "konfidence.organisation.v1alpha1.OrganisationService.CreateOrganisation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.CreateOrganisationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.CreateOrganisationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}:createInviteLink": {
+      "post": {
+        "tags": [
+          "konfidence.organisation.v1alpha1.OrganisationService"
+        ],
+        "summary": "CreateInviteLink",
+        "operationId": "konfidence.organisation.v1alpha1.OrganisationService.CreateInviteLink",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.CreateInviteLinkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations:bySlug": {
+      "get": {
+        "tags": [
+          "konfidence.organisation.v1alpha1.OrganisationService"
+        ],
+        "summary": "GetOrganisationBySlug",
+        "operationId": "konfidence.organisation.v1alpha1.OrganisationService.GetOrganisationBySlug",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "slug",
+              "maxLength": 63,
+              "minLength": 3,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.GetOrganisationBySlugResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/session": {
+      "get": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "GetSession",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.GetSession",
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.GetSessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/session:beginPasskey": {
+      "post": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "BeginPasskey",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.BeginPasskey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.auth.v1alpha1.BeginPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.BeginPasskeyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/session:finishPasskey": {
+      "post": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "FinishPasskey",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.FinishPasskey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.auth.v1alpha1.FinishPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.FinishPasskeyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/session:logout": {
+      "post": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "Logout",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.Logout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.auth.v1alpha1.LogoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.LogoutResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/setup": {
       "get": {
         "tags": [
@@ -118,6 +450,348 @@
           }
         }
       }
+    },
+    "/api/v1alpha1/superadmins": {
+      "get": {
+        "tags": [
+          "konfidence.superadmin.v1alpha1.SuperadminService"
+        ],
+        "summary": "ListSuperadmins",
+        "operationId": "konfidence.superadmin.v1alpha1.SuperadminService.ListSuperadmins",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.ListSuperadminsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/superadmins/{superadminId}:createResetLink": {
+      "post": {
+        "tags": [
+          "konfidence.superadmin.v1alpha1.SuperadminService"
+        ],
+        "summary": "CreateResetLink",
+        "operationId": "konfidence.superadmin.v1alpha1.SuperadminService.CreateResetLink",
+        "parameters": [
+          {
+            "name": "superadminId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "superadmin_id",
+              "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.CreateResetLinkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/superadmins:begin": {
+      "post": {
+        "tags": [
+          "konfidence.superadmin.v1alpha1.SuperadminService"
+        ],
+        "summary": "BeginSuperadmin",
+        "operationId": "konfidence.superadmin.v1alpha1.SuperadminService.BeginSuperadmin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.BeginSuperadminRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.BeginSuperadminResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/superadmins:beginReset": {
+      "post": {
+        "tags": [
+          "konfidence.superadmin.v1alpha1.SuperadminService"
+        ],
+        "summary": "BeginReset",
+        "operationId": "konfidence.superadmin.v1alpha1.SuperadminService.BeginReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.BeginResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.BeginResetResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/superadmins:checkLink": {
+      "post": {
+        "tags": [
+          "konfidence.superadmin.v1alpha1.SuperadminService"
+        ],
+        "summary": "CheckLink",
+        "description": "The methods below are anonymous. The token is the proof.",
+        "operationId": "konfidence.superadmin.v1alpha1.SuperadminService.CheckLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.CheckLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.CheckLinkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/superadmins:createLink": {
+      "post": {
+        "tags": [
+          "konfidence.superadmin.v1alpha1.SuperadminService"
+        ],
+        "summary": "CreateSuperadminLink",
+        "operationId": "konfidence.superadmin.v1alpha1.SuperadminService.CreateSuperadminLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.CreateSuperadminLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.CreateSuperadminLinkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/superadmins:finish": {
+      "post": {
+        "tags": [
+          "konfidence.superadmin.v1alpha1.SuperadminService"
+        ],
+        "summary": "FinishSuperadmin",
+        "operationId": "konfidence.superadmin.v1alpha1.SuperadminService.FinishSuperadmin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.FinishSuperadminRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.FinishSuperadminResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/superadmins:finishReset": {
+      "post": {
+        "tags": [
+          "konfidence.superadmin.v1alpha1.SuperadminService"
+        ],
+        "summary": "FinishReset",
+        "operationId": "konfidence.superadmin.v1alpha1.SuperadminService.FinishReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.FinishResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.FinishResetResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -132,6 +806,15 @@
         },
         "additionalProperties": true,
         "description": "Contains an arbitrary serialized message along with a @type that describes the type of the serialized message."
+      },
+      "google.protobuf.Timestamp": {
+        "type": "string",
+        "examples": [
+          "2023-01-15T01:30:15.01Z",
+          "2024-12-25T12:00:00Z"
+        ],
+        "format": "date-time",
+        "description": "A point in time in RFC 3339 format, with up to nanosecond precision. Output uses UTC (`Z`); input may use an offset from UTC."
       },
       "google.rpc.Status": {
         "type": "object",
@@ -219,6 +902,344 @@
           "INTERNAL"
         ],
         "description": "ApiErrorReason holds the reasons that no single area owns (public API §10).\n The reason string of an error is the name of the value."
+      },
+      "konfidence.auth.v1alpha1.AccountKind": {
+        "type": "string",
+        "title": "AccountKind",
+        "enum": [
+          "ACCOUNT_KIND_UNSPECIFIED",
+          "ACCOUNT_KIND_SUPERADMIN"
+        ]
+      },
+      "konfidence.auth.v1alpha1.AuthErrorReason": {
+        "type": "string",
+        "title": "AuthErrorReason",
+        "enum": [
+          "AUTH_ERROR_REASON_UNSPECIFIED",
+          "LOGIN_FAILED"
+        ]
+      },
+      "konfidence.auth.v1alpha1.BeginPasskeyRequest": {
+        "type": "object",
+        "title": "BeginPasskeyRequest",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.BeginPasskeyResponse": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "title": "challenge_id"
+          },
+          "requestOptionsJson": {
+            "type": "string",
+            "title": "request_options_json",
+            "description": "PublicKeyCredentialRequestOptionsJSON of WebAuthn Level 3."
+          }
+        },
+        "title": "BeginPasskeyResponse",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.FinishPasskeyRequest": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "title": "challenge_id",
+            "format": "uuid"
+          },
+          "credentialId": {
+            "type": "string",
+            "title": "credential_id",
+            "format": "byte",
+            "description": "The rawId of the credential.\nbytes.max_len = 1023\nbytes.min_len = 1\n"
+          },
+          "responseJson": {
+            "type": "string",
+            "title": "response_json",
+            "minLength": 1,
+            "description": "AuthenticationResponseJSON of WebAuthn Level 3.\nstring.max_bytes = 65536\n"
+          }
+        },
+        "title": "FinishPasskeyRequest",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.FinishPasskeyResponse": {
+        "type": "object",
+        "title": "FinishPasskeyResponse",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.GetSessionRequest": {
+        "type": "object",
+        "title": "GetSessionRequest",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.GetSessionResponse": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "title": "session",
+            "$ref": "#/components/schemas/konfidence.auth.v1alpha1.Session"
+          }
+        },
+        "title": "GetSessionResponse",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.LogoutRequest": {
+        "type": "object",
+        "title": "LogoutRequest",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.LogoutResponse": {
+        "type": "object",
+        "title": "LogoutResponse",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.Session": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "title": "account_id",
+            "description": "acc_…"
+          },
+          "accountKind": {
+            "title": "account_kind",
+            "$ref": "#/components/schemas/konfidence.auth.v1alpha1.AccountKind"
+          },
+          "name": {
+            "type": "string",
+            "title": "name"
+          },
+          "email": {
+            "type": "string",
+            "title": "email"
+          },
+          "expireTime": {
+            "title": "expire_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "Session",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.Administrator": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "email"
+          },
+          "state": {
+            "title": "state",
+            "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.AdministratorState"
+          },
+          "inviteExpireTime": {
+            "title": "invite_expire_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "Administrator",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.AdministratorState": {
+        "type": "string",
+        "title": "AdministratorState",
+        "enum": [
+          "ADMINISTRATOR_STATE_UNSPECIFIED",
+          "ADMINISTRATOR_STATE_INVITED",
+          "ADMINISTRATOR_STATE_INVITE_EXPIRED"
+        ]
+      },
+      "konfidence.organisation.v1alpha1.CreateInviteLinkRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "CreateInviteLinkRequest",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.CreateInviteLinkResponse": {
+        "type": "object",
+        "properties": {
+          "inviteLink": {
+            "title": "invite_link",
+            "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.InviteLink"
+          }
+        },
+        "title": "CreateInviteLinkResponse",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.CreateOrganisationRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "name",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "slug": {
+            "type": "string",
+            "title": "slug",
+            "maxLength": 63,
+            "minLength": 3,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "administratorEmail": {
+            "type": "string",
+            "title": "administrator_email",
+            "maxLength": 254,
+            "format": "email"
+          }
+        },
+        "title": "CreateOrganisationRequest",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.CreateOrganisationResponse": {
+        "type": "object",
+        "properties": {
+          "organisation": {
+            "title": "organisation",
+            "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.Organisation"
+          },
+          "inviteLink": {
+            "title": "invite_link",
+            "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.InviteLink"
+          }
+        },
+        "title": "CreateOrganisationResponse",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.GetOrganisationBySlugRequest": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "slug",
+            "maxLength": 63,
+            "minLength": 3,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          }
+        },
+        "title": "GetOrganisationBySlugRequest",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.GetOrganisationBySlugResponse": {
+        "type": "object",
+        "properties": {
+          "organisation": {
+            "title": "organisation",
+            "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.Organisation"
+          }
+        },
+        "title": "GetOrganisationBySlugResponse",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.InviteLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "url",
+            "description": "Holds the token."
+          },
+          "email": {
+            "type": "string",
+            "title": "email"
+          },
+          "expireTime": {
+            "title": "expire_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "InviteLink",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.ListOrganisationsRequest": {
+        "type": "object",
+        "properties": {
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          }
+        },
+        "title": "ListOrganisationsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.ListOrganisationsResponse": {
+        "type": "object",
+        "properties": {
+          "organisations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.Organisation"
+            },
+            "title": "organisations"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListOrganisationsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.Organisation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "org_…"
+          },
+          "name": {
+            "type": "string",
+            "title": "name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "slug"
+          },
+          "createTime": {
+            "title": "create_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "administrators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.Administrator"
+            },
+            "title": "administrators"
+          }
+        },
+        "title": "Organisation",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.OrganisationErrorReason": {
+        "type": "string",
+        "title": "OrganisationErrorReason",
+        "enum": [
+          "ORGANISATION_ERROR_REASON_UNSPECIFIED",
+          "SLUG_UNAVAILABLE"
+        ]
       },
       "konfidence.setup.v1alpha1.BeginSetupRequest": {
         "type": "object",
@@ -324,13 +1345,294 @@
         },
         "title": "SetupState",
         "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.BeginResetRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "title": "BeginResetRequest",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.BeginResetResponse": {
+        "type": "object",
+        "properties": {
+          "creationOptionsJson": {
+            "type": "string",
+            "title": "creation_options_json",
+            "description": "The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3."
+          }
+        },
+        "title": "BeginResetResponse",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.BeginSuperadminRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "name": {
+            "type": "string",
+            "title": "name",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "email": {
+            "type": "string",
+            "title": "email",
+            "maxLength": 254,
+            "format": "email"
+          }
+        },
+        "title": "BeginSuperadminRequest",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.BeginSuperadminResponse": {
+        "type": "object",
+        "properties": {
+          "creationOptionsJson": {
+            "type": "string",
+            "title": "creation_options_json",
+            "description": "The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3."
+          }
+        },
+        "title": "BeginSuperadminResponse",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.CheckLinkRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "title": "CheckLinkRequest",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.CheckLinkResponse": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "title": "kind",
+            "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.LinkKind"
+          },
+          "email": {
+            "type": "string",
+            "title": "email",
+            "description": "Only for a reset link."
+          }
+        },
+        "title": "CheckLinkResponse",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.CreateResetLinkRequest": {
+        "type": "object",
+        "properties": {
+          "superadminId": {
+            "type": "string",
+            "title": "superadmin_id",
+            "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "CreateResetLinkRequest",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.CreateResetLinkResponse": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "title": "link",
+            "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.SuperadminLink"
+          }
+        },
+        "title": "CreateResetLinkResponse",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.CreateSuperadminLinkRequest": {
+        "type": "object",
+        "title": "CreateSuperadminLinkRequest",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.CreateSuperadminLinkResponse": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "title": "link",
+            "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.SuperadminLink"
+          }
+        },
+        "title": "CreateSuperadminLinkResponse",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.FinishResetRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "responseJson": {
+            "type": "string",
+            "title": "response_json",
+            "minLength": 1,
+            "description": "RegistrationResponseJSON of WebAuthn Level 3.\nstring.max_bytes = 65536\n"
+          }
+        },
+        "title": "FinishResetRequest",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.FinishResetResponse": {
+        "type": "object",
+        "title": "FinishResetResponse",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.FinishSuperadminRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "responseJson": {
+            "type": "string",
+            "title": "response_json",
+            "minLength": 1,
+            "description": "RegistrationResponseJSON of WebAuthn Level 3.\nstring.max_bytes = 65536\n"
+          }
+        },
+        "title": "FinishSuperadminRequest",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.FinishSuperadminResponse": {
+        "type": "object",
+        "title": "FinishSuperadminResponse",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.LinkKind": {
+        "type": "string",
+        "title": "LinkKind",
+        "enum": [
+          "LINK_KIND_UNSPECIFIED",
+          "LINK_KIND_SETUP",
+          "LINK_KIND_SUPERADMIN",
+          "LINK_KIND_RESET"
+        ]
+      },
+      "konfidence.superadmin.v1alpha1.ListSuperadminsRequest": {
+        "type": "object",
+        "properties": {
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          }
+        },
+        "title": "ListSuperadminsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.ListSuperadminsResponse": {
+        "type": "object",
+        "properties": {
+          "superadmins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.superadmin.v1alpha1.Superadmin"
+            },
+            "title": "superadmins"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListSuperadminsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.Superadmin": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "acc_…"
+          },
+          "name": {
+            "type": "string",
+            "title": "name"
+          },
+          "email": {
+            "type": "string",
+            "title": "email"
+          }
+        },
+        "title": "Superadmin",
+        "additionalProperties": false
+      },
+      "konfidence.superadmin.v1alpha1.SuperadminErrorReason": {
+        "type": "string",
+        "title": "SuperadminErrorReason",
+        "enum": [
+          "SUPERADMIN_ERROR_REASON_UNSPECIFIED",
+          "SUPERADMIN_LINK_INVALID",
+          "SUPERADMIN_PASSKEY_INVALID",
+          "EMAIL_TAKEN"
+        ]
+      },
+      "konfidence.superadmin.v1alpha1.SuperadminLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "url"
+          },
+          "expireTime": {
+            "title": "expire_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "SuperadminLink",
+        "additionalProperties": false
       }
     }
   },
   "security": [],
   "tags": [
     {
+      "name": "konfidence.auth.v1alpha1.AuthService",
+      "description": "AuthService acts on the session of the caller. The core forwards each call to the issuer."
+    },
+    {
+      "name": "konfidence.organisation.v1alpha1.OrganisationService",
+      "description": "OrganisationService serves superadmins."
+    },
+    {
       "name": "konfidence.setup.v1alpha1.SetupService"
+    },
+    {
+      "name": "konfidence.superadmin.v1alpha1.SuperadminService"
     }
   ]
 }

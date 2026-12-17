@@ -1,0 +1,121 @@
+syntax = "proto3";
+
+package konfidence.organisation.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// OrganisationService serves superadmins.
+service OrganisationService {
+  rpc ListOrganisations(ListOrganisationsRequest) returns (ListOrganisationsResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
+    option (google.api.http) = {get: "/api/v1alpha1/organisations"};
+  }
+  rpc GetOrganisationBySlug(GetOrganisationBySlugRequest) returns (GetOrganisationBySlugResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
+    option (google.api.http) = {get: "/api/v1alpha1/organisations:bySlug"};
+  }
+  rpc CreateOrganisation(CreateOrganisationRequest) returns (CreateOrganisationResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations"
+      body: "*"
+    };
+  }
+  rpc CreateInviteLink(CreateInviteLinkRequest) returns (CreateInviteLinkResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}:createInviteLink"
+      body: "*"
+    };
+  }
+}
+
+message Organisation {
+  // org_…
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+  google.protobuf.Timestamp create_time = 4;
+  repeated Administrator administrators = 5;
+}
+
+message Administrator {
+  string email = 1;
+  AdministratorState state = 2;
+  google.protobuf.Timestamp invite_expire_time = 3;
+}
+
+enum AdministratorState {
+  ADMINISTRATOR_STATE_UNSPECIFIED = 0;
+  ADMINISTRATOR_STATE_INVITED = 1;
+  ADMINISTRATOR_STATE_INVITE_EXPIRED = 2;
+}
+
+message InviteLink {
+  // Holds the token.
+  string url = 1;
+  string email = 2;
+  google.protobuf.Timestamp expire_time = 3;
+}
+
+message ListOrganisationsRequest {
+  int32 page_size = 1 [(buf.validate.field).int32.gte = 0];
+  string page_token = 2 [(buf.validate.field).string.max_len = 1024];
+}
+
+message ListOrganisationsResponse {
+  repeated Organisation organisations = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message GetOrganisationBySlugRequest {
+  string slug = 1 [(buf.validate.field).string = {
+    min_len: 3
+    max_len: 63
+    pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+  }];
+}
+
+message GetOrganisationBySlugResponse {
+  Organisation organisation = 1;
+}
+
+message CreateOrganisationRequest {
+  string name = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "\\S"
+  }];
+  string slug = 2 [(buf.validate.field).string = {
+    min_len: 3
+    max_len: 63
+    pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+  }];
+  string administrator_email = 3 [(buf.validate.field).string = {
+    email: true
+    max_len: 254
+  }];
+}
+
+message CreateOrganisationResponse {
+  Organisation organisation = 1;
+  InviteLink invite_link = 2;
+}
+
+message CreateInviteLinkRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message CreateInviteLinkResponse {
+  InviteLink invite_link = 1;
+}
+
+enum OrganisationErrorReason {
+  ORGANISATION_ERROR_REASON_UNSPECIFIED = 0;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  SLUG_UNAVAILABLE = 1;
+}

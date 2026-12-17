@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package konfidence.internal.keyring.v1;
+
+// KeyringService is served by the keyring and forwarded by the core, never through the public API.
+service KeyringService {
+  rpc Sign(SignRequest) returns (SignResponse);
+  rpc Hmac(HmacRequest) returns (HmacResponse);
+  rpc PublicKeys(PublicKeysRequest) returns (PublicKeysResponse);
+}
+
+enum KeyPurpose {
+  KEY_PURPOSE_UNSPECIFIED = 0;
+  KEY_PURPOSE_TOKEN = 1;
+  KEY_PURPOSE_STATEMENT = 2;
+  KEY_PURPOSE_PEPPER = 3;
+}
+
+message SignRequest {
+  // TOKEN or STATEMENT.
+  KeyPurpose purpose = 1;
+  // org_…, empty for the installation.
+  string organisation_id = 2;
+  string payload_type = 3;
+  // 1 byte to 64 KiB.
+  bytes payload = 4;
+}
+
+message SignResponse {
+  bytes signature = 1;
+  string key_id = 2;
+}
+
+message HmacRequest {
+  // PEPPER.
+  KeyPurpose purpose = 1;
+  // Empty for the current key.
+  string key_id = 2;
+  // 1 byte to 1 KiB.
+  bytes data = 3;
+}
+
+message HmacResponse {
+  bytes mac = 1;
+  string key_id = 2;
+}
+
+message PublicKeysRequest {
+  // TOKEN or STATEMENT.
+  KeyPurpose purpose = 1;
+  // org_…, empty for the installation.
+  string organisation_id = 2;
+}
+
+message PublicKeysResponse {
+  repeated PublicKey keys = 1;
+}
+
+message PublicKey {
+  string key_id = 1;
+  // "ML-DSA-65".
+  string algorithm = 2;
+  // The encoding of FIPS 204, 1952 bytes.
+  bytes key = 3;
+}

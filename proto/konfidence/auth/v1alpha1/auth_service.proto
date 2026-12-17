@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package konfidence.auth.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// AuthService acts on the session of the caller. The core forwards each call to the issuer.
+service AuthService {
+  rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/session:beginPasskey"
+      body: "*"
+    };
+  }
+  rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/session:finishPasskey"
+      body: "*"
+    };
+  }
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {get: "/api/v1alpha1/session"};
+  }
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/session:logout"
+      body: "*"
+    };
+  }
+}
+
+message BeginPasskeyRequest {}
+
+message BeginPasskeyResponse {
+  string challenge_id = 1;
+  // PublicKeyCredentialRequestOptionsJSON of WebAuthn Level 3.
+  string request_options_json = 2;
+}
+
+message FinishPasskeyRequest {
+  string challenge_id = 1 [(buf.validate.field).string.uuid = true];
+  // The rawId of the credential.
+  bytes credential_id = 2 [(buf.validate.field).bytes = {
+    min_len: 1
+    max_len: 1023
+  }];
+  // AuthenticationResponseJSON of WebAuthn Level 3.
+  string response_json = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_bytes: 65536
+  }];
+}
+
+message FinishPasskeyResponse {}
+
+message GetSessionRequest {}
+
+message GetSessionResponse {
+  Session session = 1;
+}
+
+message Session {
+  // acc_…
+  string account_id = 1;
+  AccountKind account_kind = 2;
+  string name = 3;
+  string email = 4;
+  google.protobuf.Timestamp expire_time = 5;
+}
+
+enum AccountKind {
+  ACCOUNT_KIND_UNSPECIFIED = 0;
+  ACCOUNT_KIND_SUPERADMIN = 1;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+enum AuthErrorReason {
+  AUTH_ERROR_REASON_UNSPECIFIED = 0;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  LOGIN_FAILED = 1;
+}

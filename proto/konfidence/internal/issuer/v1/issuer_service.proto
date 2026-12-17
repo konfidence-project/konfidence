@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package konfidence.internal.issuer.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// IssuerService is served by the core for the issuer, never through the public API.
+service IssuerService {
+  rpc CreateLoginChallenge(CreateLoginChallengeRequest) returns (CreateLoginChallengeResponse);
+  rpc TakeLoginChallenge(TakeLoginChallengeRequest) returns (TakeLoginChallengeResponse);
+  rpc FindPasskey(FindPasskeyRequest) returns (FindPasskeyResponse);
+  rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
+  rpc EndSession(EndSessionRequest) returns (EndSessionResponse);
+}
+
+message CreateLoginChallengeRequest {
+  bytes ceremony = 1;
+}
+
+message CreateLoginChallengeResponse {
+  // A plain UUID.
+  string challenge_id = 1;
+}
+
+message TakeLoginChallengeRequest {
+  string challenge_id = 1;
+}
+
+message TakeLoginChallengeResponse {
+  bytes ceremony = 1;
+}
+
+message FindPasskeyRequest {
+  bytes credential_id = 1;
+}
+
+message FindPasskeyResponse {
+  // acc_…
+  string account_id = 1;
+  bytes user_handle = 2;
+  // COSE_Key.
+  bytes public_key = 3;
+  uint32 sign_count = 4;
+  bool backup_eligible = 5;
+  bool backup_state = 6;
+}
+
+message CreateSessionRequest {
+  // acc_…
+  string account_id = 1;
+  // The passkey of this login.
+  bytes credential_id = 2;
+  uint32 sign_count = 3;
+  bool backup_state = 4;
+  // The session of this browser as a plain UUID, empty without one.
+  string replaced_session_id = 5;
+}
+
+message CreateSessionResponse {
+  string set_cookie = 1;
+}
+
+message GetSessionRequest {
+  // A plain UUID.
+  string session_id = 1;
+}
+
+message GetSessionResponse {
+  // acc_…
+  string account_id = 1;
+  string name = 2;
+  string email = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message EndSessionRequest {
+  // A plain UUID.
+  string session_id = 1;
+}
+
+message EndSessionResponse {
+  string set_cookie = 1;
+}

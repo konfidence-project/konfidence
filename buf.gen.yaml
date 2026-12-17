@@ -23,6 +23,9 @@ managed:
     - file_option: go_package
       path: konfidence/internal/issuer/v1
       value: konfidence.cloud/api/konfidence/internalapi/issuer/v1;issuerv1
+    - file_option: go_package
+      path: konfidence/internal/keyring/v1
+      value: konfidence.cloud/api/konfidence/internalapi/keyring/v1;keyringv1
 plugins:
   - local: protoc-gen-go
     out: api
@@ -34,9 +37,10 @@ plugins:
     out: platforms/kden-api/src
     opt: target=ts
     include_imports: true
-    # The internal PasskeyService stays out of kden-api.
+    # The internal services stay out of kden-api.
     exclude_types:
       - konfidence.internal.issuer.v1
+      - konfidence.internal.keyring.v1
   # One merged OpenAPI document, which the core serves at /api/openapi.json
   # (D-544, D-590).
   - local: protoc-gen-connect-openapi
@@ -44,6 +48,7 @@ plugins:
     strategy: all
     exclude_types:
       - konfidence.internal.issuer.v1
+      - konfidence.internal.keyring.v1
     out: controlplane/core/internal/apidoc
     opt:
       - format=json
