@@ -1,6 +1,6 @@
 # Builder specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The builder turns the commits of one build into a bundle: one chart and its images, each pinned by digest.
@@ -57,11 +57,12 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 - Every attempt of a build MUST keep its release number. A failed build leaves a gap (D-495).
 
 ```proto
-// Internal API of the core. The caller holds the lease of its job (D-258).
-service BuildService {
+// proto/konfidence/internal/builder/v1/builder_service.proto (D-552, D-553)
+// The caller holds the lease of its job (D-258).
+service BuilderService {
   rpc GetBuild(GetBuildRequest) returns (GetBuildResponse);       // commits, sources, values, credentials
   rpc ResolveBuild(ResolveBuildRequest) returns (ResolveBuildResponse); // pins in, hash or known release out
-  rpc FinishBuild(FinishBuildRequest) returns (FinishBuildResponse);    // digests in, signing job out
+  rpc FinishBuild(FinishBuildRequest) returns (FinishBuildResponse);    // digests in, job done, signing job out
 }
 ```
 
@@ -79,7 +80,7 @@ service BuildService {
 - If the commit of the build no longer exists, the build MUST give up. The next scan finds the new tip.
 - A configured path that is a pointer to an LFS object MUST fail the build (D-531).
 - The worker MUST get each credential from the keyring through the core, for this job only (D-082, D-152).
-- It MUST send a credential only to the host that the credential names, and never across a redirect to another host.
+- It MUST send a credential only to the host that it names, and never across a redirect to another host.
 - It MUST refuse loopback and link-local addresses, after it resolved the name and on every redirect.
 - It MUST stop a download that exceeds its limit while it runs, not after it.
 
@@ -170,7 +171,8 @@ The release hash is the SHA-256 over one canonical list:
 
 - The worker MUST upload the chart and the images to the store of the project (D-148). It skips a blob that the organisation already has (D-149).
 - It MUST store the source values as a blob too. The core merges them with the values of Konfidence for each landscape (D-144).
-- `FinishBuild` MUST store the digests and enqueue the signing job in one transaction.
+- `FinishBuild` MUST store the digests, complete the job `BuildRelease`, and enqueue the signing job in one transaction (D-555).
+- The ack that the jobs library sends after `FinishBuild` MUST succeed without a change (jobs spec).
 - The signer MUST read the chart and the release manifest from the store and recompute their digests (D-527).
 - It MUST check that both belong to this build: organisation, application, release number, and hash.
 - The signer signs the chart with the bundle key and the manifest with the manifest key (D-361, D-383).
