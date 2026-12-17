@@ -377,7 +377,7 @@ message Statement {                 // application/vnd.konfidence.statement.v1+p
 - Nothing MUST remove a superadmin in version 0.3.0 (D-651).
 - A superadmin account MUST NOT hold a membership (D-438).
 
-## 14. The keyring holds three keys of the issuer
+## 14. The keyring holds three kinds of keys for the issuer
 
 | Key | Purpose | Algorithm |
 | --- | --- | --- |
@@ -385,6 +385,7 @@ message Statement {                 // application/vnd.konfidence.statement.v1+p
 | Statement key | signs statements for the signer | ML-DSA-65 |
 | Pepper key | HMAC over password hashes | HMAC-SHA-256, 256 bits |
 
+- Each organisation has its own token key and statement key. The pepper key exists once (D-663).
 - A key of this table MUST NOT reach the issuer, the core, or PostgreSQL (D-079, D-488).
 - The core MUST read the public keys from the keyring and hand them to the signer.
 

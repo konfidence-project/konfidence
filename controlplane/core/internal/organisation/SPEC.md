@@ -40,6 +40,11 @@ superadmin ◄── organisation, link (shown once) ─────────
 - `organisation` MUST write links only through `account.CreateInvite`.
 - `organisation` MUST read links only through the columns that `account/exports.sql` grants.
 
+```go
+// Exists reports whether the organisation exists. The forwarder of the keyring asks it (keyring spec §7).
+func Exists(ctx context.Context, q db.Reader, id uuid.UUID) (bool, error)
+```
+
 ## 4. One table holds the organisations
 
 `organisation.organisation`, with the common columns of db spec §7 and `version`:

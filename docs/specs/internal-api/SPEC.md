@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-654
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-654
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -70,14 +70,14 @@ package konfidence.internal.<component>.v1;
 | `promoter` | `JobService` on its queues, `PromoterService` | none |
 | `signer` | `JobService` on its queues, `SignerService` | none |
 | `notifier` | `JobService` on its queues, `NotifierService` | none |
-| `issuer` | `IssuerService` | `konfidence.auth.v1alpha1.AuthService`, `/auth/`, `PasskeyService` |
+| `issuer` | `IssuerService`, and `Sign` and `Hmac` of `KeyringService` | `konfidence.auth.v1alpha1.AuthService`, `/auth/`, `PasskeyService` |
 | `keyring` | none | `KeyringService` |
 
 - The code of `controlplane/core/internal/access` MUST mirror this table (D-559).
 - A change of the table MUST change this section and the code in one commit. Review keeps both equal.
 - The core MUST answer `permission_denied` to a call that the table does not allow for the caller (D-277).
 - The jobs spec names the queues of each component in its catalog.
-- P3 builds the table with its first row, `issuer` (D-653). The keyring and its rows follow in P4 (D-634).
+- P3 builds the table with its first row, `issuer` (D-653, D-661).
 - The core MUST refuse every internal call that comes over the network until split mode (D-654).
 - A request-path component checks its caller itself (runtime spec §10). The access table plays no part in that check.
 
@@ -127,7 +127,8 @@ message SignResponse { bytes signature = 1; string key_id = 2; }
 | `Decrypt` | Git and registry credentials | the builder and the scanner, for the credential of their job |
 | `PublicKeys` | token key, statement key | the core itself |
 
-- The keyring MUST serve these four calls and nothing else (D-556).
+- The keyring MUST serve these four calls and nothing else (D-556). Its first version leaves out `Decrypt` and the webhook secret (D-661).
+- The keyring spec, [`controlplane/keyring/SPEC.md`](../../../controlplane/keyring/SPEC.md), fixes the messages, the keys, and the key file.
 - The keyring MUST NOT return a private key or a pepper key.
 - The keyring MUST refuse a `Sign` whose payload type does not belong to the purpose.
 - The core MUST forward an operation only for the callers of this table.
@@ -261,10 +262,10 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
-## 11. Version 0.3.0 does not cover these cases
+## 11. Version 0.4.0 does not cover these cases
 
 - Internal calls over the network. Split mode opens them with the identity of the caller (D-654).
 
 - The methods of `PromoterService`, `SignerService`, and `NotifierService`. Their component specs add them.
-- How the keyring stores keys without a KMS, and how keys rotate.
+- How the keys of the keyring rotate.
 - The queues of each component. The jobs spec holds them in its catalog.

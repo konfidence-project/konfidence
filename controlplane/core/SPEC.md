@@ -164,7 +164,8 @@ process: konfidence run all
         └─ login ─────────────┘
     │  ▲
     │  └── IssuerService, internal port, in process ── issuer
-    └── CoreEnv.Dial("issuer"), in process ──────────► issuer: PasskeyService, AuthService
+    ├── CoreEnv.Dial("issuer"), in process ──────────► issuer: PasskeyService, AuthService
+    └── CoreEnv.Dial("keyring"), in process ─────────► keyring: KeyringService
 ```
 
 - `controlplane/core/internal/setup` MUST implement `konfidence.setup.v1alpha1.SetupService`.
@@ -175,7 +176,9 @@ process: konfidence run all
 - `controlplane/core/internal/superadmin` MUST implement `SuperadminService` ([spec](internal/superadmin/SPEC.md)).
 - `controlplane/core/internal/login` MUST forward `AuthService` and serve `IssuerService` ([spec](internal/login/SPEC.md)).
 - An ID of the public API MUST be built and read only by `controlplane/core/internal/publicid` (public API spec §6).
-- The registry of `cmd/konfidence` MUST hold `core` and `issuer` from P2 on (D-588, D-600).
+- The registry of `cmd/konfidence` MUST hold `core`, `issuer`, and `keyring` (D-588, D-600, D-661).
+- `controlplane/core/internal/keyring` MUST forward `Sign` and `Hmac` ([spec](../keyring/SPEC.md), section 7).
+- The core MUST dial the keyring at start, like the issuer. Without a keyring in the process, the start fails.
 - The core MUST reach the issuer only through `CoreEnv.Dial("issuer")`. In P2 the issuer runs in the process of the core (runtime spec §8.1).
 
 ## 10. Conformance is tested through the binary
