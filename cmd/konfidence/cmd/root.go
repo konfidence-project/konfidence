@@ -7,6 +7,7 @@ import (
 	"konfidence.cloud/cmd/konfidence/cmd/config"
 	"konfidence.cloud/cmd/konfidence/cmd/deps"
 	"konfidence.cloud/cmd/konfidence/cmd/schema"
+	"konfidence.cloud/cmd/konfidence/cmd/superadmin"
 )
 
 // Deps carries what the commands of konfidence need from the outside.
@@ -27,6 +28,6 @@ func NewCommand(d Deps) *cobra.Command {
 		// argument.
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
-	root.AddCommand(newVersionCommand(d), newCompletionCommand(), newRunCommand(d), schema.NewCommand(d), config.NewCommand(d))
+	root.AddCommand(newVersionCommand(d), newCompletionCommand(), newRunCommand(d), schema.NewCommand(d), config.NewCommand(d), superadmin.NewCommand(d))
 	return root
 }
