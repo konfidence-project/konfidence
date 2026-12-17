@@ -283,7 +283,7 @@ The link card shows a new link once (D-657):
 | Form | a token, and `SETUP_PHASE_REQUIRED` or `LINK_KIND_SUPERADMIN` | the fields for name and e-mail address, and a button that creates the passkey |
 | Creating | a call or the passkey dialog runs | the form, with the button disabled |
 | Invalid setup link | `SETUP_LINK_INVALID` | that the link is wrong, used, or expired, and the command `konfidence superadmin invite` |
-| Invalid superadmin or reset link | `SUPERADMIN_LINK_INVALID`, or `/reset` without a token | that the link is wrong, used, or expired. Another superadmin or `konfidence superadmin reset` gives a new one |
+| Invalid superadmin or reset link | `SUPERADMIN_LINK_INVALID`, `/reset` without a token, or a link whose kind belongs to the other page | that the link is wrong, used, or expired. Another superadmin or `konfidence superadmin reset` gives a new one |
 | Address taken | `EMAIL_TAKEN` | the form with its values, and the error at the address field |
 | Passkey failed | `SETUP_PASSKEY_INVALID`, `SUPERADMIN_PASSKEY_INVALID`, or the browser dialog ends without a credential | the form with its values, and a way to try again |
 | No passkeys | the browser offers no `PublicKeyCredential` | that this browser cannot create a passkey |

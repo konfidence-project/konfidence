@@ -217,6 +217,8 @@ enum AuthErrorReason { AUTH_ERROR_REASON_UNSPECIFIED = 0; LOGIN_FAILED = 1; }
 - A sign count that does not grow MUST log a warning with the account ID. It MUST NOT refuse the login (D-644).
 - A success MUST create the session through `CreateSession`, with the ID of the session that the browser held before.
 - `GetSession` MUST answer the account and the expiry of the session of the caller.
+- `GetSession` MUST answer `unauthenticated` with the reason `UNAUTHENTICATED` when the session has ended in the meantime.
+- `account_kind` MUST be `ACCOUNT_KIND_SUPERADMIN` in version 0.3.0, because only superadmins hold a passkey.
 - `Logout` MUST end the session of the caller through `EndSession`.
 
 Passwords follow D-489:

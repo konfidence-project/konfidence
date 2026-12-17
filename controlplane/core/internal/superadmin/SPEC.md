@@ -110,6 +110,7 @@ enum SuperadminErrorReason {
 5. Create the superadmin with the passkey, or add the passkey to the account of the reset.
 6. Create a session that replaces the session of the caller, and set its cookie (login spec §5).
 
+- Without a live challenge in step 1 or step 4, the core MUST look at the link again. A link that another call has used answers `SUPERADMIN_LINK_INVALID`.
 - A reset MUST keep the earlier passkeys and sessions of the account (D-646).
 - A reset MUST keep the setup closed (D-605).
 
@@ -163,6 +164,7 @@ The tests use the test issuer of setup spec §10.
 | an old setup link is told apart from a dead link | check a used setup link and a random token, expect `LINK_KIND_SETUP` and `SUPERADMIN_LINK_INVALID` |
 | nobody without a session creates a link | call both link calls without a session, expect `unauthenticated` and no link |
 | the only superadmin gets back in from the server | run `konfidence superadmin reset <email>`, finish the link, expect a session |
+| an operator who mistypes the address learns it | run `konfidence superadmin reset` with an unknown address, expect `no superadmin has this address` and no link |
 | the log names no person | run both flows, expect no name, address, or token in the log |
 
 ## 9. The flows change safely in these steps
