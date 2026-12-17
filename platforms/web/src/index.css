@@ -1,1 +1,4 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/roboto-mono";
 @import "tailwindcss";
+@import "./tokens/theme.css";
