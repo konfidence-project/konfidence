@@ -79,6 +79,7 @@ The mock gets built in phase 6, once the protocol of phase 5 exists.
 - [ ] Settle compatibility rules and breaking-change checks (D-128).
 - [x] Name the component in its certificate, and decide who issues it and who authorizes (D-276, D-277).
 - [x] Write the access SPEC.md for people, service accounts, and components (D-429 to D-449).
+- [x] Write the scanner and builder SPEC.md: change detection, release hash, and sandbox (D-490 to D-533).
 - [ ] Write the access table of the core beside the internal API (D-277).
 - [ ] Write the Helm chart spec: certificate sources and the network policy (D-276, D-279, D-281).
 
