@@ -8,8 +8,11 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Reach the keyring and the notifier only through the core. Call no component directly.
 - Discovery reads only the domain of an address. An unknown or unverified domain always gets the password field.
 - A built-in login needs two factors. A passkey counts as both.
+- `PasskeyService` creates registration options and verifies the response, and keeps no state. The core stores the ceremony and the passkey.
+- The relying party ID and the only origin come from `publicURL`. Registrations require a discoverable credential and user verification, and no attestation.
+- A superadmin logs in on `/login` with a passkey, gets no recovery codes, and resets a lost passkey through a link.
 - Accept only single sign-on logins that the issuer started. Link accounts by issuer and subject.
 - A session is an opaque cookie whose hash the core stores. Sudo mode lasts one hour after a second factor.
-- Links, recovery codes, refresh tokens, and nonces work once.
+- Links, recovery codes, refresh tokens, and nonces work once. Only accounts with a password get recovery codes.
 - Every token is a signed envelope with ML-DSA-65. Access tokens live one hour.
 - Test outcomes a person notices, as section 16 lists. OIDC runs against Hydra. SAML has no automated test.

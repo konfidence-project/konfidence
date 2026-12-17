@@ -1,6 +1,6 @@
 # Issuer specification
 
-**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
@@ -28,6 +28,9 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Statement | A signed envelope that proves one action of a person to the signer (D-485). |
 | Link | A single-use URL to accept an invite, reset a second factor, or set up a superadmin. |
 | Pepper | The secret HMAC key that the keyring applies to every password hash (D-489). |
+| Public URL | The top-level key `publicURL`, which the runtime hands to the issuer (runtime spec §11.3, D-602). |
+| Relying party ID | The host of the public URL. Every passkey of the installation belongs to it. |
+| Ceremony | The state of one passkey registration between its two calls. The core stores it, and the issuer reads it. |
 
 ## 3. The core forwards logins to the issuer, and the keyring signs
 
@@ -50,6 +53,8 @@ issuer ──── internal API of the core ──► core ──┬─► sche
 - The issuer MUST reach accounts, memberships, credentials, and sessions only through the internal API of the core (D-472).
 - The issuer MUST hold no private key. The keyring, or the KMS when configured, signs and applies the pepper (D-488).
 - The issuer MUST reach the keyring and the notifier only through the core (D-117). It calls no component directly.
+- The core MUST call the passkey registration of section 5.1 through `CoreEnv.Dial`, outside every transaction (D-300, D-600).
+- Version 0.2.0 runs the issuer only in the process of the core (runtime spec §8.1).
 
 ## 4. Discovery answers from the verified domain only
 
@@ -74,11 +79,83 @@ service AuthService {
 
 - A password login MUST ask for a one-time code before it creates a session (D-389).
 - A passkey login MUST require user verification and counts as both factors (D-475).
-- An account MAY hold several passkeys. The relying party ID MUST be the host of the installation.
+- An account MAY hold several passkeys. The relying party ID MUST be the host of the public URL (D-602).
+- A passkey MUST be accepted only from the origin of the public URL.
 - One-time codes MUST follow RFC 6238: HMAC-SHA-1, 6 digits, 30 s steps, one step of tolerance (D-474).
 - The issuer MUST refuse a code that already passed for this account in its step.
-- Each account MUST get 10 recovery codes. Each works once, and the core stores only their hashes.
+- Each account with a password MUST get 10 recovery codes. Each works once, and the core stores only their hashes.
+- An account without a password, such as a superadmin, MUST NOT get recovery codes (D-599). A reset link replaces them (D-605).
 - Once single sign-on is on, built-in logins MUST work only for administrators who already had both factors (D-397).
+
+### 5.1 The issuer registers passkeys for the core and keeps no state
+
+The issuer creates the options of a registration and verifies its response (D-600).
+The core stores the ceremony between both calls, and the passkey after them.
+
+```proto
+package konfidence.internal.issuer.v1;
+
+// proto/konfidence/internal/issuer/v1/passkey_service.proto
+service PasskeyService {
+  rpc BeginRegistration(BeginRegistrationRequest) returns (BeginRegistrationResponse);
+  rpc FinishRegistration(FinishRegistrationRequest) returns (FinishRegistrationResponse);
+}
+
+message BeginRegistrationRequest {
+  bytes user_handle = 1;          // 32 random bytes that the core chose for the account
+  string user_name = 2;           // the name that the authenticator shows, see the label rule
+  string user_display_name = 3;
+}
+
+message BeginRegistrationResponse {
+  string creation_options_json = 1; // PublicKeyCredentialCreationOptionsJSON of WebAuthn Level 3
+  bytes ceremony = 2;               // opaque to the core, stored and returned unchanged
+}
+
+message FinishRegistrationRequest {
+  bytes ceremony = 1;
+  bytes user_handle = 2;
+  string response_json = 3;         // RegistrationResponseJSON of WebAuthn Level 3
+}
+
+message FinishRegistrationResponse {
+  bytes credential_id = 1;
+  bytes public_key = 2;             // COSE_Key
+  uint32 sign_count = 3;
+  bytes aaguid = 4;
+  repeated string transports = 5;
+  bool backup_eligible = 6;
+  bool backup_state = 7;
+}
+```
+
+| Rule of a registration | Value | Decision |
+| --- | --- | --- |
+| Relying party ID | the host of the public URL | D-602 |
+| Allowed origin | the origin of the public URL, and no other | D-602 |
+| Relying party name | `Konfidence` | none |
+| Resident key | `required`, so the passkey is discoverable | D-608 |
+| User verification | `required` | D-475, D-608 |
+| Attestation | `none` | D-608 |
+| Timeout of the options, and life of the ceremony | 5 minutes | D-608 |
+
+- The issuer MUST build the registration on `github.com/go-webauthn/webauthn` v0.18.2.
+- The issuer MUST read the relying party ID and the origin only from the public URL. No other key sets them.
+- The constructor of the issuer MUST fail while the public URL is empty (D-602).
+- The issuer MUST NOT store a ceremony, a challenge, or a passkey. It calls nothing in version 0.2.0.
+- `creation_options_json` MUST hold the member `publicKey` of the options, as JSON that `PublicKeyCredential.parseCreationOptionsFromJSON()` reads.
+- `ceremony` MUST carry the challenge, the user handle, the relying party ID, and the expiry of the ceremony.
+- `FinishRegistration` MUST refuse a ceremony whose user handle differs from `user_handle`.
+- `FinishRegistration` MUST refuse an expired ceremony, a wrong challenge, a wrong origin, and a missing user verification.
+- Each refusal of `FinishRegistration` MUST answer `invalid_argument` with the reason `INVALID_REQUEST`.
+- The issuer MUST accept a ceremony that the previous minor version wrote, because a rolling upgrade spans both.
+- The issuer MUST NOT log `ceremony`, `response_json`, or `user_handle`.
+
+A person tells the passkeys of two accounts apart by their label (D-607):
+
+- For a superadmin, `user_name` MUST be the e-mail address followed by ` (superadmin)`.
+- For a superadmin, `user_display_name` MUST be the name followed by ` (superadmin)`.
+- The core sets both fields. The issuer passes them on unchanged.
 
 Passwords follow D-489:
 
@@ -138,10 +215,13 @@ Passwords follow D-489:
 | --- | --- | --- | --- |
 | Invite | 7 days | an administrator | D-394, D-477 |
 | Reset of a second factor | 24 hours | an administrator for a member, a superadmin for an administrator | D-410, D-476 |
-| Setup of a superadmin | 24 hours | the Helm install, or another superadmin | D-393, D-486 |
+| Setup of a superadmin | 24 hours | `konfidence superadmin invite`, the start of a core with `core.setup.logLink`, or another superadmin | D-393, D-486, D-603 |
+| Reset of a superadmin passkey | 24 hours | another superadmin, or `konfidence superadmin reset <email>` | D-605 |
 
 - A link MUST carry 32 random bytes. The core MUST store only their hash.
 - A link MUST work once, and its use MUST end every other link of its kind for that account.
+- A setup link names no account. The first finished setup MUST end every setup link (D-603, D-610).
+- Several setup links MAY be valid at once. Each replica of the core MUST accept each of them (D-603).
 - The notifier MUST deliver a link by e-mail when the installation has a mail server (D-487).
 - Without one, the UI MUST show the link to its sender once.
 
@@ -208,8 +288,14 @@ message Statement {                 // application/vnd.konfidence.statement.v1+p
 ## 13. A superadmin logs in with a passkey only
 
 - A superadmin MUST log in with a passkey, never with a password or single sign-on (D-393).
+- A superadmin MUST log in on `/login`, like every other person. The passkey names the account without an address (D-607).
+- The e-mail address of a superadmin MUST be present and unique among superadmins. Nobody verifies it (D-607).
+- The same address MAY belong to a superadmin and to a member, because D-438 asks one person for two accounts.
 - The Helm install MUST print one setup link for the first superadmin (D-486).
+- The setup of the first superadmin MUST create no session. The UI then says that the installation is set up (D-604).
 - A superadmin MAY invite another superadmin.
+- A superadmin who lost the passkey MUST get a reset link. It registers a new passkey on the same account (D-605).
+- A reset MUST keep the setup closed.
 - A superadmin account MUST NOT hold a membership (D-438).
 
 ## 14. The keyring holds three keys of the issuer
@@ -229,7 +315,7 @@ message Statement {                 // application/vnd.konfidence.statement.v1+p
 | --- | --- |
 | OIDC and OAuth 2 | `github.com/coreos/go-oidc/v3` and `golang.org/x/oauth2` |
 | SAML | `github.com/crewjam/saml` |
-| Passkeys | `github.com/go-webauthn/webauthn` |
+| Passkeys | `github.com/go-webauthn/webauthn` v0.18.2 |
 | Argon2id | `golang.org/x/crypto/argon2` (D-489) |
 
 One-time codes need only `crypto/hmac` and follow RFC 6238 directly.
@@ -254,6 +340,9 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | A refresh token used twice | the whole session ends |
 | A CI token that matches one claim rule | the exchange returns an access token for that service account |
 | An approval in sudo mode, then one after the hour | the first passes, the second asks for a fresh login |
+| A passkey created on another origin than the public URL | the registration fails, and no passkey exists |
+| A passkey created without user verification | the registration fails, and no passkey exists |
+| A registration finished after 5 minutes | the registration fails, and the person starts it again |
 
 - SAML has no automated test, because the first release tests no provider of a vendor (D-411).
 - Component tests MUST fake the core through its internal API, which also stands in for the keyring.
@@ -268,7 +357,11 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | Add a field to a token or a statement | no | Add a payload type version, and let verifiers accept both. |
 | Add a provider type | yes | Add it behind the discovery answer. |
 
-## 18. Version 0.1.1 does not cover these cases
+## 18. Version 0.2.0 does not cover these cases
+
+- The passkey login, the reset of a superadmin, and invites. P3 and later slices build them (D-605).
+- TOTP and recovery codes. P3 builds them for accounts with a password (D-599).
+- How the Helm install prints the setup link of D-486. The Helm chart spec decides it.
 
 - SCIM (D-395).
 - Fetching groups from Entra ID above its group limit (D-481).
