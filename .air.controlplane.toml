@@ -8,9 +8,11 @@ tmp_dir = "tmp/air-controlplane"
 
 [build]
   # The runner builds the binary, so Air uses the same flags as task build.
-  cmd = "task controlplane:build"
+  # The migration is part of this command, so it runs before every start
+  # (TC-46, D-583), and a failed one keeps the last good process (TC-44).
+  cmd = "task controlplane:build && ./bin/konfidence schema migrate --config konfidence.dev.yaml"
   entrypoint = ["./bin/konfidence"]
-  args_bin = ["run", "all"]
+  args_bin = ["run", "all", "--config", "konfidence.dev.yaml"]
   include_dir = ["api", "internal", "controlplane", "cmd/konfidence"]
   include_ext = ["go"]
   exclude_regex = ["_test\\.go$"]

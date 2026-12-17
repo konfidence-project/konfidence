@@ -1,0 +1,13 @@
+# Configuration of task dev (D-586). Task sets each variable from the checkout.
+identity: disabled
+operations: { address: "127.0.0.1:${KONFIDENCE_OPERATIONS_PORT}" }
+
+core:
+  listen:
+    public:   { address: "127.0.0.1:${KONFIDENCE_PUBLIC_PORT}", tls: disabled }
+    bridge:   { address: "127.0.0.1:${KONFIDENCE_BRIDGE_PORT}", tls: disabled }
+    internal: { address: "127.0.0.1:${KONFIDENCE_INTERNAL_PORT}" }
+  database:
+    url: "${KONFIDENCE_DATABASE_URL}"
+  ui:
+    devServer: "http://127.0.0.1:${KONFIDENCE_VITE_PORT}"
