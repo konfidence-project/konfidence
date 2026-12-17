@@ -130,7 +130,7 @@ Two tasks never share a file. K-3 owns every protobuf file, the buf configuratio
 | K-6 | `controlplane/core/internal/db/db.go`, `controlplane/core/internal/db/statements.go`, `controlplane/core/internal/db/dbtest/dbtest.go`, `controlplane/core/internal/db/dbtest/tracer.go` | K-2 | db §4, §12 (tracer, D-312) |
 | K-7 | `controlplane/core/internal/account/account.go`, `controlplane/core/internal/account/link.go`, `controlplane/core/internal/account/challenge.go` | K-3, K-6 | account §6 to §9 |
 | K-8 | `controlplane/issuer/issuer.go`, `controlplane/issuer/internal/passkey/passkey.go` | K-2, K-3, K-4 | issuer §3, §5, §5.1; internal API §7a |
-| K-9 | `controlplane/core/internal/setup/service.go`, `controlplane/core/internal/setup/link.go` | K-4, K-7 | setup §3 to §9; core §7 (D-580 order) |
+| K-9 | `controlplane/core/internal/setup/service.go`, `controlplane/core/internal/setup/link.go`, `controlplane/core/internal/apierror/apierror.go` | K-4, K-7 | setup §3 to §9; core §7 (D-580 order) |
 | K-10 | `controlplane/core/core.go`, `controlplane/core/config.go`, `controlplane/core/ready.go`, `controlplane/core/setuplink.go`, `controlplane/core/invite.go` | K-6, K-9 | core §7 to §9; setup §9; D-580 |
 | K-11 | `cmd/konfidence/cmd/registry.go`, `cmd/konfidence/cmd/root.go`, `cmd/konfidence/cmd/superadmin/superadmin.go`, `cmd/konfidence/cmd/superadmin/invite.go` | K-8, K-10 | commands §5, §10; core §9 (registry); D-600 |
 | K-12 | `platforms/web/package.json`, `platforms/kden-api/package.json`, `platforms/pnpm-lock.yaml` | none | web §4; toolchain TC-03 |
@@ -524,7 +524,8 @@ Step 4 passes this JSON to the workflow verbatim.
       "id": "K-9",
       "files": [
         "controlplane/core/internal/setup/service.go",
-        "controlplane/core/internal/setup/link.go"
+        "controlplane/core/internal/setup/link.go",
+        "controlplane/core/internal/apierror/apierror.go"
       ],
       "dependsOn": ["K-4", "K-7"],
       "specs": ["controlplane/core/internal/setup/SPEC.md", "controlplane/core/internal/account/SPEC.md", "controlplane/core/internal/db/SPEC.md"],
