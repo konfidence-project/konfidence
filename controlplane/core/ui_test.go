@@ -95,7 +95,7 @@ var _ = Describe("the UI on the public port", func() {
 	Context("with a dev server", func() {
 		It("shows the developer the page of the dev server, so a change needs no rebuild", func() {
 			vite := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				fmt.Fprintf(w, "vite dev server answers %s", r.URL.RequestURI())
+				_, _ = fmt.Fprintf(w, "vite dev server answers %s", r.URL.RequestURI())
 			}))
 			DeferCleanup(vite.Close)
 			p := startReady(core.NewTestComponent(nil, builtUI()), settings{devServer: vite.URL})
@@ -112,7 +112,7 @@ var _ = Describe("the UI on the public port", func() {
 				if err != nil {
 					return
 				}
-				defer conn.CloseNow()
+				defer func() { _ = conn.CloseNow() }()
 				_ = conn.Write(r.Context(), websocket.MessageText, []byte(`{"type":"connected"}`))
 				_, _, _ = conn.Read(r.Context())
 			}))
@@ -125,7 +125,7 @@ var _ = Describe("the UI on the public port", func() {
 				Subprotocols: []string{"vite-hmr"},
 			})
 			Expect(err).NotTo(HaveOccurred())
-			defer conn.CloseNow()
+			defer func() { _ = conn.CloseNow() }()
 			_, frame, err := conn.Read(ctx)
 
 			Expect(err).NotTo(HaveOccurred())
