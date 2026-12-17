@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544, D-572 to D-592
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544, D-572 to D-592, D-596
 **Implementation plan:** `docs/plans/01-core-skeleton.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -62,6 +62,7 @@ client ── public port 8443 (core.listen.public)
 - Every route MUST have exactly one owner in this table (D-575). A new route changes this table first.
 - A path under `/konfidence.`, `/api/`, `/auth/`, `/.well-known/`, or `/mcp` MUST NOT reach the UI.
 - A procedure that no service of the core registers MUST answer HTTP 404, never a page of the UI.
+- An unknown method of a registered service MUST answer `not_found` with the reason `NOT_FOUND`. Over gRPC, the HTTP status stays 200 (D-596).
 - A reserved route MUST answer HTTP 404 with an empty body.
 - The issuer serves `/auth/.well-known/openid-configuration` below `/auth/`. MCP clients try it last (D-576).
 - The core MUST NOT serve a `registration_endpoint` of RFC 7591 on any route (D-576).
@@ -79,14 +80,17 @@ client ── public port 8443 (core.listen.public)
 | Failure in the chain | Code | Reason |
 | --- | --- | --- |
 | a request breaks a `buf.validate` rule | `invalid_argument`, with a `BadRequest` detail | `INVALID_REQUEST` |
+| a request cannot be decoded, or is too large | the code of the transport | `INVALID_REQUEST` |
 | a method needs a caller, and the caller is anonymous | `unauthenticated` | `UNAUTHENTICATED` |
 | the caller lacks the open kind or the permission of the method | `permission_denied` | `PERMISSION_DENIED` |
 | the method has no access rule | `permission_denied` | `PERMISSION_DENIED` |
+| a step or the handler fails without a reason of its own | `internal`, and the log holds the cause | `INTERNAL` |
 
 ## 6. The UI comes from the dev server or from the binary
 
 - With `core.ui.devServer` set, the core MUST forward every UI path to the dev server (D-469).
 - The forward MUST keep the method, the path, the query, the headers, and the body.
+- The forward MUST keep the `Host` header too, so the dev server can refuse a foreign host name.
 - The forward MUST pass WebSocket upgrades through, so the hot reload of Vite works.
 - An unreachable dev server MUST answer 502 with a plain text that names the URL of the dev server.
 - The core MUST log a warning at start while `core.ui.devServer` is set.
@@ -160,8 +164,10 @@ An upgrade then runs `schema migrate` first, and new replicas turn ready once it
 | a browser loads the UI of a new release | GET `/`, expect `Cache-Control: no-cache` |
 | a developer sees a change of the UI without a rebuild | set `devServer`, GET `/`, expect the answer of the dev server |
 | the hot reload of Vite reaches the browser | open a WebSocket on `/` through the core, expect the frames of the dev server |
+| a foreign web page cannot read the dev server through the core | GET `/` with a foreign `Host`, expect the dev server to receive that host |
 | a stopped dev server shows the cause | set `devServer` to a closed port, expect 502 and its URL |
 | an unknown procedure is not answered by the UI | call `/konfidence.nothing.v1.NoService/Get`, expect 404 |
+| an unknown method of a known service is not found | call `SetupService/Nope`, expect 404 and `NOT_FOUND` |
 | an unknown REST path is not answered by the UI | GET `/api/v1alpha1/nothing`, expect 404 |
 | a login path is not answered by the UI before the issuer exists | GET `/auth/login`, expect 404 |
 | an MCP client finds no endpoint before the MCP server exists | GET `/.well-known/oauth-protected-resource/mcp`, expect 404 |
@@ -170,9 +176,12 @@ An upgrade then runs `schema migrate` first, and new replicas turn ready once it
 | the same read over REST and Connect | GET `/api/v1alpha1/setup` and call `GetSetupState`, expect the same data |
 | a tool reads the API description | GET `/api/openapi.json`, expect a document that lists `GetSetupState` |
 | a request that breaks a validation rule reaches no handler | call the test service with an invalid field, expect `invalid_argument` and no handler call |
+| a malformed request names its reason | send broken JSON, expect `invalid_argument` and `INVALID_REQUEST` |
+| a failing handler hides its cause from the client | call the failing method of the test service, expect `INTERNAL`, and the cause only in the log |
 | an anonymous caller is refused before the handler | call the `OPEN_AUTHENTICATED` method, expect `unauthenticated` and no handler call |
 | an invalid request to a protected method names the input first | call the `OPEN_AUTHENTICATED` method with an invalid field, expect `invalid_argument` |
 | a method without an access rule stops the start | register one, expect exit 1 and the procedure in the log |
+| a permission rule without a name stops the start | register one, expect exit 1 and the procedure in the log |
 | a typo in the core section stops the start | set `core.databse.url`, expect exit 1 and the key path |
 | an empty database URL stops the start | leave `core.database.url` empty, expect exit 1 and the key |
 | the core waits for its migrations | start on an empty database, expect 503 on `/readyz` and the log line |
@@ -192,7 +201,7 @@ The test of the handler call counts no calls. It reads a value that only the han
 | Add a migration | yes | Run `schema migrate` before the new replicas. Old replicas stay ready. |
 | Rename a key | no | Accept both for one release with a warning, then drop the old one. |
 
-## 12. Version 0.1.0 does not cover these cases
+## 12. Version 0.2.0 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
 - The internal port. It opens without a service until the keyring arrives (D-589).
