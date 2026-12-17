@@ -12,6 +12,12 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 )
 
+// Limits for a client that holds a connection without a call (§7, D-597).
+const (
+	readHeaderTimeout = 10 * time.Second
+	idleTimeout       = 2 * time.Minute
+)
+
 type listener struct {
 	name string
 	srv  *http.Server
@@ -92,7 +98,8 @@ func (p *process) serve(name, address string, handler http.Handler, cfg *tls.Con
 		Handler:           handler,
 		TLSConfig:         cfg,
 		Protocols:         protocols,
-		ReadHeaderTimeout: 10 * time.Second,
+		ReadHeaderTimeout: readHeaderTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 	p.listeners = append(p.listeners, &listener{name: name, srv: srv})
 	go func() {

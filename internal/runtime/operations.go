@@ -53,7 +53,7 @@ func (p *process) openOperations(address string, reg *prometheus.Registry) error
 		return fmt.Errorf("operations.address: %w", err)
 	}
 	// The operations port serves no data of a project, so it runs without TLS (§10).
-	p.ops = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	p.ops = &http.Server{Handler: mux, ReadHeaderTimeout: readHeaderTimeout, IdleTimeout: idleTimeout}
 	go func() {
 		if err := p.ops.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			p.report("operations", err)
