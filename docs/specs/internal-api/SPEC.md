@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -85,7 +85,7 @@ package konfidence.internal.<component>.v1;
 | Component service | Finishing method | Job kind |
 | --- | --- | --- |
 | `BuilderService` | `FinishBuild` | `BuildRelease` (builder spec) |
-| `ScannerService` | `RecordScan` | the scan of one repository (scanner spec) |
+| `ScannerService` | `RecordScan` | `ScanRepository` (scanner spec) |
 
 The specs of the promoter, the signer, and the notifier add their rows.
 
