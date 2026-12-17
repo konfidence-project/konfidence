@@ -14,8 +14,9 @@
     import { mode } from "mode-watcher";
     import LandscapeCanvasResize from "#lib/landscape/components/LandscapeCanvasResize.svelte";
     import LandscapeEmptyNode from "#lib/landscape/components/LandscapeEmptyNode.svelte";
-    import StageNode from "#lib/landscape/components/StageNode.svelte";
     import PromotionEdge from "#lib/landscape/components/PromotionEdge.svelte";
+    import StageNode from "#lib/landscape/components/StageNode.svelte";
+    import { statusLabel, statusTone } from "#lib/promotions/promotions.ts";
     import type { StageOverlayReference } from "#lib/landscape/stageOverlay.svelte.ts";
 
     interface Props {
@@ -60,7 +61,7 @@
     const GAP = 24;
     // Columns are spaced like the former category columns, leaving room for the
     // dev(left)->prod(right) promotion edges drawn between them.
-    const COLUMN_GAP = 80;
+    const COLUMN_GAP = 176;
     const MIN_READABLE_ZOOM = 0.75;
     let canvasWidth = $state(0);
 
@@ -126,31 +127,37 @@
 
     const colorMode = $derived(mode.current === "dark" ? "dark" : "light");
     const edges = $derived.by((): Edge[] =>
-        graph.edges.map((edge) => ({
-            ariaLabel: `View promotion details from ${edge.sourceName} to ${edge.targetName}`,
-            ariaRole: "button",
-            class: "landscape-promotion-edge",
-            data: { sourceName: edge.sourceName, targetName: edge.targetName },
-            domAttributes: {
-                onkeydown: (event: KeyboardEvent) => activateEdge(event, edge.id),
-            },
-            focusable: true,
-            id: edge.id,
-            markerEnd: {
-                color: edge.id === selectedPromotionId
-                    ? "var(--border-strong, #b4851e)"
-                    : "var(--xy-edge-stroke, var(--xy-edge-stroke-default))",
-                height: 20,
-                markerUnits: "userSpaceOnUse",
-                type: MarkerType.ArrowClosed,
-                width: 20,
-            },
-            selectable: false,
-            selected: edge.id === selectedPromotionId,
-            source: edge.sourceStageKey,
-            target: edge.targetStageKey,
-            type: "promotion",
-        })),
+        graph.edges.map((edge) => {
+            const tone = edge.promotion ? statusTone(edge.promotion) : "unknown";
+            const stroke = tone === "unknown" || tone === "neutral"
+                ? "var(--text-tertiary)"
+                : `var(--status-${tone}-fg)`;
+            return {
+                ariaLabel: edge.promotion
+                    ? `View promotion details from ${edge.sourceName} to ${edge.targetName}: ${statusLabel(edge.promotion)}`
+                    : `Promotion from ${edge.sourceName} to ${edge.targetName}: No promotions yet`,
+                ariaRole: edge.promotion ? "button" : "img",
+                class: ["landscape-promotion-edge", { "has-promotion": edge.promotion !== undefined }],
+                data: { promotion: edge.promotion, stroke },
+                domAttributes: {
+                    onkeydown: edge.promotion ? (event: KeyboardEvent) => activateEdge(event, edge.id) : undefined,
+                },
+                focusable: edge.promotion !== undefined,
+                id: edge.id,
+                markerEnd: {
+                    color: stroke,
+                    height: 20,
+                    markerUnits: "userSpaceOnUse",
+                    type: MarkerType.ArrowClosed,
+                    width: 20,
+                },
+                selectable: false,
+                selected: edge.id === selectedPromotionId,
+                source: edge.sourceStageKey,
+                target: edge.targetStageKey,
+                type: "promotion",
+            };
+        }),
     );
 
     const onEdgeClick = ({ edge, event }: { edge: Edge; event: MouseEvent }): void => {
@@ -214,16 +221,23 @@
 </div>
 
 <style>
-    /* Promotion edges are interactive: clicking one opens the promotion details.
-       The wide invisible interaction path gets the pointer cursor, and the
-       selected edge is highlighted. */
-    :global(.landscape-promotion-edge .svelte-flow__edge-interaction),
-    :global(.landscape-promotion-edge .svelte-flow__edge-path) {
+    /* Keep the status colour when selected or focused; emphasize the path instead. */
+    :global(.landscape-promotion-edge.has-promotion .svelte-flow__edge-interaction),
+    :global(.landscape-promotion-edge.has-promotion .svelte-flow__edge-path),
+    :global(.landscape-promotion-edge.has-promotion .promotion-status-label) {
         cursor: pointer;
     }
 
-    :global(.landscape-promotion-edge.selected .svelte-flow__edge-path) {
-        stroke: var(--border-strong, #b4851e);
-        stroke-width: 2.5;
+    :global(.landscape-promotion-edge .svelte-flow__edge-path) {
+        stroke-width: 2;
+    }
+
+    :global(.landscape-promotion-edge.selected .svelte-flow__edge-path),
+    :global(.landscape-promotion-edge:focus-visible .svelte-flow__edge-path) {
+        stroke-width: 3.5;
+    }
+
+    :global(.landscape-promotion-edge:focus-visible .svelte-flow__edge-path) {
+        filter: drop-shadow(0 0 2px var(--border-focus));
     }
 </style>
