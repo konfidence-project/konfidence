@@ -49,10 +49,11 @@ function fail(token: string, why: string): never {
 function resolve(token: string, value: unknown, primitives: Record<string, string>): string {
   if (typeof value !== "string") fail(token, "mode value is missing");
   const ref = /^\{(.+)\}$/.exec(value);
-  if (!ref) return value;
-  const hex = primitives[ref[1]];
-  if (hex === undefined) fail(token, `unknown primitive ${ref[1]}`);
-  return hex;
+  const color = ref ? primitives[ref[1]] : value;
+  if (color === undefined) fail(token, `unknown primitive ${ref?.[1]}`);
+  // A browser drops a broken colour without an error, so it has to fail here.
+  if (!/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(color)) fail(token, `${color} is no colour`);
+  return color;
 }
 
 function generate(f: Figma): string {
@@ -88,6 +89,9 @@ function generate(f: Figma): string {
   for (const [name, t] of Object.entries(f.Text)) {
     const weight = weights[t.style];
     if (weight === undefined) fail(`Text ${name}`, `unknown font style ${t.style}`);
+    for (const key of ["size", "lineHeight", "letterSpacing"] as const) {
+      if (typeof t[key] !== "number") fail(`Text ${name}`, `${key} is not a number`);
+    }
     families.add(t.family);
     const v = `--text-${slug(name)}`;
     theme.push(
@@ -103,7 +107,10 @@ function generate(f: Figma): string {
   for (const [name, layers] of Object.entries(f.Shadow)) {
     if (!Array.isArray(layers) || layers.length === 0) fail(`Shadow ${name}`, "has no layers");
     const css = layers
-      .map((l) => `${px(l.x)} ${px(l.y)} ${px(l.blur)} ${px(l.spread)} ${l.color}`)
+      .map(
+        (l) =>
+          `${px(l.x)} ${px(l.y)} ${px(l.blur)} ${px(l.spread)} ${resolve(`Shadow ${name}`, l.color, f.Primitives)}`,
+      )
       .join(", ");
     theme.push(`  --shadow-${slug(name).replace(/^shadow-/, "")}: ${css};`);
   }
