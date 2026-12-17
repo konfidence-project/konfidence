@@ -8,6 +8,10 @@
 # Dependencies
 node_modules/
 
+# Playwright output
+/platforms/web/test-results/
+/platforms/web/playwright-report/
+
 # Tool state
 .task/
 /tmp/

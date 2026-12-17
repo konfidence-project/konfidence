@@ -47,6 +47,21 @@ vars:
     sh: echo "${KONFIDENCE_OPERATIONS_PORT:-$(( 13000 + {{.PORT_OFFSET}} ))}"
   VITE_PORT:
     sh: echo "${KONFIDENCE_VITE_PORT:-$(( 14000 + {{.PORT_OFFSET}} ))}"
+  # The e2e ports (TC-55) sit in their own bands above the dev bands, with the
+  # same offset and the same overrides.
+  E2E_PUBLIC_PORT:
+    sh: echo "${KONFIDENCE_E2E_PUBLIC_PORT:-$(( 15000 + {{.PORT_OFFSET}} ))}"
+  E2E_BRIDGE_PORT:
+    sh: echo "${KONFIDENCE_E2E_BRIDGE_PORT:-$(( 16000 + {{.PORT_OFFSET}} ))}"
+  E2E_INTERNAL_PORT:
+    sh: echo "${KONFIDENCE_E2E_INTERNAL_PORT:-$(( 17000 + {{.PORT_OFFSET}} ))}"
+  E2E_OPERATIONS_PORT:
+    sh: echo "${KONFIDENCE_E2E_OPERATIONS_PORT:-$(( 18000 + {{.PORT_OFFSET}} ))}"
+  E2E_POSTGRES_PORT:
+    sh: echo "${KONFIDENCE_E2E_POSTGRES_PORT:-$(( 19000 + {{.PORT_OFFSET}} ))}"
+  # Image and digest of compose.yaml, so the e2e database matches CI (TC-32c).
+  POSTGRES_IMAGE:
+    sh: "sed -n 's/^ *image: *//p' '{{.ROOT_DIR}}/compose.yaml' | head -n 1"
   # CI sets the URL of its Postgres service, so a set variable wins (TC-32b).
   TEST_DATABASE_URL:
     sh: echo "${KONFIDENCE_TEST_DATABASE_URL:-postgres://konfidence@127.0.0.1:{{.POSTGRES_PORT}}/konfidence?sslmode=disable}"
@@ -230,6 +245,50 @@ tasks:
     cmds:
       - pnpm --filter web run typecheck
 
+  web:e2e:
+    desc: Run the setup flow in Chromium against the built binary and its own database
+    deps: [web:install]
+    env:
+      KONFIDENCE_BIN: '{{.BIN}}/konfidence'
+      # Relative to platforms/web, where Playwright runs.
+      KONFIDENCE_E2E_CONFIG: e2e/konfidence.e2e.yaml
+      # A passkey refuses an IP address, so the public URL names localhost.
+      KONFIDENCE_E2E_PUBLIC_URL: 'http://localhost:{{.E2E_PUBLIC_PORT}}'
+      KONFIDENCE_E2E_PUBLIC_PORT: '{{.E2E_PUBLIC_PORT}}'
+      KONFIDENCE_E2E_BRIDGE_PORT: '{{.E2E_BRIDGE_PORT}}'
+      KONFIDENCE_E2E_INTERNAL_PORT: '{{.E2E_INTERNAL_PORT}}'
+      KONFIDENCE_E2E_OPERATIONS_PORT: '{{.E2E_OPERATIONS_PORT}}'
+      KONFIDENCE_DATABASE_URL: 'postgres://konfidence@127.0.0.1:{{.E2E_POSTGRES_PORT}}/konfidence?sslmode=disable'
+    cmds:
+      - task: build
+      - defer: docker rm --force --volumes konfidence-e2e-{{.CHECKOUT_ID}}
+      # A leftover of a killed run would hold the name.
+      - docker rm --force --volumes konfidence-e2e-{{.CHECKOUT_ID}} >/dev/null 2>&1 || true
+      - >-
+        docker run --detach --name konfidence-e2e-{{.CHECKOUT_ID}}
+        --publish 127.0.0.1:{{.E2E_POSTGRES_PORT}}:5432
+        --env POSTGRES_USER=konfidence --env POSTGRES_DB=konfidence
+        --env POSTGRES_HOST_AUTH_METHOD=trust
+        {{.POSTGRES_IMAGE}}
+      - |
+        for _ in $(seq 1 60); do
+          if docker exec konfidence-e2e-{{.CHECKOUT_ID}} pg_isready --username=konfidence --dbname=konfidence >/dev/null 2>&1; then
+            exit 0
+          fi
+          sleep 1
+        done
+        echo "the e2e postgres did not become ready within 60 s" >&2
+        exit 1
+      - '{{.BIN}}/konfidence schema migrate --config platforms/web/e2e/konfidence.e2e.yaml'
+      - |
+        cd platforms
+        if [ -n "$CI" ]; then
+          pnpm --filter web exec playwright install --with-deps chromium
+        else
+          pnpm --filter web exec playwright install chromium
+        fi
+      - cd platforms && pnpm --filter web exec playwright test
+
   web:install:
     internal: true
     dir: platforms
@@ -332,4 +391,13 @@ tasks:
       - |
         if [ -f buf.gen.chaintest.yaml ]; then
           buf generate --template buf.gen.chaintest.yaml
+        fi
+      - |
+        if [ -f buf.gen.errordetails.yaml ]; then
+          buf generate --template buf.gen.errordetails.yaml
+        fi
+      # TC-65a (D-316)
+      - |
+        if [ -f controlplane/core/sqlc.yaml ]; then
+          sqlc generate -f controlplane/core/sqlc.yaml
         fi

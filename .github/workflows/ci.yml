@@ -202,6 +202,98 @@ jobs:
           path: ${{ steps.pnpm-paths.outputs.store }}
           key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
 
+  e2e:
+    name: Web / e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/mise
+        with:
+          tools: go node pnpm task
+      - name: Find the Go caches
+        id: go-paths
+        run: |
+          {
+            echo "mod=$(go env GOMODCACHE)"
+            echo "build=$(go env GOCACHE)"
+          } >> "$GITHUB_OUTPUT"
+      - name: Restore the Go caches
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.mod }}
+            ${{ steps.go-paths.outputs.build }}
+          key: go-${{ runner.os }}-e2e-${{ hashFiles('**/go.sum', 'go.work.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-e2e-${{ hashFiles('**/go.sum', 'go.work.sum') }}-
+            go-${{ runner.os }}-e2e-
+      - name: Find the pnpm store
+        id: pnpm-paths
+        working-directory: platforms
+        run: echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Restore the pnpm store
+        id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-paths.outputs.store }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('platforms/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      # The task starts its own Postgres container (TC-55); CI makes it
+      # install the system libraries of Chromium.
+      - run: task web:e2e
+        env:
+          CI: "true"
+      - name: Save the Go caches
+        if: github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.mod }}
+            ${{ steps.go-paths.outputs.build }}
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+      - name: Save the pnpm store
+        if: github.event_name == 'push' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-paths.outputs.store }}
+          key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
+
+  generate:
+    name: Generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/mise
+        with:
+          tools: go task buf node pnpm sqlc protoc-gen-go go:connectrpc.com/connect/v2/cmd/protoc-gen-connect-go go:connectrpc.com/protoc-gen-connect-openapi
+      - name: Find the pnpm store
+        id: pnpm-paths
+        working-directory: platforms
+        run: echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Restore the pnpm store
+        id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-paths.outputs.store }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('platforms/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      # Generated code is committed, so a diff means a stale file (TC-65).
+      - run: task generate
+      - run: git diff --exit-code
+      - name: Save the pnpm store
+        if: github.event_name == 'push' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-paths.outputs.store }}
+          key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
+
   workflow-security:
     name: Workflow Security
     uses: konfidence-project/.github/.github/workflows/workflow-lint.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
@@ -210,7 +302,7 @@ jobs:
     # The ruleset requires the check "CI Gate / CI Gate" (TC-16). It fails
     # when any job it needs failed or was cancelled.
     name: CI Gate
-    needs: [go, go-controlplane-test, web, workflow-security]
+    needs: [go, go-controlplane-test, web, e2e, generate, workflow-security]
     if: always()
     uses: konfidence-project/.github/.github/workflows/ci-gate.yaml@bd68169ad8044d5cc57b116e1718988d6a9b11f9 # v7.0.0
     with:
