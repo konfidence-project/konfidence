@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584
+**Version:** 0.3.2 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -57,7 +57,7 @@ type Reader interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 	CopyFrom(ctx context.Context, table pgx.Identifier, cols []string, src pgx.CopyFromSource) (int64, error)
-	SendBatch(ctx context.Context, b *pgx.Batch) *pgx.BatchResults
+	SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults
 }
 
 // Tx is an open transaction. The unexported method keeps other packages from satisfying it.
@@ -122,6 +122,7 @@ A lock on a row of another owner MUST go through the lock function of that owner
 | `transaction_timeout` | 30 s | a whole transaction, retries not included |
 
 - `Open` MUST set these values on every connection of the pool (D-301).
+- `Open` and `Migrate` MUST refuse a server older than PostgreSQL 18, with an error that names its version.
 - The core MUST require PostgreSQL 18 or later. `uuidv7()` of D-302 needs it (D-323).
 - `Config.URL` MUST come from `core.database.url` of the configuration file.
 - The pool MUST keep the pgxpool defaults: at most the greater of 4 and the CPU count (D-317).
