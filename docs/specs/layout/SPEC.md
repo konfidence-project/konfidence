@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, and D-333.
+**Version:** 0.11.1 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, and D-437.
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -163,7 +163,7 @@ Reviewers check the other rules of this spec (D-208).
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.11.0 does not cover these cases
+## 11. Version 0.11.1 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.
@@ -191,7 +191,7 @@ controlplane/core/
   sqlc.yaml           lists every package below
   migrations/         the one migration folder, one file per schema change (D-315)
   internal/
-    access/           the compiled access table (D-277)
+    access/           the access check and the compiled table (D-277, D-437)
     db/               the pool, transactions, and the ownership test (D-295)
     broker/           owns the schema broker with the job table (jobs spec)
     release/          owns the schema release: handler, queries.sql, exports.sql
