@@ -78,6 +78,7 @@ The mock gets built in phase 6, once the protocol of phase 5 exists.
 - [x] Pick the library for the bridge API and the internal API: connect-go v2 (D-170).
 - [ ] Settle compatibility rules and breaking-change checks (D-128).
 - [x] Name the component in its certificate, and decide who issues it and who authorizes (D-276, D-277).
+- [x] Write the access SPEC.md for people, service accounts, and components (D-429 to D-449).
 - [ ] Write the access table of the core beside the internal API (D-277).
 - [ ] Write the Helm chart spec: certificate sources and the network policy (D-276, D-279, D-281).
 

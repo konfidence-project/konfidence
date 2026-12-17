@@ -31,8 +31,8 @@ The glossary follows the decisions up to D-449.
 | Landscape operator | A person who runs a landscape and logs in to its organisation. | R-019, R-036 | D, R, Q |
 | Product manager | A person who rolls out approved software and sets the engines an application tolerates. | R-029, D-061 | D, R, F |
 | Developer | A person who pushes changes to a repository and monitors the rollout of their applications. A developer can promote and roll back. | R-041, D-107 | D, R, Q |
-| Administrator | A person who administers one organisation in the control plane, such as its enrolment rule. | D-327, D-341 | D, Q |
-| Superadmin | A person who manages the organisations of an installation. | D-341 | D |
+| Administrator | A person who administers one organisation in the control plane, such as its enrolment rule. | D-327, D-341, D-434 | D, Q, S |
+| Superadmin | A person who manages the organisations of an installation. The account never holds a membership. | D-341, D-438 | D, S |
 
 D-050 also names owners and reviewers.
 Stage 2 defines both.
@@ -41,7 +41,12 @@ Stage 2 defines both.
 
 | Term | Definition | Source | Used in |
 |------|------------|--------|---------|
-| Role | A named set of rights. A user holds it on an organisation, a project, or an application. | D-104 | D, Q |
+| Role | A named set of permissions. A binding gives it to a subject on a scope. | D-104, D-433 | D, Q, S |
+| Permission | One entry of a fixed catalogue, named `resource.verb`, such as `promotion.start`. | D-433 | D, Q, S |
+| Binding | One subject, one role, and one scope. It counts on its scope and everything below. | D-400, D-432 | D, S |
+| Scope | An organisation, a project, an application, a landscape group, or a landscape. | D-432 | D, S |
+| Service account | A machine caller of one organisation. It holds bindings like a person. | D-392, D-436 | D, Q, S |
+| Claim rule | A rule that maps a token of a trusted issuer to one service account. | D-436 | D, S |
 | Approver | A user who holds the role that an approval rule names. | D-105 | D, Q |
 
 ## Konfidence builds a release from an application
