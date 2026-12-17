@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664
+**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664, D-671
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -185,7 +185,7 @@ func CallAs(name string) connect.ClientInterceptor
 - A process that runs the core MUST require an upstream for each request-path component outside it.
 - One shared file then forbids a request-path component beside one core replica only (D-227).
 
-### 8.1 Version 0.10.0 runs request-path components in the process of the core only
+### 8.1 Version 0.11.0 runs request-path components in the process of the core only
 
 P2 builds the issuer as the first request-path component (D-600).
 Network clients and `Dial` over the network follow with split mode (D-587).
@@ -232,12 +232,17 @@ Network clients and `Dial` over the network follow with split mode (D-587).
 - A public or a bridge port without TLS MUST say so with `tls: disabled`.
 - With `tls: disabled`, the port MUST listen on the configured address (D-280).
 - A process without an identity certificate MUST say so with `identity: disabled` (D-278).
-- With `identity: disabled`, every internal hop MUST run without TLS, on the configured address.
+- With `identity: disabled`, every internal hop MUST run without TLS.
+- With `identity: disabled`, the internal port MUST listen on a loopback address only (D-671).
+  A loopback address is an IP address of `127.0.0.0/8`, `::1`, or the name `localhost`.
+- The runtime MUST stop at start for any other address, also for an empty host such as `:8445`.
+  The error MUST name the key of the address and `identity`.
+- The default address of the internal port MUST be `127.0.0.1:8445`. A process with a certificate sets its own address.
 - The process MUST log a warning for each disabled certificate.
 - The operations port MAY run without TLS. It serves no data of a project.
 
 The core authorizes each internal call by the component of its caller (D-277).
-Version 0.10.0 builds these rules for callers in the process and over the network (D-664):
+Version 0.11.0 builds these rules for callers in the process and over the network (D-664):
 
 - The runtime MUST read the components of a network caller from the URI SANs of its peer certificate.
 - The runtime MUST put the component of an in-process caller into the context of the call.
@@ -393,7 +398,7 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | `run all` answers a public call and reports ready | start, call the public port, read `/readyz` |
 | `run builder` opens no API port | start, dial 8443 to 8445, expect refusal |
 | `run builder` starts without the database variable | unset `KONFIDENCE_DATABASE_URL`, start, expect ready |
-| a split installation without certificates builds a release | `run core` and `run builder` with `identity: disabled`, enqueue a build, expect it done |
+| a split installation on one host without certificates builds a release | `run core` and `run builder` with `identity: disabled`, enqueue a build, expect it done |
 | the core refuses a builder that calls a procedure of the issuer | call `core` with a builder certificate on a procedure outside its table, expect `permission_denied` |
 | a builder with a certificate cannot pose as the issuer | call with a builder certificate and the header `Konfidence-Component: issuer`, expect `permission_denied` |
 | the issuer refuses a caller without the certificate of the core | start `run issuer`, call 8445 with another certificate, expect refusal |
@@ -409,6 +414,7 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | `run core` without the issuer stops before split mode | start `run core` with core and issuer in the registry, expect exit 1 and the name `issuer` |
 | a foreign web page cannot act for a logged-in person | POST to the public port with `Sec-Fetch-Site: cross-site`, expect 403 and no change |
 | a tool without a browser still calls the API | POST to the public port without `Origin` and `Sec-Fetch-Site`, expect the answer of the handler |
+| an installation without certificates never opens its internal port to the network | start with `identity: disabled` and `core.listen.internal.address: ":8445"`, expect exit 1 and the key |
 | a component without a certificate reaches the core | call with `identity: disabled` and the header `Konfidence-Component: issuer`, expect that the core sees `issuer` |
 | a caller that names no component reaches nothing | call `IssuerService` on the internal port without the header, expect `permission_denied` |
 | a slow issuer cannot hold a database transaction of the core open | call the issuer inside `InTx`, expect `failed_precondition` and no request at the issuer |
@@ -424,8 +430,9 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.10.0 does not cover these cases
+## 18. Version 0.11.0 does not cover these cases
 
+- Proof of the caller with `identity: disabled`. Any process on the same host can name a component (D-671).
 - Network clients of the core, `Dial` over the network, and request-path components outside the core process. They follow with split mode (D-587).
 
 - A time limit for a slow request body. It must not end a stream (D-597).
