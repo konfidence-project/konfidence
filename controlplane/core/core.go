@@ -14,12 +14,20 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
+	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
+	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
+	"konfidence.cloud/api/konfidence/organisation/v1alpha1/organisationv1alpha1connect"
 	"konfidence.cloud/api/konfidence/setup/v1alpha1/setupv1alpha1connect"
+	"konfidence.cloud/api/konfidence/superadmin/v1alpha1/superadminv1alpha1connect"
 	"konfidence.cloud/controlplane/core/internal/access"
 	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/controlplane/core/internal/db"
+	"konfidence.cloud/controlplane/core/internal/keyring"
+	"konfidence.cloud/controlplane/core/internal/login"
+	"konfidence.cloud/controlplane/core/internal/organisation"
 	"konfidence.cloud/controlplane/core/internal/setup"
+	"konfidence.cloud/controlplane/core/internal/superadmin"
 	"konfidence.cloud/controlplane/core/internal/validation"
 	"konfidence.cloud/internal/runtime"
 )
@@ -40,11 +48,45 @@ func newComponent(opts options) runtime.Component {
 	})
 }
 
+// publicMethods lists the methods of the public services, unwrapped.
+func publicMethods(
+	setupSvc setupv1alpha1connect.SetupServiceHandler,
+	superadminSvc superadminv1alpha1connect.SuperadminServiceHandler,
+	organisationSvc organisationv1alpha1connect.OrganisationServiceHandler,
+	authSvc authv1alpha1connect.AuthServiceHandler,
+) []connect.Method {
+	var methods []connect.Method
+	methods = append(methods, access.Methods(func(s *connect.Server) { setupv1alpha1connect.RegisterSetupServiceHandler(s, setupSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { superadminv1alpha1connect.RegisterSuperadminServiceHandler(s, superadminSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { organisationv1alpha1connect.RegisterOrganisationServiceHandler(s, organisationSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { authv1alpha1connect.RegisterAuthServiceHandler(s, authSvc) })...)
+	return methods
+}
+
+// internalMethods lists the methods of the internal services, unwrapped.
+func internalMethods(issuerSvc issuerv1connect.IssuerServiceHandler, keyringSvc keyringv1connect.KeyringServiceHandler) []connect.Method {
+	var methods []connect.Method
+	methods = append(methods, access.Methods(func(s *connect.Server) { issuerv1connect.RegisterIssuerServiceHandler(s, issuerSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { keyringv1connect.RegisterKeyringServiceHandler(s, keyringSvc) })...)
+	return methods
+}
+
 func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options) (runtime.Service, error) {
 	// The check runs before any other work, so a bad rule stops the start
 	// without a database (D-580).
-	if err := access.CheckRules(append(setup.Methods(setupv1alpha1connect.UnimplementedSetupServiceHandler{}), opts.publicMethods...)); err != nil {
+	if err := access.CheckRules(append(publicMethods(
+		setupv1alpha1connect.UnimplementedSetupServiceHandler{},
+		superadminv1alpha1connect.UnimplementedSuperadminServiceHandler{},
+		organisationv1alpha1connect.UnimplementedOrganisationServiceHandler{},
+		authv1alpha1connect.UnimplementedAuthServiceHandler{},
+	), opts.publicMethods...)); err != nil {
 		return nil, fmt.Errorf("public api: %w", err)
+	}
+	if err := access.CheckInternal(internalMethods(
+		issuerv1connect.UnimplementedIssuerServiceHandler{},
+		keyringv1connect.UnimplementedKeyringServiceHandler{},
+	)); err != nil {
+		return nil, fmt.Errorf("internal api: %w", err)
 	}
 	if env.PublicURL == nil {
 		return nil, errors.New("publicURL must be set")
@@ -53,12 +95,22 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	if err != nil {
 		return nil, fmt.Errorf("dial issuer: %w", err)
 	}
+	keyringConn, err := env.Dial("keyring")
+	if err != nil {
+		return nil, fmt.Errorf("dial keyring: %w", err)
+	}
 
 	pool, err := db.Open(ctx, db.Config{URL: cfg.Database.URL, MaxConns: cfg.Database.MaxConns, Tracer: opts.queryTracer})
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	methods := append(setup.Methods(setup.New(pool, issuerv1connect.NewPasskeyServiceClient(issuer), env.PublicURL)), opts.publicMethods...)
+	passkeys := issuerv1connect.NewPasskeyServiceClient(issuer)
+	methods := append(publicMethods(
+		setup.New(pool, passkeys, env.PublicURL),
+		superadmin.New(pool, passkeys, env.PublicURL, env.Logger),
+		organisation.NewService(pool, env.PublicURL, env.Logger),
+		login.NewForwarder(authv1alpha1connect.NewAuthServiceClient(issuer)),
+	), opts.publicMethods...)
 	versions, err := embeddedVersions()
 	if err != nil {
 		pool.Close()
@@ -68,13 +120,24 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	// connect-go applies server interceptors only in NewServer, and the runtime
 	// owns the server, so each handler carries its chain (core spec §5).
 	hideCauses := apierror.HideCauses(env.Logger)
+	authenticate := access.Authenticate(login.CookieName(env.PublicURL), login.NewSessions(pool))
 	for _, m := range methods {
-		m.Handler = hideCauses(access.Authenticate(validation.Interceptor(access.Interceptor(m.Handler))))
+		m.Handler = hideCauses(authenticate(validation.Interceptor(access.Interceptor(m.Handler))))
 		env.Servers.Public.Register(m)
 	}
 	env.Servers.Public.SetUnknownHandler(func(context.Context, connect.Spec, connect.ServerStream) error {
 		return apierror.New(connect.CodeNotFound, apiv1alpha1.ApiErrorReason_NOT_FOUND, "unknown procedure")
 	})
+
+	// Calls reach these methods in the process and over the network (D-664), so
+	// each method checks the component against the access table.
+	for _, m := range internalMethods(
+		login.NewIssuerService(pool, env.PublicURL, env.Logger),
+		keyring.NewForwarder(pool, keyringv1connect.NewKeyringServiceClient(keyringConn)),
+	) {
+		m.Handler = hideCauses(access.Internal(m.Handler))
+		env.Servers.Internal.Register(m)
+	}
 	if err := mountRoutes(env, cfg, opts); err != nil {
 		pool.Close()
 		return nil, err
