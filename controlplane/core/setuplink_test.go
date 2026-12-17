@@ -11,6 +11,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"konfidence.cloud/controlplane/core"
+	"konfidence.cloud/internal/runtime"
 )
 
 // loggedURL reads the attribute url of the first `setup link` line.
@@ -33,7 +34,9 @@ var _ = Describe("the setup link at the start of the core", func() {
 	It("stops a core without a public URL and names the key", func() {
 		configPath := writeConfig(configFile(freePorts(), settings{databaseURL: migratedDatabase(), withoutPublicURL: true}))
 
-		logs, err := runUntilExit(core.Component(), configPath)
+		// The test issuer refuses an empty public URL too, so only the core runs:
+		// the refusal must come from the core itself.
+		logs, err := runRegistryUntilExit(configPath, []runtime.Component{core.Component()})
 
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error() + logs).To(ContainSubstring("publicURL"))
