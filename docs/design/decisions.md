@@ -5293,3 +5293,27 @@ D-464 answers Q-476.
 The hold time only sets how often an idle bridge reconnects.
 Every proxy on the path MUST allow an idle request longer than the hold time.
 D-465 answers Q-468.
+
+## D-466 lets a slot name its release manifest instead of its files
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: A slot of an intent carries its IDs, its counters, the release manifest digest, and the values digest. The signed release manifest lists the charts and images. The bridge fetches each manifest once and caches it.
+- Rejected: A file list in every slot.
+- Replaces: none
+
+A measurement on a model of the sample gave 306 B per slot with gzip.
+Without the file list, a slot took 131 B.
+The chain of proof stays whole: intent, manifest digest, manifest signature (D-383), and file digests.
+D-466 changes the `SlotIntent` of the sample.
+
+## D-467 limits a sync to 8 MiB in each direction
+
+- Date: 2026-12-17
+- Stage: 5
+- Decision: A sync request and a sync response MUST stay below 8 MiB before compression. Above that, the core answers `resource_exhausted`.
+- Rejected: 32 MiB, sized for slots with file lists.
+- Replaces: none
+
+10 000 slots of D-466 take about 2.2 MiB before compression and 1.3 MiB with gzip.
+D-467 answers Q-467.

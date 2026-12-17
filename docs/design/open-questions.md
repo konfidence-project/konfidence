@@ -190,11 +190,7 @@ D-449 answered the rest of Q-446 on the same day.
 The access spec 0.1.0 raised Q-460 and Q-461 on 2026-12-17.
 D-450 and D-451 answered them on the same day.
 
-## The bridge protocol asks how large a sync gets
-
-| ID | Question | Answer as |
-|----|----------|-----------|
-| Q-467 | Which size limit holds for one sync, when one intent lists every slot of a landscape, up to 10 000 (D-036, D-048)? | size |
+## The bridge protocol has no open question
 
 The design owner opened this topic on 2026-12-17, as D-284 planned.
 D-148 replaced the fallback of D-060, so FetchFile returns a signed link only.
@@ -202,6 +198,7 @@ The sample of 2026-12-14 in `samples/pingpong` already sketches the envelope, th
 D-450 to D-464 answered every other question of this topic on 2026-12-17.
 The design owner asked back on Q-467 and Q-468, so both now state their subject.
 D-465 answered Q-468 on the same day.
+D-466 and D-467 answered Q-467 on the same day.
 
 ## The toolchain spec has no open question
 
