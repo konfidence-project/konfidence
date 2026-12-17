@@ -194,6 +194,30 @@ D-448 answered Q-459 on the same day and added `values.edit` for the Product man
 D-449 answered the rest of Q-446 on the same day.
 The access spec 0.1.0 raised Q-460 and Q-461 on 2026-12-17.
 
+## The bridge protocol asks how the four calls look on the wire
+
+| ID | Question | Answer as |
+|----|----------|-----------|
+| Q-462 | Where do the protocol spec and its protobuf live, and which package names do they take? | paths |
+| Q-463 | Does every signed message travel in the DSSE envelope of the sample? The signature then covers the bytes, and parsing follows the check. | yes or no |
+| Q-464 | How does the bridge turn its key into a token: a challenge call and an authenticate call, or one call? | choice |
+| Q-465 | Which format and lifetime does the bridge token have? | format and duration |
+| Q-466 | Does sync send the full attestation only when its counter rose, and use the gzip of Connect in both directions (D-369)? | yes or no each |
+| Q-467 | Which size limit holds for a sync request and a sync response? | size |
+| Q-468 | Which hold time does the core use for sync by default (D-038)? | duration |
+| Q-469 | Which error codes does the bridge act on, and how? | table |
+| Q-470 | What does a bridge do when its landscape gets removed in the control plane? | prose |
+| Q-471 | How do the core and the bridge learn the version of the other side (D-128)? | prose |
+| Q-472 | Does the core answer a repeated attestation with success and no effect? | yes or no |
+| Q-473 | Do the intent slots and the attestation leaves both use the RFC 6962 tree of D-371? | yes or no |
+| Q-474 | Which format does the log checkpoint use, and which key signs it (D-132)? | format and key |
+| Q-475 | Does this spec also fix the offline archive and the exported attestation file (D-367, D-382)? | yes or no |
+| Q-476 | Do golden test vectors for an intent, an attestation, and a keyset chain guard compatibility (D-128)? | yes or no |
+
+The design owner opened this topic on 2026-12-17, as D-284 planned.
+D-148 replaced the fallback of D-060, so FetchFile returns a signed link only.
+The sample of 2026-12-14 in `samples/pingpong` already sketches the envelope, the intent, and the attestation.
+
 ## The toolchain spec has no open question
 
 D-166 answered Q-274 to Q-278 on 2026-12-15.
