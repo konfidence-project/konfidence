@@ -139,15 +139,41 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		Expect(os.Chmod(folder, 0o500)).To(Succeed())
 		DeferCleanup(os.Chmod, folder, fs.FileMode(0o700))
 
-		signed, err := keys.Sign(ctx, tokenRequest(northwind))
+		for _, attempt := range []string{"the first call", "a retry"} {
+			signed, err := keys.Sign(ctx, tokenRequest(northwind))
 
-		Expect(connect.CodeOf(err)).To(Equal(connect.CodeInternal))
-		Expect(signed.GetSignature()).To(BeEmpty())
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInternal), attempt)
+			Expect(signed.GetSignature()).To(BeEmpty(), attempt)
+		}
 
 		stop()
 		Expect(os.Chmod(folder, 0o700)).To(Succeed())
 		keys, _ = startKeyring(ctx, file)
 		Expect(publicKeys(ctx, keys, northwind)).To(BeEmpty())
+	})
+
+	It("leaves no key file behind when the first start cannot store it safely, so the next start asks for a backup", func(ctx SpecContext) {
+		folder := filepath.Dir(file)
+		Expect(os.MkdirAll(folder, 0o700)).To(Succeed())
+		Expect(os.Chmod(folder, 0o300)).To(Succeed())
+		DeferCleanup(os.Chmod, folder, fs.FileMode(0o700))
+
+		_, err := newKeyring(ctx, runtimetest.NewCore(GinkgoTB()), file)
+
+		Expect(err).To(MatchError(ContainSubstring(file)))
+		Expect(file).NotTo(BeAnExistingFile())
+	})
+
+	It("leaves no key file behind when the first start cannot store it safely, so the next start asks for a backup", func(ctx SpecContext) {
+		folder := filepath.Dir(file)
+		Expect(os.MkdirAll(folder, 0o700)).To(Succeed())
+		Expect(os.Chmod(folder, 0o300)).To(Succeed())
+		DeferCleanup(os.Chmod, folder, fs.FileMode(0o700))
+
+		_, err := newKeyring(ctx, runtimetest.NewCore(GinkgoTB()), file)
+
+		Expect(err).To(MatchError(ContainSubstring(file)))
+		Expect(file).NotTo(BeAnExistingFile())
 	})
 
 	It("refuses to sign a statement with a token key", func(ctx SpecContext) {
@@ -162,6 +188,25 @@ var _ = Describe("Keeping the keys of an installation", func() {
 
 		expectInvalidRequest(err)
 		Expect(signed.GetSignature()).To(BeEmpty())
+	})
+
+	It("signs tokens and statements of one organisation with two keys, so a token never passes as a statement", func(ctx SpecContext) {
+		keys, _ := startKeyring(ctx, file)
+
+		token := signToken(ctx, keys, northwind)
+		statement, err := keys.Sign(ctx, &keyringv1.SignRequest{
+			Purpose:        keyringv1.KeyPurpose_KEY_PURPOSE_STATEMENT,
+			OrganisationId: northwind,
+			PayloadType:    statementType,
+			Payload:        []byte("statement about checkout-api 1.4.2"),
+		})
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(statement.GetSignature()).NotTo(BeEmpty())
+		Expect(statement.GetKeyId()).NotTo(Equal(token.GetKeyId()))
+		for _, k := range publicKeys(ctx, keys, northwind) {
+			Expect(k.GetKeyId()).NotTo(Equal(statement.GetKeyId()), "a verifier of tokens finds the key of statements")
+		}
 	})
 
 	It("writes no key into the log", func(ctx SpecContext) {

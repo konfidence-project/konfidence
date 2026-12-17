@@ -339,6 +339,13 @@ func (f *File) write(keys []Key) (err error) {
 	}
 
 	dir := filepath.Dir(f.path)
+	// Opened before the rename, so a folder that cannot be synced fails the write
+	// while the old file is still in place.
+	d, err := os.Open(dir)
+	if err != nil {
+		return f.fail("open folder: %v", unwrapPath(err))
+	}
+	defer func() { _ = d.Close() }() // read-only handle, Sync below reports the failure
 	// CreateTemp opens with 0600, so the secrets are never readable by others.
 	tmp, err := os.CreateTemp(dir, filepath.Base(f.path)+tmpInfix+"*")
 	if err != nil {
@@ -362,11 +369,6 @@ func (f *File) write(keys []Key) (err error) {
 	if err = os.Rename(tmp.Name(), f.path); err != nil {
 		return f.fail("rename: %v", unwrapPath(err))
 	}
-	d, err := os.Open(dir)
-	if err != nil {
-		return f.fail("sync folder: %v", unwrapPath(err))
-	}
-	defer func() { _ = d.Close() }() // read-only handle, Sync below reports the failure
 	if err = d.Sync(); err != nil {
 		return f.fail("sync folder: %v", unwrapPath(err))
 	}
