@@ -81,8 +81,11 @@ func targetFixtureClient(
 			if _, namespace := obj.(*corev1.Namespace); namespace {
 				return c.Delete(ctx, obj, opts...)
 			}
-			if fixture == "dependency-delete-error" {
-				return errors.New("sensitive-dependency-response")
+			switch obj.(type) {
+			case *corev1.Secret, *corev1.ConfigMap:
+				if fixture == "dependency-delete-error" {
+					return errors.New("sensitive-dependency-response")
+				}
 			}
 			if err := c.Delete(ctx, obj, opts...); err != nil {
 				return err

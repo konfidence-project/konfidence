@@ -9,6 +9,10 @@ import (
 )
 
 func TestConformanceSuite(t *testing.T) {
+	if os.Getenv("KDEN_CONFORMANCE_CLEANUP_FIXTURE") != "" {
+		runCleanupFixture(t)
+		return
+	}
 	if os.Getenv("KDEN_CONFORMANCE_ARTIFACT_FIXTURE") != "" {
 		runArtifactDeploymentFixture(t)
 		return
@@ -35,5 +39,6 @@ func TestConformanceSuite(t *testing.T) {
 	registerArtifactSetupImplementationSpecs()
 	registerArtifactRegistryImplementationSpecs()
 	registerLifecycleTimingImplementationSpecs()
+	registerCleanupImplementationSpecs()
 	ginkgo.RunSpecs(t, "Conformance runner implementation")
 }

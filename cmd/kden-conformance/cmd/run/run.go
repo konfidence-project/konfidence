@@ -47,7 +47,7 @@ func NewRunCmd() *cobra.Command {
 	flags.StringVar(&suiteOptions.LabelFilter, "label-filter", "", "Ginkgo label expression selecting tests (e.g. '0026', '0026 || 0027', 'DeploymentTarget')")
 	flags.StringVar(&suiteOptions.ReportDir, "report-dir", suiteOptions.ReportDir, "Directory for JUnit XML and Ginkgo JSON results")
 	flags.DurationVar(&suiteOptions.Timeout, "timeout", suiteOptions.Timeout, "Overall timeout for each test, including setup (not the whole suite)")
-	flags.DurationVar(&suiteOptions.CleanupTimeout, "cleanup-timeout", suiteOptions.CleanupTimeout, "Timeout for each test namespace cleanup request")
+	flags.DurationVar(&suiteOptions.CleanupTimeout, "cleanup-timeout", suiteOptions.CleanupTimeout, "Timeout for per-test artifact and namespace cleanup")
 	flags.StringVar(&options.Kubeconfig, "kubeconfig", "", "Kubeconfig file (defaults to KUBECONFIG or ~/.kube/config)")
 	flags.StringVar(&options.PresetNamespace, "preset-namespace", "", "Namespace containing the annotated conformance preset resources")
 	// The flag is defined immediately above, so marking it required cannot fail.

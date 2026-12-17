@@ -19,6 +19,30 @@ func registerArtifactDeploymentScenarios(environment *Environment) {
 			ginkgo.AddReportEntry("observation", "Status checks sample updates; they cannot establish every intermediate state.")
 		})
 
+		ginkgo.Context("with a working target", func() {
+			var artifact *konfidence.ArtifactDeployment
+			ginkgo.JustBeforeEach(func(ctx ginkgo.SpecContext) {
+				expectTargetAccepted(ctx, environment)
+				artifact = createPresetArtifactDeployment(ctx, environment)
+			})
+
+			ginkgo.It("[0057] removes Reconciling after readiness (advisory)", ginkgo.Label("0057"),
+				func(ctx ginkgo.SpecContext) {
+					expectArtifactReady(ctx, environment, artifact)
+					warnIfArtifactConditionRemains(ctx, environment, artifact, konfidence.ArtifactDeploymentReconcilingCondition, "0057")
+				}, ginkgo.SpecTimeout(environment.options.Timeout))
+
+			ginkgo.It("[0071] reports Ready=True for the working preset (status-level check)", ginkgo.Label("0071"),
+				func(ctx ginkgo.SpecContext) {
+					expectArtifactReady(ctx, environment, artifact)
+					gomega.Consistently(func(g gomega.Gomega) {
+						status := readArtifactDeployment(ctx, g, environment, artifact).Status
+						g.Expect(meta.IsStatusConditionTrue(status.Conditions, konfidence.ArtifactDeploymentReadyCondition)).
+							To(gomega.BeTrue(), "deployed preset must remain ready")
+					}).WithContext(ctx).Should(gomega.Succeed())
+				}, ginkgo.SpecTimeout(environment.options.Timeout))
+		})
+
 		ginkgo.Context("ownership and selection", func() {
 			var foreign []*konfidence.ArtifactDeployment
 			ginkgo.JustBeforeEach(func(ctx ginkgo.SpecContext) {
@@ -85,7 +109,7 @@ func registerArtifactDeploymentScenarios(environment *Environment) {
 
 			ginkgo.It("[0053] never reports multiple true lifecycle conditions", ginkgo.Label("0053"),
 				func(ctx ginkgo.SpecContext) {
-					observeArtifactStatus(ctx, environment, artifact, func(g gomega.Gomega, status konfidence.ArtifactDeploymentStatus) {
+					observeArtifactRecovery(ctx, environment, artifact, func(g gomega.Gomega, status konfidence.ArtifactDeploymentStatus) {
 						count := 0
 						for _, name := range artifactLifecycleConditions {
 							if meta.IsStatusConditionTrue(status.Conditions, name) {
@@ -98,7 +122,7 @@ func registerArtifactDeploymentScenarios(environment *Environment) {
 
 			ginkgo.It("[0054] includes Ready after the first observed status update", ginkgo.Label("0054"),
 				func(ctx ginkgo.SpecContext) {
-					observeArtifactStatus(ctx, environment, artifact, func(g gomega.Gomega, status konfidence.ArtifactDeploymentStatus) {
+					observeArtifactRecovery(ctx, environment, artifact, func(g gomega.Gomega, status konfidence.ArtifactDeploymentStatus) {
 						g.Expect(meta.FindStatusCondition(status.Conditions, konfidence.ArtifactDeploymentReadyCondition)).
 							NotTo(gomega.BeNil(), "Ready must be present after a status update")
 					})
@@ -106,7 +130,7 @@ func registerArtifactDeploymentScenarios(environment *Environment) {
 
 			ginkgo.It("[0055] reports Ready as True or False", ginkgo.Label("0055"),
 				func(ctx ginkgo.SpecContext) {
-					observeArtifactStatus(ctx, environment, artifact, func(g gomega.Gomega, status konfidence.ArtifactDeploymentStatus) {
+					observeArtifactRecovery(ctx, environment, artifact, func(g gomega.Gomega, status konfidence.ArtifactDeploymentStatus) {
 						ready := meta.FindStatusCondition(status.Conditions, konfidence.ArtifactDeploymentReadyCondition)
 						g.Expect(ready).NotTo(gomega.BeNil(), "Ready must be present")
 						g.Expect(ready.Status).To(gomega.BeElementOf(metav1.ConditionTrue, metav1.ConditionFalse))
@@ -118,10 +142,18 @@ func registerArtifactDeploymentScenarios(environment *Environment) {
 					expectArtifactStalled(ctx, environment, artifact)
 				}, ginkgo.SpecTimeout(environment.options.Timeout))
 
+			ginkgo.It("[0059] removes Stalled after recovery (advisory)", ginkgo.Label("0059"),
+				func(ctx ginkgo.SpecContext) {
+					expectArtifactStalled(ctx, environment, artifact)
+					restorePresetTarget(ctx, environment)
+					expectArtifactReady(ctx, environment, artifact)
+					warnIfArtifactConditionRemains(ctx, environment, artifact, konfidence.StalledCondition, "0059")
+				}, ginkgo.SpecTimeout(environment.options.Timeout))
+
 			ginkgo.It("[0062] avoids false abnormal-true conditions (advisory)", ginkgo.Label("0062"),
 				func(ctx ginkgo.SpecContext) {
 					reportedFalse := false
-					observeArtifactStatus(ctx, environment, artifact, func(_ gomega.Gomega, status konfidence.ArtifactDeploymentStatus) {
+					observeArtifactRecovery(ctx, environment, artifact, func(_ gomega.Gomega, status konfidence.ArtifactDeploymentStatus) {
 						for _, name := range []string{konfidence.ArtifactDeploymentReconcilingCondition, konfidence.StalledCondition} {
 							if condition := meta.FindStatusCondition(status.Conditions, name); condition != nil && condition.Status == metav1.ConditionFalse {
 								reportedFalse = true

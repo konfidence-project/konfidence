@@ -22,7 +22,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-var artifactKeywords = []string{"0035", "0037", "0043", "0044", "0045", "0053", "0054", "0055", "0058", "0062", "0066", "0068", "0070"}
+var artifactKeywords = []string{
+	"0035", "0037", "0043", "0044", "0045", "0053", "0054", "0055", "0057", "0058", "0059", "0062", "0066", "0068", "0070", "0071",
+}
 
 func artifactFixtureClient(
 	g gomega.Gomega, fixture string, inputs *setup.Inputs, cancel context.CancelFunc, state *fixtureState,
@@ -39,7 +41,10 @@ func artifactFixtureClient(
 				return err
 			}
 			if target, ok := obj.(*konfidence.DeploymentTarget); ok {
-				return reconcileTargetFixture(ctx, c, target.DeepCopy(), inputs, fixture)
+				if err := reconcileTargetFixture(ctx, c, target.DeepCopy(), inputs, fixture); err != nil {
+					return err
+				}
+				return reconcileArtifactsAfterTargetFixture(ctx, c, target, inputs, fixture)
 			}
 			if !isArtifact {
 				return nil
@@ -56,30 +61,7 @@ func artifactFixtureClient(
 				}
 				return nil
 			}
-			// Setup must establish an absent, wrong-type or explicitly rejected
-			// target before any supported artifact can be submitted.
-			targets := &konfidence.DeploymentTargetList{}
-			if err := c.List(ctx, targets, client.InNamespace(artifact.Namespace)); err != nil {
-				return err
-			}
-			for _, target := range targets.Items {
-				if target.Spec.ArtifactType == artifact.Spec.ArtifactType &&
-					!meta.IsStatusConditionFalse(target.Status.Conditions, konfidence.DeploymentTargetReadyCondition) {
-					return errors.New("artifact was submitted before its target was rejected or removed")
-				}
-			}
-			if slices.Contains(ginkgo.CurrentSpecReport().LeafNodeLabels, "0044") {
-				g.Expect(targets.Items).To(gomega.HaveLen(2))
-				for _, target := range targets.Items {
-					g.Expect(meta.IsStatusConditionTrue(target.Status.Conditions, konfidence.DeploymentTargetReadyCondition)).
-						To(gomega.BeTrue(), "wrong-type targets must be ready to isolate exact-type matching")
-				}
-			}
-			if fixture == "artifact-ignored" {
-				return nil
-			}
-			setArtifactFixtureConditions(artifact, fixture)
-			return c.Status().Update(ctx, artifact)
+			return reconcileArtifactScenarioFixture(ctx, c, artifact, fixture, g)
 		},
 		Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
 			if err := c.Get(ctx, key, obj, opts...); err != nil {
@@ -112,6 +94,94 @@ func artifactFixtureClient(
 			return c.Delete(ctx, obj, opts...)
 		},
 	})
+}
+
+func reconcileArtifactScenarioFixture(
+	ctx context.Context, c client.Client, artifact *konfidence.ArtifactDeployment, fixture string, g gomega.Gomega,
+) error {
+	targets := &konfidence.DeploymentTargetList{}
+	if err := c.List(ctx, targets, client.InNamespace(artifact.Namespace)); err != nil {
+		return err
+	}
+	for _, target := range targets.Items {
+		if target.Spec.ArtifactType == artifact.Spec.ArtifactType &&
+			meta.IsStatusConditionTrue(target.Status.Conditions, konfidence.DeploymentTargetReadyCondition) {
+			setReadyArtifactFixture(artifact, fixture)
+			return c.Status().Update(ctx, artifact)
+		}
+	}
+	if slices.Contains(ginkgo.CurrentSpecReport().LeafNodeLabels, "0044") {
+		g.Expect(targets.Items).To(gomega.HaveLen(2))
+		for _, target := range targets.Items {
+			g.Expect(meta.IsStatusConditionTrue(target.Status.Conditions, konfidence.DeploymentTargetReadyCondition)).
+				To(gomega.BeTrue(), "wrong-type targets must be ready to isolate exact-type matching")
+		}
+	}
+	if fixture == "artifact-ignored" {
+		return nil
+	}
+	setArtifactFixtureConditions(artifact, fixture)
+	return c.Status().Update(ctx, artifact)
+}
+
+func reconcileArtifactsAfterTargetFixture(
+	ctx context.Context, c client.Client, target *konfidence.DeploymentTarget, inputs *setup.Inputs, fixture string,
+) error {
+	if target.Spec.ArtifactType != inputs.DeploymentTarget.Spec.ArtifactType {
+		return nil
+	}
+	current := &konfidence.DeploymentTarget{}
+	if err := c.Get(ctx, client.ObjectKeyFromObject(target), current); err != nil {
+		return err
+	}
+	if !meta.IsStatusConditionTrue(current.Status.Conditions, konfidence.DeploymentTargetReadyCondition) {
+		return nil
+	}
+	artifacts := &konfidence.ArtifactDeploymentList{}
+	if err := c.List(ctx, artifacts, client.InNamespace(target.Namespace)); err != nil {
+		return err
+	}
+	for i := range artifacts.Items {
+		artifact := &artifacts.Items[i]
+		if artifact.Spec.ArtifactType != target.Spec.ArtifactType || artifact.DeletionTimestamp != nil {
+			continue
+		}
+		setReadyArtifactFixture(artifact, fixture)
+		if err := c.Status().Update(ctx, artifact); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func setReadyArtifactFixture(artifact *konfidence.ArtifactDeployment, fixture string) {
+	if fixture == "never-deploy" {
+		artifact.Status.Conditions = []metav1.Condition{
+			{Type: konfidence.ArtifactDeploymentReadyCondition, Status: metav1.ConditionFalse,
+				Reason: "Waiting", LastTransitionTime: metav1.Now()},
+		}
+		return
+	}
+	artifact.Status.Conditions = []metav1.Condition{
+		{Type: konfidence.ArtifactDeploymentReadyCondition, Status: metav1.ConditionTrue,
+			Reason: "Deployed", LastTransitionTime: metav1.Now()},
+	}
+	switch fixture {
+	case "stalled-after-recovery", "false-stalled-after-recovery":
+		status := metav1.ConditionTrue
+		if fixture == "false-stalled-after-recovery" {
+			status = metav1.ConditionFalse
+		}
+		artifact.Status.Conditions = append(artifact.Status.Conditions, metav1.Condition{
+			Type: konfidence.StalledCondition, Status: status,
+			Reason: "OldFailure", LastTransitionTime: metav1.Now(),
+		})
+	case "reconciling-after-ready":
+		artifact.Status.Conditions = append(artifact.Status.Conditions, metav1.Condition{
+			Type: konfidence.ArtifactDeploymentReconcilingCondition, Status: metav1.ConditionFalse,
+			Reason: "Finished", LastTransitionTime: metav1.Now(),
+		})
+	}
 }
 
 func setArtifactFixtureConditions(artifact *konfidence.ArtifactDeployment, fixture string) {
@@ -295,5 +365,12 @@ func registerArtifactDeploymentImplementationSpecs() {
 		ginkgo.Entry("target deletion errors", "target-delete-error", "0045", true, ""),
 		ginkgo.Entry("artifact creation errors", "artifact-create-error", "0045", true, ""),
 		ginkgo.Entry("artifact read errors", "artifact-read-error", "0054", true, ""),
+		ginkgo.Entry("working destination reaches readiness", "secret", "0071", false, ""),
+		ginkgo.Entry("unreachable destination is a failure, not a skip", "never-deploy", "0071", true, ""),
+		ginkgo.Entry("recovery requires actual readiness", "never-deploy", "0059", true, ""),
+		ginkgo.Entry("Reconciling removal is advisory", "reconciling-after-ready", "0057", false, "0057"),
+		ginkgo.Entry("Stalled removal is advisory", "stalled-after-recovery", "0059", false, "0059"),
+		ginkgo.Entry("Stalled=False must also be removed", "false-stalled-after-recovery", "0059", false, "0059"),
+		ginkgo.Entry("invariants also apply after recovery", "stalled-after-recovery", "0053", true, ""),
 	)
 }

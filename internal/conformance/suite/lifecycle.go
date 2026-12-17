@@ -79,6 +79,10 @@ func registerLifecycle(environment *Environment) {
 				environment.DeploymentTarget = nil
 				environment.RegistryCredentials = nil
 			}()
+			if err := cleanupArtifacts(cleanupCtx, environment); err != nil {
+				ginkgo.AddReportEntry("retained namespace", namespace.Name, ginkgo.ReportEntryVisibilityAlways)
+				ginkgo.Fail(fmt.Sprintf("artifact cleanup failed in namespace %q; target and credentials retained: %s", namespace.Name, err))
+			}
 			if err := environment.Client.Delete(cleanupCtx, namespace); err != nil && !apierrors.IsNotFound(err) {
 				ginkgo.Fail(fmt.Sprintf("cannot delete test-case namespace %q", namespace.Name))
 			}

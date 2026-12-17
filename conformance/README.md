@@ -9,9 +9,12 @@ into isolated test namespaces and requests cleanup afterward.
 - A dedicated test cluster with the Konfidence CRDs and your deployer running.
 - A kubeconfig with permission to manage test namespaces and their resources.
 - A small, working artifact matching the deployer's artifact type.
+- A reachable, disposable destination with working deployment and cleanup credentials.
 
 A complete Konfidence control plane is not required. Use a disposable destination:
-the deployer may create or modify runtime resources.
+the suite deploys the sample and exercises recovery by default. Dummy credentials
+are not a complete conformance preset. Test copies must not overwrite each other's
+runtime resources.
 
 ## Build
 
@@ -100,7 +103,10 @@ Reusing a report directory overwrites its reports.
 Tests requiring a parameter reference skip when none is configured. A passing run
 does not establish coverage of the entire specification; runtime preservation and
 adoption checks are not included. Reports may contain sensitive environment details.
-If cleanup fails, inspect the reported namespace for remaining resources.
+The suite deletes ArtifactDeployments and waits for completion before deleting
+their namespace, target, or credentials. If artifact cleanup fails, it retains the
+namespace and access configuration for investigation. Reported readiness is not
+independent verification of runtime health.
 
 ## Development
 
