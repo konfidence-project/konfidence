@@ -6932,3 +6932,23 @@ D-628 completes D-389 and D-607.
 
 The focus ring reaches 2.64 on the sunken surface. The field border reaches 2.51 on the default surface. WCAG 2.2 AA asks for 3 in both cases.
 White text on the teal accent reaches 3.04, and WCAG asks for 4.5.
+
+## D-630 hides the existence of an account in the response time
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: A password login does the same hashing work for every address. Without an account or a password, the issuer hashes against a fixed dummy hash.
+- Rejected: A fixed delay for each answer, because load still changes the time. No rule, because one request per address would then reveal its accounts.
+- Replaces: none
+
+D-630 completes D-627.
+
+## D-631 counts failed logins per normalised address and forgets them
+
+- Date: 2026-12-17
+- Stage: 2
+- Decision: The count belongs to the normalised address that the account lookup uses. The core stores a keyed hash of that address. The count expires 24 hours after the last failed attempt.
+- Rejected: A count per spelling, because each spelling would get free attempts. A count without an expiry, because anyone could fill the store with addresses.
+- Replaces: none
+
+D-631 completes D-627.
