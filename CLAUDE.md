@@ -12,6 +12,12 @@ Read `docs/design/build-plan.md` first.
 - Put the short form of a spec into the `CLAUDE.md` of its directory, and link the spec.
 - Repository-wide specs live in `docs/specs/<topic>/SPEC.md`, such as the toolchain spec.
 
+## Every feature slice follows the feature-delivery skill
+
+- Run [`.claude/skills/feature-delivery/`](.claude/skills/feature-delivery/SKILL.md) for every feature slice (D-561).
+- A slice runs a spec gate, a reviewed plan, a build workflow, a final review, and a pull request.
+- The operator signs off the plan and the final findings. The operator merges into `v2` by rebase.
+
 ## The layout spec decides where code lives
 
 The full rules are in [`docs/specs/layout/SPEC.md`](docs/specs/layout/SPEC.md). These are the short form.
