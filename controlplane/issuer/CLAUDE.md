@@ -10,6 +10,9 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A built-in login needs two factors. A passkey counts as both.
 - No login step reveals whether an account exists. Every address gets the same message, wait, and hashing work.
 - `PasskeyService` creates registration options and verifies the response, and keeps no state. The core stores the ceremony and the passkey.
+- Passkey logins go through `BeginPasskey` and `FinishPasskey`. The core keeps the challenge, and each response gets one attempt. Every refusal answers `LOGIN_FAILED`.
+- The core creates sessions and builds the cookie. Pass its `Set-Cookie` on unchanged.
+- Never log a name, an address, a cookie, a credential ID, or WebAuthn JSON.
 - The relying party ID and the only origin come from `publicURL`. Registrations require a discoverable credential and user verification, and no attestation.
 - A superadmin logs in on `/login` with a passkey, gets no recovery codes, and resets a lost passkey through a link.
 - Accept only single sign-on logins that the issuer started. Link accounts by issuer and subject.

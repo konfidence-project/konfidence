@@ -1,6 +1,6 @@
 # Issuer specification
 
-**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630, D-631
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634, D-644 to D-659
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
@@ -54,7 +54,8 @@ issuer ──── internal API of the core ──► core ──┬─► sche
 - The issuer MUST hold no private key. The keyring, or the KMS when configured, signs and applies the pepper (D-488).
 - The issuer MUST reach the keyring and the notifier only through the core (D-117). It calls no component directly.
 - The core MUST call the passkey registration of section 5.1 through `CoreEnv.Dial`, outside every transaction (D-300, D-600).
-- Version 0.2.2 runs the issuer only in the process of the core (runtime spec §8.1).
+- The internal API spec §7b fixes `IssuerService` and the headers of a forwarded call (D-653).
+- Version 0.3.0 runs the issuer only in the process of the core (runtime spec §8.1).
 
 ## 4. Discovery answers from the verified domain only
 
@@ -65,9 +66,12 @@ service AuthService {
   rpc VerifyCode(VerifyCodeRequest) returns (VerifyCodeResponse);
   rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse);
   rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse);
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);    // OPEN_AUTHENTICATED
   rpc Logout(LogoutRequest) returns (LogoutResponse);                // OPEN_AUTHENTICATED
 }
 ```
+
+- Version 0.3.0 MUST hold only `BeginPasskey`, `FinishPasskey`, `GetSession`, and `Logout`. P4 adds the others (D-633).
 
 - `Discover` MUST read only the domain of the address and the verified domains of all organisations (D-399).
 - A verified domain of an organisation with single sign-on MUST yield the redirect to its provider.
@@ -142,7 +146,7 @@ message FinishRegistrationResponse {
 - The issuer MUST build the registration on `github.com/go-webauthn/webauthn` v0.18.2.
 - The issuer MUST read the relying party ID and the origin only from the public URL. No other key sets them.
 - The constructor of the issuer MUST fail while the public URL is empty (D-602).
-- The issuer MUST NOT store a ceremony, a challenge, or a passkey. It calls nothing in version 0.2.2.
+- The issuer MUST NOT store a ceremony, a challenge, or a passkey. `PasskeyService` calls nothing on the core.
 - `creation_options_json` MUST hold the member `publicKey` of the options, as JSON that `PublicKeyCredential.parseCreationOptionsFromJSON()` reads.
 - `ceremony` MUST carry the challenge, the user handle, the relying party ID, and the expiry of the ceremony.
 - `FinishRegistration` MUST refuse a ceremony whose user handle differs from `user_handle`.
@@ -156,6 +160,61 @@ A person tells the passkeys of two accounts apart by their label (D-607):
 - For a superadmin, `user_name` MUST be the e-mail address followed by ` (superadmin)`.
 - For a superadmin, `user_display_name` MUST be the name followed by ` (superadmin)`.
 - The core sets both fields. The issuer passes them on unchanged.
+
+### 5.2 A passkey login needs no address
+
+```proto
+package konfidence.auth.v1alpha1;
+
+// proto/konfidence/auth/v1alpha1/auth_service.proto
+service AuthService {
+  rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse);     // POST /api/v1alpha1/session:beginPasskey
+  rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse);  // POST /api/v1alpha1/session:finishPasskey
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);           // GET  /api/v1alpha1/session
+  rpc Logout(LogoutRequest) returns (LogoutResponse);                       // POST /api/v1alpha1/session:logout
+}
+
+message BeginPasskeyRequest {}
+message BeginPasskeyResponse {
+  string challenge_id = 1;
+  string request_options_json = 2;  // PublicKeyCredentialRequestOptionsJSON of WebAuthn Level 3
+}
+
+message FinishPasskeyRequest {
+  string challenge_id = 1;          // a UUID
+  bytes credential_id = 2;          // 1 to 1023 bytes, the rawId of the credential
+  string response_json = 3;         // AuthenticationResponseJSON, 1 to 65536 bytes
+}
+message FinishPasskeyResponse {}
+
+message GetSessionRequest {}
+message GetSessionResponse { Session session = 1; }
+message Session {
+  string account_id = 1;            // acc_…
+  AccountKind account_kind = 2;
+  string name = 3;
+  string email = 4;
+  google.protobuf.Timestamp expire_time = 5;
+}
+enum AccountKind { ACCOUNT_KIND_UNSPECIFIED = 0; ACCOUNT_KIND_SUPERADMIN = 1; }
+
+message LogoutRequest {}
+message LogoutResponse {}
+
+enum AuthErrorReason { AUTH_ERROR_REASON_UNSPECIFIED = 0; LOGIN_FAILED = 1; }
+```
+
+- `BeginPasskey` MUST create options without a credential list, with user verification `required`.
+- `BeginPasskey` MUST store the ceremony through `CreateLoginChallenge`. A ceremony lives 5 minutes (D-644).
+- `FinishPasskey` MUST take the challenge first, so each response gets one attempt.
+- `FinishPasskey` MUST find the passkey through `credential_id`, and verify the response against that passkey.
+- `FinishPasskey` MUST refuse a response whose own credential ID or user handle differs from that passkey.
+- `FinishPasskey` MUST refuse a wrong origin, a wrong relying party ID, and a missing user verification.
+- Each refusal MUST answer `unauthenticated` with the reason `LOGIN_FAILED` and the same message (D-627).
+- A sign count that does not grow MUST log a warning with the account ID. It MUST NOT refuse the login (D-644).
+- A success MUST create the session through `CreateSession`, with the ID of the session that the browser held before.
+- `GetSession` MUST answer the account and the expiry of the session of the caller.
+- `Logout` MUST end the session of the caller through `EndSession`.
 
 Passwords follow D-489:
 
@@ -202,17 +261,21 @@ Passwords follow D-489:
 | Cookie attribute | Value |
 | --- | --- |
 | Name | `__Host-konfidence-session` with `Secure` on, `konfidence-session` with it off |
-| Value | 32 random bytes, base64url |
+| Value | 32 random bytes, base64url without padding |
 | `HttpOnly` | always |
 | `SameSite` | `Lax` |
-| `Secure` | on by default, off by setting for `task dev` (D-473) |
+| `Secure` | on for a `publicURL` with `https`, off for `http://localhost` (D-645) |
 | `Path` | `/` |
 
 - The core MUST store only the SHA-256 hash of the session value.
+- The core MUST create each session, and MUST build the whole cookie. The issuer passes it on (D-645, D-653).
+- The cookie MUST carry `Max-Age` with the remaining life of the session.
 - A session MUST end 12 hours after login by default. An organisation MAY change that (D-391).
 - An organisation MAY turn on an idle limit. It is off by default (D-409).
 - A second factor MUST put the session into sudo mode for one hour (D-451). A superadmin sets that length.
-- The issuer MUST issue a new session value at every login and on every entry into sudo mode.
+- Every login and every entry into sudo mode MUST yield a new session value.
+- A new login MUST end the session that the same browser held before (D-645).
+- A finished setup, invite, or reset of a superadmin MUST log the person in (D-632, D-646, D-647).
 - A session MUST store the groups per organisation whose provider the person passed (D-440).
 - `Logout` MUST end the session in the core and clear the cookie.
 - An administrator MUST be able to end every session of a person at once (D-440).
@@ -221,13 +284,16 @@ Passwords follow D-489:
 
 | Link | Lifetime | Sent by | Decision |
 | --- | --- | --- | --- |
-| Invite | 7 days | an administrator | D-394, D-477 |
+| Invite | 7 days | an administrator, or a superadmin for the first administrator | D-394, D-477, D-648 |
 | Reset of a second factor | 24 hours | an administrator for a member, a superadmin for an administrator | D-410, D-476 |
-| Setup of a superadmin | 24 hours | `konfidence superadmin invite`, the start of a core with `core.setup.logLink`, or another superadmin | D-393, D-486, D-603 |
+| Setup of the first superadmin | 24 hours | `konfidence superadmin invite`, or the start of a core with `core.setup.logLink` | D-393, D-486, D-603 |
+| Further superadmin | 24 hours | another superadmin | D-486, D-647 |
 | Reset of a superadmin passkey | 24 hours | another superadmin, or `konfidence superadmin reset <email>` | D-605 |
 
 - A link MUST carry 32 random bytes. The core MUST store only their hash.
-- A link MUST work once, and its use MUST end every other link of its kind for that account.
+- A link MUST work once.
+- A new invite MUST end the earlier invite of the same organisation and address (D-648).
+- A new reset link MUST end the earlier reset link of the same account (D-648).
 - A setup link names no account. The first finished setup MUST end every setup link (D-603, D-610).
 - Several setup links MAY be valid at once. Each replica of the core MUST accept each of them (D-603).
 - The notifier MUST deliver a link by e-mail when the installation has a mail server (D-487).
@@ -300,10 +366,12 @@ message Statement {                 // application/vnd.konfidence.statement.v1+p
 - The e-mail address of a superadmin MUST be present and unique among superadmins. Nobody verifies it (D-607).
 - The same address MAY belong to a superadmin and to a member, because D-438 asks one person for two accounts.
 - The Helm install MUST print one setup link for the first superadmin (D-486).
-- The setup of the first superadmin MUST create no session. The UI then says that the installation is set up (D-604).
-- A superadmin MAY invite another superadmin.
+- The setup of the first superadmin MUST create a session (D-632).
+- A superadmin MAY invite another superadmin, through a link of its own kind (D-647).
 - A superadmin who lost the passkey MUST get a reset link. It registers a new passkey on the same account (D-605).
 - A reset MUST keep the setup closed.
+- A reset MUST keep the earlier passkeys and sessions of the account (D-646).
+- Nothing MUST remove a superadmin in version 0.3.0 (D-651).
 - A superadmin account MUST NOT hold a membership (D-438).
 
 ## 14. The keyring holds three keys of the issuer
@@ -352,6 +420,14 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | An approval in sudo mode, then one after the hour | the first passes, the second asks for a fresh login |
 | A passkey created on another origin than the public URL | the registration fails, and no passkey exists |
 | A passkey created without user verification | the registration fails, and no passkey exists |
+| A superadmin logs in with the passkey of the setup | a session exists, and the next call knows the account |
+| A response used twice | the second login fails |
+| A login finished after 5 minutes | the login fails, and the person starts it again |
+| A passkey that no account holds | the login fails with the message of every other failure |
+| A response signed for another origin | the login fails, and no session exists |
+| A response without user verification | the login fails, and no session exists |
+| A person logs out | the old cookie opens nothing |
+| A person logs in again in the same browser | the session from before opens nothing |
 | A registration finished after 5 minutes | the registration fails, and the person starts it again |
 
 - SAML has no automated test, because the first release tests no provider of a vendor (D-411).
@@ -367,10 +443,11 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | Add a field to a token or a statement | no | Add a payload type version, and let verifiers accept both. |
 | Add a provider type | yes | Add it behind the discovery answer. |
 
-## 18. Version 0.2.2 does not cover these cases
+## 18. Version 0.3.0 does not cover these cases
 
-- The passkey login, the reset of a superadmin, and invites. P3 and later slices build them (D-605).
-- TOTP and recovery codes. P3 builds them for accounts with a password (D-599).
+- The discovery, passwords, TOTP, recovery codes, and accepted invites. P4 builds them (D-633).
+- The removal of a passkey or of a superadmin (D-646, D-651).
+- A fresh passkey before a superadmin creates a link (D-659).
 - How the Helm install prints the setup link of D-486. The Helm chart spec decides it.
 
 - SCIM (D-395).
