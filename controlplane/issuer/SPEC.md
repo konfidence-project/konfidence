@@ -64,13 +64,14 @@ service AuthService {
   rpc Discover(DiscoverRequest) returns (DiscoverResponse);          // OPEN_ANONYMOUS
   rpc LoginPassword(LoginPasswordRequest) returns (LoginPasswordResponse);
   rpc VerifyCode(VerifyCodeRequest) returns (VerifyCodeResponse);
-  rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse);
-  rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse);
+  rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse);     // OPEN_ANONYMOUS
+  rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse);  // OPEN_ANONYMOUS
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse);    // OPEN_AUTHENTICATED
   rpc Logout(LogoutRequest) returns (LogoutResponse);                // OPEN_AUTHENTICATED
 }
 ```
 
+- The comment of each RPC names its access rule (access spec §4).
 - Version 0.3.0 MUST hold only `BeginPasskey`, `FinishPasskey`, `GetSession`, and `Logout`. P4 adds the others (D-633).
 
 - `Discover` MUST read only the domain of the address and the verified domains of all organisations (D-399).
