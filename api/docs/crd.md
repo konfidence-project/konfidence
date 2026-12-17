@@ -279,6 +279,7 @@ _Appears in:_
 - [ArtifactDeploymentSpec](#artifactdeploymentspec)
 - [DeploymentTargetSpec](#deploymenttargetspec)
 - [LocalArtifactDeploymentReference](#localartifactdeploymentreference)
+- [TaskExecutionSpec](#taskexecutionspec)
 - [VectorActivationSpec](#vectoractivationspec)
 - [VectorDataSpec](#vectordataspec)
 - [VectorDeploymentStatus](#vectordeploymentstatus)
@@ -1409,6 +1410,7 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `name` _string_ |  |  |  |
 | `type` _string_ |  |  |  |
+| `artifactType` _[ArtifactType](#artifacttype)_ | ArtifactType identifies the type of the ArtifactDeployment that supplied this task. |  | Optional: \{\} <br /> |
 | `dependsOn` _string array_ |  |  |  |
 | `spec` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ |  |  |  |
 

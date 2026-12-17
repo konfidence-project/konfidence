@@ -142,7 +142,17 @@ func CleanupStageVersionUsage(k8sClient client.Client, stageVersionUsageName str
 	}
 }
 
-func CreateArtifactDeployment(ctx context.Context, k8sClient client.Client, name string, namespace string, taskManifest []konfidence.TaskManifest) {
+func CreateArtifactDeployment(
+	ctx context.Context,
+	k8sClient client.Client,
+	name, namespace string,
+	taskManifest []konfidence.TaskManifest,
+	artifactTypes ...konfidence.ArtifactType,
+) {
+	artifactType := konfidence.MustArtifactType("image.example.com")
+	if len(artifactTypes) > 0 {
+		artifactType = artifactTypes[0]
+	}
 	artifactDeployment := &konfidence.ArtifactDeployment{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: konfidence.GroupVersion.String(),
@@ -153,7 +163,7 @@ func CreateArtifactDeployment(ctx context.Context, k8sClient client.Client, name
 			Namespace: namespace,
 		},
 		Spec: konfidence.ArtifactDeploymentSpec{
-			ArtifactType:  konfidence.MustArtifactType("image.example.com"),
+			ArtifactType:  artifactType,
 			TaskManifests: taskManifest,
 			Component: konfidence.OCMComponent{
 				Name: "service",

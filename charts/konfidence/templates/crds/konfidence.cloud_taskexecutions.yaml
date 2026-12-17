@@ -59,6 +59,10 @@ spec:
           spec:
             description: spec defines the desired state of TaskExecution
             properties:
+              artifactType:
+                description: ArtifactType identifies the type of the ArtifactDeployment
+                  that supplied this task.
+                type: string
               dependsOn:
                 items:
                   type: string
