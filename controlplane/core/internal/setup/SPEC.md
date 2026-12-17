@@ -1,11 +1,12 @@
 # Setup specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-486, D-569, D-573, D-574, D-579
-**Implementation plan:** `docs/plans/01-core-skeleton.md`
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-300, D-486, D-573, D-574, D-579, D-600, D-602, D-603. Also D-604, D-606, D-608 to D-610, D-612
+**Implementation plan:** `docs/design/build-plan.md`, P2
 
-The capability `setup` answers whether an installation still lacks its first superadmin.
+The capability `setup` lets the first superadmin create an account and a passkey from a setup link.
 Engineers and AI agents read this spec before they change the setup flow.
-The package `konfidence.cloud/controlplane/core/internal/setup` implements it. P2 adds the creation of the superadmin.
+The package `konfidence.cloud/controlplane/core/internal/setup` implements it.
+`setup` owns the service and the flow, and no table. The capability `account` owns every table of the setup (D-601).
 
 ## 1. Key words follow RFC 2119
 
@@ -21,15 +22,29 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Setup | The time before the first superadmin exists. |
 | Setup state | The answer of `GetSetupState`: the phase of the setup. |
 | Closed | The state after the first superadmin exists. The service then answers `not_found`. |
+| Setup link | The URL `<publicURL>/setup#<token>`, backed by a link row of `account` (D-603, D-606). |
+| Token | The secret of a setup link: 43 characters of base64url (account spec §2). |
+| Ceremony | The state of one passkey registration that the issuer returns and the core stores (issuer spec §5.1). |
 
-## 3. A client asks for the setup state before anything else
+## 3. The browser registers a passkey in two calls, and the issuer checks it
 
 ```text
-UI ── GetSetupState (anonymous) ──► core
-        │
-        ├── SETUP_REQUIRED ─► the UI shows the setup page
-        └── not_found ──────► the UI shows the login
+browser at /setup#<token>                 core                                   issuer
+  │ BeginSetup(token, name, email) ──────►│ closed? link live?   (pool)
+  │                                       │ BeginRegistration ──────────────────►│ options, ceremony
+  │                                       │ InTx: CreateChallenge
+  │◄──── creation_options_json ───────────┤
+  │ navigator.credentials.create()
+  │ FinishSetup(token, response_json) ───►│ closed? link live? challenge?  (pool)
+  │                                       │ FinishRegistration ─────────────────►│ verified passkey
+  │                                       │ InTx Serializable: closed? link? challenge?
+  │                                       │   CreateSuperadmin, DeleteChallenge, EndLinks
+  │◄──── FinishSetupResponse ─────────────┤
 ```
+
+- The core MUST call the issuer through `CoreEnv.Dial("issuer")` and the generated `PasskeyServiceClient` (D-600).
+- No call of the issuer MUST happen inside a transaction (D-300). The client of the runtime refuses it.
+- The setup MUST create no session. The UI then says that the installation is set up (D-604).
 
 ## 4. GetSetupState answers anonymously
 
@@ -57,45 +72,179 @@ enum SetupPhase {
   SETUP_PHASE_UNSPECIFIED = 0;
   SETUP_PHASE_REQUIRED = 1;
 }
-
-enum SetupErrorReason {
-  SETUP_ERROR_REASON_UNSPECIFIED = 0;
-  SETUP_CLOSED = 1;
-}
 ```
 
 - `GetSetupState` MUST carry the access rule `OPEN_ANONYMOUS` (D-573).
 - It MUST answer even when the request carries an invalid or expired credential (D-579).
-- It MUST answer `SETUP_PHASE_REQUIRED` while no superadmin exists.
-- Version 0.1.0 has no superadmin, so the answer is always `SETUP_PHASE_REQUIRED`.
+- It MUST answer `SETUP_PHASE_REQUIRED` while no superadmin exists, and close as section 7 states.
 
-## 5. The service closes once a superadmin exists
+## 5. BeginSetup and FinishSetup carry the token in the body
+
+```proto
+service SetupService {
+  rpc BeginSetup(BeginSetupRequest) returns (BeginSetupResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = { post: "/api/v1alpha1/setup:begin" body: "*" };
+  }
+  rpc FinishSetup(FinishSetupRequest) returns (FinishSetupResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = { post: "/api/v1alpha1/setup:finish" body: "*" };
+  }
+}
+
+message BeginSetupRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  string name = 2 [(buf.validate.field).string = { min_len: 1, max_len: 100, pattern: "\\S" }];
+  string email = 3 [(buf.validate.field).string = { email: true, max_len: 254 }];
+}
+
+message BeginSetupResponse {
+  // The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3.
+  string creation_options_json = 1;
+}
+
+message FinishSetupRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  // RegistrationResponseJSON of WebAuthn Level 3.
+  string response_json = 2 [(buf.validate.field).string = { min_len: 1, max_bytes: 65536 }];
+}
+
+message FinishSetupResponse {}
+
+enum SetupErrorReason {
+  SETUP_ERROR_REASON_UNSPECIFIED = 0;
+  SETUP_CLOSED = 1;
+  SETUP_LINK_INVALID = 2;
+  SETUP_PASSKEY_INVALID = 3;
+}
+```
+
+- `BeginSetup` and `FinishSetup` MUST carry the access rule `OPEN_ANONYMOUS` (D-609).
+- The token MUST travel in the body, never in the path or the query (D-606).
+- WebAuthn options and responses MUST travel as JSON strings. The core MUST NOT parse them (D-600, D-609).
+- Neither method takes a `request_id` (D-609, public API spec §9).
+- Like `SETUP_CLOSED`, each new reason MUST carry the comment `buf:lint:ignore ENUM_VALUE_PREFIX`.
+- The core MUST NOT log a token, `creation_options_json`, `response_json`, or a ceremony.
+
+`BeginSetup` MUST run these steps in this order:
+
+1. Answer `SETUP_CLOSED` while a superadmin exists (section 7).
+2. Find the live setup link of the token, or answer `SETUP_LINK_INVALID`.
+3. Draw a new user handle, and call `BeginRegistration` with the labels of issuer spec §5.1.
+4. In one Read Committed transaction, store the challenge with the ceremony, the user handle, the name, and the address.
+5. Answer `creation_options_json`.
+
+`FinishSetup` MUST run these steps in this order:
+
+1. Answer `SETUP_CLOSED` while a superadmin exists.
+2. Find the live setup link of the token, or answer `SETUP_LINK_INVALID`.
+3. Find the live challenge of the link, or answer `SETUP_PASSKEY_INVALID`.
+4. Call `FinishRegistration` with the ceremony, the user handle, and `response_json`.
+5. Open one Serializable transaction and run the steps 6 to 9 in it (D-610).
+6. Answer `SETUP_CLOSED` while a superadmin exists.
+7. Find the link again, or answer `SETUP_LINK_INVALID`. Find the same challenge again, or answer `SETUP_PASSKEY_INVALID`.
+8. Create the superadmin with the name, the address, the user handle, and the verified passkey.
+9. Delete the challenge, and end every live setup link (account spec §7).
+
+## 6. Each failure answers one code and one reason
+
+| Failure | Code | Reason |
+| --- | --- | --- |
+| a field breaks a rule of section 5 | `invalid_argument` | `INVALID_REQUEST` |
+| a superadmin exists | `not_found` | `SETUP_CLOSED` |
+| the token is wrong, used, ended, or expired | `failed_precondition` | `SETUP_LINK_INVALID` |
+| no live challenge for the link, or another challenge than step 3 found | `failed_precondition` | `SETUP_PASSKEY_INVALID` |
+| the issuer refuses the response with `invalid_argument` | `failed_precondition` | `SETUP_PASSKEY_INVALID` |
+| the issuer fails otherwise, or misses its deadline of 5 s | `internal` | `INTERNAL` |
+
+- One reason MUST cover a wrong, a used, and an expired link. The remedy is the same: a new link (D-609).
+- `SETUP_PASSKEY_INVALID` tells the person to create the passkey again with the same link.
+- Over REST, `not_found` MUST answer HTTP 404.
+
+## 7. The service closes once a superadmin exists
 
 - Every method of `SetupService` MUST answer `not_found` with the reason `SETUP_CLOSED` once a superadmin exists (D-574).
 - The check MUST run on each call, so every replica closes at the same time without a restart.
-- Over REST, a closed service MUST answer HTTP 404.
 - The UI MUST read `not_found` on `GetSetupState` as an installation that is set up.
+- A retry of `FinishSetup` after its success MUST answer `SETUP_CLOSED` (D-609).
+- A reset of a superadmin MUST keep the setup closed (D-605).
 
-## 6. Conformance is tested through the public API
+## 8. The first finished setup wins
 
-These tests run against the core and a clone of the template database.
+- `FinishSetup` MUST create the account, create the passkey, delete the challenge, and end every setup link in one Serializable transaction (D-610).
+- That transaction MUST check again that no superadmin exists.
+- Of two setups at once, exactly one MUST create the superadmin. The other MUST answer `SETUP_CLOSED`.
+- `db.InTx` retries a serialization failure (database spec §5). The retry then finds the superadmin and answers `SETUP_CLOSED`.
+- Several setup links MAY be live at once. Any of them MAY finish the setup (D-603).
+- A second `BeginSetup` with the same link MUST replace the challenge of the first. A `FinishSetup` of the first then answers `SETUP_PASSKEY_INVALID`.
+- Every replica MUST accept every live link and every live challenge, because both lie in PostgreSQL (D-603, D-608).
+
+## 9. A setup link comes from a command or from the start of a core in development
+
+```go
+// ErrClosed reports that a superadmin exists.
+var ErrClosed = errors.New("setup: a superadmin exists")
+
+// CreateLink creates a setup link in the transaction of its caller and returns its URL.
+func CreateLink(ctx context.Context, tx db.Tx, publicURL *url.URL) (link string, expiresAt time.Time, err error)
+```
+
+- `CreateLink` MUST return `ErrClosed` while a superadmin exists, and create no link then (D-603).
+- `CreateLink` MUST return the URL `<publicURL>/setup#<token>`.
+- The caller of `CreateLink` opens the transaction. It is the command or the start of the core (database spec §2).
+- `konfidence superadmin invite` MUST call `CreateLink` and print the URL (commands spec §5).
+- With `core.setup.logLink` set, each start of the core MUST call `CreateLink` once and log the URL while no superadmin exists (D-603).
+- The core MUST call it once the database holds every embedded migration (core spec §8).
+- The log line MUST carry the message `setup link` and the attributes `url` and `expires_at`, at level INFO.
+- A failure of `CreateLink` at start MUST log an error and MUST NOT stop the core. `superadmin invite` still works.
+- `core.setup.logLink` MUST default to off. Only `konfidence.dev.yaml` turns it on (D-603).
+
+## 10. Conformance is tested through the public API and one browser flow
+
+The Go tests run against the core with the issuer and a clone of the template database.
+They drive the passkey with a virtual authenticator in Go (D-612).
 
 | Outcome | Test |
 | --- | --- |
 | A new installation asks for its setup | call `GetSetupState` without a credential, expect `SETUP_PHASE_REQUIRED` |
 | A browser with a stale cookie still reaches the setup | send an invalid session cookie, expect `SETUP_PHASE_REQUIRED` |
 | The setup page reads the state over REST | GET `/api/v1alpha1/setup`, expect `"phase": "SETUP_PHASE_REQUIRED"` |
+| The first superadmin finishes the setup | create a link, call `BeginSetup` and `FinishSetup`, expect success, then `GetSetupState` answers `not_found` |
+| An installation with a superadmin closes every method | after a setup, call each method, expect `not_found` and `SETUP_CLOSED` |
+| A link used twice fails | finish a setup with a link, call `BeginSetup` with the same link, expect `SETUP_CLOSED` |
+| A retried finish after success fails safely | repeat the successful `FinishSetup`, expect `SETUP_CLOSED` and one superadmin |
+| An expired link fails | create a link, move its expiry into the past, call `BeginSetup`, expect `SETUP_LINK_INVALID` |
+| A wrong link fails | call `BeginSetup` with a random token of 43 characters, expect `SETUP_LINK_INVALID` |
+| A malformed token is refused before any lookup | call `BeginSetup` with a token of 10 characters, expect `INVALID_REQUEST` |
+| Two browsers finish at once | finish two setups with two links at the same time, expect one success, one `SETUP_CLOSED`, and one superadmin |
+| A link from one replica works on another | start two cores on one database, begin on the first, finish on the second, expect success |
+| A passkey for another origin is refused | sign the response for another origin, expect `SETUP_PASSKEY_INVALID` and no superadmin |
+| A late finish is refused | finish after the challenge expired, expect `SETUP_PASSKEY_INVALID`, then a new `BeginSetup` succeeds |
+| A development start shows a link | start with `core.setup.logLink: true`, expect the `setup link` line, and the URL opens the setup |
+| A production start shows no link | start without `core.setup.logLink`, expect no `setup link` line |
+| A setup call over REST answers like Connect | POST `/api/v1alpha1/setup:begin` with a wrong token, expect `failed_precondition` and `SETUP_LINK_INVALID` |
 
-P2 adds the outcome "an installation with a superadmin answers `not_found`".
+The exit check of P2 is one Playwright flow, and CI runs it (D-612):
 
-## 7. Setup changes safely in these steps
+| Outcome | Test |
+| --- | --- |
+| A person sets up an installation in a real browser | run `konfidence superadmin invite`, open the URL in Chrome with its virtual authenticator, enter a name and an address, expect the page that says the installation is set up |
+
+- The flow MUST open the host of `publicURL`, such as `localhost`, never `127.0.0.1`. Only then does Chrome check the relying party ID against the origin.
+
+## 11. Setup changes safely in these steps
 
 | Change | Safe in one deploy | How |
 | --- | --- | --- |
 | Add a phase | yes | Add it to `SetupPhase`. An old UI treats it as unknown and shows the setup page. |
-| Add a method | yes | Give it an access rule and the check of section 5. |
+| Add a method | yes | Give it an access rule and the check of section 7. |
+| Add a reason | yes | Add it to `SetupErrorReason`. An old UI shows its generic error. |
+| Change a validation rule | no | Loosen it first, then tighten it after the UI follows. |
 
-## 8. Version 0.1.0 does not cover these cases
+## 12. Version 0.2.0 does not cover these cases
 
-- The creation of the first superadmin and the setup link of D-486 and D-569. P2 adds them.
-- The table that records the superadmin. Its capability names it.
+- The login after the setup. P3 adds the link to `/login` (D-604).
+- The reset of a superadmin and invites of further superadmins (D-605). P3 and later slices add them.
+- How the Helm install prints the setup link of D-486. The Helm chart spec decides it.
+- A limit of `BeginSetup` calls per link. Only a holder of a live link reaches the issuer.
+- The library of the virtual authenticator in Go. The plan picks it.
