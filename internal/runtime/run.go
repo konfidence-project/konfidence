@@ -219,7 +219,7 @@ func (p *process) start(ctx context.Context, selected []Component) error {
 		if !ok {
 			return nil, fmt.Errorf("component %q is no request-path component in this process", component)
 		}
-		return connect.NewClient(connectinprocess.New(srv), refuseInTransaction), nil
+		return connect.NewClient(connectinprocess.New(srv), CallAs(coreName), refuseInTransaction), nil
 	}
 	publicURL := p.cfg.process.PublicURL
 	var coreEnv CoreEnv
@@ -239,7 +239,7 @@ func (p *process) start(ctx context.Context, selected []Component) error {
 			env := RequestPathEnv{
 				Env: Env{
 					Name:      c.name,
-					Core:      connect.NewClient(connectinprocess.New(servers.Internal)),
+					Core:      connect.NewClient(connectinprocess.New(servers.Internal), CallAs(c.name)),
 					PublicURL: publicURL, Logger: logger, Meter: meter,
 				},
 				Internal: internal[c.name],

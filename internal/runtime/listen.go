@@ -51,8 +51,18 @@ func (p *process) openCoreListeners(core *coreConfig, env CoreEnv) error {
 
 	bridge := http.NewServeMux()
 	connecthttp.Mount(bridge, env.Servers.Bridge)
-	internal := http.NewServeMux()
-	connecthttp.Mount(internal, env.Servers.Internal)
+	internalMux := http.NewServeMux()
+	connecthttp.Mount(internalMux, env.Servers.Internal)
+	internal := nameNetworkCaller(identity.Disabled, internalMux)
+
+	// The origin of publicURL is the only trusted origin (§7, D-645).
+	publicCOP := http.NewCrossOriginProtection()
+	if env.PublicURL != nil {
+		if err := publicCOP.AddTrustedOrigin(env.PublicURL.Scheme + "://" + env.PublicURL.Host); err != nil {
+			return fmt.Errorf("publicURL as trusted origin: %w", err)
+		}
+	}
+	public := publicCOP.Handler(env.Public)
 
 	for _, l := range []struct {
 		name    string
@@ -60,7 +70,7 @@ func (p *process) openCoreListeners(core *coreConfig, env CoreEnv) error {
 		handler http.Handler
 		tls     *tls.Config
 	}{
-		{"public", core.Listen.Public.Address, env.Public, publicTLS},
+		{"public", core.Listen.Public.Address, public, publicTLS},
 		{"bridge", core.Listen.Bridge.Address, bridge, bridgeTLS},
 		{"internal", core.Listen.Internal.Address, internal, internalTLS},
 	} {

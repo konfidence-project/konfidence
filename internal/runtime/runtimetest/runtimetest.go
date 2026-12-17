@@ -75,7 +75,7 @@ func (c *Core) Env(name string) runtime.Env {
 	pu := *c.publicURL // a copy, so a component cannot change the URL of the next one
 	return runtime.Env{
 		Name:      name,
-		Core:      connect.NewClient(connectinprocess.New(c.server)),
+		Core:      connect.NewClient(connectinprocess.New(c.server), runtime.CallAs(name)),
 		PublicURL: &pu,
 		Logger:    slog.New(slog.NewTextHandler(c.tb.Output(), nil)).With("component", name),
 		Meter:     noop.NewMeterProvider().Meter(name),
@@ -104,7 +104,7 @@ func (c *Core) Dial(name string) *connect.Client {
 	if !ok {
 		c.tb.Fatalf("runtimetest: no RequestPathEnv was created for %q", name)
 	}
-	return connect.NewClient(connectinprocess.New(srv))
+	return connect.NewClient(connectinprocess.New(srv), runtime.CallAs("core"))
 }
 
 // Start runs a service until the test ends. stop drains it earlier.
