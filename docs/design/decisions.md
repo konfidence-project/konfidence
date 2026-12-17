@@ -6579,3 +6579,14 @@ Go tests prove the embedded UI, the forwarding to Vite, and the API call.
 - Decision: Spec and design commits of a slice land in the checkout of `v2`, before the slice branch starts.
 - Rejected: Committing specs on the slice branch, because D-563 sends them to `v2` directly.
 - Replaces: none
+
+## D-593 hands the core the mux of its public port
+
+- Date: 2026-12-17
+- Stage: 4
+- Decision: `CoreEnv.Public` holds the mux of the public port, and the runtime mounts the public Connect server on it.
+- Rejected: A second listener for REST and the UI, because D-468 puts them on one origin.
+- Replaces: none
+
+The runtime also exports `ValidateConfig`, `WriteDefaults`, and `LoadSection` for the commands that start no process.
+The plan of P1 proposed it at gate A, because the core spec needs it.
