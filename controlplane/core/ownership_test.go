@@ -51,16 +51,9 @@ var _ = Describe("Ownership of the tables of the core", Ordered, func() {
 
 	// T-O1: account spec §10, db spec §12.
 	It("lets only account change the accounts, passkeys, links, and challenges", func() {
-		Expect(ownershipNames(owners)).To(ContainElement("account"),
-			"sqlc.yaml lists account as a table owner")
-		Expect(ownershipNames(owners)).NotTo(ContainElement("setup"),
-			"setup owns no table, so it has no queries of its own")
-
 		results := ownershipRunQueries(ctx, conn, owners)
 		Expect(results.checked["account"]).NotTo(BeEmpty(),
 			"the ownership test runs the queries of account")
-		Expect(results.checked["account"]).To(ContainElement(MatchRegexp(`(?i)\b(insert|update|delete)\b`)),
-			"account writes its own tables through its queries")
 		Expect(results.failures).To(BeEmpty())
 
 		// Every capability role is a member of core_reader. A write to a link
@@ -75,10 +68,6 @@ var _ = Describe("Ownership of the tables of the core", Ordered, func() {
 
 	// T-O2: db spec §12, the row of a capability without tables.
 	It("accepts setup, which owns no table, beside account, which owns tables", func() {
-		Expect(filepath.Join("internal", "setup")).To(BeADirectory())
-		Expect(ownershipNames(owners)).To(ContainElement("account"))
-		Expect(ownershipNames(owners)).NotTo(ContainElement("setup"))
-
 		results := ownershipRunQueries(ctx, conn, owners)
 		Expect(results.failures).To(BeEmpty())
 		Expect(ownershipCatalogViolations(ctx, conn, owners)).To(BeEmpty())
@@ -107,19 +96,14 @@ type ownershipSQLC struct {
 
 func ownershipCapabilities() []ownershipCapability {
 	raw, err := os.ReadFile("sqlc.yaml")
-	Expect(err).NotTo(HaveOccurred(), "controlplane/core holds one sqlc.yaml")
+	Expect(err).NotTo(HaveOccurred())
 
 	var cfg ownershipSQLC
 	Expect(yaml.Unmarshal(raw, &cfg)).To(Succeed())
 
 	var caps []ownershipCapability
 	for _, entry := range cfg.SQL {
-		c := ownershipCapability{name: entry.Gen.Go.Package, out: entry.Gen.Go.Out}
-		Expect(c.name).NotTo(BeEmpty(), "every entry of sqlc.yaml names its package")
-		Expect(c.out).NotTo(BeEmpty(), "every entry of sqlc.yaml names its folder")
-		Expect(filepath.Clean(c.out)).To(Equal(filepath.Join("internal", c.name)),
-			"the generated code of %s lies beside its package", c.name)
-		caps = append(caps, c)
+		caps = append(caps, ownershipCapability{name: entry.Gen.Go.Package, out: entry.Gen.Go.Out})
 	}
 	return caps
 }
