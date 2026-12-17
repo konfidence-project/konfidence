@@ -1,16 +1,22 @@
 // Package cmd wires the command tree of konfidence.
 package cmd
 
-import "github.com/spf13/cobra"
+import (
+	"github.com/spf13/cobra"
+
+	"konfidence.cloud/cmd/konfidence/cmd/config"
+	"konfidence.cloud/cmd/konfidence/cmd/deps"
+	"konfidence.cloud/cmd/konfidence/cmd/schema"
+)
 
 // Deps carries what the commands of konfidence need from the outside.
-type Deps struct {
-	// Version is the version the binary was built with.
-	Version string
-}
+type Deps = deps.Deps
 
 // NewCommand builds the root command of konfidence.
-func NewCommand(deps Deps) *cobra.Command {
+func NewCommand(d Deps) *cobra.Command {
+	if d.Registry == nil {
+		d.Registry = registry()
+	}
 	root := &cobra.Command{
 		Use:   "konfidence",
 		Short: "Run the components of the Konfidence control plane",
@@ -21,6 +27,6 @@ func NewCommand(deps Deps) *cobra.Command {
 		// argument.
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
-	root.AddCommand(newVersionCommand(deps), newCompletionCommand())
+	root.AddCommand(newVersionCommand(d), newCompletionCommand(), newRunCommand(d), schema.NewCommand(d), config.NewCommand(d))
 	return root
 }
