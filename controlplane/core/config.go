@@ -10,6 +10,11 @@ import (
 type config struct {
 	Database databaseConfig `yaml:"database"`
 	UI       uiConfig       `yaml:"ui"`
+	Setup    setupConfig    `yaml:"setup"`
+}
+
+type setupConfig struct {
+	LogLink bool `yaml:"logLink"`
 }
 
 type databaseConfig struct {

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -54,50 +55,20 @@ func (r *readiness) Ready() error {
 	ctx, cancel := context.WithTimeout(context.Background(), pingTimeout)
 	defer cancel()
 
-	var one int
-	if err := r.pool.QueryRow(ctx, "SELECT 1").Scan(&one); err != nil {
-		return fmt.Errorf("database: %w", err)
+	if err := r.pool.Ping(ctx); err != nil {
+		return err
 	}
-	applied, err := r.applied(ctx)
+	versions, err := r.pool.AppliedVersions(ctx)
 	if err != nil {
 		return err
 	}
 	for _, v := range r.wanted {
-		if !applied[v] {
+		if !slices.Contains(versions, v) {
 			r.logMissing(v)
 			return fmt.Errorf("migration %d is missing", v)
 		}
 	}
 	return nil
-}
-
-// applied returns the applied versions. A database that never ran goose has no
-// version table, and that counts as nothing applied, not as a failure.
-func (r *readiness) applied(ctx context.Context) (map[int64]bool, error) {
-	var exists bool
-	if err := r.pool.QueryRow(ctx, "SELECT to_regclass('public.goose_db_version') IS NOT NULL").Scan(&exists); err != nil {
-		return nil, fmt.Errorf("database: %w", err)
-	}
-	applied := map[int64]bool{}
-	if !exists {
-		return applied, nil
-	}
-	rows, err := r.pool.Query(ctx, "SELECT version_id FROM public.goose_db_version WHERE is_applied")
-	if err != nil {
-		return nil, fmt.Errorf("database: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var v int64
-		if err := rows.Scan(&v); err != nil {
-			return nil, fmt.Errorf("database: %w", err)
-		}
-		applied[v] = true
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("database: %w", err)
-	}
-	return applied, nil
 }
 
 func (r *readiness) logMissing(version int64) {
