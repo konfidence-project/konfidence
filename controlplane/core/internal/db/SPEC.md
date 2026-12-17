@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -124,7 +124,7 @@ A lock on a row of another owner MUST go through the lock function of that owner
 - `Config.URL` MUST come from `core.database.url` of the configuration file.
 - The pool MUST keep the pgxpool defaults: at most the greater of 4 and the CPU count (D-317).
 - `core.database.maxConns` MAY override that maximum.
-- The core and `konfidence migrate` MUST use one database role that owns every schema of the core (D-322).
+- The core and `konfidence schema migrate` MUST use one database role that owns every schema of the core (D-322).
 
 ## 7. Each capability owns one schema
 
@@ -170,7 +170,7 @@ GRANT SELECT (id, organisation_id, application, created_at) ON release.release T
 - The comment of an index for another capability MUST name the query it serves.
 - An index on a filled table SHOULD use `CREATE INDEX CONCURRENTLY` under `-- +goose NO TRANSACTION`.
 - The package `core` MUST embed the migrations and hand them to `Migrate`.
-- `konfidence migrate` MUST call `Migrate`. The Helm chart runs it before install and upgrade (D-288).
+- `konfidence schema migrate` MUST call `Migrate`. The Helm chart runs it before install and upgrade (D-288).
 - `Migrate` MUST apply only migrations that the database lacks.
 - `Migrate` MUST hold the PostgreSQL session locker of goose while it runs (D-321).
 
@@ -208,6 +208,7 @@ The ownership test creates roles idempotently, because roles span the whole Post
 | a migration that changes another schema | review, through CODEOWNERS (D-315) |
 
 The package `dbtest` builds the template database, clones it per suite (D-303), and installs the query tracer.
+The suite of `db` runs its own SQL, so it MUST use a pool without the query tracer (D-584).
 The tracer also allows the statements that `db` and pgx send for transactions and settings.
 
 Each row of the suite of `db` guards an outcome that a person or an operator would notice (TC-39).
@@ -224,7 +225,7 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 
 ## 13. The schema changes safely in these steps
 
-`konfidence migrate` runs before new replicas start, so old replicas read the new schema during an upgrade.
+`konfidence schema migrate` runs before new replicas start, so old replicas read the new schema during an upgrade.
 
 | Change | Safe in one deploy | How |
 | --- | --- | --- |
@@ -237,7 +238,7 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | Make a column nullable | no | Release the migration and the readers first. Write NULL only in a later release. |
 | Move a table to another owner | no | Create it in the new schema, write both, move the readers, then drop the old table. |
 
-## 14. Version 0.2.1 leaves these cases to the operator
+## 14. Version 0.3.0 leaves these cases to the operator
 
 - Backups and restores of the database (D-323).
 - Major upgrades of PostgreSQL. The core supports version 18 and later.
