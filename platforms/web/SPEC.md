@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The web UI is the browser client of the control plane. It covers the setup, login, organisations, and the sign-in settings in this version.
@@ -120,31 +120,50 @@ localStorage ── /theme.js, before the first paint ──► data-theme on <h
 
 | Layout | Pages | Parts |
 | --- | --- | --- |
-| Entry layout | `/`, `/setup`, and the login pages | brand panel with the logo, and the content beside it (D-625) |
+| Entry layout | `/setup`, `/reset`, `/invite`, and the login pages | brand panel with the logo, and the content beside it (D-625) |
 | App shell | every page after login | top bar, navigation, breadcrumbs, content, and user menu (D-626) |
 
 - Every page MUST work from 320 px on, without scrolling sideways.
 - Below 1024 px, the brand panel MUST become a strip with the logo above the content.
 - Below 1024 px, the navigation MUST open from a button in the top bar. Escape MUST close it.
-- The navigation MUST start with the group "Deliver" and end with the entry "Settings" at its bottom (D-083).
+- The navigation MUST end with the entry "Settings" at its bottom (D-083).
+- A superadmin MUST see the group "Installation" with the entry "Organisations" (D-640).
+- An administrator MUST see the group "Deliver", with "Projects" until applications exist (D-640).
+- A settings page MUST show its own navigation: a link back, the title "Settings", and its pages.
 - The user menu MUST hold the name of the person, the organisations, the theme, and the logout.
 - The shell MUST show only entries that its caller passes. It MUST NOT hold sample data.
-- No route MUST render the shell before P3 (D-626).
 
-## 6. Every path after login starts with the organisation
+## 6. Every path starts with the organisation or with admin
 
 | Path | Page | Decision |
 | --- | --- | --- |
-| `/` | Start page. Leads to `/setup` while the setup is required | D-606 |
-| `/setup#<token>` | Setup of the first superadmin | D-604, D-606 |
+| `/` | No page of its own. Leads to `/setup`, `/login`, or `/admin/organisations` | D-606, D-632 |
+| `/setup#<token>` | Setup of the first superadmin, and the form of a further one | D-606, D-647 |
+| `/reset#<token>` | A new passkey for a superadmin | D-605 |
+| `/invite#<token>` | The entry layout without content until P4 | D-649 |
 | `/login` | Login, e-mail first, for superadmins too | D-386, D-607 |
 | `/<slug>/login` | Login of one organisation | D-388 |
 | `/<slug>/…` | Pages of one organisation | D-402 |
 | `/<slug>/settings/sign-in` | Sign-in settings | D-101, D-401 |
-| `/admin/organisations` | Organisations of the installation, for superadmins | D-393 |
+| `/<slug>/<area>/<name>-<id>` | One resource of an organisation, such as a project | D-638 |
+| `/admin/organisations` | Organisations of the installation | D-393 |
+| `/admin/organisations/new` | Form for a new organisation | D-635 |
+| `/admin/organisations/<slug>` | One organisation from the outside | D-393 |
+| `/admin/settings/superadmins` | Superadmins of the installation | D-647 |
+
+- `/admin/settings` MUST lead to `/admin/settings/superadmins`.
+- The first path segment of every page without a slug MUST be a reserved slug (organisation spec §5, D-637).
+
+A link to a resource follows these rules from the first resource page on (D-638, D-639):
+
+- The ID at the end of the last segment MUST find the resource. It is the base32 form of the ID without its prefix.
+- A URL with an old name MUST change to the current name, and only after the API answered the read.
+- A resource of another organisation than `<slug>` MUST show the same page as a missing one.
+
+These rules hold for every page:
 
 - Every page after login MUST show breadcrumbs from its root to itself (D-102).
-- Pages before login, such as `/`, `/setup`, and `/login`, need no breadcrumbs (D-619).
+- Pages before login, such as `/setup` and `/login`, need no breadcrumbs (D-619).
 - The user menu MUST be the only place to switch the organisation (D-083).
 - A settings page MUST be a full page, with sections on the left and controls on the right (D-101).
 - A person without a membership MUST see a page that names no detail of the organisation (D-047).
@@ -173,7 +192,19 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 - `kden login` MUST end on the same login page (D-142, D-408).
 - An answer `unauthenticated` from the API MUST open the login page with the current path as return path.
 - An organisation with single sign-on MUST send a person with a password session to its provider on entry (D-387).
-- A superadmin MUST log in on this page with a passkey. No route of its own exists for superadmins (D-607).
+- A superadmin MUST log in on this page with a passkey. No login page of its own exists for superadmins (D-607).
+
+### 7.1 Version 0.5.0 logs in with a passkey only
+
+- The page MUST show the e-mail field, `Continue`, and `Use a passkey`, as drafted (D-650).
+- `Continue` MUST do nothing, and the field MUST offer no passkey autofill. P4 gives both their function.
+- `Use a passkey` MUST call `BeginPasskey`, `navigator.credentials.get()`, and `FinishPasskey`.
+- `FinishPasskey` MUST get the raw ID of the credential in `credential_id`, beside `response_json` (issuer spec §5.2).
+- `LOGIN_FAILED` and a closed passkey dialog MUST show `Login failed. Try again.`
+- A browser without `PublicKeyCredential` MUST show that it cannot use a passkey, and no button for it.
+- The return path MUST travel in the query parameter `return`. Without one, a superadmin lands on `/admin/organisations`.
+- A person with a live session who opens `/login` MUST land on the same target.
+- The user menu MUST call `Logout` and then open `/login`. No data of the session MUST stay in the memory of the page.
 
 ## 8. The sign-in settings page changes how an organisation logs in
 
@@ -193,40 +224,78 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 ## 9. A superadmin sees organisations from the outside
 
 - A superadmin MUST create organisations on `/admin/organisations` (D-393).
-- The page MUST show the name, the administrators, the status, and the usage of each organisation, and nothing inside it.
-- A superadmin MAY send a reset link to an administrator of an organisation (D-410).
+- The list MUST show the name, the administrators, and the status of each organisation. It shows no usage yet (D-641).
+- An empty list MUST say "Create the first organisation" and hold the button to the form (D-635).
+- The list MUST show every organisation, also beyond one page of the API.
+- A superadmin MAY send a reset link to an administrator of an organisation (D-410). P4 builds it.
 
-## 9a. The setup page creates the first superadmin
+| State of the invite | Status in the list |
+| --- | --- |
+| open | `Invite open until <date>`, and the button `New link` |
+| expired | `Invite expired`, and the button `New link` |
+
+- The form MUST suggest a slug from the name until the person edits the slug.
+- The form MUST show the full address below the field, and that nobody can change it later (D-637).
+- `SLUG_UNAVAILABLE` MUST show `This address is not available.` at the field and keep every value.
+- The form MUST check the rules of `CreateOrganisationRequest` before it calls the API.
+- After `CreateOrganisation` and after `New link`, the page of the organisation MUST open with the link card.
+
+The link card shows a new link once (D-657):
+
+- It MUST name the person, the expiry, the link, and a button that copies the link.
+- It MUST say that the link shows only now.
+- The link MUST live in the memory of the page only. It MUST NOT reach a path, a query, the history, storage, or a log.
+- After a reload, the page MUST show no link.
+
+## 9a. The setup page creates each superadmin
 
 ```text
-/ ── GetSetupState ── SETUP_PHASE_REQUIRED ──► /setup
+/ ── GetSetupState
+   ├─ SETUP_PHASE_REQUIRED ──► /setup
+   └─ not_found ── GetSession ──► /admin/organisations, or /login without a session
 /setup#<token> ── GetSetupState
-   ├─ not_found ─────────────────────────────────────────► set up
-   └─ SETUP_PHASE_REQUIRED ── name, e-mail ── BeginSetup ── navigator.credentials.create ── FinishSetup ──► set up
+   ├─ SETUP_PHASE_REQUIRED ── name, e-mail ── BeginSetup ── create passkey ── FinishSetup ──► /admin/organisations
+   └─ not_found ── CheckLink
+        ├─ LINK_KIND_SUPERADMIN ── name, e-mail ── BeginSuperadmin ── create passkey ── FinishSuperadmin ──► /admin/organisations
+        ├─ LINK_KIND_SETUP, or no token ──► set up, with the button "Log in"
+        └─ anything else ──► invalid link
+/reset#<token> ── CheckLink ── LINK_KIND_RESET ── BeginReset ── create passkey ── FinishReset ──► /admin/organisations
 ```
 
 - `/` MUST call `GetSetupState` and lead to `/setup` while it answers `SETUP_PHASE_REQUIRED` (D-606).
-- `/` MUST show the start page when the call answers `not_found`.
+- `/` MUST lead to `/login` or `/admin/organisations` when the call answers `not_found` (D-632).
+- `/setup` and `/reset` MUST follow the same rules for the token and the passkey below.
 - `/setup` MUST read the token from the URL fragment only. It MUST NOT put the token into a path, a query, storage, or a log (D-606).
 - The page MUST read the token once, from the location of the router, and keep it in memory only (D-618).
 - The page MUST then replace the history entry with `/setup` without a fragment. A reload then needs the link again.
-- The page MUST send the token only in the bodies of `BeginSetup` and `FinishSetup`.
+- The page MUST send the token only in the bodies of calls of `SetupService` and `SuperadminService`.
 - The page MUST ask for a name and an e-mail address, and check them with the rules of `BeginSetupRequest`.
 - The page MUST turn `creation_options_json` into the options of `navigator.credentials.create()`.
 - The page MUST send the new credential as `RegistrationResponseJSON` in `response_json`.
-- The page MUST NOT create a session or offer a login after the setup. P3 adds the link to `/login` (D-604).
+- A finished setup, invite, or reset MUST open `/admin/organisations`, because the core has logged the person in (D-632).
+- `/reset` MUST name the address of the account and ask for nothing but the passkey.
 
 | State | When | The page shows |
 | --- | --- | --- |
 | Loading | `GetSetupState` has not answered | a progress indicator |
-| Missing token | the page opened without a fragment, or a reload lost the token | that a setup link is needed, and the command `konfidence superadmin invite` |
-| Form | a token and `SETUP_PHASE_REQUIRED` | the fields for name and e-mail address, and a button that creates the passkey |
+| Missing token | `SETUP_PHASE_REQUIRED`, and the page opened without a fragment, or a reload lost the token | that a setup link is needed, and the command `konfidence superadmin invite` |
+| Form | a token, and `SETUP_PHASE_REQUIRED` or `LINK_KIND_SUPERADMIN` | the fields for name and e-mail address, and a button that creates the passkey |
 | Creating | a call or the passkey dialog runs | the form, with the button disabled |
-| Invalid link | `SETUP_LINK_INVALID` | that the link is wrong, used, or expired, and how to get a new one |
-| Passkey failed | `SETUP_PASSKEY_INVALID`, or the browser dialog ends without a credential | the form with its values, and a way to try again |
+| Invalid setup link | `SETUP_LINK_INVALID` | that the link is wrong, used, or expired, and the command `konfidence superadmin invite` |
+| Invalid superadmin or reset link | `SUPERADMIN_LINK_INVALID`, or `/reset` without a token | that the link is wrong, used, or expired. Another superadmin or `konfidence superadmin reset` gives a new one |
+| Address taken | `EMAIL_TAKEN` | the form with its values, and the error at the address field |
+| Passkey failed | `SETUP_PASSKEY_INVALID`, `SUPERADMIN_PASSKEY_INVALID`, or the browser dialog ends without a credential | the form with its values, and a way to try again |
 | No passkeys | the browser offers no `PublicKeyCredential` | that this browser cannot create a passkey |
 | Error | `INTERNAL`, or the network fails | a generic error and a way to try again |
-| Set up | `not_found` on any call, or `FinishSetup` succeeded | that the installation is set up (D-574, D-604) |
+| Set up | `SETUP_CLOSED` on any call, and an old setup link or no token | that the installation is set up, and the button `Log in` (D-574, D-632) |
+
+## 9b. The superadmins page invites and resets
+
+- The table MUST show the name, the address, and the status of each superadmin. The status is `You` or `Active`.
+- `Invite superadmin` MUST call `CreateSuperadminLink`, and `New passkey link` MUST call `CreateResetLink`.
+- `New passkey link` MUST show only beside other superadmins.
+- Each new link MUST show in the link card above the table. A further one replaces it.
+- An open superadmin link MUST NOT show in the table.
 
 ## 10. The build runs the compiler, the linter, and the formatter
 
@@ -253,12 +322,22 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | `/<slug>/login` | The person goes straight to the provider of that organisation. |
 | Single sign-on without a qualified administrator | The settings refuse and name the step that removes the refusal. |
 | A person opens an organisation without a membership | The page names no detail of that organisation. |
-| A superadmin opens an organisation | Only the name, the administrators, the status, and the usage show. |
+| A superadmin opens an organisation | Only its address, its administrators, and its date of creation show. |
 | `kden login` | The browser login completes, and `kden` holds a token. |
 | A person opens `/` before the setup | The browser lands on `/setup`. |
-| A person finishes the setup with a passkey | The page says that the installation is set up (D-612). |
+| A person finishes the setup with a passkey | The empty list of organisations opens, and no second login asks for anything (D-632). |
+| A superadmin creates an organisation | Its page shows the invite link once. After a reload, the link is gone. |
+| A superadmin picks an address that is taken | The error shows at the address field, and every value stays. |
+| A superadmin asks for a new link in the list | The page of the organisation shows the new link. |
+| An invite ran out | The list shows `Invite expired` with the button for a new link. |
+| A superadmin logs out and in again with the passkey | The list of organisations opens again. |
+| A passkey login fails | The login page stays open and shows one message without a cause. |
+| A second superadmin opens an invite | The form of the setup creates the account, and the list of organisations opens. |
+| A superadmin replaces a lost passkey | The reset page names the address, and the list of organisations opens afterwards. |
+| A person opens a dead reset link | The page says that the link does not work and names both ways to a new one. |
+| A person opens `/` after the setup | The login opens, or the list of organisations with a live session. |
 | A person submits the setup form with an expired link | The page says the link is invalid and names how to get a new one. |
-| A person opens a setup link after the setup | The page says that the installation is set up. |
+| A person opens a setup link after the setup | The page says that the installation is set up and offers the login. |
 | A person opens `/setup` without a token | The page names the command that prints a setup link. |
 | A person opens a setup link | The address bar shows no token, and the setup still finishes with it. |
 | A person picks a dark theme in the user menu and reloads | The page is dark again, from its first paint. |
@@ -266,7 +345,9 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 
 - Component tests MUST run against an in-memory API, built with `createRouterTransport` of connect-es.
 - The setup flow MUST run in Playwright against the built binary, with a database of its own (D-612).
-- The login flows of P3 MUST run in Playwright against `task dev`, with a local Ory Hydra as the OIDC provider (D-411).
+- One Playwright flow MUST run from the setup to the second login against the built binary:
+  set up, create an organisation, see the invite link, log out, and log in with the passkey.
+- The flows of single sign-on MUST run in Playwright against `task dev`, with a local Ory Hydra as the OIDC provider (D-411).
 - No test covers a vendor identity provider or SAML (D-411).
 - The setup flow MUST run in Playwright with the virtual authenticator of Chrome, and CI MUST run it (D-612).
 - That flow MUST open the host of `publicURL`, such as `localhost`, because Chrome checks the relying party ID against it.
@@ -280,9 +361,11 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.4.0 does not cover these cases
+## 13. Version 0.5.0 does not cover these cases
 
-- The code of the login pages. P3 builds them from the drafts in the Figma file (D-620).
+- The login with a password, a one-time code, a recovery code, or single sign-on. P4 and later slices build them (D-650).
+- The content of `/invite`, and every page below `/<slug>` (D-633, D-649).
+- The settings page "Second factor". The first action that asks for a second factor brings it.
 - Search, the project switch, the health status, and the approval count of the top bar (D-626).
 - Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
 
