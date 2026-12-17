@@ -14,4 +14,4 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Superadmins log in on `/login` like everyone. No route exists for them alone.
 - The UI never holds a token. The identity service sets the session cookie.
 - Test only outcomes a person notices. No snapshot, style, or per-component tests for their own sake.
-- Component tests use an in-memory API through `createRouterTransport`. Login flows run in Playwright against `task dev` with Hydra. The setup flow runs in Playwright with the virtual authenticator of Chrome.
+- Component tests use an in-memory API through `createRouterTransport`. Login flows run in Playwright against `task dev` with Hydra. The setup flow runs in Playwright against the built binary with its own database and the virtual authenticator of Chrome.

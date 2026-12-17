@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612
+**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The web UI is the browser client of the control plane. It covers the setup, login, organisations, and the sign-in settings in this version.
@@ -207,7 +207,8 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person opens `/setup` without a token | The page names the command that prints a setup link. |
 
 - Component tests MUST run against an in-memory API, built with `createRouterTransport` of connect-es.
-- Playwright flows MUST run against `task dev`, with a local Ory Hydra as the OIDC provider (D-411).
+- The setup flow MUST run in Playwright against the built binary, with a database of its own (D-612).
+- The login flows of P3 MUST run in Playwright against `task dev`, with a local Ory Hydra as the OIDC provider (D-411).
 - No test covers a vendor identity provider or SAML (D-411).
 - The setup flow MUST run in Playwright with the virtual authenticator of Chrome, and CI MUST run it (D-612).
 - That flow MUST open the host of `publicURL`, such as `localhost`, because Chrome checks the relying party ID against it.
@@ -221,7 +222,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.3.0 does not cover these cases
+## 13. Version 0.3.1 does not cover these cases
 
 - The Figma tokens and the final look of the setup page. P3 adds them (D-606).
 - Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
