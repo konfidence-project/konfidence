@@ -121,7 +121,8 @@ func (a Adapter) GetVectorDescriptor(ctx context.Context, ref compref.Ref) (resu
 
 	// Convert runtime descriptor to v2 and then marshal to JSON.
 	// descruntime.Descriptor.MarshalJSON() is intentionally unsupported; ConvertToV2 is required.
-	v2Desc, err := descruntime.ConvertToV2(ocmruntime.NewScheme(), &descriptor)
+	// WithAllowUnknown lets unregistered access types pass through as raw JSON.
+	v2Desc, err := descruntime.ConvertToV2(ocmruntime.NewScheme(ocmruntime.WithAllowUnknown()), &descriptor)
 	if err != nil {
 		return controller.VectorDescriptor{},
 			fmt.Errorf("failed to convert descriptor to v2 for component %q version %q: %w",
@@ -178,7 +179,8 @@ func (a Adapter) GetArtifactManifestByReference(ctx context.Context, ref compref
 
 	var konfidenceArtifactManifest *controller.ArtifactManifest
 	var taskManifests []controller.TaskManifest
-	artifactResources := make([]controller.OCMResource, 0, len(descriptor.Component.Resources))
+	// prunedResources collects non-Konfidence resources for the descriptor written to the CR.
+	var prunedResources []descruntime.Resource
 
 	var repositoryJSON []byte
 	if ref.Repository != nil {
@@ -242,41 +244,7 @@ func (a Adapter) GetArtifactManifestByReference(ctx context.Context, ref compref
 			})
 
 		default:
-			if resource.Access == nil {
-				return controller.ArtifactManifest{}, permanent(konfidence.VectorDeploymentStalledReasonManifestInvalid,
-					fmt.Errorf("missing access spec for resource %s in component %s", resource.Name, ref.String()))
-			}
-			data, err := json.Marshal(resource.Access)
-			if err != nil {
-				return controller.ArtifactManifest{}, permanent(konfidence.VectorDeploymentStalledReasonManifestInvalid,
-					fmt.Errorf("failed to marshal access spec for resource %s in component %s: %w", resource.Name, ref.String(), err))
-			}
-
-			labels := make([]controller.OCMLabel, len(resource.Labels))
-			for j, l := range resource.Labels {
-				labels[j] = controller.OCMLabel{
-					Name:    l.Name,
-					Value:   l.Value,
-					Signing: l.Signing,
-					Version: l.Version,
-				}
-			}
-			var digest *controller.OCMDigest
-			if resource.Digest != nil {
-				digest = &controller.OCMDigest{
-					HashAlgorithm:          resource.Digest.HashAlgorithm,
-					NormalisationAlgorithm: resource.Digest.NormalisationAlgorithm,
-					Value:                  resource.Digest.Value,
-				}
-			}
-
-			artifactResources = append(artifactResources, controller.OCMResource{
-				Name:    resource.Name,
-				Type:    resource.Type,
-				Content: data,
-				Labels:  labels,
-				Digest:  digest,
-			})
+			prunedResources = append(prunedResources, *resource)
 		}
 	}
 
@@ -285,8 +253,22 @@ func (a Adapter) GetArtifactManifestByReference(ctx context.Context, ref compref
 			fmt.Errorf("no artifact manifest found in component %s", ref.String()))
 	}
 
+	// Convert the pruned descriptor (Konfidence-internal resources stripped) to v2 JSON for the CR.
+	// WithAllowUnknown lets unregistered access types pass through as raw JSON.
+	descriptor.Component.Resources = prunedResources
+	v2Desc, err := descruntime.ConvertToV2(ocmruntime.NewScheme(ocmruntime.WithAllowUnknown()), &descriptor)
+	if err != nil {
+		return controller.ArtifactManifest{}, permanent(konfidence.VectorDeploymentStalledReasonManifestInvalid,
+			fmt.Errorf("failed to convert descriptor to v2 for component %s: %w", ref.String(), err))
+	}
+	descriptorJSON, err := json.Marshal(v2Desc)
+	if err != nil {
+		return controller.ArtifactManifest{}, permanent(konfidence.VectorDeploymentStalledReasonManifestInvalid,
+			fmt.Errorf("failed to marshal descriptor for component %s: %w", ref.String(), err))
+	}
+
 	konfidenceArtifactManifest.Tasks = taskManifests
-	konfidenceArtifactManifest.Resources = artifactResources
+	konfidenceArtifactManifest.DescriptorJSON = descriptorJSON
 	konfidenceArtifactManifest.Repository = repositoryJSON
 
 	return *konfidenceArtifactManifest, nil

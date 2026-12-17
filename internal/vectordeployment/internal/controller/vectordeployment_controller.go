@@ -320,89 +320,15 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		artifactRef := artifact.Reference
 		artifactManifest := artifact.Manifest
 		reusePolicy := artifactReusePolicy(artifactManifest.AllowReuse)
-		created := false
-
-		var uid *string
-		if !artifactManifest.AllowReuse {
-			uid = new(string(vectorDeployment.UID))
-		}
 
 		// Read the persisted collision salt for this artifact (keyed by component). The loop builds a fresh
 		// local map and only writes it back after the range, so this reads last reconcile's value. nil -> 0.
 		prev := vectorDeployment.Status.ResultingArtifactDeployments[artifactRef.Component]
-		var collisionCount int32
-		if prev.CollisionCount != nil {
-			collisionCount = *prev.CollisionCount
-		}
 
-		deploymentName, deploymentHash, err := ConstructArtifactDeploymentName(artifactRef.Component, artifactRef.Version, uid, collisionCount)
+		artifactDeployment, created, err := r.resolveOrCreateArtifactDeployment(
+			ctx, artifact, vectorDeployment, prev, landscapeName, log)
 		if err != nil {
-			r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
-			return false, fmt.Errorf("failed to construct artifact deployment name for %q: %w", artifactRef.String(), err)
-		}
-
-		// fetch existing artifact deployment from k8s api
-		artifactDeployment := &konfidence.ArtifactDeployment{}
-		err = r.Get(ctx, types.NamespacedName{Namespace: vectorDeployment.Namespace, Name: deploymentName}, artifactDeployment)
-		if err != nil {
-			// if error is not NotFound then return error
-			if !apierrors.IsNotFound(err) {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
-				return false, fmt.Errorf("failed to get artifact deployment %q: %w", deploymentName, err)
-			}
-
-			log.Info("ArtifactDeployment not found, create new one", "name", deploymentName)
-			artifactDeployment = r.constructArtifactDeployment(artifactRef, artifactManifest, vectorDeployment, deploymentName,
-				deploymentHash, uid, landscapeName)
-			if err := r.Create(ctx, artifactDeployment); err != nil {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
-				return false, fmt.Errorf("failed to create ArtifactDeployment resource %s: %w", deploymentName, err)
-			}
-
-			created = true
-			r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCreated)
-			msg := fmt.Sprintf("Created ArtifactDeployment %s for VectorDeployment %s", deploymentName, vectorDeployment.Name)
-			r.Recorder.Eventf(vectorDeployment, nil, corev1.EventTypeNormal, "ArtifactDeploymentCreated", "ArtifactDeploymentCreated", msg)
-			log.Info(msg)
-		} else {
-			// A deterministic name collision: the AD found under this name belongs to a different artifact.
-			// Recover the K8s Deployment way -- bump the per-artifact collisionCount salt, persist it, and
-			// requeue so the next reconcile computes a fresh (re-salted) name. Not a hard failure.
-			gotComponent := artifactDeployment.Annotations[pkgctrl.ArtifactComponentAnnotation]
-			gotVersion := artifactDeployment.Annotations[pkgctrl.ArtifactVersionAnnotation]
-			if gotComponent != artifactRef.Component || gotVersion != artifactRef.Version {
-				r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCollision)
-				msg := fmt.Sprintf(
-					"ArtifactDeployment name %q collides: expected component %q version %q but found component %q version %q",
-					deploymentName, artifactRef.Component, artifactRef.Version, gotComponent, gotVersion)
-				r.Recorder.Eventf(vectorDeployment, nil, corev1.EventTypeWarning,
-					"ArtifactDeploymentHashCollision", "ArtifactDeploymentHashCollision", msg)
-
-				// Guard against an unbounded bump loop: this many consecutive salts still colliding is a bug,
-				// not bad luck in a large hash space, so fail loudly instead of requeueing forever.
-				if collisionCount >= 5 {
-					log.Error(nil, msg, "name", deploymentName, "collisionCount", collisionCount)
-					setStalledConditionTrue(vectorDeployment, konfidence.VectorDeploymentStalledReasonArtifactDeploymentNamingCollision,
-						fmt.Sprintf("%s (giving up after %d salts)", msg, collisionCount))
-					return false, fmt.Errorf("%s (giving up after %d salts)", msg, collisionCount)
-				}
-
-				collisionCount++
-				log.Info("ArtifactDeployment name collision, bumping salt and requeueing",
-					"name", deploymentName, "component", artifactRef.Component, "collisionCount", collisionCount)
-				// Persist only the bumped salt for this component and requeue. We write straight to status
-				// (rather than the loop-local map) because we return before the post-range write-back runs.
-				// Preserve any existing entries; the next reconcile rebuilds the full map from scratch.
-				if vectorDeployment.Status.ResultingArtifactDeployments == nil {
-					vectorDeployment.Status.ResultingArtifactDeployments = map[string]konfidence.LocalArtifactDeploymentReference{}
-				}
-				vectorDeployment.Status.ResultingArtifactDeployments[artifactRef.Component] = konfidence.LocalArtifactDeploymentReference{
-					Name:           prev.Name,
-					CollisionCount: &collisionCount,
-				}
-				return false, errArtifactDeploymentCollision
-			}
-			log.Info("ArtifactDeployment found, update existing one", "name", deploymentName)
+			return false, err
 		}
 
 		labelsChanged := false
@@ -512,6 +438,106 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 	return allReady, nil
 }
 
+// resolveOrCreateArtifactDeployment fetches the existing ArtifactDeployment for the given artifact or creates a new one.
+// It detects hash collisions and handles them by bumping the collision salt and returning errArtifactDeploymentCollision.
+// Returns the deployment, whether it was freshly created, and any error.
+func (r *VectorDeploymentReconciler) resolveOrCreateArtifactDeployment(
+	ctx context.Context,
+	artifact resolvedArtifactManifest,
+	vectorDeployment *konfidence.VectorDeployment,
+	prev konfidence.LocalArtifactDeploymentReference,
+	landscapeName string,
+	log logr.Logger,
+) (*konfidence.ArtifactDeployment, bool, error) {
+	artifactRef := artifact.Reference
+	artifactManifest := artifact.Manifest
+	reusePolicy := artifactReusePolicy(artifactManifest.AllowReuse)
+	created := false
+
+	var uid *string
+	if !artifactManifest.AllowReuse {
+		s := string(vectorDeployment.UID)
+		uid = &s
+	}
+
+	var collisionCount int32
+	if prev.CollisionCount != nil {
+		collisionCount = *prev.CollisionCount
+	}
+
+	deploymentName, deploymentHash, err := ConstructArtifactDeploymentName(artifactRef.Component, artifactRef.Version, uid, collisionCount)
+	if err != nil {
+		r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+		return nil, false, fmt.Errorf("failed to construct artifact deployment name for %q: %w", artifactRef.String(), err)
+	}
+
+	// fetch existing artifact deployment from k8s api
+	artifactDeployment := &konfidence.ArtifactDeployment{}
+	err = r.Get(ctx, types.NamespacedName{Namespace: vectorDeployment.Namespace, Name: deploymentName}, artifactDeployment)
+	if err != nil {
+		// if error is not NotFound then return error
+		if !apierrors.IsNotFound(err) {
+			r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+			return nil, false, fmt.Errorf("failed to get artifact deployment %q: %w", deploymentName, err)
+		}
+
+		log.Info("ArtifactDeployment not found, create new one", "name", deploymentName)
+		artifactDeployment = r.constructArtifactDeployment(artifactRef, artifactManifest, vectorDeployment, deploymentName,
+			deploymentHash, uid, landscapeName)
+		if err := r.Create(ctx, artifactDeployment); err != nil {
+			r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultError)
+			return nil, false, fmt.Errorf("failed to create ArtifactDeployment resource %s: %w", deploymentName, err)
+		}
+
+		created = true
+		r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCreated)
+		msg := fmt.Sprintf("Created ArtifactDeployment %s for VectorDeployment %s", deploymentName, vectorDeployment.Name)
+		r.Recorder.Eventf(vectorDeployment, nil, corev1.EventTypeNormal, "ArtifactDeploymentCreated", "ArtifactDeploymentCreated", msg)
+		log.Info(msg)
+	} else {
+		// A deterministic name collision: the AD found under this name belongs to a different artifact.
+		// Recover the K8s Deployment way -- bump the per-artifact collisionCount salt, persist it, and
+		// requeue so the next reconcile computes a fresh (re-salted) name. Not a hard failure.
+		gotComponent := artifactDeployment.Annotations[pkgctrl.ArtifactComponentAnnotation]
+		gotVersion := artifactDeployment.Annotations[pkgctrl.ArtifactVersionAnnotation]
+		if gotComponent != artifactRef.Component || gotVersion != artifactRef.Version {
+			r.Metrics.ObserveArtifactDeployment(reusePolicy, observability.ArtifactDeploymentResultCollision)
+			msg := fmt.Sprintf(
+				"ArtifactDeployment name %q collides: expected component %q version %q but found component %q version %q",
+				deploymentName, artifactRef.Component, artifactRef.Version, gotComponent, gotVersion)
+			r.Recorder.Eventf(vectorDeployment, nil, corev1.EventTypeWarning,
+				"ArtifactDeploymentHashCollision", "ArtifactDeploymentHashCollision", msg)
+
+			// Guard against an unbounded bump loop: this many consecutive salts still colliding is a bug,
+			// not bad luck in a large hash space, so fail loudly instead of requeueing forever.
+			if collisionCount >= 5 {
+				log.Error(nil, msg, "name", deploymentName, "collisionCount", collisionCount)
+				setStalledConditionTrue(vectorDeployment, konfidence.VectorDeploymentStalledReasonArtifactDeploymentNamingCollision,
+					fmt.Sprintf("%s (giving up after %d salts)", msg, collisionCount))
+				return nil, false, fmt.Errorf("%s (giving up after %d salts)", msg, collisionCount)
+			}
+
+			collisionCount++
+			log.Info("ArtifactDeployment name collision, bumping salt and requeueing",
+				"name", deploymentName, "component", artifactRef.Component, "collisionCount", collisionCount)
+			// Persist only the bumped salt for this component and requeue. We write straight to status
+			// (rather than the loop-local map) because we return before the post-range write-back runs.
+			// Preserve any existing entries; the next reconcile rebuilds the full map from scratch.
+			if vectorDeployment.Status.ResultingArtifactDeployments == nil {
+				vectorDeployment.Status.ResultingArtifactDeployments = map[string]konfidence.LocalArtifactDeploymentReference{}
+			}
+			vectorDeployment.Status.ResultingArtifactDeployments[artifactRef.Component] = konfidence.LocalArtifactDeploymentReference{
+				Name:           prev.Name,
+				CollisionCount: &collisionCount,
+			}
+			return nil, false, errArtifactDeploymentCollision
+		}
+		log.Info("ArtifactDeployment found, update existing one", "name", deploymentName)
+	}
+
+	return artifactDeployment, created, nil
+}
+
 func mapTaskManifestsToLandscape(taskManifests []TaskManifest) []konfidence.TaskManifest {
 	landscapeTaskManifests := make([]konfidence.TaskManifest, len(taskManifests))
 	for i, taskManifest := range taskManifests {
@@ -523,37 +549,6 @@ func mapTaskManifestsToLandscape(taskManifests []TaskManifest) []konfidence.Task
 		}
 	}
 	return landscapeTaskManifests
-}
-
-func mapArtifactResourcesToLandscape(resources []OCMResource) []konfidence.OCMResource {
-	landscapeResources := make([]konfidence.OCMResource, 0, len(resources))
-	for _, resource := range resources {
-		labels := make([]konfidence.OCMResourceLabel, len(resource.Labels))
-		for i, l := range resource.Labels {
-			labels[i] = konfidence.OCMResourceLabel{
-				Name:    l.Name,
-				Value:   runtime.RawExtension{Raw: l.Value},
-				Signing: l.Signing,
-				Version: l.Version,
-			}
-		}
-		var digest *konfidence.OCMResourceDigest
-		if resource.Digest != nil {
-			digest = &konfidence.OCMResourceDigest{
-				HashAlgorithm:          resource.Digest.HashAlgorithm,
-				NormalisationAlgorithm: resource.Digest.NormalisationAlgorithm,
-				Value:                  resource.Digest.Value,
-			}
-		}
-		landscapeResources = append(landscapeResources, konfidence.OCMResource{
-			Name:    resource.Name,
-			Content: runtime.RawExtension{Raw: resource.Content},
-			Type:    resource.Type,
-			Labels:  labels,
-			Digest:  digest,
-		})
-	}
-	return landscapeResources
 }
 
 // SetupWithManager sets up the controller with the Manager.
@@ -617,7 +612,6 @@ func (r *VectorDeploymentReconciler) constructArtifactDeployment(
 ) *konfidence.ArtifactDeployment {
 	// map task manifests from domain.TaskManifest to konfidence.TaskManifest
 	taskManifests := mapTaskManifestsToLandscape(artifactManifest.Tasks)
-	artifactResources := mapArtifactResourcesToLandscape(artifactManifest.Resources)
 
 	ann := map[string]string{
 		pkgctrl.ArtifactComponentAnnotation: ref.Component,
@@ -644,7 +638,7 @@ func (r *VectorDeploymentReconciler) constructArtifactDeployment(
 				Name:       ref.Component,
 				Version:    ref.Version,
 				Repository: runtime.RawExtension{Raw: artifactManifest.Repository},
-				Resources:  artifactResources,
+				Descriptor: runtime.RawExtension{Raw: artifactManifest.DescriptorJSON},
 			},
 		},
 	}

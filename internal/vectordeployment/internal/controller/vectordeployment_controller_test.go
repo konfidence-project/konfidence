@@ -2,7 +2,6 @@ package controller_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"sync/atomic"
 	"time"
@@ -140,32 +139,46 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 						"\"I am task 2 of service 1\"]}]}},\"backoffLimit\":4}",
 				},
 			},
-			Resources: []OCMResource{
-				{
-					Name:    "sample-service-1-helm-chart",
-					Type:    "helmChart",
-					Content: []byte("{\"type\": \"helm\", \"helmChart\": \"podinfo:6.9.1\", \"helmRepository\": \"https://stefanprodan.github.io/podinfo\"}"),
-					Labels: []OCMLabel{
-						{Name: "route", Value: json.RawMessage(`"/widget"`), Signing: true, Version: "v1"},
-						{Name: "config", Value: json.RawMessage(`{"enabled":true,"nested":{"path":"/widget"}}`)},
-					},
-				},
-				{
-					Name:    "sample-service-1-image",
-					Type:    "ociImage",
-					Content: []byte("{\"type\": \"ociArtifact\", \"imageReference\": \"stefanprodan/podinfo:6.9.1\"}"),
-				},
-				{
-					Name:    "sample-service-1-task-1",
-					Type:    "ociImage",
-					Content: []byte("{\"type\": \"ociArtifact\",\"imageReference\": \"alpine:3.22.1\"}"),
-				},
-				{
-					Name:    "sample-service-1-task-2",
-					Type:    "ociImage",
-					Content: []byte("{\"type\": \"ociArtifact\",\"imageReference\": \"alpine:3.22.1\"}"),
-				},
-			},
+			DescriptorJSON: []byte(`{
+					"meta": {"schemaVersion": "v2"},
+					"component": {
+						"name": "github.com/konfidence-project/sample-service-1",
+						"version": "0.0.1",
+						"provider": "konfidence-project",
+						"resources": [
+							{
+								"name": "sample-service-1-helm-chart",
+								"version": "",
+								"type": "helmChart",
+								"access": {"type": "helm", "helmChart": "podinfo:6.9.1", "helmRepository": "https://stefanprodan.github.io/podinfo"},
+								"labels": [
+									{"name": "route", "value": "/widget", "signing": true, "version": "v1"},
+									{"name": "config", "value": {"enabled": true, "nested": {"path": "/widget"}}}
+								]
+							},
+							{
+								"name": "sample-service-1-image",
+								"version": "",
+								"type": "ociImage",
+								"access": {"type": "ociArtifact", "imageReference": "stefanprodan/podinfo:6.9.1"}
+							},
+							{
+								"name": "sample-service-1-task-1",
+								"version": "",
+								"type": "ociImage",
+								"access": {"type": "ociArtifact", "imageReference": "alpine:3.22.1"}
+							},
+							{
+								"name": "sample-service-1-task-2",
+								"version": "",
+								"type": "ociImage",
+								"access": {"type": "ociArtifact", "imageReference": "alpine:3.22.1"}
+							}
+						],
+						"sources": [],
+						"componentReferences": []
+					}
+				}`),
 		}
 
 		var manifestDownloads atomic.Int32
@@ -216,15 +229,17 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			g.Expect(artifactDeploymentList.Items).To(gomega.HaveLen(1))
 			g.Expect(artifactDeploymentList.Items[0].Name).To(gomega.HavePrefix(artifactPrefix))
 			artifactDeployment := &artifactDeploymentList.Items[0]
-			g.Expect(artifactDeployment.Spec.Component.Resources).To(gomega.HaveLen(4))
-			labels := artifactDeployment.Spec.Component.Resources[0].Labels
+			desc, err := konfidence.DescriptorFromComponent(artifactDeployment.Spec.Component)
+			g.Expect(err).NotTo(gomega.HaveOccurred())
+			g.Expect(desc.Component.Resources).To(gomega.HaveLen(4))
+			labels := desc.Component.Resources[0].Labels
 			g.Expect(labels).To(gomega.HaveLen(2))
 			g.Expect(labels[0].Name).To(gomega.Equal("route"))
-			g.Expect(string(labels[0].Value.Raw)).To(gomega.MatchJSON(`"/widget"`))
+			g.Expect(string(labels[0].Value)).To(gomega.MatchJSON(`"/widget"`))
 			g.Expect(labels[0].Signing).To(gomega.BeTrue())
 			g.Expect(labels[0].Version).To(gomega.Equal("v1"))
 			g.Expect(labels[1].Name).To(gomega.Equal("config"))
-			g.Expect(string(labels[1].Value.Raw)).To(gomega.MatchJSON(`{"enabled":true,"nested":{"path":"/widget"}}`))
+			g.Expect(string(labels[1].Value)).To(gomega.MatchJSON(`{"enabled":true,"nested":{"path":"/widget"}}`))
 		}, timeout, interval).Should(gomega.Succeed())
 
 		By("Updating ArtifactDeployment.status")

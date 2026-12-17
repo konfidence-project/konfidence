@@ -67,17 +67,16 @@ awk -v mapfile="$MAP" '
     pending = ""
   }
 
-  # A "#### XxxList" heading opens a wrapper block we skip until the next "#### ".
-  /^#### [A-Za-z]+List$/ { flush_sample(); skip = 1; next }
+  # A "### XxxList" heading opens a wrapper block we skip until the next "### ".
+  /^### [A-Za-z]+List$/ { flush_sample(); skip = 1; next }
 
   # Drop link-list references to the stripped List types (in the "Resource Types"
   # index and the per-type "Appears in:" blocks) so we leave no dangling anchors.
   /^- \[[A-Za-z]+List\]\(#[a-z]+list\)$/ { next }
 
-  /^#### / {
+  /^### / {
     flush_sample()
     skip = 0
-    sub(/^#### /, "### ")
     print
     kind = $0
     sub(/^### /, "", kind)

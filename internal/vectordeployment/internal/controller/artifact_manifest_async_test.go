@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"time"
 
@@ -46,9 +47,12 @@ func testManifest(ref compref.Ref) ArtifactManifest {
 	return ArtifactManifest{
 		Type:       konfidence.MustArtifactType("test.konfidence.cloud"),
 		AllowReuse: true,
-		Resources: []OCMResource{{
-			Name: ref.String(),
-		}},
+		DescriptorJSON: []byte(fmt.Sprintf(
+			`{"component":{"name":%q,"version":"1.0.0","provider":"test",`+
+				`"resources":[{"name":%q,"type":"ociImage","version":"1.0.0","relation":"external",`+
+				`"access":{"type":"ociArtifact/v1","imageReference":"registry.example.com/test:1.0.0"}`+
+				`}]}}`,
+			ref.Component, ref.String())),
 	}
 }
 
@@ -142,9 +146,9 @@ var _ = Describe("Artifact manifest jobs", func() {
 		Expect(result.artifacts).To(HaveLen(2))
 
 		Expect(result.artifacts[0].Reference.String()).To(Equal(refA.String()))
-		Expect(result.artifacts[0].Manifest.Resources[0].Name).To(Equal(refA.String()))
+		Expect(string(result.artifacts[0].Manifest.DescriptorJSON)).To(ContainSubstring(refA.String()))
 		Expect(result.artifacts[1].Reference.String()).To(Equal(refB.String()))
-		Expect(result.artifacts[1].Manifest.Resources[0].Name).To(Equal(refB.String()))
+		Expect(string(result.artifacts[1].Manifest.DescriptorJSON)).To(ContainSubstring(refB.String()))
 
 		By("reusing the successful result without another download")
 		cachedResult, retryAfter := r.resolveArtifactManifestsAsync(nn, 1, types.UID("uid-1"), []compref.Ref{refB, refA})

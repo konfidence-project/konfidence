@@ -37,7 +37,7 @@ Package v1alpha1 contains API Schema definitions for the konfidence v1alpha1 API
 
 
 
-### ActivationTaskExecution
+#### ActivationTaskExecution
 
 
 
@@ -58,24 +58,27 @@ _Appears in:_
 | `status` _[ActivationTaskExecutionStatus](#activationtaskexecutionstatus)_ | status defines the observed state of ActivationTaskExecution |  | Optional: \{\} <br /> |
 
 
-#### Example
+#### ActivationTaskExecutionList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: ActivationTaskExecution
-metadata:
-  labels:
-    app.kubernetes.io/name: crds
-  name: activationtaskexecution-sample
-spec:
-  type: k8s-job
-  spec: {
-    "template": "refine-me"
-  }
-  vectorActivation: "activation-1"
-```
 
-### ActivationTaskExecutionSpec
+
+ActivationTaskExecutionList contains a list of ActivationTaskExecution
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `ActivationTaskExecutionList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[ActivationTaskExecution](#activationtaskexecution) array_ |  |  |  |
+
+
+#### ActivationTaskExecutionSpec
 
 
 
@@ -93,7 +96,7 @@ _Appears in:_
 | `vectorActivation` _string_ | VectorActivation is a temporary field that contains the name of the associated vectorActivation |  |  |
 
 
-### ActivationTaskExecutionStatus
+#### ActivationTaskExecutionStatus
 
 
 
@@ -109,7 +112,7 @@ _Appears in:_
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#condition-v1-meta) array_ |  |  |  |
 
 
-### ActivationTaskRegistration
+#### ActivationTaskRegistration
 
 
 
@@ -130,26 +133,27 @@ _Appears in:_
 | `status` _[ActivationTaskRegistrationStatus](#activationtaskregistrationstatus)_ | status defines the observed state of ActivationTaskRegistration |  | Optional: \{\} <br /> |
 
 
-#### Example
+#### ActivationTaskRegistrationList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: ActivationTaskRegistration
-metadata:
-  labels:
-    app.kubernetes.io/name: crds
-  name: activationtaskregistration-sample
-spec:
-  type: custom-k8s-activation
-  spec: {}
-  succeeds:
-    - activation-A
-    - activation-B
-  precedes:
-    - activation-C
-```
 
-### ActivationTaskRegistrationSpec
+
+ActivationTaskRegistrationList contains a list of ActivationTaskRegistration
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `ActivationTaskRegistrationList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[ActivationTaskRegistration](#activationtaskregistration) array_ |  |  |  |
+
+
+#### ActivationTaskRegistrationSpec
 
 
 
@@ -168,7 +172,7 @@ _Appears in:_
 | `precedes` _string array_ |  |  |  |
 
 
-### ActivationTaskRegistrationStatus
+#### ActivationTaskRegistrationStatus
 
 
 
@@ -184,7 +188,7 @@ _Appears in:_
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#condition-v1-meta) array_ | conditions represent the current state of the ActivationTaskRegistration resource.<br />Each condition has a unique type and reflects the status of a specific aspect of the resource.<br />Standard condition types include:<br />- "Available": the resource is fully functional<br />- "Progressing": the resource is being created or updated<br />- "Degraded": the resource failed to reach or maintain its desired state<br />The status of each condition is one of True, False, or Unknown. |  | Optional: \{\} <br /> |
 
 
-### ArtifactDeployment
+#### ArtifactDeployment
 
 
 
@@ -205,30 +209,27 @@ _Appears in:_
 | `status` _[ArtifactDeploymentStatus](#artifactdeploymentstatus)_ |  |  |  |
 
 
-#### Example
+#### ArtifactDeploymentList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: ArtifactDeployment
-metadata:
-  name: e9cea9b3764b9adda065f85acd63a42f04b69de2d42e9b7e4f9556913bb37abb
-  namespace: default
-spec:
-  component:
-    name: konfidence.cloud/podinfo-example
-    resources:
-      - content:
-          helmChart: podinfo:6.9.1
-          helmRepository: https://stefanprodan.github.io/podinfo
-          type: helm
-        name: sample-service-1-helm-chart
-        type: helmChart
-    version: 1.0.0
-  artifactType: helm.konfidence.cloud
-  taskManifests: [ ]
-```
 
-### ArtifactDeploymentSpec
+
+ArtifactDeploymentList contains a list of ArtifactDeployment.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `ArtifactDeploymentList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[ArtifactDeployment](#artifactdeployment) array_ |  |  |  |
+
+
+#### ArtifactDeploymentSpec
 
 
 
@@ -248,7 +249,7 @@ _Appears in:_
 | `component` _[OCMComponent](#ocmcomponent)_ | Component contains OCM metadata associated with the artifact. This is a simplified mapping of the OCM ComponentVersion. |  |  |
 
 
-### ArtifactDeploymentStatus
+#### ArtifactDeploymentStatus
 
 
 
@@ -266,7 +267,7 @@ _Appears in:_
 | `deploymentResult` _[DeploymentResult](#deploymentresult) array_ | DeploymentResults captures structured outputs produced by the deployer during the deployment process—such as<br />computed DNS names, service endpoints, generated configuration, or other workload-specific details.<br />Results should be treated as immutable for a given generation and may be consumed by later stages of a vector<br />rollout (e.g., routing configuration).<br />Results are unique by (name, type). |  | Optional: \{\} <br /> |
 
 
-### ArtifactType
+#### ArtifactType
 
 _Underlying type:_ _string_
 
@@ -289,7 +290,7 @@ _Appears in:_
 
 
 
-### Component
+#### Component
 
 
 
@@ -306,7 +307,7 @@ _Appears in:_
 | `name` _string_ |  |  |  |
 
 
-### ComponentDeploymentResults
+#### ComponentDeploymentResults
 
 _Underlying type:_ _[DeploymentResult](#deploymentresult)_
 
@@ -326,7 +327,7 @@ _Appears in:_
 | `spec` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Spec contains deployer-specific structured data. Its format is determined by the Type field. |  |  |
 
 
-### CredentialRef
+#### CredentialRef
 
 
 
@@ -342,7 +343,7 @@ _Appears in:_
 | `name` _string_ |  |  | MinLength: 1 <br /> |
 
 
-### Credentials
+#### Credentials
 
 
 
@@ -359,7 +360,7 @@ _Appears in:_
 | `ocm` _[OCMCredentials](#ocmcredentials)_ |  |  | Optional: \{\} <br /> |
 
 
-### DeletionPolicy
+#### DeletionPolicy
 
 _Underlying type:_ _string_
 
@@ -378,7 +379,7 @@ _Appears in:_
 | `Orphan` | DeletionPolicyOrphan leaves the namespace in place and only strips the<br />konfidence.cloud/* management labels.<br /> |
 
 
-### DeployerReadinessStatus
+#### DeployerReadinessStatus
 
 
 
@@ -399,7 +400,7 @@ _Appears in:_
 | `lastTransitionTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#time-v1-meta)_ | LastTransitionTime is when Ready last changed. |  |  |
 
 
-### DeploymentResult
+#### DeploymentResult
 
 
 
@@ -419,7 +420,7 @@ _Appears in:_
 | `spec` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Spec contains deployer-specific structured data. Its format is determined by the Type field. |  |  |
 
 
-### DeploymentTarget
+#### DeploymentTarget
 
 
 
@@ -443,23 +444,27 @@ _Appears in:_
 | `status` _[DeploymentTargetStatus](#deploymenttargetstatus)_ |  |  |  |
 
 
-#### Example
+#### DeploymentTargetList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: DeploymentTarget
-metadata:
-  name: production-kustomize
-  namespace: kden-l-production-abc123
-spec:
-  artifactType: kustomize.konfidence.cloud
-  parameters:
-    apiGroup: ""
-    kind: Secret
-    name: prod-cluster-kubeconfig
-```
 
-### DeploymentTargetSpec
+
+DeploymentTargetList contains a list of DeploymentTarget.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `DeploymentTargetList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[DeploymentTarget](#deploymenttarget) array_ |  |  |  |
+
+
+#### DeploymentTargetSpec
 
 
 
@@ -476,7 +481,7 @@ _Appears in:_
 | `parameters` _[Parameters](#parameters)_ | Parameters define how to connect to the target runtime described by this DeploymentTarget. It may point to<br />deployer-specific configuration containing connection details, credentials and further settings required to<br />connect to the target runtime. Their structure and interpretation are defined by the deployer that owns ArtifactType. |  | Optional: \{\} <br /> |
 
 
-### DeploymentTargetStatus
+#### DeploymentTargetStatus
 
 
 
@@ -495,7 +500,7 @@ _Appears in:_
 
 
 
-### GlobMatch
+#### GlobMatch
 
 _Underlying type:_ _string_
 
@@ -510,7 +515,7 @@ _Appears in:_
 
 
 
-### JWKSSubject
+#### JWKSSubject
 
 
 
@@ -529,7 +534,7 @@ _Appears in:_
 | `claims` _object (keys:string, values:[GlobMatch](#globmatch))_ | Claims narrows the match to tokens whose claims match the given patterns.<br />It maps a claim name (for example "sub", "repository" or "ref") to a<br />glob pattern the claim value must match; all listed claims must match<br />(AND). At least one claim is required so a subject cannot inadvertently<br />match every token a provider issues. |  | MaxProperties: 32 <br />MinProperties: 1 <br /> |
 
 
-### Landscape
+#### Landscape
 
 
 
@@ -553,22 +558,27 @@ _Appears in:_
 | `status` _[LandscapeStatus](#landscapestatus)_ |  |  |  |
 
 
-#### Example
+#### LandscapeList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: Landscape
-metadata:
-  labels:
-    app.kubernetes.io/name: crds
-  name: sample-landscape
-  namespace: kden-p-sample-project  # Must be created in a project namespace
-spec:
-  displayName: Sample Development Landscape
-  # namespace: my-custom-landscape-namespace  # overrides the default "kden-l-sample-landscape-<hash>"
-```
 
-### LandscapeSpec
+
+LandscapeList contains a list of Landscape.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `LandscapeList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[Landscape](#landscape) array_ |  |  |  |
+
+
+#### LandscapeSpec
 
 
 
@@ -591,7 +601,7 @@ _Appears in:_
 | `deletionPolicy` _[DeletionPolicy](#deletionpolicy)_ | DeletionPolicy controls what happens to the landscape namespace when the<br />Landscape is deleted. Orphan (the default) keeps the namespace and strips<br />its management labels; Delete removes the namespace with the Landscape. | Orphan | Enum: [Delete Orphan] <br />Optional: \{\} <br /> |
 
 
-### LandscapeStatus
+#### LandscapeStatus
 
 
 
@@ -609,7 +619,7 @@ _Appears in:_
 | `projectName` _string_ | ProjectName is the name of the project this landscape belongs to,<br />derived from the namespace where the Landscape CR was created. |  | Optional: \{\} <br /> |
 
 
-### LocalArtifactDeploymentReference
+#### LocalArtifactDeploymentReference
 
 
 
@@ -627,7 +637,7 @@ _Appears in:_
 | `collisionCount` _integer_ | CollisionCount salts the ArtifactDeployment name hash to recover from a<br />(rare) hash collision with a different artifact. nil and 0 both mean "no<br />salt" and yield the original, unsalted name. Once bumped it is permanent<br />for this artifact slot. Mirrors Deployment.Status.CollisionCount. |  | Optional: \{\} <br /> |
 
 
-### LocalObjectReference
+#### LocalObjectReference
 
 
 
@@ -644,7 +654,7 @@ _Appears in:_
 | `name` _string_ | Name of the referenced object. |  |  |
 
 
-### NamespacePolicy
+#### NamespacePolicy
 
 _Underlying type:_ _string_
 
@@ -662,12 +672,11 @@ _Appears in:_
 | `Adopt` | NamespacePolicyAdopt takes over a pre-existing namespace by writing the<br />management labels onto it. A namespace owned by a different Project or<br />Landscape is refused, and a missing namespace is a retryable error.<br /> |
 
 
-### OCMComponent
+#### OCMComponent
 
 
 
-OCMComponent is a wrapper around the OCM ComponentVersion. It can be used to attach additional metadata to an
-ArtifactDeployment. The component may include one or more OCM resources.
+OCMComponent is a wrapper around the OCM ComponentVersion. It can be used to attach additional metadata to an ArtifactDeployment.
 
 
 
@@ -679,10 +688,10 @@ _Appears in:_
 | `name` _string_ | Name is the OCM ComponentVersion name. |  |  |
 | `version` _string_ | Version is the OCM ComponentVersion version. |  | Optional: \{\} <br /> |
 | `repository` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Repository is the OCM repository specification for the component version, serialized the same<br />way the OCM runtime serializes repository specs (e.g. \{"type":"OCIRepository/v1","baseUrl":...\}).<br />Deployers use it to open the hosting repository for localBlob resources and other repo-anchored reads. |  | Optional: \{\} <br /> |
-| `resources` _[OCMResource](#ocmresource) array_ | Resources contains OCM resources belonging to this component. The structure is intentionally generic to support<br />the requirements of deployers targeting different runtimes. |  | Optional: \{\} <br /> |
+| `descriptor` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Descriptor holds the full OCM component version descriptor.<br />Konfidence-internal resources (artifact manifest, task manifests) are stripped before storage.<br />Deployers iterate Descriptor.Component.Resources directly to access all resources, their<br />access specs, labels, and digests. |  | Schemaless: \{\} <br />Optional: \{\} <br /> |
 
 
-### OCMCredentials
+#### OCMCredentials
 
 
 
@@ -699,65 +708,7 @@ _Appears in:_
 | `refs` _[CredentialRef](#credentialref) array_ |  |  | MinItems: 1 <br /> |
 
 
-### OCMResource
-
-
-
-OCMResource represents a single resource of an OCM ComponentVersion. The content and type are deployer-specific and
-opaque to the API.
-
-
-
-_Appears in:_
-- [OCMComponent](#ocmcomponent)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `name` _string_ | Name is the resource name. |  |  |
-| `content` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Content holds raw resource data, typically an embedded manifest, file, or<br />binary payload. |  |  |
-| `type` _string_ | Type describes the resource type, following OCM conventions. |  |  |
-| `labels` _[OCMResourceLabel](#ocmresourcelabel) array_ | Labels is the resource's OCM Labels. Each entry mirrors an OCM descriptor<br />label (name, opaque JSON value, optional signing flag, optional version).<br />Deployers use these to read routing or other per-resource metadata without<br />re-opening the descriptor. |  | Optional: \{\} <br /> |
-| `digest` _[OCMResourceDigest](#ocmresourcedigest)_ | Digest is the descriptor-side digest of the resource, if present. Deployers<br />use it to verify downloaded content against the signed descriptor. |  | Optional: \{\} <br /> |
-
-
-### OCMResourceDigest
-
-
-
-OCMResourceDigest mirrors the OCM descriptor Digest at the deployer surface.
-
-
-
-_Appears in:_
-- [OCMResource](#ocmresource)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `hashAlgorithm` _string_ | HashAlgorithm is the algorithm applied to the normalized representation (OCM digest-algorithms). |  |  |
-| `normalisationAlgorithm` _string_ | NormalisationAlgorithm is how the descriptor or artifact content is normalized before hashing<br />(OCM normalization algorithms). |  | Optional: \{\} <br /> |
-| `value` _string_ | Value is the encoded digest. |  |  |
-
-
-### OCMResourceLabel
-
-
-
-OCMResourceLabel mirrors the OCM descriptor Label at the deployer surface.
-
-
-
-_Appears in:_
-- [OCMResource](#ocmresource)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `name` _string_ | Name is the label name. |  |  |
-| `value` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Value is the raw JSON value of the label, opaque to the API. Schemaless<br />keeps every JSON shape valid: controller-gen renders RawExtension as an<br />object-only schema, which would reject scalar values like "/widget". |  | Schemaless: \{\} <br /> |
-| `signing` _boolean_ | Signing indicates whether the label participates in OCM signing. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is an optional specification version of the label value. |  | Optional: \{\} <br /> |
-
-
-### Parameters
+#### Parameters
 
 
 
@@ -777,7 +728,7 @@ _Appears in:_
 | `name` _string_ | Name is the name of the referenced resource. |  | MaxLength: 253 <br />MinLength: 1 <br />Required: \{\} <br /> |
 
 
-### Project
+#### Project
 
 
 
@@ -801,39 +752,27 @@ _Appears in:_
 | `status` _[ProjectStatus](#projectstatus)_ |  |  |  |
 
 
-#### Example
+#### ProjectList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: Project
-metadata:
-  labels:
-    app.kubernetes.io/name: crds
-  name: sample-project
-spec:
-  displayName: Sample Project
-  # namespace: my-custom-namespace  # overrides the default "kden-p-sample-project"
-  roleBindings:
-    admin:
-      - session:
-          memberOf:
-            - platform-admins
-      - jwks:
-          endpoint: https://token.actions.githubusercontent.com/.well-known/openid-configuration
-          audience: https://konfidence.example/api
-          claims:
-            sub: repo:konfidence-project/konfidence:*
-    pm:
-      - session:
-          memberOf:
-            - sample-project-pms
-    dev:
-      - session:
-          memberOf:
-            - sample-project-devs
-```
 
-### ProjectSpec
+
+ProjectList contains a list of Project.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `ProjectList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[Project](#project) array_ |  |  |  |
+
+
+#### ProjectSpec
 
 
 
@@ -857,7 +796,7 @@ _Appears in:_
 | `roleBindings` _object (keys:string, values:[Subjects](#subjects))_ | RoleBindings grants project roles to callers. It maps a role name to the<br />list of subjects that hold that role; a caller holds the role if any<br />subject in the list matches (OR). The role names are a fixed, well-known<br />set for now (for example "admin", "pm", "dev"), but the field is a map so<br />the set can be extended without a schema change. See the Project<br />multi-tenancy ADR for the meaning of each role and the authorization flow.<br />RoleBindings is currently schema-only: no authorization is enforced yet. |  | MaxProperties: 32 <br />Optional: \{\} <br /> |
 
 
-### ProjectStatus
+#### ProjectStatus
 
 
 
@@ -874,7 +813,7 @@ _Appears in:_
 | `namespace` _string_ | Namespace is the name of the namespace managed for this project. |  | Optional: \{\} <br /> |
 
 
-### PromotionGate
+#### PromotionGate
 
 
 
@@ -891,7 +830,7 @@ _Appears in:_
 | `type` _string_ | Type identifies the gate as `<gate-name>.<owner-domain>`, for example<br />`explicit-approval.konfidence.cloud` or `e2e-tests.example.com`. The<br />first label names the gate, the remaining labels name the party that<br />owns the gate type and ships its writer. The promotion controller never<br />interprets the type; it only tracks whether the gate is satisfied. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)\{2,\}$` <br /> |
 
 
-### PromotionGateState
+#### PromotionGateState
 
 _Underlying type:_ _string_
 
@@ -910,7 +849,7 @@ _Appears in:_
 | `Error` | PromotionGateStateError means the gate writer detected a problem (e.g. a<br />misconfiguration) that keeps the gate from ever passing as is.<br /> |
 
 
-### PromotionGateStatus
+#### PromotionGateStatus
 
 
 
@@ -932,7 +871,7 @@ _Appears in:_
 | `setAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#time-v1-meta)_ | SetAt is the time the gate state was last set. |  | Optional: \{\} <br /> |
 
 
-### PromotionOverride
+#### PromotionOverride
 
 
 
@@ -952,7 +891,7 @@ _Appears in:_
 | `reason` _string_ | Reason is the operator's justification for the decision. |  | MaxLength: 1024 <br />MinLength: 1 <br /> |
 
 
-### PromotionOverrideType
+#### PromotionOverrideType
 
 _Underlying type:_ _string_
 
@@ -970,7 +909,7 @@ _Appears in:_
 | `BypassGates` | PromotionOverrideTypeBypassGates lets a waiting promotion proceed to execution regardless of its gates.<br /> |
 
 
-### PromotionSourceReference
+#### PromotionSourceReference
 
 
 
@@ -992,7 +931,7 @@ _Appears in:_
 | `landscape` _string_ | Landscape is the `metadata.name` of the `Landscape` in the config's<br />namespace (not its managed namespace) whose namespace hosts the<br />referenced `Stage`. Required for `Stage` references; must be omitted<br />for `VectorTemplate` references, which are resolved in the config's<br />namespace. |  | MaxLength: 63 <br />MinLength: 1 <br />Optional: \{\} <br /> |
 
 
-### PromotionTargetReference
+#### PromotionTargetReference
 
 
 
@@ -1012,7 +951,7 @@ _Appears in:_
 | `landscape` _string_ | Landscape is the `metadata.name` of the `Landscape` in the config's<br />namespace (not its managed namespace) whose namespace hosts the target<br />`Stage`. |  | MaxLength: 63 <br />MinLength: 1 <br /> |
 
 
-### SessionSubject
+#### SessionSubject
 
 
 
@@ -1028,7 +967,7 @@ _Appears in:_
 | `memberOf` _string array_ | MemberOf lists the groups that grant the role. Membership in any one of<br />the listed groups is sufficient to match (OR). |  | MaxItems: 64 <br />MinItems: 1 <br />items:MaxLength: 253 <br /> |
 
 
-### Sign
+#### Sign
 
 
 
@@ -1045,7 +984,7 @@ _Appears in:_
 | `signatures` _[Signature](#signature) array_ |  |  | MinItems: 1 <br /> |
 
 
-### Signature
+#### Signature
 
 
 
@@ -1070,7 +1009,7 @@ _Appears in:_
 | `issuer` _string_ | Issuer pins the expected certificate issuer DN for PEM-encoded signatures.<br />On the sign path the value is stamped into the descriptor alongside the signature,<br />so it is enforced automatically on the verify path even without an explicit pin here.<br />On the verify path, when set, this value overrides whatever the descriptor stored and<br />the handler rejects any signature whose leaf certificate issuer DN does not match.<br />When omitted on both paths the issuer field stays empty and no DN check is performed.<br />Must be non-empty when present. |  | Optional: \{\} <br /> |
 
 
-### Stage
+#### Stage
 
 
 
@@ -1091,18 +1030,27 @@ _Appears in:_
 | `status` _[StageStatus](#stagestatus)_ |  |  |  |
 
 
-#### Example
+#### StageList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: Stage
-metadata:
-  name: stage-dev
-spec:
-  vector: https://registry.kdenv.lab/ocm/vector//common.konfidence.cloud/example/vector:0.0.1
-```
 
-### StageReference
+
+StageList contains a list of Stage.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `StageList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[Stage](#stage) array_ |  |  |  |
+
+
+#### StageReference
 
 
 
@@ -1118,7 +1066,7 @@ _Appears in:_
 | `name` _string_ | Name is the name of the Stage. Required. |  |  |
 
 
-### StageSpec
+#### StageSpec
 
 
 
@@ -1134,7 +1082,7 @@ _Appears in:_
 | `vector` _string_ | Vector points to the OCM component version that contains the deployment vector for this stage. |  | MinLength: 1 <br />Optional: \{\} <br /> |
 
 
-### StageStatus
+#### StageStatus
 
 
 
@@ -1153,7 +1101,7 @@ _Appears in:_
 | `activeStageVersion` _[StageVersionReference](#stageversionreference)_ | ActiveStageVersion references the StageVersion whose vector is currently<br />active on this stage, mirrored from the stage's active StageVersionUsage. |  | Optional: \{\} <br /> |
 
 
-### StageVersion
+#### StageVersion
 
 
 
@@ -1174,28 +1122,27 @@ _Appears in:_
 | `status` _[StageVersionStatus](#stageversionstatus)_ | status defines the observed state of StageVersion |  | Optional: \{\} <br /> |
 
 
-#### Example
+#### StageVersionList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: StageVersion
-metadata:
-  labels:
-    app.kubernetes.io/name: crds
-  name: stageversion-dev-475124
-  ownerReferences:
-    - apiVersion: konfidence.cloud/v1alpha1
-      kind: Stage
-      name: stage-dev
-      uid: # TODO: add owner uid here after creating Stage resource
-spec:
-  vector: https://registry.kdenv.lab/ocm/vector//common.konfidence.cloud/example/vector:0.0.1
-  stageGeneration: 1
-  stageRef:
-    name: stage-dev
-```
 
-### StageVersionReference
+
+StageVersionList contains a list of StageVersion
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `StageVersionList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[StageVersion](#stageversion) array_ |  |  |  |
+
+
+#### StageVersionReference
 
 
 
@@ -1212,7 +1159,7 @@ _Appears in:_
 | `name` _string_ | Name is the name of the StageVersion. Required. |  |  |
 
 
-### StageVersionSpec
+#### StageVersionSpec
 
 
 
@@ -1230,7 +1177,7 @@ _Appears in:_
 | `stageRef` _[StageReference](#stagereference)_ | stageRef references the Stage this StageVersion belongs to |  |  |
 
 
-### StageVersionStatus
+#### StageVersionStatus
 
 
 
@@ -1247,7 +1194,7 @@ _Appears in:_
 | `vectorDeploymentRef` _[LocalObjectReference](#localobjectreference)_ | VectorDeploymentRef references the VectorDeployment created for this<br />StageVersion. It is absent until creation succeeds. |  | Optional: \{\} <br /> |
 
 
-### StageVersionUsage
+#### StageVersionUsage
 
 
 
@@ -1268,22 +1215,27 @@ _Appears in:_
 | `status` _[StageVersionUsageStatus](#stageversionusagestatus)_ | status defines the observed state of StageVersionUsage |  | Optional: \{\} <br /> |
 
 
-#### Example
+#### StageVersionUsageList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: StageVersionUsage
-metadata:
-  labels:
-    app.kubernetes.io/name: crds
-  name: stageversionusage-sample
-spec:
-  reason: Target usage for stage 'stage-dev'
-  stageVersionRef:
-    name: stageversion-dev-475124
-```
 
-### StageVersionUsageSpec
+
+StageVersionUsageList contains a list of StageVersionUsage
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `StageVersionUsageList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[StageVersionUsage](#stageversionusage) array_ |  |  |  |
+
+
+#### StageVersionUsageSpec
 
 
 
@@ -1302,7 +1254,7 @@ _Appears in:_
 | `stageVersionSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#labelselector-v1-meta)_ | StageVersionSelector is a label selector to find a StageVersion when name is not provided. |  | Optional: \{\} <br /> |
 
 
-### StageVersionUsageStatus
+#### StageVersionUsageStatus
 
 
 
@@ -1319,7 +1271,7 @@ _Appears in:_
 | `resolvedStageVersions` _string array_ | ResolvedStageVersions contains the names of all resolved stageVersion resources specified by either stageVersionRef or StageVersionSelector |  |  |
 
 
-### Subject
+#### Subject
 
 
 
@@ -1337,7 +1289,7 @@ _Appears in:_
 | `jwks` _[JWKSSubject](#jwkssubject)_ | JWKS matches a workload identity presenting a token signed by a trusted<br />OIDC provider, for example a CI pipeline's OIDC token. |  | Optional: \{\} <br /> |
 
 
-### Subjects
+#### Subjects
 
 _Underlying type:_ _[Subject](#subject)_
 
@@ -1357,7 +1309,7 @@ _Appears in:_
 | `jwks` _[JWKSSubject](#jwkssubject)_ | JWKS matches a workload identity presenting a token signed by a trusted<br />OIDC provider, for example a CI pipeline's OIDC token. |  | Optional: \{\} <br /> |
 
 
-### TaskExecution
+#### TaskExecution
 
 
 
@@ -1378,40 +1330,27 @@ _Appears in:_
 | `status` _[TaskExecutionStatus](#taskexecutionstatus)_ | status defines the observed state of TaskExecution |  | Optional: \{\} <br /> |
 
 
-#### Example
+#### TaskExecutionList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: TaskExecution
-metadata:
-  labels:
-    app.kubernetes.io/name: crds
-  name: taskexecution-sample
-spec:
-  name: service2-task-1
-  type: k8s-job
-  dependsOn: [ ]
-  spec: {
-    "template": {
-      "spec": {
-        "containers": [
-          {
-            "name": "service1-task-1-container",
-            "image": "registry.kdenv.lab/docker/sample-project/service1-task-1:0.0.1",
-            "command": [
-              "echo",
-              "I am task 1 of service 1"
-            ]
-          }
-        ]
-      },
-      "restartPolicy": "Never"
-    },
-    "backoffLimit": 4
-  }
-```
 
-### TaskExecutionSpec
+
+TaskExecutionList contains a list of TaskExecution
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `TaskExecutionList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[TaskExecution](#taskexecution) array_ |  |  |  |
+
+
+#### TaskExecutionSpec
 
 
 
@@ -1430,7 +1369,7 @@ _Appears in:_
 | `spec` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ |  |  |  |
 
 
-### TaskExecutionStatus
+#### TaskExecutionStatus
 
 
 
@@ -1446,7 +1385,7 @@ _Appears in:_
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#condition-v1-meta) array_ |  |  |  |
 
 
-### TaskManifest
+#### TaskManifest
 
 
 
@@ -1473,7 +1412,7 @@ _Appears in:_
 | `spec` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Spec contains task-specific configuration. The structure depends on the task Type and is interpreted by the<br />corresponding task controller. |  |  |
 
 
-### VectorActivation
+#### VectorActivation
 
 
 
@@ -1494,29 +1433,27 @@ _Appears in:_
 | `status` _[VectorActivationStatus](#vectoractivationstatus)_ | status defines the observed state of VectorActivation |  | Optional: \{\} <br /> |
 
 
-#### Example
+#### VectorActivationList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: VectorActivation
-metadata:
-  labels:
-    app.kubernetes.io/name: crds
-  name: vectoractivation-sample
-  ownerReferences:
-    - apiVersion: konfidence.cloud/v1alpha1
-      kind: StageVersion
-      name: <OWNER-NAME> # TODO: add stage version name here
-      uid: <OWNER-UID>‚ # TODO: add stage version uid here
-spec:
-  # TODO: clarify if stageVersion is required here since it is also in OwnerReferences
-  stage: stage-dev
-  stageVersion: <STAGE-VERSION-NAME> # TODO: add stage version name here
-  vector: https://registry.kdenv.lab/ocm/vector//common.konfidence.cloud/example/vector:0.0.1
-  vectorDeployment: common.konfidence.cloud.example.vector-0.0.1
-```
 
-### VectorActivationSpec
+
+VectorActivationList contains a list of VectorActivation
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `VectorActivationList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[VectorActivation](#vectoractivation) array_ |  |  |  |
+
+
+#### VectorActivationSpec
 
 
 
@@ -1536,7 +1473,7 @@ _Appears in:_
 | `artifactTypes` _[ArtifactType](#artifacttype) array_ | ArtifactTypes lists the fully qualified artifact types of the vector deployment being activated. |  | Optional: \{\} <br /> |
 
 
-### VectorActivationStatus
+#### VectorActivationStatus
 
 
 
@@ -1552,7 +1489,7 @@ _Appears in:_
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#condition-v1-meta) array_ |  |  |  |
 
 
-### VectorConfig
+#### VectorConfig
 
 
 
@@ -1569,7 +1506,7 @@ _Appears in:_
 | `authored` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Authored define the authored configuration values. |  |  |
 
 
-### VectorData
+#### VectorData
 
 
 
@@ -1590,32 +1527,27 @@ _Appears in:_
 | `status` _[VectorDataStatus](#vectordatastatus)_ |  |  |  |
 
 
-#### Example
+#### VectorDataList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: VectorData
-metadata:
-  name: vectordata-sample
-spec:
-  features:
-    checkout-v2:
-      enabled: true
-  authored:
-    replicas: 3
-  deploymentResults:
-    https://registry.kdenv.lab/ocm/vector//common.konfidence.cloud/example/vector/service1:
-      - name: candidates
-        type: http-k8s-service
-        spec:
-          namespace: dev
-          k8sName: candidates
-          servicePorts:
-            - name: http
-              port: 80
-```
 
-### VectorDataSpec
+
+
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `VectorDataList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[VectorData](#vectordata) array_ |  |  |  |
+
+
+#### VectorDataSpec
 
 
 
@@ -1638,7 +1570,7 @@ _Appears in:_
 | `artifactTypes` _[ArtifactType](#artifacttype) array_ | ArtifactTypes lists the ArtifactTypes whose deployers are expected to contribute a<br />readiness report on this VectorData. Set by core at creation time from the distinct<br />ArtifactTypes present in the vector's ArtifactDeployments. Immutable once set. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
 
 
-### VectorDataStatus
+#### VectorDataStatus
 
 
 
@@ -1655,7 +1587,7 @@ _Appears in:_
 | `deployerReports` _object (keys:string, values:[DeployerReadinessStatus](#deployerreadinessstatus))_ | DeployerReports holds each deployer's self-reported readiness, keyed by ArtifactType.<br />Deployers patch only their own key. Core reads this map to compute the aggregate Ready condition. |  | MaxProperties: 32 <br />Optional: \{\} <br /> |
 
 
-### VectorDeployment
+#### VectorDeployment
 
 
 
@@ -1678,20 +1610,27 @@ _Appears in:_
 | `status` _[VectorDeploymentStatus](#vectordeploymentstatus)_ |  |  |  |
 
 
-#### Example
+#### VectorDeploymentList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: VectorDeployment
-metadata:
-  labels:
-    app.kubernetes.io/name: crds
-  name: common.konfidence.cloud.example.vector-0.0.1
-spec:
-  vector: https://registry.konfidence.cloud/ocm/vector//common.konfidence.cloud/example/vector:0.0.1
-```
 
-### VectorDeploymentSpec
+
+VectorDeploymentList contains a list of VectorDeployment.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `VectorDeploymentList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[VectorDeployment](#vectordeployment) array_ |  |  |  |
+
+
+#### VectorDeploymentSpec
 
 
 
@@ -1716,7 +1655,7 @@ _Appears in:_
 | `vector` _string_ | Vector is a fully qualified URL pointing to an OCM ComponentVersion stored in an OCI registry. The referenced<br />component contains the deployment vector, which includes the complete list of artifacts and their versions. |  |  |
 
 
-### VectorDeploymentStatus
+#### VectorDeploymentStatus
 
 
 
@@ -1746,7 +1685,7 @@ _Appears in:_
 | `deploymentResults` _object (keys:string, values:[ComponentDeploymentResults](#componentdeploymentresults))_ | DeploymentResults exposes an aggregated view of the deployment results produced<br />by all underlying ArtifactDeployments. The map key is the artifact component name;<br />the value lists every result emitted by that ArtifactDeployment. Within a component's<br />list, results are unique by (name, type). |  | MaxProperties: 64 <br /> |
 
 
-### VectorMigration
+#### VectorMigration
 
 
 
@@ -1767,21 +1706,27 @@ _Appears in:_
 | `status` _[VectorMigrationStatus](#vectormigrationstatus)_ | status defines the observed state of VectorMigration |  | Optional: \{\} <br /> |
 
 
-#### Example
+#### VectorMigrationList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: VectorMigration
-metadata:
-  labels:
-    app.kubernetes.io/name: crds
-  name: vectormigration-dev-985434
-spec:
-  stageVersion: stageversion-dev-475124
-  vector: https://registry.konfidence.cloud/ocm/vector//common.konfidence.cloud/example/vector:0.0.1
-```
 
-### VectorMigrationSpec
+
+VectorMigrationList contains a list of VectorMigration
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `VectorMigrationList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[VectorMigration](#vectormigration) array_ |  |  |  |
+
+
+#### VectorMigrationSpec
 
 
 
@@ -1798,7 +1743,7 @@ _Appears in:_
 | `vector` _string_ | Vector points to the OCM component version that contains the deployment vector for this stage. |  |  |
 
 
-### VectorMigrationStatus
+#### VectorMigrationStatus
 
 
 
@@ -1814,7 +1759,7 @@ _Appears in:_
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#condition-v1-meta) array_ |  |  |  |
 
 
-### VectorPromotion
+#### VectorPromotion
 
 
 
@@ -1835,30 +1780,7 @@ _Appears in:_
 | `status` _[VectorPromotionStatus](#vectorpromotionstatus)_ |  |  |  |
 
 
-#### Example
-
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: VectorPromotion
-metadata:
-  namespace: default
-  name: sample-vector-promotion
-spec:
-  vectorPromotionConfigName: sample-promotion-config
-  source:
-    kind: VectorTemplate
-    name: sample-vector-template
-  target:
-    kind: Stage
-    name: sample-stage
-    landscape: sample-landscape
-  vector: registry.kdenv.lab/sample-project//konfidence-project.com/constructed-vector:2026.8.5-090000000Z
-  gates:
-    - type: explicit-approval.konfidence.cloud
-  sequence: 1
-```
-
-### VectorPromotionConfig
+#### VectorPromotionConfig
 
 
 
@@ -1879,29 +1801,27 @@ _Appears in:_
 | `status` _[VectorPromotionConfigStatus](#vectorpromotionconfigstatus)_ |  |  |  |
 
 
-#### Example
+#### VectorPromotionConfigList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: VectorPromotionConfig
-metadata:
-  namespace: kden-p-sample
-  name: sample-promotion-config
-spec:
-  source:
-    kind: VectorTemplate
-    name: sample-vector-template
-  target:
-    kind: Stage
-    name: sample-stage
-    landscape: sample-landscape
-  gates:
-    - type: explicit-approval.konfidence.cloud
-  keepLastPromotions: 10
-  keepOutstandingPromotions: 10
-```
 
-### VectorPromotionConfigSpec
+
+VectorPromotionConfigList contains a list of VectorPromotionConfig.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `VectorPromotionConfigList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[VectorPromotionConfig](#vectorpromotionconfig) array_ |  |  |  |
+
+
+#### VectorPromotionConfigSpec
 
 
 
@@ -1921,7 +1841,7 @@ _Appears in:_
 | `keepOutstandingPromotions` _integer_ | KeepOutstandingPromotions bounds how many gated and not yet processed VectorPromotions are<br />retained per config; the oldest beyond the bound are set to the terminal state "Superseded".<br />A value of 0 disables the bound and retains unlimited outstanding promotions. | 10 | Minimum: 0 <br />Optional: \{\} <br /> |
 
 
-### VectorPromotionConfigStatus
+#### VectorPromotionConfigStatus
 
 
 
@@ -1940,7 +1860,27 @@ _Appears in:_
 | `sequence` _integer_ | Sequence is the monotonic counter of promotions created for this config.<br />The config reconciler increments it and stamps the value into each<br />created promotion's `spec.sequence`. |  | Optional: \{\} <br /> |
 
 
-### VectorPromotionSpec
+#### VectorPromotionList
+
+
+
+VectorPromotionList contains a list of VectorPromotion.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `VectorPromotionList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[VectorPromotion](#vectorpromotion) array_ |  |  |  |
+
+
+#### VectorPromotionSpec
 
 
 
@@ -1961,7 +1901,7 @@ _Appears in:_
 | `sequence` _integer_ | Sequence is a monotonic ordinal assigned by the creator (the config<br />reconciler, from the config's `status.sequence`). It is the sole<br />ordering between promotions of the same config; creation timestamps<br />only have second resolution and are never consulted. |  | Minimum: 0 <br /> |
 
 
-### VectorPromotionStatus
+#### VectorPromotionStatus
 
 
 
@@ -1982,7 +1922,7 @@ _Appears in:_
 | `promotedStageRef` _[TypedObjectReference](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#typedobjectreference-v1-core)_ | PromotedStageRef records the Stage this promotion actually wrote its<br />vector to, so the promotion is self-describing even after the config<br />changed or was deleted. |  | Optional: \{\} <br /> |
 
 
-### VectorTemplate
+#### VectorTemplate
 
 
 
@@ -2004,83 +1944,27 @@ _Appears in:_
 | `status` _[VectorTemplateStatus](#vectortemplatestatus)_ | status defines the observed state of VectorTemplate |  | Optional: \{\} <br /> |
 
 
-#### Example
+#### VectorTemplateList
 
-```yaml
-apiVersion: konfidence.cloud/v1alpha1
-kind: VectorTemplate
-metadata:
-  namespace: dev
-  name: shopping-app
-spec:
-  # How often the assembly controller checks for drift. Optional; defaults to the
-  # controller's built-in interval when omitted.
-  reconcileInterval: 10m
-  # Target OCM component the assembled vector is uploaded to. Must NOT carry a
-  # version — the controller generates the assembled vector's version.
-  # This is the full "shopping app" vector: base platform + application tier.
-  uploadTarget: registry.kdenv.lab/shop//shop.example.com/vector/shopping-app
-  # Optional base: the most recently assembled vector of the referenced
-  # VectorTemplate is used as the base layer for this vector's assembly.
-  # The base carries the shared platform services (identity, config, gateway,
-  # notifications) that every environment inherits.
-  base:
-    kind: VectorTemplate
-    name: shopping-app-base
-  # Components pulled into the vector (at least one required). Each reference must
-  # carry a version — a semantic version or a moving alias such as `stable`.
-  # The application tier of the shop, layered on top of the base platform.
-  components:
-    - name: registry.kdenv.lab/shop//shop.example.com/storefront/web-bff:stable
-    - name: registry.kdenv.lab/shop//shop.example.com/catalog/product-service:stable
-    - name: registry.kdenv.lab/shop//shop.example.com/catalog/search-service:stable
-    - name: registry.kdenv.lab/shop//shop.example.com/catalog/recommendation-service:stable
-    - name: registry.kdenv.lab/shop//shop.example.com/cart/cart-service:stable
-    - name: registry.kdenv.lab/shop//shop.example.com/checkout/checkout-service:stable
-    - name: registry.kdenv.lab/shop//shop.example.com/checkout/payment-service:stable
-    - name: registry.kdenv.lab/shop//shop.example.com/order/order-service:stable
-    - name: registry.kdenv.lab/shop//shop.example.com/inventory/inventory-service:stable
-    - name: registry.kdenv.lab/shop//shop.example.com/fulfilment/shipping-service:stable
-  # Credentials for OCM repository access and signing/verification key material.
-  # There is no separate signing/verify credential field: the controller feeds
-  # these same refs to the OCI client, the signer, and the verifier. Each ref is
-  # a same-namespace Secret holding .ocmconfig (which may carry RSA consumer
-  # entries for signing/verify keys) or .dockerconfigjson data.
-  credentials:
-    ocm:
-      refs:
-        - name: registry-credentials
-        - name: signing-keys
-  # Verify every artifact pulled into the assembly against these candidate
-  # signatures. Omit to disable artifact verification.
-  verifyArtifacts:
-    signatures:
-      - name: konfidence
-  # Verify any fetched vector (base or a pre-existing upload target) against
-  # these candidate signatures. Omit to disable vector verification.
-  verifyVector:
-    signatures:
-      - name: konfidence
-  # Signatures the controller produces on the emitted vector. Omit to disable
-  # signing. Algorithm/hash/media type default when unset.
-  signVector:
-    signatures:
-      - name: konfidence
-        algorithm: RSASSA-PSS
-        hashAlgorithm: SHA-256
-  # Feature flags and authored configuration baked into the vector.
-  vectorConfig:
-    features:
-      express-checkout:
-        enabled: true
-      recommendations:
-        enabled: true
-    authored:
-      storefrontReplicas: 3
-      currency: EUR
-```
 
-### VectorTemplateReference
+
+VectorTemplateList contains a list of VectorTemplate
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `konfidence.cloud/v1alpha1` | | |
+| `kind` _string_ | `VectorTemplateList` | | |
+| `kind` _string_ | Kind is a string value representing the REST resource this object represents.<br />Servers may infer this from the endpoint the client submits requests to.<br />Cannot be updated.<br />In CamelCase.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds |  | Optional: \{\} <br /> |
+| `apiVersion` _string_ | APIVersion defines the versioned schema of this representation of an object.<br />Servers should convert recognized schemas to the latest internal value, and<br />may reject unrecognized values.<br />More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources |  | Optional: \{\} <br /> |
+| `metadata` _[ListMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#listmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  |  |
+| `items` _[VectorTemplate](#vectortemplate) array_ |  |  |  |
+
+
+#### VectorTemplateReference
 
 
 
@@ -2098,7 +1982,7 @@ _Appears in:_
 | `name` _string_ | Name is the name of the referenced VectorTemplate. Required. |  | MinLength: 1 <br /> |
 
 
-### VectorTemplateSpec
+#### VectorTemplateSpec
 
 
 
@@ -2124,7 +2008,7 @@ _Appears in:_
 | `vectorConfig` _[VectorConfig](#vectorconfig)_ |  |  | Optional: \{\} <br /> |
 
 
-### VectorTemplateStatus
+#### VectorTemplateStatus
 
 
 
@@ -2141,7 +2025,7 @@ _Appears in:_
 | `latestVector` _string_ | LatestVector is the concrete OCM component version of the most recently<br />assembled vector, in the form `<repository>//<component>:<version>`. It is<br />empty until the first successful assembly. |  | Optional: \{\} <br /> |
 
 
-### Verify
+#### Verify
 
 
 
