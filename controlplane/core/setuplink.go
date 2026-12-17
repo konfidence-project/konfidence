@@ -24,7 +24,7 @@ func (s *service) logSetupLink(ctx context.Context) {
 
 	var link string
 	var expiresAt time.Time
-	err := s.pool.InTx(ctx, db.TxOptions{}, func(ctx context.Context, tx db.Tx) error {
+	err := s.pool.InTx(ctx, db.TxOptions{Isolation: db.Serializable}, func(ctx context.Context, tx db.Tx) error {
 		var err error
 		link, expiresAt, err = setup.CreateLink(ctx, tx, s.publicURL)
 		return err

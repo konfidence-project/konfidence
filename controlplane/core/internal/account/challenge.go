@@ -26,14 +26,11 @@ type Challenge struct {
 // ErrChallengeInvalid means the link has no live challenge.
 var ErrChallengeInvalid = errors.New("account: no live passkey challenge")
 
-// CreateChallenge replaces every challenge of the link with c. The database
-// sets the expiry to 5 minutes after now(); c.ID and c.ExpiresAt are ignored.
+// CreateChallenge stores c as the one challenge of the link, in one statement so
+// two calls at once cannot leave two (D-616). The database sets a new ID and the
+// expiry to 5 minutes after now(); c.ID and c.ExpiresAt are ignored.
 func CreateChallenge(ctx context.Context, tx db.Tx, c Challenge) (Challenge, error) {
-	q := New(tx)
-	if err := q.DeleteChallengesOfLink(ctx, c.LinkID); err != nil {
-		return Challenge{}, fmt.Errorf("account: delete challenges: %w", err)
-	}
-	row, err := q.CreateChallenge(ctx, CreateChallengeParams{
+	row, err := New(tx).CreateChallenge(ctx, CreateChallengeParams{
 		LinkID:     c.LinkID,
 		UserHandle: c.UserHandle,
 		Ceremony:   c.Ceremony,
@@ -74,10 +71,11 @@ func FindChallenge(ctx context.Context, r db.Reader, linkID uuid.UUID) (Challeng
 	}, nil
 }
 
-// DeleteChallenge deletes the challenge, so it works once.
-func DeleteChallenge(ctx context.Context, tx db.Tx, id uuid.UUID) error {
-	if err := New(tx).DeleteChallenge(ctx, id); err != nil {
-		return fmt.Errorf("account: delete challenge: %w", err)
+// DeleteChallenges deletes every challenge of every link of the kind, so a
+// finished setup leaves no name or address of another attempt (D-617).
+func DeleteChallenges(ctx context.Context, tx db.Tx, kind LinkKind) error {
+	if err := New(tx).DeleteChallenges(ctx, AccountLinkKind(kind)); err != nil {
+		return fmt.Errorf("account: delete challenges: %w", err)
 	}
 	return nil
 }

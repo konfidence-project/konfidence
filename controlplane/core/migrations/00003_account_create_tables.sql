@@ -52,15 +52,13 @@ CREATE TABLE account.passkey_challenge (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    link_id uuid NOT NULL REFERENCES account.link (id) ON DELETE RESTRICT,
+    link_id uuid NOT NULL UNIQUE REFERENCES account.link (id) ON DELETE RESTRICT,
     user_handle bytea NOT NULL CHECK (octet_length(user_handle) = 32),
     ceremony bytea NOT NULL,
     name text NOT NULL,
     email text NOT NULL,
     expires_at timestamptz NOT NULL
 );
-
-CREATE INDEX passkey_challenge_link_id_idx ON account.passkey_challenge (link_id);
 
 -- +goose Down
 DROP SCHEMA account CASCADE;
