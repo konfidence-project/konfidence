@@ -7146,7 +7146,7 @@ The passkey autofill of the address field waits for P4 too.
 
 - Date: 2026-12-17
 - Stage: 2
-- Decision: The core logs each login, failed login, logout, new organisation, new link, and finished reset. A line holds IDs only. It holds no name, e-mail address, IP address, link, token, cookie, or WebAuthn data.
+- Decision: The core logs each login, logout, new organisation, new link, and finished reset. The issuer logs each failed login. A line holds IDs only. It holds no name, e-mail address, IP address, link, token, cookie, or WebAuthn data.
 - Rejected: An audit log in P3, because Q-398 is deferred.
 - Replaces: none
 

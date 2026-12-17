@@ -211,6 +211,8 @@ enum AuthErrorReason { AUTH_ERROR_REASON_UNSPECIFIED = 0; LOGIN_FAILED = 1; }
 - `FinishPasskey` MUST refuse a response whose own credential ID or user handle differs from that passkey.
 - `FinishPasskey` MUST refuse a wrong origin, a wrong relying party ID, and a missing user verification.
 - Each refusal MUST answer `unauthenticated` with the reason `LOGIN_FAILED` and the same message (D-627).
+- A failed login MUST log `login failed` at INFO with the attribute `cause`: `challenge`, `passkey`, or `verification`.
+  The line MUST hold no account, no text of the WebAuthn library, and nothing of the request (D-652).
 - A sign count that does not grow MUST log a warning with the account ID. It MUST NOT refuse the login (D-644).
 - A success MUST create the session through `CreateSession`, with the ID of the session that the browser held before.
 - `GetSession` MUST answer the account and the expiry of the session of the caller.
