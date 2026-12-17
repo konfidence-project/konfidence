@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612
+**Version:** 0.3.2 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The web UI is the browser client of the control plane. It covers the setup, login, organisations, and the sign-in settings in this version.
@@ -202,7 +202,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | `kden login` | The browser login completes, and `kden` holds a token. |
 | A person opens `/` before the setup | The browser lands on `/setup`. |
 | A person finishes the setup with a passkey | The page says that the installation is set up (D-612). |
-| A person opens a setup link that expired | The page says the link is invalid and names how to get a new one. |
+| A person submits the setup form with an expired link | The page says the link is invalid and names how to get a new one. |
 | A person opens a setup link after the setup | The page says that the installation is set up. |
 | A person opens `/setup` without a token | The page names the command that prints a setup link. |
 
@@ -222,7 +222,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.3.1 does not cover these cases
+## 13. Version 0.3.2 does not cover these cases
 
 - The Figma tokens and the final look of the setup page. P3 adds them (D-606).
 - Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
