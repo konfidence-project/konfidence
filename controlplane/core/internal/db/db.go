@@ -58,6 +58,10 @@ func Open(ctx context.Context, cfg Config) (*Pool, error) {
 	if cfg.MaxConns > 0 {
 		pc.MaxConns = cfg.MaxConns
 	}
+	// An old server refuses the parameters below, so the version comes first.
+	if err := checkVersion(ctx, pc.ConnConfig.Copy()); err != nil {
+		return nil, err
+	}
 	// Runtime parameters travel in the startup message, so they hold for the
 	// whole life of a connection.
 	pc.ConnConfig.RuntimeParams["statement_timeout"] = "5000"
@@ -73,6 +77,27 @@ func Open(ctx context.Context, cfg Config) (*Pool, error) {
 		return nil, fmt.Errorf("db: ping: %w", err)
 	}
 	return &Pool{pool: p}, nil
+}
+
+// minVersion is PostgreSQL 18, which brings uuidv7 (D-323).
+const minVersion = 180000
+
+func checkVersion(ctx context.Context, cfg *pgx.ConnConfig) error {
+	conn, err := pgx.ConnectConfig(ctx, cfg)
+	if err != nil {
+		return fmt.Errorf("db: connect: %w", err)
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	var number int
+	var name string
+	const query = "SELECT current_setting('server_version_num')::int, current_setting('server_version')"
+	if err := conn.QueryRow(ctx, query).Scan(&number, &name); err != nil {
+		return fmt.Errorf("db: read server version: %w", err)
+	}
+	if number < minVersion {
+		return fmt.Errorf("db: the server runs PostgreSQL %s, and konfidence needs 18 or later", name)
+	}
+	return nil
 }
 
 // Close waits until every connection is back, then closes the pool.

@@ -19,6 +19,9 @@ func Migrate(ctx context.Context, url string, migrations fs.FS) error {
 	if err != nil {
 		return fmt.Errorf("db: parse url: %w", err)
 	}
+	if err := checkVersion(ctx, cfg.Copy()); err != nil {
+		return err
+	}
 	sqlDB := stdlib.OpenDB(*cfg)
 	defer func() { _ = sqlDB.Close() }()
 
