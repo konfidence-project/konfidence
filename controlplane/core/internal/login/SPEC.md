@@ -73,6 +73,23 @@ func (s *Sessions) FindCaller(ctx context.Context, value string) (access.Caller,
 - No other package MUST build or parse the cookie.
 - `setup` and `superadmin` MUST create their session through `account.CreateSession`, and set `SessionCookie` only after the commit.
 
+### 5.1 Setup and superadmin register passkeys through login
+
+```go
+// ErrRegistrationRefused reports that the issuer refused the response of the browser.
+var ErrRegistrationRefused = errors.New("login: passkey registration refused")
+
+// BeginRegistration returns the creation options for the browser and the ceremony to store.
+func BeginRegistration(ctx context.Context, c issuerv1connect.PasskeyServiceClient, userHandle []byte, name, email string) (optionsJSON string, ceremony []byte, err error)
+
+// FinishRegistration returns the verified passkey.
+func FinishRegistration(ctx context.Context, c issuerv1connect.PasskeyServiceClient, ch account.Challenge, responseJSON string) (account.Passkey, error)
+```
+
+- Both MUST use the labels of issuer spec §5.1 and a deadline of 5 s.
+- `FinishRegistration` MUST return `ErrRegistrationRefused` when the issuer answers `invalid_argument`.
+- Any other failure MUST reach the client as `internal`, without the code of the issuer.
+
 ## 6. The log holds IDs only
 
 | Line at INFO | Attributes |
