@@ -310,12 +310,12 @@ The link card shows a new link once (D-657):
 - The page MUST read the token once, from the location of the router, and keep it in memory only (D-618).
 - The page MUST then replace the history entry with `/setup` without a fragment. A reload then needs the link again.
 - The page MUST ignore an answer to a call that carried an earlier token.
-- The page MUST send the token only in the bodies of calls of `SetupService` and `SuperadminService`.
+- The page MUST send the token only in the bodies of calls of `SetupService`, `SuperadminService`, and `MemberService`.
 - The page MUST ask for a name and an e-mail address, and check them with the rules of `BeginSetupRequest`.
 - The page MUST turn `creation_options_json` into the options of `navigator.credentials.create()`.
 - The page MUST send the new credential as `RegistrationResponseJSON` in `response_json`.
-- A finished setup, invite, or reset MUST open `/admin/organisations`, because the core has logged the person in (D-632).
-- `/reset` MUST name the address of the account and ask for nothing but the passkey.
+- A finished setup, invite of a superadmin, or reset of a superadmin MUST open `/admin/organisations`, because the core has logged the person in (D-632).
+- For a superadmin, `/reset` MUST name the address of the account and ask for nothing but the passkey. Section 9c holds the reset of a member.
 
 | State | When | The page shows |
 | --- | --- | --- |

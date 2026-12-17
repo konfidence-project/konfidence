@@ -13,7 +13,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The login page asks for the e-mail address first. Discovery, once it exists, answers from the verified domain only, never from a user record.
 - Open a return path only on the same origin.
 - `/` leads to `/setup` while `GetSetupState` answers `SETUP_PHASE_REQUIRED`. `/setup` reads the token once from the URL fragment, keeps it in memory, and replaces the entry with `/setup`.
-- After the setup, `/` leads to `/login` or `/admin/organisations`. A finished setup, invite, or reset opens `/admin/organisations`, already logged in.
+- After the setup, `/` leads to `/login` or `/admin/organisations`. A finished setup, invite, or reset of a superadmin opens `/admin/organisations`, and that of a member their organisation. Both are already logged in.
 - `/setup` also serves the invite of a further superadmin, and `/reset` a new passkey. `CheckLink` answers the kind of the link.
 - Superadmins log in on `/login` like everyone. `Continue` shows the password field without a call until single sign-on exists.
 - `/invite` and the member form of `/reset` keep the token, the password, and the recovery codes in memory only. The browser draws the QR code itself.
