@@ -93,7 +93,11 @@ var _ = Describe("the superadmins of an installation", func() {
 		account := grace.superSession().GetAccountId()
 
 		newDevice := p.newBrowser()
-		newPasskey := newDevice.superReset(p.superResetLink(ada, account))
+		token := p.superResetLink(ada, account)
+		link, err := newDevice.superCheck(token)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(link.GetEmail()).To(Equal(superEmail))
+		newPasskey := newDevice.superReset(token)
 
 		Expect(newDevice.superSession().GetAccountId()).To(Equal(account))
 		later := p.newBrowser()
@@ -131,13 +135,17 @@ var _ = Describe("the superadmins of an installation", func() {
 		Entry("for a new superadmin", func() error {
 			token := p.superLink(ada)
 			p.superExpire(token)
-			_, err := p.newBrowser().superBegin(token, superName, superEmail)
+			_, err := p.newBrowser().superCheck(token)
+			Expect(outcome(err)).To(Equal(superLinkInvalid), "the page learns it before it shows a form")
+			_, err = p.newBrowser().superBegin(token, superName, superEmail)
 			return err
 		}),
 		Entry("for a new passkey", func() error {
 			token := p.superResetLink(ada, ada.superSession().GetAccountId())
 			p.superExpire(token)
-			_, err := p.newBrowser().superBeginReset(token)
+			_, err := p.newBrowser().superCheck(token)
+			Expect(outcome(err)).To(Equal(superLinkInvalid), "the page learns it before it names an address")
+			_, err = p.newBrowser().superBeginReset(token)
 			return err
 		}),
 	)
@@ -260,8 +268,17 @@ func (b *browser) superFinish(token, responseJSON string) error {
 	return err
 }
 
+// superCheck asks for the kind of a link, as the page does before it shows a form.
+func (b *browser) superCheck(token string) (*superadminv1alpha1.CheckLinkResponse, error) {
+	return b.superadmins().CheckLink(context.Background(), &superadminv1alpha1.CheckLinkRequest{Token: token})
+}
+
 // superJoin finishes a superadmin link as the second person of these tests.
 func (b *browser) superJoin(token string) {
+	link, err := b.superCheck(token)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(link.GetKind()).To(Equal(superadminv1alpha1.LinkKind_LINK_KIND_SUPERADMIN))
+	Expect(link.GetEmail()).To(BeEmpty())
 	options, err := b.superBegin(token, superName, superEmail)
 	Expect(err).NotTo(HaveOccurred())
 	_, response := b.createPasskey(options)
@@ -276,6 +293,10 @@ func (b *browser) superBeginReset(token string) (string, error) {
 
 // superReset finishes a reset link and returns the new passkey.
 func (b *browser) superReset(token string) *savedPasskey {
+	link, err := b.superCheck(token)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(link.GetKind()).To(Equal(superadminv1alpha1.LinkKind_LINK_KIND_RESET))
+	Expect(link.GetEmail()).NotTo(BeEmpty(), "the page names the account")
 	options, err := b.superBeginReset(token)
 	Expect(err).NotTo(HaveOccurred())
 	passkey, response := b.createPasskey(options)

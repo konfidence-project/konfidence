@@ -36,7 +36,7 @@ var _ = Describe("the public API of the core", func() {
 
 		It("tells a browser with a stale session cookie that the installation needs its setup", func() {
 			ctx, call := connect.NewClientContext(context.Background())
-			call.RequestHeader().Set("Cookie", "__Host-konfidence-session=expired-4f2a9c1b")
+			call.RequestHeader().Set("Cookie", "konfidence-session=expired-4f2a9c1b")
 
 			res, err := p.setupClient().GetSetupState(ctx, &setupv1alpha1.GetSetupStateRequest{})
 

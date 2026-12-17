@@ -9,6 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	organisationv1alpha1 "konfidence.cloud/api/konfidence/organisation/v1alpha1"
+	superadminv1alpha1 "konfidence.cloud/api/konfidence/superadmin/v1alpha1"
 	"konfidence.cloud/controlplane/core"
 )
 
@@ -125,15 +126,38 @@ var _ = Describe("the organisations of an installation", func() {
 		Expect(administrator.GetEmail()).To(Equal(orgAdminEmail))
 	})
 
-	It("shows the organisations to nobody without a session", func() {
-		_, err := superadmin.orgCreate(orgName, orgSlug, orgAdminEmail)
-		Expect(err).NotTo(HaveOccurred())
+	DescribeTable("opens nothing to a person without a session",
+		func(ctx SpecContext, call func(ctx context.Context, stranger *browser, o *organisationv1alpha1.Organisation) error) {
+			created, err := superadmin.orgCreate(orgName, orgSlug, orgAdminEmail)
+			Expect(err).NotTo(HaveOccurred())
 
-		_, err = p.newBrowser().organisations().ListOrganisations(context.Background(),
-			&organisationv1alpha1.ListOrganisationsRequest{})
+			Expect(outcome(call(ctx, p.newBrowser(), created.GetOrganisation()))).To(Equal(orgUnauthenticated))
 
-		Expect(outcome(err)).To(Equal(orgUnauthenticated))
-	})
+			Expect(superadmin.orgList(0, "").GetTotalSize()).To(BeEquivalentTo(1))
+			live, _ := p.orgLiveInvites()
+			Expect(live).To(Equal([][]byte{tokenHash(p.orgInviteToken(created.GetInviteLink()))}), "the first invite still works")
+		},
+		Entry("not the list of organisations", func(ctx context.Context, b *browser, _ *organisationv1alpha1.Organisation) error {
+			_, err := b.organisations().ListOrganisations(ctx, &organisationv1alpha1.ListOrganisationsRequest{})
+			return err
+		}),
+		Entry("not one organisation and its administrator", func(ctx context.Context, b *browser, o *organisationv1alpha1.Organisation) error {
+			_, err := b.organisations().GetOrganisationBySlug(ctx, &organisationv1alpha1.GetOrganisationBySlugRequest{Slug: o.GetSlug()})
+			return err
+		}),
+		Entry("not a new organisation", func(_ context.Context, b *browser, _ *organisationv1alpha1.Organisation) error {
+			_, err := b.orgCreate("Umbra Foods", "umbra-foods", orgAdminEmail)
+			return err
+		}),
+		Entry("not a new invite link", func(ctx context.Context, b *browser, o *organisationv1alpha1.Organisation) error {
+			_, err := b.organisations().CreateInviteLink(ctx, &organisationv1alpha1.CreateInviteLinkRequest{OrganisationId: o.GetId()})
+			return err
+		}),
+		Entry("not the list of superadmins", func(ctx context.Context, b *browser, _ *organisationv1alpha1.Organisation) error {
+			_, err := b.superadmins().ListSuperadmins(ctx, &superadminv1alpha1.ListSuperadminsRequest{})
+			return err
+		}),
+	)
 
 	It("lets a superadmin page through many organisations, the oldest first and none twice", func() {
 		for _, slug := range []string{"umbra-foods", "acme-robotics", "nordwind-energy"} {

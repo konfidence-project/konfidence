@@ -18,6 +18,7 @@ import (
 	authv1alpha1 "konfidence.cloud/api/konfidence/auth/v1alpha1"
 	issuerv1 "konfidence.cloud/api/konfidence/internalapi/issuer/v1"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
+	superadminv1alpha1 "konfidence.cloud/api/konfidence/superadmin/v1alpha1"
 	"konfidence.cloud/controlplane/core"
 )
 
@@ -33,11 +34,13 @@ func loginSession(b *browser) (*authv1alpha1.Session, error) {
 	return res.GetSession(), err
 }
 
-// loginOutcomeWith names what a new browser sees that holds only the cookie.
+// loginOutcomeWith names what a new browser sees that holds only the cookie. It
+// lists the superadmins, because only the access check guards that call, while
+// GetSession looks the session up a second time.
 func loginOutcomeWith(p *process, cookie *http.Cookie) string {
 	b := p.newBrowser()
 	b.setCookie(cookie)
-	_, err := loginSession(b)
+	_, err := b.superadmins().ListSuperadmins(context.Background(), &superadminv1alpha1.ListSuperadminsRequest{})
 	return outcome(err)
 }
 
@@ -77,6 +80,22 @@ var _ = Describe("the login of a superadmin", func() {
 
 			_, err = loginSession(b)
 			Expect(outcome(err)).To(Equal(loginRequired))
+			Expect(loginOutcomeWith(p, b.cookie())).To(Equal(loginRequired), "the old cookie opens no page")
+			Expect(b.login(passkey)).To(Succeed(), "the old cookie does not stop a new login")
+		})
+
+		It("refuses a passkey response that a second browser sends again", func() {
+			b := p.newBrowser()
+			response, err := b.finishRequest(passkey)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = b.auth().FinishPasskey(context.Background(), response)
+			Expect(err).NotTo(HaveOccurred())
+			thief := p.newBrowser()
+
+			_, err = thief.auth().FinishPasskey(context.Background(), response)
+
+			Expect(outcome(err)).To(Equal(loginFailed))
+			Expect(thief.cookie()).To(BeNil(), "a copied response opens no session")
 		})
 
 		It("replaces the session of a browser that logs in again", func() {
