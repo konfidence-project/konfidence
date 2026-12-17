@@ -1,7 +1,7 @@
 # Plan 04: a superadmin logs in with a passkey and invites an organisation, and the keyring holds the keys
 
-**Slice:** superadmin-console · **Branch:** `nirnanaaa/p3` (D-660) · **Status:** approved
-**Specs:** the seventeen of the table below. **Decisions:** D-393, D-486, D-605, D-607, D-628, D-632 to D-664
+**Slice:** superadmin-console · **Branch:** `nirnanaaa/p3` (D-660) · **Status:** built
+**Specs:** the seventeen of the table below. **Decisions:** D-393, D-486, D-605, D-607, D-628, D-632 to D-669
 
 Status values: draft, approved, built, merged.
 
@@ -16,20 +16,20 @@ Status values: draft, approved, built, merged.
 
 | Spec | Version | Sections |
 | --- | --- | --- |
-| `controlplane/keyring/SPEC.md` | 0.1.0 | all |
+| `controlplane/keyring/SPEC.md` | 0.1.1 | all |
 | `internal/runtime/runtimetest/SPEC.md` | 0.5.0 | §4 |
 | `internal/runtime/SPEC.md` | 0.10.0 | §5 `CallerComponents`, §7, §10, §16 |
 | `controlplane/core/internal/access/SPEC.md` | 0.4.0 | §4, §4.1, §14, §16 |
-| `controlplane/core/internal/account/SPEC.md` | 0.2.0 | §3 to §10 |
+| `controlplane/core/internal/account/SPEC.md` | 0.2.1 | §3 to §10 |
 | `controlplane/core/internal/setup/SPEC.md` | 0.3.0 | §3, §5, §7, §10 |
 | `controlplane/core/internal/organisation/SPEC.md` | 0.1.0 | all |
-| `controlplane/core/internal/superadmin/SPEC.md` | 0.1.0 | all |
+| `controlplane/core/internal/superadmin/SPEC.md` | 0.1.1 | all |
 | `controlplane/core/internal/login/SPEC.md` | 0.1.0 | all |
 | `controlplane/core/SPEC.md` | 0.4.0 | §4, §5, §9 |
 | `controlplane/issuer/SPEC.md` | 0.3.0 | §3, §5.2, §7, §8, §13, §16 |
 | `docs/specs/internal-api/SPEC.md` | 0.4.0 | §5, §7b, §8 |
 | `docs/specs/public-api/SPEC.md` | 0.5.0 | §4 to §7, §9, §10 |
-| `docs/specs/commands/SPEC.md` | 0.8.0 | §5 `superadmin reset` |
+| `docs/specs/commands/SPEC.md` | 0.8.1 | §5 `superadmin reset` |
 | `platforms/web/SPEC.md` | 0.5.0 | §5b, §6, §7.1, §9, §9a, §9b, §11 |
 | `controlplane/core/internal/db/SPEC.md` | 0.4.1 | §7 to §12 |
 | `docs/specs/toolchain/SPEC.md` | 0.12.1 | TC-41c, TC-41d, TC-55 |
@@ -1020,4 +1020,4 @@ The operator answered on 2026-12-17.
 - The keyring belongs to this slice, with a key file for every kind of installation (D-661, D-662).
 - Each organisation has its own signing keys (D-663).
 
-Gate B shows two choices that nobody confirmed: one pepper for all organisations, and group access to the key file.
+At gate B the operator agreed with every recommendation (D-666 to D-669).
