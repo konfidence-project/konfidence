@@ -341,6 +341,38 @@ describe("the setup page", () => {
     expect(button("Create passkey").disabled).toBe(false);
   });
 
+  it("creates no passkey for an old setup link that answers late, after a person opened a new one", async () => {
+    let oldLinkSubmitted = false;
+    let answerOldLink = () => {};
+    const lateAnswer = new Promise<void>((resolve) => {
+      answerOldLink = resolve;
+    });
+    const finishedWith: string[] = [];
+    const history = open(
+      [`/setup#${token}`],
+      installationBeforeSetup(finishedWith, async (sent) => {
+        if (sent !== token) return;
+        oldLinkSubmitted = true;
+        await lateAnswer;
+      }),
+    );
+    await formIsOpen();
+    submitForm("Ada Lovelace", "ada@example.com");
+    await eventually(() => expect(oldLinkSubmitted).toBe(true));
+    act(() => history.push(`/setup#${newerToken}`));
+    await eventually(() => expect(button("Create passkey").disabled).toBe(false));
+
+    await act(async () => {
+      answerOldLink();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(finishedWith).toEqual([]);
+    expect(mainHeading()).toBe("Set up Konfidence");
+    submitForm("Ada Lovelace", "ada@example.com");
+    await eventually(() => expect(finishedWith).toEqual([newerToken]));
+  });
+
   it("tells a person who opens a setup link after the setup that the installation is set up, and offers the login", async () => {
     const history = open([`/setup#${token}`], installationAfterSetup(LinkKind.SETUP));
 

@@ -17,10 +17,10 @@ function requiredEnv(name: string): string {
 }
 
 // The link is the only line on stdout (commands spec §5).
-async function inviteSuperadmin(): Promise<string> {
+async function printLink(...command: string[]): Promise<string> {
   const binary = path.resolve(requiredEnv("KONFIDENCE_BIN"));
   const config = requiredEnv("KONFIDENCE_E2E_CONFIG");
-  const { stdout } = await run(binary, ["superadmin", "invite", "--config", config]);
+  const { stdout } = await run(binary, ["superadmin", ...command, "--config", config]);
   return stdout.trim();
 }
 
@@ -45,22 +45,8 @@ async function chooseInUserMenu(
   await expect(page.getByRole("menu")).toBeHidden();
 }
 
-let setupLink: string;
-
-test.beforeAll(async () => {
-  setupLink = await inviteSuperadmin();
-});
-
-test("a person sets up an installation, creates an organisation, and logs in again with the passkey", async ({
-  page,
-}) => {
-  // Chrome checks the relying party ID against the host of publicURL, so the
-  // link must name localhost, never an IP address (setup spec §10).
-  const link = new URL(setupLink);
-  expect(link.hostname).toBe("localhost");
-  expect(link.pathname).toBe("/setup");
-  expect(link.hash.length).toBeGreaterThan(1);
-
+// A device of a person that holds no passkey yet.
+async function plugInDevice(page: Page): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -73,6 +59,28 @@ test("a person sets up an installation, creates an organisation, and logs in aga
       automaticPresenceSimulation: true,
     },
   });
+}
+
+// The second flow needs the superadmin of the first one.
+test.describe.configure({ mode: "serial" });
+
+let setupLink: string;
+
+test.beforeAll(async () => {
+  setupLink = await printLink("invite");
+});
+
+test("a person sets up an installation, creates an organisation, and logs in again with the passkey", async ({
+  page,
+}) => {
+  // Chrome checks the relying party ID against the host of publicURL, so the
+  // link must name localhost, never an IP address (setup spec §10).
+  const link = new URL(setupLink);
+  expect(link.hostname).toBe("localhost");
+  expect(link.pathname).toBe("/setup");
+  expect(link.hash.length).toBeGreaterThan(1);
+
+  await plugInDevice(page);
 
   await page.goto(setupLink);
   await expect(page.getByRole("heading", { level: 1, name: "Set up Konfidence" })).toBeVisible();
@@ -117,4 +125,21 @@ test("a person sets up an installation, creates an organisation, and logs in aga
   await page.getByRole("button", { name: "Use a passkey" }).click();
   await expect(organisations).toBeVisible();
   await expect(page.getByRole("table").getByText("Acme Bank")).toBeVisible();
+});
+
+test("the only superadmin, who lost the passkey, gets back in with a link from the server", async ({
+  page,
+}) => {
+  const resetLink = await printLink("reset", "ada@example.com");
+  await plugInDevice(page);
+
+  await page.goto(resetLink);
+  await expect(page.getByRole("heading", { level: 1, name: "Create a new passkey" })).toBeVisible();
+  await expect(page.getByText("For the superadmin ada@example.com.")).toBeVisible();
+  await page.getByRole("button", { name: "Create passkey" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Organisations" })).toBeVisible();
+  await chooseInUserMenu(page, "menuitem", "Log out");
+  await page.getByRole("button", { name: "Use a passkey" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Organisations" })).toBeVisible();
 });
