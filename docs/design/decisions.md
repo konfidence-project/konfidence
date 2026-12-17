@@ -7265,4 +7265,4 @@ D-663 applies D-079, which gives every purpose and every tenant scope its own ke
 - Replaces: D-654
 
 With `identity: disabled`, anyone who reaches the port can claim to be the issuer. They can then create a session and get a signature.
-The operator accepts that risk while Konfidence is in development. The build plan holds the item that closes it.
+The operator accepts that risk while Konfidence is in development. P5 MUST close it, and the build plan holds that item.

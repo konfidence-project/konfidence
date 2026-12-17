@@ -96,7 +96,7 @@ Exit check: the protobuf files lint, and the breaking-change check runs in CI.
 - [ ] A mock bridge sends an attestation, and the core stores it (D-112).
 - [ ] A person logs in e-mail first and reaches an organisation, from `platforms/web/SPEC.md` (D-386, D-408).
 
-The login runs as four feature slices, in order (D-566). The slice `ui-foundation` runs between P2 and P3 (D-620).
+The login runs as four feature slices, in order (D-566). P5 follows them. The slice `ui-foundation` runs between P2 and P3 (D-620).
 Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 
 - [ ] Write the keyring, account, and tenancy specs before the plans that need them.
@@ -105,9 +105,9 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 - [x] ui-foundation: the UI has one theme in light and dark, and the setup page uses it (D-620 to D-629). Plan 03.
 - [ ] P3: a superadmin logs in with a passkey, creates an organisation, and copies the invite link (D-632 to D-660). The issuer serves the login, and the access table guards its calls (D-653). The keyring signs and applies the pepper with a key file (D-661 to D-663). The internal port takes calls over the network (D-664). Plan 04.
 - [ ] P4: an administrator accepts the invite and logs in with a password and TOTP (D-568, D-633). They create a project and grant a role (D-571).
-
-With `identity: disabled`, anyone who reaches the internal port can claim to be a component (D-664). This item closes that gap before the first release.
-
-- [ ] Split mode: components call over the network and prove who they are (D-277, D-587). Decide what `identity: disabled` may still do on an address that others reach.
+- [ ] P5: the notifier sends the links (D-568), and the internal port proves who calls it (D-277).
+  - [ ] **Security risk, MUST change in P5 (D-664):** with `identity: disabled`, the core trusts the header `Konfidence-Component`.
+    Anyone who reaches the internal port can claim to be the issuer. They can then create a superadmin session and get a token signed.
+- [ ] Split mode: components run in processes of their own and call over the network (D-587). It has no slice yet.
 
 Exit check: one end-to-end test runs these steps against a local Postgres in CI.
