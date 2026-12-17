@@ -84,9 +84,11 @@ export function OrganisationPage() {
         {details.map((detail) => (
           <div
             key={detail.term}
-            className="flex min-h-[50px] items-baseline gap-4 border-t border-border-subtle px-6 py-3.5 first:border-t-0"
+            className="flex min-h-[50px] flex-col gap-1 border-t border-border-subtle px-4 py-3.5 first:border-t-0 lg:flex-row lg:items-baseline lg:gap-4 lg:px-6"
           >
-            <dt className="w-40 shrink-0 text-body-regular text-text-secondary">{detail.term}</dt>
+            <dt className="shrink-0 text-body-regular text-text-secondary lg:w-40">
+              {detail.term}
+            </dt>
             <dd className="min-w-0 break-words text-body-regular text-text-primary">
               {detail.value}
             </dd>

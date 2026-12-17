@@ -14,6 +14,7 @@ export function TextField(props: {
   hint?: ReactNode;
   error?: string;
   isDisabled?: boolean;
+  autoFocus?: boolean;
 }) {
   return (
     <AriaTextField
@@ -23,18 +24,19 @@ export function TextField(props: {
       type={props.type}
       autoComplete={props.autoComplete}
       isDisabled={props.isDisabled}
+      autoFocus={props.autoFocus}
       isInvalid={props.error !== undefined}
       validationBehavior="aria"
       className="flex flex-col gap-1"
     >
       <Label className="text-compact-strong text-text-primary">{props.label}</Label>
       <Input className={`${inputClass} text-body-regular`} />
+      <FieldError className="text-meta-regular text-status-error-fg">{props.error}</FieldError>
       {props.hint === undefined ? null : (
-        <Text slot="description" className="text-mono-meta text-text-secondary">
+        <Text slot="description" className="font-mono text-mono-meta text-text-secondary">
           {props.hint}
         </Text>
       )}
-      <FieldError className="text-meta-regular text-status-error-fg">{props.error}</FieldError>
     </AriaTextField>
   );
 }

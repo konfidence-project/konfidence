@@ -4,8 +4,8 @@ export type Column<Row> = {
   id: string;
   header: string;
   cell: (row: Row) => ReactNode;
-  // A CSS track size from 1024 px on. The default takes the rest.
-  width?: string;
+  // The share of the width from 1024 px on. A fixed width would push the action off a narrow table.
+  share: number;
   tone?: "name" | "secondary" | "primary";
 };
 
@@ -24,8 +24,8 @@ export function Table<Row>(props: {
   action?: (row: Row) => ReactNode;
   actionHeader?: string;
 }) {
-  const tracks = props.columns.map((column) => column.width ?? "minmax(0,1fr)");
-  if (props.action) tracks.push("160px");
+  const tracks = props.columns.map((column) => `minmax(0,${column.share}fr)`);
+  if (props.action) tracks.push("150px");
   const grid = { "--columns": tracks.join(" ") } as CSSProperties;
   const rowClass = "lg:grid lg:grid-cols-(--columns) lg:items-center lg:gap-4 lg:px-5";
 
@@ -68,13 +68,13 @@ export function Table<Row>(props: {
               <td
                 key={column.id}
                 role="cell"
-                className={`block min-w-0 ${tones[column.tone ?? "primary"]}`}
+                className={`block min-w-0 break-words ${tones[column.tone ?? "primary"]}`}
               >
                 {column.cell(row)}
               </td>
             ))}
             {props.action ? (
-              <td role="cell" className="block lg:text-right">
+              <td role="cell" className="block max-lg:*:px-0 lg:text-right">
                 {props.action(row)}
               </td>
             ) : null}

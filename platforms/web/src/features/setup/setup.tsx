@@ -26,7 +26,6 @@ function SetUp() {
   const navigate = useNavigate();
   return (
     <EntryLayout title={t`Konfidence is set up`}>
-      <p className="text-body-regular text-text-primary">{t`Log in to continue.`}</p>
       <Button onPress={() => void navigate({ to: "/login" })}>{t`Log in`}</Button>
     </EntryLayout>
   );

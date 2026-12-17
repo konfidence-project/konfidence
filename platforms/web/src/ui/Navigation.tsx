@@ -25,11 +25,13 @@ export type NavigationProps = {
 };
 
 function Entry(props: { entry: NavEntry; currentHref: string }) {
-  const current = props.entry.href === props.currentHref;
+  const exact = props.entry.href === props.currentHref;
+  // A page below an entry, such as one organisation, keeps that entry selected.
+  const current = exact || props.currentHref.startsWith(`${props.entry.href}/`);
   return (
     <Link
       href={props.entry.href}
-      aria-current={current ? "page" : undefined}
+      aria-current={exact ? "page" : current ? "true" : undefined}
       className={`relative flex h-9 shrink-0 items-center gap-2.5 rounded-md px-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-focus ${
         current
           ? "bg-surface-selection text-compact-strong text-text-selection before:absolute before:left-0 before:h-5 before:w-[3px] before:rounded-xs before:bg-accent-primary"
@@ -69,7 +71,7 @@ function SettingsNav(props: { navigation: SettingsNavigation; currentHref: strin
     >
       <Link
         href={back.href}
-        className="flex h-[34px] shrink-0 items-center gap-2 px-3 text-compact-regular text-text-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-focus"
+        className="flex h-[34px] shrink-0 items-center gap-2 px-3 text-compact-regular text-text-link focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-focus"
       >
         <svg
           aria-hidden="true"

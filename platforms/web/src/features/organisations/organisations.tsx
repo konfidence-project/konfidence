@@ -88,21 +88,23 @@ export function OrganisationsPage() {
           {
             id: "name",
             header: t`Name`,
-            width: "360px",
+            share: 36,
             tone: "name",
             cell: (organisation) => (
-              <Link href={`/admin/organisations/${organisation.slug}`}>{organisation.name}</Link>
+              <Link variant="name" href={`/admin/organisations/${organisation.slug}`}>
+                {organisation.name}
+              </Link>
             ),
           },
           {
             id: "administrators",
             header: t`Administrators`,
-            width: "360px",
+            share: 36,
             tone: "secondary",
             cell: (organisation) =>
               organisation.administrators.map((administrator) => administrator.email).join(", "),
           },
-          { id: "status", header: t`Status`, cell: status },
+          { id: "status", header: t`Status`, share: 21, cell: status },
         ]}
         rows={organisations}
         rowKey={(organisation) => organisation.id}

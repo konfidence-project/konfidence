@@ -34,7 +34,7 @@ export function Page(props: {
       organisations={shell.organisations}
       onLogout={shell.onLogout}
     >
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-3 lg:min-h-9 lg:flex-row lg:items-center lg:justify-between">
           <h1 className="text-heading-h1 text-text-primary">{props.title}</h1>
           {props.action === undefined ? null : (

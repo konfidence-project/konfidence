@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { EntryLayout } from "../../ui/EntryLayout";
+import { NavIcon } from "../../ui/NavIcon";
 import { ShellProvider, type ShellContextValue } from "../../ui/Page";
 import { Progress } from "../../ui/Progress";
 
@@ -92,16 +93,27 @@ export function SessionGuard() {
     onLogout: () => void endSession(),
     currentHref: pathname,
     navigation: {
-      installation: [{ label: t`Organisations`, href: "/admin/organisations" }],
+      installation: [
+        {
+          label: t`Organisations`,
+          href: "/admin/organisations",
+          icon: <NavIcon name="organisations" />,
+        },
+      ],
       deliver: [],
       observe: [],
       insight: [],
-      settings: { label: t`Settings`, href: "/admin/settings" },
+      settings: { label: t`Settings`, href: "/admin/settings", icon: <NavIcon name="settings" /> },
     },
     settingsNavigation: {
       back: { label: t`Organisations`, href: "/admin/organisations" },
       title: t`Settings`,
-      groups: [{ entries: [{ label: t`Superadmins`, href: "/admin/settings/superadmins" }] }],
+      groups: [
+        {
+          title: t`Installation`,
+          entries: [{ label: t`Superadmins`, href: "/admin/settings/superadmins" }],
+        },
+      ],
     },
   };
   return (

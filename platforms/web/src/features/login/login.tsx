@@ -78,6 +78,7 @@ export function LoginPage() {
           label={t`E-mail address`}
           type="email"
           autoComplete="email"
+          autoFocus
           value={email}
           onChange={setEmail}
         />

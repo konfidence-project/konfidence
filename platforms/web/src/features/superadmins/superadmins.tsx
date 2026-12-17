@@ -83,20 +83,21 @@ export function SuperadminsPage() {
             {
               id: "name",
               header: t`Name`,
-              width: "360px",
+              share: 36,
               tone: "name",
               cell: (row: Superadmin) => row.name,
             },
             {
               id: "email",
               header: t`E-mail address`,
-              width: "360px",
+              share: 36,
               tone: "secondary",
               cell: (row) => row.email,
             },
             {
               id: "status",
               header: t`Status`,
+              share: 21,
               cell: (row) => (row.id === ownId ? t`You` : t`Active`),
             },
           ]}

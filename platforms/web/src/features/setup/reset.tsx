@@ -57,8 +57,7 @@ function ResetForm(props: { token: string; email: string; isCurrent: (sent: stri
 
   if (outcome === "invalid-link") return <DeadLink />;
   return (
-    <EntryLayout title={t`Create a new passkey`}>
-      <p className="text-body-regular text-text-primary">{t`For the superadmin ${props.email}.`}</p>
+    <EntryLayout title={t`Create a new passkey`} subtitle={t`For the superadmin ${props.email}.`}>
       {outcome === "passkey-failed" && <Alert>{t`The passkey was not created. Try again.`}</Alert>}
       {outcome === "error" && <Alert>{t`Something went wrong. Try again.`}</Alert>}
       {!passkeysSupported() && (

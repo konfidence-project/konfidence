@@ -31,9 +31,7 @@ export function LinkCard(props: { title: string; expires: Date; url: string }) {
         <code className="min-h-[39px] min-w-0 flex-1 rounded-sm bg-surface-sunken p-[11px] text-mono-meta break-all text-text-primary">
           {props.url}
         </code>
-        <Button variant="secondary" onPress={() => void copy()}>
-          {copied ? t`Copied` : t`Copy link`}
-        </Button>
+        <Button onPress={() => void copy()}>{copied ? t`Copied` : t`Copy link`}</Button>
       </div>
       <Alert tone="warning">{t`You see this link only now. You can always create a new one.`}</Alert>
     </section>

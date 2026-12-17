@@ -71,11 +71,10 @@ export function useLinkToken(path: "/setup" | "/reset"): {
 export function DeadLink() {
   const { t } = useLingui();
   return (
-    <EntryLayout title={t`This link does not work`}>
-      <p className="text-body-regular text-text-primary">
-        {t`The link is wrong, used, or expired. Ask another superadmin for a new one, or run konfidence superadmin reset on the server.`}
-      </p>
-    </EntryLayout>
+    <EntryLayout
+      title={t`This link does not work`}
+      subtitle={t`The link is wrong, used, or expired. Ask another superadmin for a new one, or run konfidence superadmin reset on the server.`}
+    />
   );
 }
 

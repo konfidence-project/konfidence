@@ -163,7 +163,7 @@ export function CreateOrganisationPage() {
                   hint={
                     <>
                       <span className="block break-all">{address}</span>
-                      <span className="mt-1 block text-meta-regular">{t`You cannot change the address later.`}</span>
+                      <span className="mt-1 block font-sans text-meta-regular">{t`You cannot change the address later.`}</span>
                     </>
                   }
                   error={
@@ -215,7 +215,7 @@ export function CreateOrganisationPage() {
           <Button type="submit" isDisabled={submitting}>
             {t`Create organisation`}
           </Button>
-          <Link href="/admin/organisations">{t`Cancel`}</Link>
+          <Link variant="plain" href="/admin/organisations">{t`Cancel`}</Link>
         </div>
       </form>
     </Page>

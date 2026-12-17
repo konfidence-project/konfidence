@@ -111,6 +111,13 @@ describe("the start page", () => {
     expect(history.location.pathname).toBe("/login");
   });
 
+  it("shows no error to the first administrator who opens an invite", async () => {
+    open(`/invite#${"x".repeat(43)}`, installationAfterSetup({ hasSession: false }));
+
+    await eventually(() => expect(document.querySelector("main")).not.toBeNull());
+    expect(document.body.textContent).not.toMatch(/not found|went wrong|does not work/i);
+  });
+
   it("leads a superadmin with a live session who opens / after the setup to the list of organisations", async () => {
     const history = open("/", installationAfterSetup({ hasSession: true }));
 
