@@ -233,12 +233,14 @@ func CreateLink(ctx context.Context, tx db.Tx, kind LinkKind) (Token, Link, erro
 func FindLink(ctx context.Context, r db.Reader, kind LinkKind, token Token) (Link, error)
 func EndLinks(ctx context.Context, tx db.Tx, kind LinkKind, used uuid.UUID) error
 func UseLink(ctx context.Context, tx db.Tx, id uuid.UUID) error
+func FindLinkKind(ctx context.Context, r db.Reader, token Token) (LinkKind, error)
 func CreateResetLink(ctx context.Context, tx db.Tx, accountID uuid.UUID) (Token, Link, error)
 func CreateInvite(ctx context.Context, tx db.Tx, organisationID uuid.UUID, email string) (Token, Link, error)
 
 func CreateChallenge(ctx context.Context, tx db.Tx, c Challenge) (Challenge, error)
 func FindChallenge(ctx context.Context, r db.Reader, linkID uuid.UUID) (Challenge, error)
 func DeleteChallenges(ctx context.Context, tx db.Tx, kind LinkKind) error
+func DeleteChallenge(ctx context.Context, tx db.Tx, linkID uuid.UUID) error
 func CreateLoginChallenge(ctx context.Context, tx db.Tx, ceremony []byte) (uuid.UUID, error)
 func TakeLoginChallenge(ctx context.Context, tx db.Tx, id uuid.UUID) ([]byte, error)
 
@@ -279,6 +281,8 @@ func EndSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
 - Several `superadmin` links MAY be live at once. Each finishes one account.
 - `UseLink` MUST set `used_at` and `ended_at` on a live link, and return `ErrLinkInvalid` when the link is no longer live.
   Of two calls with one link at once, exactly one succeeds.
+- `UseLink` MUST NOT end another link, and the caller deletes the challenge of the link with `DeleteChallenge`.
+- `FindLinkKind` MUST answer the kind of every known link, live or not, and `ErrLinkInvalid` for an unknown token.
 - `CreateResetLink` MUST lock the row of the account, end its earlier reset links, and create the new one (D-648).
 - `CreateInvite` MUST end the earlier invites of the same organisation and the same `lower(email)` (D-648).
 - The caller of `CreateInvite` MUST hold the lock on the row of the organisation (organisation spec §6).
@@ -318,7 +322,7 @@ func EndSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
 - `AddPasskey` MUST keep every earlier passkey and every session of the account (D-646).
 - `UsePasskey` MUST store the sign count and the backup state of the login.
 - `FindSuperadminByEmail` MUST compare with `lower(email)`.
-- `ListSuperadmins` MUST order by `created_at` and `id`.
+- `ListSuperadmins` MUST order by `id`, which grows with time, and start after the ID `after`.
 - No function MUST delete an account or a passkey (D-646, D-651).
 - No error of this package MUST carry a name, an address, or a token (D-652).
 - `SuperadminExists` MUST answer whether any account of the kind `superadmin` exists.
