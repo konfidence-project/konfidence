@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-579 to D-581
+**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-579 to D-581
 **Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -85,6 +85,7 @@ enum Open {
 - A list RPC MUST name the scope that it lists in, such as the project of a list of applications.
 - The core MUST check the access rule on every request, in an interceptor, before the handler runs.
 - The core MUST stop at start when a registered public method has no access rule or has `OPEN_UNSPECIFIED` (D-580).
+- The same stop MUST happen for a permission rule with an empty `name`.
 - The interceptor MUST answer `permission_denied` to a method without an access rule.
 - An `OPEN_ANONYMOUS` method MUST answer even when the request carries an invalid or expired credential (D-579).
 - An `OPEN_AUTHENTICATED` or `OPEN_SUPERADMIN` method MUST answer `unauthenticated` to an anonymous caller.
@@ -268,7 +269,7 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.3.0 does not cover these cases
+## 18. Version 0.3.1 does not cover these cases
 
 - The events of the audit log (Q-398).
 - The tables of roles, bindings, service accounts, and accounts. Their capabilities name them.
