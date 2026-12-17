@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.11.1 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, and D-437.
+**Version:** 0.11.2 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, and D-472.
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -163,7 +163,7 @@ Reviewers check the other rules of this spec (D-208).
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.11.1 does not cover these cases
+## 11. Version 0.11.2 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.
@@ -196,6 +196,8 @@ controlplane/core/
     broker/           owns the schema broker with the job table (jobs spec)
     release/          owns the schema release: handler, queries.sql, exports.sql
     landscape/        owns the schema landscape with the enrolment tables
+    account/          owns the schema account: accounts, memberships, credentials, sessions (D-472)
+    webui/            embeds the built UI, a copy that git ignores (D-470)
 ```
 
 ```text
