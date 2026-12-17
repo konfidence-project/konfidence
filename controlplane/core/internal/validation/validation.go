@@ -4,21 +4,18 @@ package validation
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 
 	"buf.build/go/protovalidate"
 	connect "connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connectproto"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/dynamicpb"
 
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
+	"konfidence.cloud/controlplane/core/internal/apierror"
 )
-
-const errorDomain = "konfidence.cloud"
 
 // Interceptor refuses a request that breaks a rule before the next step runs.
 // A call with one request message is read and checked up front, so invalid
@@ -30,7 +27,7 @@ func Interceptor(next connect.ServerFunc) connect.ServerFunc {
 		if ok && (spec.StreamType == connect.StreamTypeUnary || spec.StreamType == connect.StreamTypeServer) {
 			req := dynamicpb.NewMessage(desc.Input())
 			if err := stream.Receive(req); err != nil {
-				return err
+				return unreadable(err)
 			}
 			if err := validate(req); err != nil {
 				return err
@@ -72,7 +69,7 @@ type checked struct{ connect.ServerStream }
 
 func (c *checked) Receive(msg any) error {
 	if err := c.ServerStream.Receive(msg); err != nil {
-		return err
+		return unreadable(err)
 	}
 	if m, ok := msg.(proto.Message); ok {
 		return validate(m)
@@ -97,16 +94,20 @@ func validate(msg proto.Message) error {
 			Reason:      v.Proto.GetRuleId(),
 		})
 	}
-	out := connect.NewError(connect.CodeInvalidArgument, "request is invalid")
-	for _, d := range []proto.Message{
-		&errdetails.ErrorInfo{Domain: errorDomain, Reason: apiv1alpha1.ApiErrorReason_INVALID_REQUEST.String()},
-		bad,
-	} {
-		detail, derr := connectproto.NewErrorDetail(d)
-		if derr != nil {
-			return fmt.Errorf("pack error detail: %w", derr)
-		}
-		out = out.WithDetail(detail)
+	return apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "request is invalid", bad)
+}
+
+// unreadable names the reason when the transport could not read a message. Any
+// other failure is no fault of the request and passes unchanged.
+func unreadable(err error) error {
+	var connectErr *connect.Error
+	if !errors.As(err, &connectErr) {
+		return err
 	}
-	return out
+	switch connectErr.Code() {
+	case connect.CodeInvalidArgument, connect.CodeResourceExhausted:
+		return apierror.New(connectErr.Code(), apiv1alpha1.ApiErrorReason_INVALID_REQUEST, connectErr.Message())
+	default:
+		return err
+	}
 }

@@ -9,7 +9,9 @@ import (
 
 	"connectrpc.com/connect/v2"
 
+	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 	"konfidence.cloud/controlplane/core/internal/access"
+	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/setup"
 	"konfidence.cloud/controlplane/core/internal/validation"
@@ -51,10 +53,14 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 
 	// connect-go applies server interceptors only in NewServer, and the runtime
 	// owns the server, so each handler carries its chain (core spec §5).
+	hideCauses := apierror.HideCauses(env.Logger)
 	for _, m := range methods {
-		m.Handler = access.Authenticate(validation.Interceptor(access.Interceptor(m.Handler)))
+		m.Handler = hideCauses(access.Authenticate(validation.Interceptor(access.Interceptor(m.Handler))))
 		env.Servers.Public.Register(m)
 	}
+	env.Servers.Public.SetUnknownHandler(func(context.Context, connect.Spec, connect.ServerStream) error {
+		return apierror.New(connect.CodeNotFound, apiv1alpha1.ApiErrorReason_NOT_FOUND, "unknown procedure")
+	})
 	if err := mountRoutes(env, cfg, opts); err != nil {
 		pool.Close()
 		return nil, err

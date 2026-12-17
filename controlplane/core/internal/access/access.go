@@ -6,16 +6,13 @@ import (
 	"fmt"
 
 	connect "connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connectproto"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	accessv1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
+	"konfidence.cloud/controlplane/core/internal/apierror"
 )
-
-const errorDomain = "konfidence.cloud"
 
 // ruleOf returns the access rule of a method, or nil when it has none.
 func ruleOf(spec connect.Spec) *accessv1alpha1.AccessRule {
@@ -27,12 +24,12 @@ func ruleOf(spec connect.Spec) *accessv1alpha1.AccessRule {
 	return rule
 }
 
-// hasUsableRule reports whether a rule is a permission or a specified open
-// kind.
+// hasUsableRule reports whether a rule is a named permission or a specified
+// open kind.
 func hasUsableRule(rule *accessv1alpha1.AccessRule) bool {
 	switch r := rule.GetRule().(type) {
 	case *accessv1alpha1.AccessRule_Permission:
-		return r.Permission != nil
+		return r.Permission.GetName() != ""
 	case *accessv1alpha1.AccessRule_Open:
 		return r.Open != accessv1alpha1.Open_OPEN_UNSPECIFIED
 	}
@@ -57,33 +54,24 @@ func Interceptor(next connect.ServerFunc) connect.ServerFunc {
 	return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 		rule := ruleOf(spec)
 		if !hasUsableRule(rule) {
-			return denied(apiv1alpha1.ApiErrorReason_PERMISSION_DENIED, connect.CodePermissionDenied, "method has no access rule")
+			return apierror.New(connect.CodePermissionDenied, apiv1alpha1.ApiErrorReason_PERMISSION_DENIED, "method has no access rule")
 		}
 		anonymous := CallerFrom(ctx).Anonymous
 		switch r := rule.GetRule().(type) {
 		case *accessv1alpha1.AccessRule_Open:
 			if r.Open != accessv1alpha1.Open_OPEN_ANONYMOUS && anonymous {
-				return denied(apiv1alpha1.ApiErrorReason_UNAUTHENTICATED, connect.CodeUnauthenticated, "sign in to call this method")
+				return apierror.New(connect.CodeUnauthenticated, apiv1alpha1.ApiErrorReason_UNAUTHENTICATED, "sign in to call this method")
 			}
 			if r.Open == accessv1alpha1.Open_OPEN_SUPERADMIN {
 				// No superadmin exists yet, and no caller but anonymous resolves.
-				return denied(apiv1alpha1.ApiErrorReason_PERMISSION_DENIED, connect.CodePermissionDenied, "superadmin only")
+				return apierror.New(connect.CodePermissionDenied, apiv1alpha1.ApiErrorReason_PERMISSION_DENIED, "superadmin only")
 			}
 		case *accessv1alpha1.AccessRule_Permission:
 			if anonymous {
-				return denied(apiv1alpha1.ApiErrorReason_UNAUTHENTICATED, connect.CodeUnauthenticated, "sign in to call this method")
+				return apierror.New(connect.CodeUnauthenticated, apiv1alpha1.ApiErrorReason_UNAUTHENTICATED, "sign in to call this method")
 			}
-			return denied(apiv1alpha1.ApiErrorReason_PERMISSION_DENIED, connect.CodePermissionDenied, "permission missing")
+			return apierror.New(connect.CodePermissionDenied, apiv1alpha1.ApiErrorReason_PERMISSION_DENIED, "permission missing")
 		}
 		return next(ctx, spec, stream)
 	}
-}
-
-func denied(reason apiv1alpha1.ApiErrorReason, code connect.Code, message string) error {
-	err := connect.NewError(code, message)
-	detail, derr := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Domain: errorDomain, Reason: reason.String()})
-	if derr != nil {
-		return err
-	}
-	return err.WithDetail(detail)
 }
