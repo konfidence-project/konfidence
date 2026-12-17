@@ -172,7 +172,7 @@ type Sessions interface {
 
 - The built-in roles MUST hold the permissions of this table (D-448).
 - The roles and their permissions MUST live in the code of this package. The database holds only the name of a role (D-678).
-- Version 0.5.0 MUST hold the role `administrator` only. P4b adds the others with the permission check.
+- Version 0.5.0 holds no role in the code, because nothing checks a permission yet. P4b adds the roles with the check (D-670).
 - No organisation MAY change a built-in role.
 - An organisation MAY define custom roles. Their names MUST NOT repeat a built-in name.
 
@@ -308,7 +308,7 @@ Each states an outcome that a person or an operator notices.
 ## 18. Version 0.5.0 does not cover these cases
 
 - The events of the audit log (Q-398).
-- The check of permissions, the scope chain, and every built-in role but `administrator`. P4b adds them.
+- The check of permissions, the scope chain, and the permissions of the built-in roles. P4b adds them.
 - The caller `service account`.
 - The tables of custom roles and service accounts. The [binding spec](../binding/SPEC.md) holds the bindings, and the [account spec](../account/SPEC.md) the memberships.
 - A test double for the handler tests of other capabilities.
