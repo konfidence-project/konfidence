@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.8.1 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281, D-300, D-593
+**Version:** 0.8.2 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281, D-300, D-593, D-597
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -153,6 +153,8 @@ func InTransaction(ctx context.Context) bool
 - A request-path component beside the core MUST NOT open a port. The core reaches it in the process.
 - Two request-path components in one process without the core MUST NOT share a listen address.
 - `connecthttp.Mount` MUST serve each server, so each port speaks Connect, gRPC, and gRPC-Web (D-170).
+- Every port MUST close a connection that carries no call for 2 minutes (D-597).
+- Every port MUST close a connection whose request headers take longer than 10 s.
 
 ## 8. A request-path component runs alone or in every core replica
 
@@ -351,8 +353,9 @@ func LoadSection[C any](configPath, name string, defaults C) (C, error)
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.8.1 does not cover these cases
+## 18. Version 0.8.2 does not cover these cases
 
+- A time limit for a slow request body. It must not end a stream (D-597).
 - The values and templates of the Helm chart. Its own spec decides them.
 - Reloading the CA bundle. `certwatcher` reloads only a certificate and its key.
 - How the core proves a bridge behind a gateway that ends TLS (Q-342).
