@@ -200,7 +200,7 @@ func (s *Service) FinishSetup(ctx context.Context, req *setupv1alpha1.FinishSetu
 		}); err != nil {
 			return err
 		}
-		if err := account.DeleteChallenge(ctx, tx, challenge.ID); err != nil {
+		if err := account.DeleteChallenges(ctx, tx, account.LinkSetup); err != nil {
 			return err
 		}
 		return account.EndLinks(ctx, tx, account.LinkSetup, link.ID)

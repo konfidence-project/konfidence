@@ -40,6 +40,15 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (u
 const createChallenge = `-- name: CreateChallenge :one
 INSERT INTO account.passkey_challenge (link_id, user_handle, ceremony, name, email, expires_at)
 VALUES ($1, $2, $3, $4, $5, now() + interval '5 minutes')
+ON CONFLICT (link_id) DO UPDATE SET
+    id = uuidv7(),
+    created_at = now(),
+    updated_at = now(),
+    user_handle = EXCLUDED.user_handle,
+    ceremony = EXCLUDED.ceremony,
+    name = EXCLUDED.name,
+    email = EXCLUDED.email,
+    expires_at = EXCLUDED.expires_at
 RETURNING id, link_id, user_handle, ceremony, name, email, expires_at
 `
 
@@ -136,21 +145,13 @@ func (q *Queries) CreatePasskey(ctx context.Context, arg CreatePasskeyParams) er
 	return err
 }
 
-const deleteChallenge = `-- name: DeleteChallenge :exec
-DELETE FROM account.passkey_challenge WHERE id = $1
+const deleteChallenges = `-- name: DeleteChallenges :exec
+DELETE FROM account.passkey_challenge
+WHERE link_id IN (SELECT id FROM account.link WHERE kind = $1)
 `
 
-func (q *Queries) DeleteChallenge(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteChallenge, id)
-	return err
-}
-
-const deleteChallengesOfLink = `-- name: DeleteChallengesOfLink :exec
-DELETE FROM account.passkey_challenge WHERE link_id = $1
-`
-
-func (q *Queries) DeleteChallengesOfLink(ctx context.Context, linkID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteChallengesOfLink, linkID)
+func (q *Queries) DeleteChallenges(ctx context.Context, kind AccountLinkKind) error {
+	_, err := q.db.Exec(ctx, deleteChallenges, kind)
 	return err
 }
 
