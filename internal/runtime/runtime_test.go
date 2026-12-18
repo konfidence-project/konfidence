@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -82,31 +83,33 @@ var _ = Describe("A konfidence process", func() {
 		})
 	})
 
-	Context("when an installation without certificates names an internal address open to the network", func() {
-		DescribeTable("refuses to start and names the address key and identity",
-			func(host string) {
-				proc := newProcess(dir)
-				_, port, err := net.SplitHostPort(proc.internal)
-				Expect(err).NotTo(HaveOccurred())
-				proc.internal = net.JoinHostPort(host, port)
+	Context("when the installation has no certificates", func() {
+		It("opens no internal port, so no local process can call the core as a component", func() {
+			Expect(dialDefaultInternalPort()).To(MatchError(syscall.ECONNREFUSED),
+				"the test needs %s free, but something accepts connections there", defaultInternalAddress)
 
-				done := proc.start(newTestCore(coreOptions{}))
+			proc := newProcess(dir)
+			done := proc.start(newTestCore(coreOptions{}))
 
-				var runErr error
-				Eventually(done).WithTimeout(10 * time.Second).Should(Receive(&runErr))
-				Expect(runErr).To(HaveOccurred())
-				Expect(runErr.Error()).To(And(
-					ContainSubstring("core.listen.internal.address"),
-					ContainSubstring("identity"),
-				))
-				Expect(proc.readyz()).NotTo(Equal(http.StatusOK))
-			},
-			Entry("when the address names no host", ""),
-			Entry("when the address names every IPv4 interface", "0.0.0.0"),
-			Entry("when the address names every IPv6 interface", "::"),
-			Entry("when the address names a host on the network", "konfidence.example.com"),
-			Entry("when the address names localhost", "localhost"),
-		)
+			Eventually(proc.readyz).WithTimeout(10*time.Second).Should(Equal(http.StatusOK), "the process never reported ready")
+			Expect(done).NotTo(Receive())
+			Expect(dialDefaultInternalPort()).To(MatchError(syscall.ECONNREFUSED))
+		})
+
+		It("refuses to start when the configuration names an internal address, and names the address key and identity", func() {
+			proc := newProcess(dir)
+			proc.listenInternal = true
+			done := proc.start(newTestCore(coreOptions{}))
+
+			var err error
+			Eventually(done).WithTimeout(10 * time.Second).Should(Receive(&err))
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(And(
+				ContainSubstring("core.listen.internal"),
+				ContainSubstring("identity"),
+			))
+			Expect(proc.readyz()).NotTo(Equal(http.StatusOK))
+		})
 	})
 
 	Context("when a component records a value on its meter", func() {
@@ -187,14 +190,18 @@ func (s testService) Run(ctx context.Context) error {
 func (testService) Ready() error { return nil }
 
 // process is one `konfidence run core` with a configuration file in dir.
+// Without identity it has no certificates, and its configuration names no
+// internal address unless listenInternal is set.
 type process struct {
-	dir          string
-	organisation string
-	publicTLS    bool
-	public       string
-	bridge       string
-	internal     string
-	operations   string
+	dir            string
+	organisation   string
+	publicTLS      bool
+	identity       string // the flow mapping of the identity key, or empty
+	listenInternal bool
+	public         string
+	bridge         string
+	internal       string
+	operations     string
 }
 
 func newProcess(dir string) *process {
@@ -209,22 +216,28 @@ func newProcess(dir string) *process {
 }
 
 func (p *process) writeConfig() string {
+	GinkgoHelper()
 	publicTLS := "disabled"
 	if p.publicTLS {
 		publicTLS = fmt.Sprintf("{ cert: %s, key: %s }",
 			filepath.Join(p.dir, "public.crt"), filepath.Join(p.dir, "public.key"))
 	}
-	config := fmt.Sprintf(`identity: disabled
-operations: { address: %q }
+	var identity, internal string
+	if p.identity != "" {
+		identity = "identity: " + p.identity + "\n"
+	}
+	if p.listenInternal {
+		internal = fmt.Sprintf("    internal: { address: %q }\n", p.internal)
+	}
+	config := fmt.Sprintf(`%soperations: { address: %q }
 telemetry:
   otlp: { endpoint: "" }
 core:
   listen:
     public:   { address: %q, tls: %s }
     bridge:   { address: %q, tls: disabled }
-    internal: { address: %q }
-  organisation: %q
-`, p.operations, p.public, publicTLS, p.bridge, p.internal, p.organisation)
+%s  organisation: %q
+`, identity, p.operations, p.public, publicTLS, p.bridge, internal, p.organisation)
 	path := filepath.Join(p.dir, "konfidence.yaml")
 	Expect(os.WriteFile(path, []byte(config), 0o600)).To(Succeed())
 	return path
@@ -311,6 +324,21 @@ func replaceFile(path string, content []byte) {
 	tmp := path + ".new"
 	Expect(os.WriteFile(tmp, content, 0o600)).To(Succeed())
 	Expect(os.Rename(tmp, path)).To(Succeed())
+}
+
+// defaultInternalAddress is where the internal port listens when the
+// configuration names no address (runtime §10).
+const defaultInternalAddress = "127.0.0.1:8445"
+
+// dialDefaultInternalPort connects to the default internal port as a local
+// process would, and returns why it could not.
+func dialDefaultInternalPort() error {
+	dialer := net.Dialer{Timeout: 2 * time.Second}
+	conn, err := dialer.DialContext(context.Background(), "tcp", defaultInternalAddress)
+	if err != nil {
+		return err
+	}
+	return conn.Close()
 }
 
 func freeAddress() string {

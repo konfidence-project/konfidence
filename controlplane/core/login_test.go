@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -117,8 +115,8 @@ var _ = Describe("the login of a superadmin", func() {
 			session, err := loginSession(b)
 			Expect(err).NotTo(HaveOccurred())
 			sessions := p.count(`SELECT count(*) FROM account.session`)
-			nameless := issuerv1connect.NewIssuerServiceClient(connect.NewClient(
-				connecthttp.NewTransport(httpClient(), fmt.Sprintf("http://127.0.0.1:%d", p.ports.internal))))
+			// The certificate comes from the trusted CA but names no component.
+			nameless := issuerv1connect.NewIssuerServiceClient(p.internalClient())
 
 			// The account and the passkey are real, so only the missing name can refuse the call.
 			_, err = nameless.CreateSession(context.Background(), &issuerv1.CreateSessionRequest{

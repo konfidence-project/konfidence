@@ -139,7 +139,13 @@ func configFile(p ports, s settings) string {
 	if !s.withoutPublicURL {
 		publicURL = fmt.Sprintf("publicURL: %q\n", publicURLOf(p, s))
 	}
-	return publicURL + fmt.Sprintf(`identity: disabled
+	identity := writeIdentity()
+	// Block style keeps ", key: " unique to the public port, which a test
+	// misspells on purpose.
+	return publicURL + fmt.Sprintf(`identity:
+  cert: %q
+  key: %q
+  ca: %q
 operations: { address: "127.0.0.1:%d" }
 
 core:
@@ -149,7 +155,102 @@ core:
     internal: { address: "127.0.0.1:%d" }
   database:
     url: %q
-%s`, p.operations, p.public, publicTLS, p.bridge, p.internal, s.databaseURL, ui)
+%s`, identity.cert, identity.key, identity.ca, p.operations, p.public, publicTLS, p.bridge, p.internal, s.databaseURL, ui)
+}
+
+// identityFiles names the files under identity: the certificate of the core,
+// its key, and the CA that every caller of the internal port must come from.
+type identityFiles struct {
+	cert, key, ca string
+}
+
+// componentURI is the URI SAN that names a component (runtime spec §10).
+func componentURI(name string) *url.URL {
+	return &url.URL{Scheme: "spiffe", Host: "konfidence", Path: "/component/" + name}
+}
+
+// certificateAuthority signs every identity certificate of the tests.
+type certificateAuthority struct {
+	cert *x509.Certificate
+	key  *ecdsa.PrivateKey
+}
+
+// testCA is the one CA of the test process. Each core trusts it through its
+// identity.ca, so a caller proves its component with a certificate from it.
+var testCA = sync.OnceValue(func() *certificateAuthority {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	Expect(err).NotTo(HaveOccurred())
+	template := &x509.Certificate{
+		SerialNumber:          big.NewInt(time.Now().UnixNano()),
+		Subject:               pkix.Name{CommonName: "konfidence test ca"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	Expect(err).NotTo(HaveOccurred())
+	cert, err := x509.ParseCertificate(der)
+	Expect(err).NotTo(HaveOccurred())
+	return &certificateAuthority{cert: cert, key: key}
+})
+
+// issue signs a certificate for server and client use that names the given
+// components, or no component at all.
+func (ca *certificateAuthority) issue(components ...string) tls.Certificate {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	Expect(err).NotTo(HaveOccurred())
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		Subject:      pkix.Name{CommonName: "konfidence test identity"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+	}
+	for _, name := range components {
+		template.URIs = append(template.URIs, componentURI(name))
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, ca.cert, &key.PublicKey, ca.key)
+	Expect(err).NotTo(HaveOccurred())
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+// writeIdentity writes the identity of a core that runs the issuer and the
+// keyring beside it, for 127.0.0.1.
+func writeIdentity() identityFiles {
+	ca := testCA()
+	cert := ca.issue("core", "issuer", "keyring")
+	keyDER, err := x509.MarshalPKCS8PrivateKey(cert.PrivateKey)
+	Expect(err).NotTo(HaveOccurred())
+
+	dir := GinkgoT().TempDir()
+	files := identityFiles{
+		cert: filepath.Join(dir, "identity.crt"),
+		key:  filepath.Join(dir, "identity.key"),
+		ca:   filepath.Join(dir, "ca.crt"),
+	}
+	Expect(os.WriteFile(files.cert, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Certificate[0]}), 0o600)).To(Succeed())
+	Expect(os.WriteFile(files.key, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600)).To(Succeed())
+	Expect(os.WriteFile(files.ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.cert.Raw}), 0o600)).To(Succeed())
+	return files
+}
+
+// internalClient calls the internal port of the core over TLS, with a client
+// certificate of the test CA that names the given components, or none.
+func (p *process) internalClient(components ...string) *connect.Client {
+	ca := testCA()
+	roots := x509.NewCertPool()
+	roots.AddCert(ca.cert)
+	transport := &http.Transport{TLSClientConfig: &tls.Config{
+		RootCAs:      roots,
+		Certificates: []tls.Certificate{ca.issue(components...)},
+		MinVersion:   tls.VersionTLS12,
+	}}
+	client := &http.Client{Timeout: 5 * time.Second, Transport: transport}
+	return connect.NewClient(connecthttp.NewTransport(client, fmt.Sprintf("https://127.0.0.1:%d", p.ports.internal)))
 }
 
 func writeConfig(content string) string {

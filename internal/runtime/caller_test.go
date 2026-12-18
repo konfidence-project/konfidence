@@ -10,14 +10,12 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"fmt"
-	"io"
 	"math/big"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -29,9 +27,6 @@ import (
 	"konfidence.cloud/internal/runtime"
 )
 
-// componentHeader names the caller of an internal call while identities are off.
-const componentHeader = "Konfidence-Component"
-
 var _ = Describe("A component that calls the core over the network", func() {
 	var proc *process
 
@@ -40,75 +35,11 @@ var _ = Describe("A component that calls the core over the network", func() {
 		proc = newProcess(GinkgoT().TempDir())
 	})
 
-	startCore := func(configPath string) {
-		GinkgoHelper()
-		runProcess(configPath, []string{"core"}, []runtime.Component{newCallerCore()})
-		Eventually(proc.readyz).WithTimeout(10*time.Second).Should(Equal(http.StatusOK), "the process never reported ready")
-	}
-
-	Context("when the operator turned identities off and the issuer calls without a certificate", func() {
-		It("reaches the core, and the core sees the issuer", func() {
-			startCore(proc.writeConfig())
-
-			status, body := postJSON(http.DefaultClient, "http://"+proc.internal+whoAmISpec.Procedure,
-				map[string]string{componentHeader: "issuer"})
-			Expect(status).To(Equal(http.StatusOK))
-			Expect(body).To(MatchJSON(`["issuer"]`))
-		})
-	})
-
-	Context("when a web page rebinds its DNS name to the loopback address", func() {
-		It("answers 403 to a Host that is no loopback IP address", func() {
-			startCore(proc.writeConfig())
-
-			status, _ := postJSONAs(http.DefaultClient, "http://"+proc.internal+whoAmISpec.Procedure,
-				"rebind.example:8445", map[string]string{componentHeader: "issuer"})
-			Expect(status).To(Equal(http.StatusForbidden))
-		})
-
-		DescribeTable("serves a Host that is a loopback IP address",
-			func(host string) {
-				startCore(proc.writeConfig())
-
-				status, body := postJSONAs(http.DefaultClient, "http://"+proc.internal+whoAmISpec.Procedure,
-					host, map[string]string{componentHeader: "issuer"})
-				Expect(status).To(Equal(http.StatusOK))
-				Expect(body).To(MatchJSON(`["issuer"]`))
-			},
-			Entry("127.0.0.1 with a port", "127.0.0.1:8445"),
-			Entry("127.0.0.1 without a port", "127.0.0.1"),
-			Entry("another address of 127.0.0.0/8", "127.1.2.3:8445"),
-			Entry("::1 with a port", "[::1]:8445"),
-			Entry("::1 without a port", "[::1]"),
-		)
-
-		It("answers 403 to a Host of localhost, a name that resolves as the host file says", func() {
-			startCore(proc.writeConfig())
-
-			status, _ := postJSONAs(http.DefaultClient, "http://"+proc.internal+whoAmISpec.Procedure,
-				"localhost:8445", map[string]string{componentHeader: "issuer"})
-			Expect(status).To(Equal(http.StatusForbidden))
-		})
-	})
-
-	Context("when a browser calls the internal port while identities are off", func() {
-		DescribeTable("answers 403 to a request that carries a browser header",
-			func(header, value string) {
-				startCore(proc.writeConfig())
-
-				status, _ := postJSON(http.DefaultClient, "http://"+proc.internal+whoAmISpec.Procedure,
-					map[string]string{componentHeader: "issuer", header: value})
-				Expect(status).To(Equal(http.StatusForbidden))
-			},
-			Entry("Origin", "Origin", "https://evil.example"),
-			Entry("Sec-Fetch-Site", "Sec-Fetch-Site", "cross-site"),
-		)
-	})
-
-	Context("when identities are on and a caller sends a foreign Host and an Origin", func() {
-		It("leaves both to the certificate and serves the call", func() {
+	Context("when the builder calls with its certificate", func() {
+		It("is the builder for the core, as its certificate names it", func() {
 			ca := newIdentityCA()
-			startCore(proc.writeConfigWithIdentity(ca))
+			runProcess(proc.writeConfigWithIdentity(ca), []string{"core"}, []runtime.Component{newCallerCore()})
+			Eventually(proc.readyz).WithTimeout(10*time.Second).Should(Equal(http.StatusOK), "the process never reported ready")
 			builder := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
 				MinVersion:   tls.VersionTLS12,
 				RootCAs:      ca.pool(),
@@ -116,50 +47,12 @@ var _ = Describe("A component that calls the core over the network", func() {
 			}}}
 			DeferCleanup(builder.CloseIdleConnections)
 
-			status, body := postJSONAs(builder, "https://"+proc.internal+whoAmISpec.Procedure,
-				"core.konfidence.svc:8445", map[string]string{"Origin": "https://evil.example"})
-			Expect(status).To(Equal(http.StatusOK))
-			Expect(body).To(MatchJSON(`["builder"]`))
-		})
-	})
-
-	Context("when a builder with a certificate claims to be the issuer", func() {
-		It("stays the builder for the core", func() {
-			ca := newIdentityCA()
-			startCore(proc.writeConfigWithIdentity(ca))
-			builder := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
-				MinVersion:   tls.VersionTLS12,
-				RootCAs:      ca.pool(),
-				Certificates: []tls.Certificate{ca.issue("builder").certificate()},
-			}}}
-			DeferCleanup(builder.CloseIdleConnections)
-
-			status, body := postJSON(builder, "https://"+proc.internal+whoAmISpec.Procedure,
-				map[string]string{componentHeader: "issuer"})
+			status, body := postJSON(builder, "https://"+proc.internal+whoAmISpec.Procedure, nil)
 			Expect(status).To(Equal(http.StatusOK))
 			Expect(body).To(MatchJSON(`["builder"]`))
 		})
 	})
 })
-
-// postJSONAs is postJSON with the Host header set to host. net/http takes the
-// Host of a request from the field, not from the header map.
-func postJSONAs(client *http.Client, target, host string, headers map[string]string) (int, string) {
-	GinkgoHelper()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, target, strings.NewReader("{}"))
-	Expect(err).NotTo(HaveOccurred())
-	req.Host = host
-	req.Header.Set("Content-Type", "application/json")
-	for name, value := range headers {
-		req.Header.Set(name, value)
-	}
-	resp, err := client.Do(req)
-	Expect(err).NotTo(HaveOccurred())
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(resp.Body)
-	Expect(err).NotTo(HaveOccurred())
-	return resp.StatusCode, string(body)
-}
 
 // whoAmISpec is the one procedure on the internal port of the test core.
 var whoAmISpec = connect.Spec{
@@ -191,7 +84,7 @@ func newCallerCore() runtime.Component {
 }
 
 // writeConfigWithIdentity writes the configuration of p with a certificate of
-// ca for the core in place of "identity: disabled".
+// ca for the core and an internal address.
 func (p *process) writeConfigWithIdentity(ca *identityCA) string {
 	GinkgoHelper()
 	core := ca.issue("core")
@@ -199,16 +92,10 @@ func (p *process) writeConfigWithIdentity(ca *identityCA) string {
 	for name, content := range files {
 		Expect(os.WriteFile(filepath.Join(p.dir, name), content, 0o600)).To(Succeed())
 	}
-
-	path := p.writeConfig()
-	base, err := os.ReadFile(path)
-	Expect(err).NotTo(HaveOccurred())
-	const disabled = "identity: disabled\n"
-	Expect(string(base)).To(ContainSubstring(disabled))
-	identity := fmt.Sprintf("identity: { cert: %q, key: %q, ca: %q }\n",
+	p.identity = fmt.Sprintf("{ cert: %q, key: %q, ca: %q }",
 		filepath.Join(p.dir, "identity.crt"), filepath.Join(p.dir, "identity.key"), filepath.Join(p.dir, "identity-ca.crt"))
-	Expect(os.WriteFile(path, []byte(strings.Replace(string(base), disabled, identity, 1)), 0o600)).To(Succeed())
-	return path
+	p.listenInternal = true
+	return p.writeConfig()
 }
 
 // identityCA issues the identity certificates of one installation.

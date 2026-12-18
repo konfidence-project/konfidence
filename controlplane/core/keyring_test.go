@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/google/uuid"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -142,13 +141,10 @@ var _ = Describe("Getting a signature from the keyring", func() {
 	})
 
 	It("refuses a builder a signature, and stores no key", func(ctx SpecContext) {
-		internalPort := fmt.Sprintf("http://127.0.0.1:%d", p.ports.internal)
-		client := connect.NewClient(connecthttp.NewTransport(httpClient(), internalPort))
-		ctxAsBuilder, call := connect.NewClientContext(ctx)
-		call.RequestHeader().Set("Konfidence-Component", "builder")
+		builder := keyringv1connect.NewKeyringServiceClient(p.internalClient("builder"))
 
 		// The installation always exists, so only the caller is wrong.
-		signed, err := keyringv1connect.NewKeyringServiceClient(client).Sign(ctxAsBuilder, keyringTokenRequest(""))
+		signed, err := builder.Sign(ctx, keyringTokenRequest(""))
 
 		Expect(outcome(err)).To(Equal("permission_denied PERMISSION_DENIED"))
 		Expect(signed.GetSignature()).To(BeEmpty())
@@ -195,9 +191,7 @@ var _ = Describe("Calling the core before it unlocked the keyring", func() {
 	It("refuses the issuer a signature as unavailable, and stores no key", func(ctx SpecContext) {
 		p, release := startWithHeldUnlock()
 
-		ctxAsIssuer, keyring := p.issuerOnInternalPort(ctx)
-
-		signed, err := keyring.Sign(ctxAsIssuer, keyringTokenRequest(""))
+		signed, err := p.issuerOnInternalPort().Sign(ctx, keyringTokenRequest(""))
 
 		Expect(connect.CodeOf(err)).To(Equal(connect.CodeUnavailable), "the answer was %v", err)
 		Expect(signed.GetSignature()).To(BeEmpty())
@@ -372,11 +366,7 @@ func startWithHeldUnlock() (p *process, release func()) {
 }
 
 // issuerOnInternalPort is KeyringService of the core over the internal port,
-// with a context that names the issuer as the caller.
-func (p *process) issuerOnInternalPort(ctx context.Context) (context.Context, keyringv1connect.KeyringServiceClient) {
-	internalPort := fmt.Sprintf("http://127.0.0.1:%d", p.ports.internal)
-	client := connect.NewClient(connecthttp.NewTransport(httpClient(), internalPort))
-	ctxAsIssuer, call := connect.NewClientContext(ctx)
-	call.RequestHeader().Set("Konfidence-Component", "issuer")
-	return ctxAsIssuer, keyringv1connect.NewKeyringServiceClient(client)
+// called with a certificate that names the issuer.
+func (p *process) issuerOnInternalPort() keyringv1connect.KeyringServiceClient {
+	return keyringv1connect.NewKeyringServiceClient(p.internalClient("issuer"))
 }

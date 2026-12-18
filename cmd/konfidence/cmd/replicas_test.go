@@ -5,17 +5,24 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/hmac"
 	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/url"
@@ -188,13 +195,16 @@ var _ = Describe("A start with a KEK that is not the one of the database", func(
 	})
 })
 
-// installation is one database, one KEK file, and the folder of one operator.
+// installation is one database, one KEK file, one CA of the identity
+// certificates, and the folder of one operator.
 type installation struct {
 	dir         string
 	databaseURL string
 	kekFile     string
 	kek         []byte
 	keyFile     string
+	ca          *testCA
+	identity    identityFiles
 }
 
 // newInstallation creates a database, migrates it through `konfidence schema
@@ -202,11 +212,14 @@ type installation struct {
 func newInstallation() *installation {
 	GinkgoHelper()
 	dir := GinkgoT().TempDir()
+	ca := newTestCA()
 	inst := &installation{
 		dir:         dir,
 		databaseURL: newDatabase(),
 		kekFile:     filepath.Join(dir, "secrets", "keyring.kek"),
 		keyFile:     filepath.Join(dir, "keyring.json"),
+		ca:          ca,
+		identity:    ca.writeIdentity(filepath.Join(dir, "tls")),
 	}
 	out, code := inst.run(inst.configFor(freePorts(), inst.kekFile), "schema", "migrate")
 	Expect(code).To(Equal(0), out)
@@ -214,11 +227,11 @@ func newInstallation() *installation {
 }
 
 // configFor writes the configuration file of one replica. Replicas differ only
-// in their ports.
+// in their ports, and share the identity certificate of the installation.
 func (inst *installation) configFor(p ports, kekFile string) string {
 	GinkgoHelper()
 	content := fmt.Sprintf(`publicURL: "http://localhost:%d"
-identity: disabled
+identity: { cert: %q, key: %q, ca: %q }
 operations: { address: "127.0.0.1:%d" }
 
 core:
@@ -233,7 +246,7 @@ keyring:
   kek:
     file: %q
   file: %q
-`, p.public, p.operations, p.public, p.bridge, p.internal, inst.databaseURL, kekFile, inst.keyFile)
+`, p.public, inst.identity.cert, inst.identity.key, inst.identity.ca, p.operations, p.public, p.bridge, p.internal, inst.databaseURL, kekFile, inst.keyFile)
 	path := filepath.Join(GinkgoT().TempDir(), "konfidence.yaml")
 	Expect(os.WriteFile(path, []byte(content), 0o600)).To(Succeed())
 	return path
@@ -280,10 +293,11 @@ func (inst *installation) runUntilExit(kekFile string) (string, int) {
 
 // replica is one running `konfidence run all`.
 type replica struct {
-	ports  ports
-	cmd    *exec.Cmd
-	output *syncBuffer
-	exited chan error
+	ports     ports
+	cmd       *exec.Cmd
+	output    *syncBuffer
+	exited    chan error
+	callerTLS *tls.Config
 }
 
 // startReplica starts a replica with the given KEK file and waits until it
@@ -314,7 +328,13 @@ func (inst *installation) startReplicasAtOnce(n int) []*replica {
 func (inst *installation) launch(kekFile string) *replica {
 	GinkgoHelper()
 	p := freePorts()
-	r := &replica{ports: p, cmd: inst.command("run", "all", "--config", inst.configFor(p, kekFile)), output: &syncBuffer{}, exited: make(chan error, 1)}
+	r := &replica{
+		ports:     p,
+		cmd:       inst.command("run", "all", "--config", inst.configFor(p, kekFile)),
+		output:    &syncBuffer{},
+		exited:    make(chan error, 1),
+		callerTLS: inst.ca.clientTLS("issuer"),
+	}
 	r.cmd.Stdout = io.MultiWriter(r.output, GinkgoWriter)
 	r.cmd.Stderr = r.cmd.Stdout
 	Expect(r.cmd.Start()).To(Succeed())
@@ -385,25 +405,17 @@ func (r *replica) stopIfRunning() {
 	}
 }
 
-// keyring is KeyringService on the internal port, called in the name of the
-// issuer.
+// keyring is KeyringService on the internal port, called by the issuer: the
+// client presents a certificate that names the issuer.
 func (r *replica) keyring() keyringv1connect.KeyringServiceClient {
-	client := &http.Client{Timeout: 10 * time.Second, Transport: asComponent{name: "issuer", next: http.DefaultTransport}}
-	base := fmt.Sprintf("http://127.0.0.1:%d", r.ports.internal)
+	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
+		// Each transport gets its own copy: a transport writes its protocols
+		// into the config, and the callers of one test run side by side.
+		TLSClientConfig:   r.callerTLS.Clone(),
+		ForceAttemptHTTP2: true,
+	}}
+	base := fmt.Sprintf("https://127.0.0.1:%d", r.ports.internal)
 	return keyringv1connect.NewKeyringServiceClient(connect.NewClient(connecthttp.NewTransport(client, base)))
-}
-
-// asComponent names the calling component, as a component without a
-// certificate does under `identity: disabled`.
-type asComponent struct {
-	name string
-	next http.RoundTripper
-}
-
-func (a asComponent) RoundTrip(req *http.Request) (*http.Response, error) {
-	req = req.Clone(req.Context())
-	req.Header.Set("Konfidence-Component", a.name)
-	return a.next.RoundTrip(req)
 }
 
 func installationToken(payload string) *keyringv1.SignRequest {
@@ -660,6 +672,103 @@ func exitCode(err error) int {
 		return exitErr.ExitCode()
 	}
 	return -1
+}
+
+// testCA issues the identity certificates of one installation, as cert-manager
+// does for the pods of a cluster.
+type testCA struct {
+	cert *x509.Certificate
+	key  *ecdsa.PrivateKey
+	pem  []byte
+}
+
+func newTestCA() *testCA {
+	GinkgoHelper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	Expect(err).NotTo(HaveOccurred())
+	template := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "konfidence test CA"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	Expect(err).NotTo(HaveOccurred())
+	cert, err := x509.ParseCertificate(der)
+	Expect(err).NotTo(HaveOccurred())
+	return &testCA{cert: cert, key: key, pem: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})}
+}
+
+// issue creates a certificate for server and client use that names the given
+// components in URI SANs, and 127.0.0.1 as the address it serves.
+func (ca *testCA) issue(components ...string) (certPEM, keyPEM []byte) {
+	GinkgoHelper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	Expect(err).NotTo(HaveOccurred())
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 62))
+	Expect(err).NotTo(HaveOccurred())
+	template := &x509.Certificate{
+		SerialNumber: serial,
+		Subject:      pkix.Name{CommonName: "konfidence test identity"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		IPAddresses:  []net.IP{net.IPv4(127, 0, 0, 1)},
+		DNSNames:     []string{"localhost"},
+	}
+	for _, name := range components {
+		u, err := url.Parse("spiffe://konfidence/component/" + name)
+		Expect(err).NotTo(HaveOccurred())
+		template.URIs = append(template.URIs, u)
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, ca.cert, &key.PublicKey, ca.key)
+	Expect(err).NotTo(HaveOccurred())
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+	Expect(err).NotTo(HaveOccurred())
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
+		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
+}
+
+// identityFiles are the paths under the key `identity` of a configuration.
+type identityFiles struct {
+	cert, key, ca string
+}
+
+// writeIdentity writes the identity of a pod of `run all`: one certificate
+// that names every component of the process.
+func (ca *testCA) writeIdentity(dir string) identityFiles {
+	GinkgoHelper()
+	Expect(os.MkdirAll(dir, 0o700)).To(Succeed())
+	certPEM, keyPEM := ca.issue("core", "issuer", "keyring")
+	files := identityFiles{
+		cert: filepath.Join(dir, "tls.crt"),
+		key:  filepath.Join(dir, "tls.key"),
+		ca:   filepath.Join(dir, "ca.crt"),
+	}
+	Expect(os.WriteFile(files.cert, certPEM, 0o600)).To(Succeed())
+	Expect(os.WriteFile(files.key, keyPEM, 0o600)).To(Succeed())
+	Expect(os.WriteFile(files.ca, ca.pem, 0o600)).To(Succeed())
+	return files
+}
+
+// clientTLS is the TLS of a caller on the internal port whose certificate
+// names one component.
+func (ca *testCA) clientTLS(component string) *tls.Config {
+	GinkgoHelper()
+	certPEM, keyPEM := ca.issue(component)
+	cert, err := tls.X509KeyPair(certPEM, keyPEM)
+	Expect(err).NotTo(HaveOccurred())
+	roots := x509.NewCertPool()
+	roots.AddCert(ca.cert)
+	return &tls.Config{
+		Certificates: []tls.Certificate{cert},
+		RootCAs:      roots,
+		MinVersion:   tls.VersionTLS13,
+	}
 }
 
 type ports struct {
