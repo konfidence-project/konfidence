@@ -2,12 +2,14 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
+import { RoleService } from "kden-api/konfidence/access/v1alpha1/role_service_pb";
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
 import {
   LinkKind as MemberLinkKind,
   MemberService,
 } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
+import { ProjectService } from "kden-api/konfidence/project/v1alpha1/project_service_pb";
 import { SetupPhase, SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import {
   LinkKind,
@@ -167,6 +169,23 @@ function memberResetInstallation(liveToken: string): Transport {
         return { organisations: [{ id: "org_acme", name: "Acme", slug: "acme" }] };
       },
     });
+    // Ada holds no role yet, so she reads no project (web spec §9d).
+    service(ProjectService, {
+      listProjects: () => {
+        requireMemberSession();
+        return { projects: [], totalSize: 0 };
+      },
+      getLandingProject: () => {
+        requireMemberSession();
+        return {};
+      },
+    });
+    service(RoleService, {
+      getMyAccess: () => {
+        requireMemberSession();
+        return { permissions: [], canInvite: false };
+      },
+    });
     service(AuthService, {
       getSession: () => {
         requireMemberSession();
@@ -258,12 +277,6 @@ function type(input: HTMLInputElement, value: string): void {
     setter?.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-}
-
-function breadcrumbs(): string[] {
-  return Array.from(document.querySelectorAll('[aria-label="Breadcrumbs"] li')).map((crumb) =>
-    (crumb.textContent ?? "").trim(),
-  );
 }
 
 function button(name: string): HTMLButtonElement {
@@ -370,9 +383,8 @@ describe("the reset page of a member", () => {
     for (const code of recoveryCodes) expect(pageText()).toContain(code);
     act(() => button("I saved the codes").click());
 
-    await eventually(() => expect(mainHeading()).toBe("Projects"));
-    await eventually(() => expect(breadcrumbs()).toEqual(["Acme", "Projects"]));
-    expect(pageText()).toContain("No projects yet");
+    await eventually(() => expect(pageText()).toContain("Nothing is shared with you yet"));
+    expect(pageText()).toContain("Acme");
     expect(history.location.pathname).toBe("/acme");
   });
 });
