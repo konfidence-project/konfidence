@@ -1,4 +1,4 @@
-// Package keyring forwards Sign and Hmac from the issuer to the keyring
+// Package keyring forwards Sign, Hmac, Encrypt, and Decrypt from the issuer to the keyring
 // (keyring spec §7).
 package keyring
 
@@ -21,7 +21,7 @@ import (
 // (D-557).
 const keyringDeadline = 5 * time.Second
 
-// Forwarder passes Sign and Hmac on to the keyring.
+// Forwarder passes Sign, Hmac, Encrypt, and Decrypt on to the keyring.
 type Forwarder struct {
 	reader  db.Reader
 	keyring keyringv1connect.KeyringServiceClient
@@ -62,11 +62,39 @@ func (f *Forwarder) Sign(ctx context.Context, req *keyringv1.SignRequest) (*keyr
 	return res, nil
 }
 
-// Hmac forwards the call.
+// Hmac forwards the call for PEPPER and RECOVERY_CODE only. The core hashes
+// login addresses itself (login spec §4.2).
 func (f *Forwarder) Hmac(ctx context.Context, req *keyringv1.HmacRequest) (*keyringv1.HmacResponse, error) {
+	switch req.GetPurpose() {
+	case keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER, keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE:
+	default:
+		return nil, apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "purpose not served by Hmac")
+	}
 	ctx, cancel := context.WithTimeout(ctx, keyringDeadline)
 	defer cancel()
 	res, err := f.keyring.Hmac(ctx, req)
+	if err != nil {
+		return nil, apierror.Forward(err)
+	}
+	return res, nil
+}
+
+// Encrypt forwards the call.
+func (f *Forwarder) Encrypt(ctx context.Context, req *keyringv1.EncryptRequest) (*keyringv1.EncryptResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, keyringDeadline)
+	defer cancel()
+	res, err := f.keyring.Encrypt(ctx, req)
+	if err != nil {
+		return nil, apierror.Forward(err)
+	}
+	return res, nil
+}
+
+// Decrypt forwards the call.
+func (f *Forwarder) Decrypt(ctx context.Context, req *keyringv1.DecryptRequest) (*keyringv1.DecryptResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, keyringDeadline)
+	defer cancel()
+	res, err := f.keyring.Decrypt(ctx, req)
 	if err != nil {
 		return nil, apierror.Forward(err)
 	}

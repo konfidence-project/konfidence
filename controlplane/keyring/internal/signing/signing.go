@@ -36,6 +36,12 @@ var signing = map[keyringv1.KeyPurpose]struct{ file, payloadType string }{
 	keyringv1.KeyPurpose_KEY_PURPOSE_STATEMENT: {keyfile.PurposeStatement, statementPayloadType},
 }
 
+var macPurposes = map[keyringv1.KeyPurpose]string{
+	keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER:        keyfile.PurposePepper,
+	keyringv1.KeyPurpose_KEY_PURPOSE_LOGIN_ADDRESS: keyfile.PurposeLoginAddress,
+	keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE: keyfile.PurposeRecoveryCode,
+}
+
 // Service implements KeyringService.
 type Service struct {
 	file *keyfile.File
@@ -75,20 +81,20 @@ func pae(payloadType string, payload []byte) []byte {
 	return fmt.Appendf(nil, "DSSEv1 %d %s %d %s", len(payloadType), payloadType, len(payload), payload)
 }
 
-// Hmac applies the pepper to the data.
+// Hmac applies the key of the purpose to the data.
 func (s *Service) Hmac(_ context.Context, req *keyringv1.HmacRequest) (*keyringv1.HmacResponse, error) {
-	if req.GetPurpose() != keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER ||
+	purpose, ok := macPurposes[req.GetPurpose()]
+	if !ok ||
 		len(req.GetData()) < 1 || len(req.GetData()) > maxHmac {
 		return nil, invalidRequest()
 	}
 	var (
 		key keyfile.Key
-		ok  bool
 	)
 	if id := req.GetKeyId(); id == "" {
-		key, ok = s.file.Lookup(keyfile.PurposePepper, "")
+		key, ok = s.file.Lookup(purpose, "")
 	} else {
-		key, ok = s.file.ByID(keyfile.PurposePepper, id)
+		key, ok = s.file.ByID(purpose, id)
 	}
 	if !ok {
 		return nil, notFound()

@@ -24,8 +24,13 @@ const (
 	PurposeStatement = "statement"
 	PurposePepper    = "pepper"
 
+	PurposeLoginAddress  = "login-address"
+	PurposeRecoveryCode  = "recovery-code"
+	PurposeAuthenticator = "authenticator"
+
 	AlgorithmMLDSA65 = "ML-DSA-65"
 	AlgorithmHMAC    = "HMAC-SHA-256"
+	AlgorithmAESGCM  = "AES-256-GCM"
 
 	secretSize  = 32
 	fileVersion = 1
@@ -35,6 +40,16 @@ var algorithmOf = map[string]string{
 	PurposeToken:     AlgorithmMLDSA65,
 	PurposeStatement: AlgorithmMLDSA65,
 	PurposePepper:    AlgorithmHMAC,
+
+	PurposeLoginAddress:  AlgorithmHMAC,
+	PurposeRecoveryCode:  AlgorithmHMAC,
+	PurposeAuthenticator: AlgorithmAESGCM,
+}
+
+// installationPurposes have one key per installation, created at the start.
+// The order is the order in a new file.
+var installationPurposes = []string{
+	PurposePepper, PurposeLoginAddress, PurposeRecoveryCode, PurposeAuthenticator,
 }
 
 // Key is one key of the file. Its secret never leaves through String, an
@@ -152,19 +167,56 @@ func (f *File) open(log *slog.Logger) error {
 	if err := f.read(); err != nil {
 		return err
 	}
+	if err := f.addMissing(log); err != nil {
+		return err
+	}
 	log.Info("keyring file opened", "path", f.path)
 	return nil
 }
 
+// addMissing stores the installation keys that a file of an older version
+// lacks. A key that cannot be stored fails the start.
+func (f *File) addMissing(log *slog.Logger) error {
+	next := append([]Key(nil), f.keys...)
+	var added []Key
+	for _, purpose := range installationPurposes {
+		if _, ok := f.lookup(purpose, ""); ok {
+			continue
+		}
+		k, err := f.newKey(purpose, "")
+		if err != nil {
+			return err
+		}
+		next = append(next, k)
+		added = append(added, k)
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	if err := f.write(next); err != nil {
+		return err
+	}
+	f.keys = next
+	for _, k := range added {
+		// The backup of the file is out of date now.
+		log.Warn("keyring key created", "purpose", k.Purpose, "key_id", k.ID)
+	}
+	return nil
+}
+
 func (f *File) create(log *slog.Logger) error {
-	pepper, err := f.newKey(PurposePepper, "")
-	if err != nil {
+	var keys []Key
+	for _, purpose := range installationPurposes {
+		k, err := f.newKey(purpose, "")
+		if err != nil {
+			return err
+		}
+		keys = append(keys, k)
+	}
+	if err := f.write(keys); err != nil {
 		return err
 	}
-	if err := f.write([]Key{pepper}); err != nil {
-		return err
-	}
-	f.keys = []Key{pepper}
+	f.keys = keys
 	log.Warn("keyring file created", "path", f.path)
 	return nil
 }
@@ -231,8 +283,8 @@ func parseKey(s storedKey) (Key, string) {
 	if s.Organisation != "" && !ValidOrganisationID(s.Organisation) {
 		return Key{}, "invalid organisation_id"
 	}
-	if s.Purpose == PurposePepper && s.Organisation != "" {
-		return Key{}, "the pepper belongs to the installation"
+	if s.Purpose != PurposeToken && s.Purpose != PurposeStatement && s.Organisation != "" {
+		return Key{}, "this purpose belongs to the installation"
 	}
 	secret, err := base64.StdEncoding.DecodeString(s.Secret)
 	if err != nil || len(secret) != secretSize {
