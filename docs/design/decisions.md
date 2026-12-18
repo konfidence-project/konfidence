@@ -9646,3 +9646,14 @@ D-910 answers SG-24 and extends D-508.
 - Replaces: none
 
 The wizard of M1 needs landscapes for its rings (D-826).
+
+## D-911 builds the capabilities `release` and `slot` with the bundle store
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The slice of the bundle store also builds two sibling capabilities of the core, `release` and `slot`. Each owns its schema and has its own spec. The capability `blob` reads both through their exports. It marks a removed bundle through a write function of `release`.
+- Rejected: Release and slot tables inside the capability `blob`, which breaks one capability per package (D-285).
+- Replaces: none
+
+The layout spec already names the capability `release`.
+D-911 answers the open owners of blob spec §15.
