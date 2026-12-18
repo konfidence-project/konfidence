@@ -9,7 +9,10 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 
+	"konfidence.cloud/controlplane/core/internal/broker"
+	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/db/dbtest"
+	"konfidence.cloud/internal/jobs"
 	"konfidence.cloud/internal/runtime"
 )
 
@@ -34,6 +37,43 @@ func NewTestComponentWithClock(publicMethods []connect.Method, ui fs.FS, now fun
 		ui:            ui,
 		queryTracer:   dbtest.Tracer(GinkgoTB(), "."),
 		now:           now,
+	})
+}
+
+// TestJobs stores jobs in the database of a core that
+// NewTestComponentWithJobs built, as a service of the core does.
+type TestJobs struct {
+	ready  chan struct{}
+	broker *broker.Broker
+	pool   *db.Pool
+}
+
+// NewTestComponentWithJobs builds the core with the given queues in place of
+// the catalog, which holds none yet (D-830). The returned TestJobs reaches the
+// broker of the core once the core has started.
+func NewTestComponentWithJobs(queues ...jobs.Queue) (runtime.Component, *TestJobs) {
+	j := &TestJobs{ready: make(chan struct{})}
+	return newComponent(options{
+		queryTracer: dbtest.Tracer(GinkgoTB(), "."),
+		jobQueues:   queues,
+		brokerCreated: func(b *broker.Broker, pool *db.Pool) {
+			j.broker, j.pool = b, pool
+			close(j.ready)
+		},
+	}), j
+}
+
+// Enqueue stores the drafts in one transaction, as the change that causes them
+// does (jobs spec §6).
+func (j *TestJobs) Enqueue(ctx context.Context, drafts ...jobs.Draft) error {
+	select {
+	case <-j.ready:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	return j.pool.InTx(ctx, db.TxOptions{}, func(ctx context.Context, tx db.Tx) error {
+		_, err := j.broker.Enqueue(ctx, tx, drafts...)
+		return err
 	})
 }
 
