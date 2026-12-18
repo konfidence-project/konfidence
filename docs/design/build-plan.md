@@ -110,12 +110,10 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
   - [x] Decide what an invite reveals about an address that has an account (D-677): whether it has one (D-782).
 - [ ] P4c: a person manages their own login, sessions, and sudo mode. An organisation limits its sessions (D-747 to D-763). The slice is `account-settings`. Its plan follows the Figma drafts.
 - [ ] P5 runs as three slices (D-725). The notifier spec covers them, from `controlplane/notifier/SPEC.md`.
-  - [ ] P5a: the internal port proves who calls it (D-277). It checks only calls toward the core (D-700).
+  - [x] P5a: the internal port proves who calls it (D-277). It checks only calls toward the core (D-700). It opens only with an identity certificate (D-805 to D-808). Plan 08.
   - [ ] P5b: the jobs broker hands out jobs, from `internal/jobs/SPEC.md`.
   - [ ] P5c: the notifier mails the links (D-568, D-719 to D-723), and `tools/mailsink` receives them (D-729).
-  - [ ] **Security risk, MUST change in P5 (D-664, D-671):** with `identity: disabled`, the core trusts the header `Konfidence-Component`.
-    The port listens on loopback only. Any process on the same host can still claim to be the issuer.
-    It can then create a session, read password hashes, and decrypt authenticator secrets.
+  - [x] **Security risk, closed in P5a (D-805, D-806):** without `identity`, the core opens no internal port. No header names a caller.
 - [x] keyring-envelope: the keyring wraps every key with one KEK and runs in every core replica (D-730 to D-732, D-734, D-741). Plan 07. It merges after P4a.
 - [ ] Split mode: components run in processes of their own and call over the network (D-587). It has no slice yet.
 

@@ -1,6 +1,6 @@
 # Plan 08: a local process without a certificate cannot act as the issuer
 
-**Slice:** internal-caller-proof · **Branch:** `nirnanaaa/security-fix-open-ports` · **Status:** approved
+**Slice:** internal-caller-proof · **Branch:** `nirnanaaa/security-fix-open-ports` · **Status:** built
 **Specs:** the six of the table below. **Decisions:** D-277, D-700, D-725, D-805 to D-807
 
 Status values: draft, approved, built, merged.
