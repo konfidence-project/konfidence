@@ -1,20 +1,21 @@
 # Account specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-287, D-296, D-302, D-306, D-393, D-438, D-472, D-475. Also D-486, D-601, D-603, D-605, D-607, D-608, D-616, D-617, D-632, D-642 to D-648, D-667. Also D-673 to D-680, D-684
-**Implementation plan:** `docs/plans/05-member-login.md`
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-287, D-296, D-302, D-306, D-393, D-438, D-472, D-475. Also D-486, D-601, D-603, D-605, D-607, D-608, D-616, D-617, D-632, D-642 to D-648, D-667. Also D-673 to D-680, D-684. Also D-440, D-451, D-753, D-778, D-780, D-781, D-793, D-795, D-796, D-798, D-799
+**Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The capability `account` owns the accounts of an installation, their memberships, login data, links, and sessions.
 It also owns the rows of unfinished registrations and logins, and the count of failed logins.
 Engineers and AI agents read this spec before they change one of these tables or call one of its functions.
 The package `konfidence.cloud/controlplane/core/internal/account` implements it.
-Version 0.3.0 holds superadmins and members.
+Version 0.4.0 adds sudo mode, the session data, and the end of a membership.
+Its invites carry a role, a scope, and an inviter.
 
 ## 1. Key words follow RFC 2119
 
 Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
 
 "The implementation" means `konfidence.cloud/controlplane/core/internal/account`.
-"A caller" means another package of the core: `setup`, `superadmin`, `member`, `login`, `organisation`, and the commands `konfidence superadmin`.
+"A caller" means another package of the core: `setup`, `superadmin`, `member`, `login`, `organisation`, `access`, and the commands `konfidence superadmin`.
 
 ## 2. Each term has one meaning
 
@@ -39,6 +40,9 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Attempt | One check of a password, a one-time code, or a recovery code for an address hash. |
 | Session | The row behind a session cookie (issuer spec §7). |
 | Session value | The secret of the cookie: 32 random bytes, base64url without padding. Only its SHA-256 hash lies in the database. |
+| Sudo mode | The state of a session that may run a protected action, until `sudo_until` (D-451, D-793). |
+| Live session | A session that has not expired. |
+| Scope of an invite | The organisation, or one project of it. The binding of the accepted invite gets this scope (D-796). |
 
 ## 3. Callers open the transaction, and account writes its own schema
 
@@ -60,7 +64,9 @@ account.CreateChallenge ──► account.passkey_challenge    account.Superadmi
 - `account` MUST NOT call another component. The caller calls the issuer outside every transaction (D-300).
 - `exports.sql` MUST grant the columns `id`, `kind`, `organisation_id`, `email`, `expires_at`, and `ended_at` of `account.link`.
   The capability `organisation` reads them for its list.
-- `exports.sql` MUST grant the columns `id` and `email` of `account.account`, and `account_id` and `organisation_id` of `account.membership`.
+- `exports.sql` MUST grant the columns `id`, `name`, and `email` of `account.account`, and `account_id` and `organisation_id` of `account.membership`.
+  The capability `binding` reads `name` and `email` for the people of a project.
+- `account` MAY read the exported columns of `binding` and `project`, for the member list and the invite list.
 - No other column MUST appear there, above all no `token_hash`.
 
 ## 4. Thirteen tables hold accounts, login data, links, and sessions
@@ -81,6 +87,7 @@ CREATE TYPE account.link_kind AS ENUM ('setup', 'superadmin', 'reset', 'invite',
 | `name` | `text` | `NOT NULL`, 1 to 100 characters |
 | `email` | `text` | `NOT NULL`, 3 to 254 characters |
 | `user_handle` | `bytea` | `NOT NULL`, `UNIQUE`, exactly 32 bytes |
+| `last_login_at` | `timestamptz` | null before the first login of a member, and always for a superadmin (D-795) |
 
 - A unique index on `lower(email)` `WHERE kind = 'superadmin'` MUST keep an address unique among superadmins (D-607).
 - A unique index on `lower(email)` `WHERE kind = 'member'` MUST keep an address unique among members.
@@ -111,9 +118,16 @@ CREATE TYPE account.link_kind AS ENUM ('setup', 'superadmin', 'reset', 'invite',
 | `account_id` | `uuid` | the account of a `reset` or a `member_reset`, null for every other kind, references `account.account (id)` `ON DELETE RESTRICT` |
 | `organisation_id` | `uuid` | the organisation of an `invite`, null for every other kind, references `organisation.organisation (id)` `ON DELETE RESTRICT` |
 | `email` | `text` | the address of an `invite`, 3 to 254 characters, null for every other kind |
+| `role` | `text` | the role of an `invite`, null for every other kind (D-796). A check allows only the values of `binding.role` |
+| `project_id` | `uuid` | the project of an `invite` on a project, null for the organisation and every other kind, references `project.project (id)` `ON DELETE RESTRICT` |
+| `created_by` | `uuid` | the account that sent an `invite`, references `account.account (id)` `ON DELETE RESTRICT` |
 
 - A check MUST require `ended_at` wherever `used_at` is set.
-- A check MUST tie `account_id`, `organisation_id`, and `email` to the kinds of the table.
+- A check MUST tie `account_id`, `organisation_id`, `email`, `role`, `project_id`, and `created_by` to the kinds of the table.
+- An `invite` MUST carry a `role`. `project_id` MUST be null when `role` is `administrator` (D-779).
+- `created_by` MUST be null for every kind but `invite`. It is null for the first invite that a superadmin sends.
+- The migration that adds `role` MUST set `administrator` on every earlier invite. P3 only invited Administrators.
+- `role` MUST stay `text`, so `account` needs no grant on a type of `binding`. A new role adds its value to the check.
 
 `account.passkey_challenge`, without `version`, because a challenge never changes:
 
@@ -133,13 +147,19 @@ CREATE TYPE account.link_kind AS ENUM ('setup', 'superadmin', 'reset', 'invite',
 | `ceremony` | `bytea` | `NOT NULL` |
 | `expires_at` | `timestamptz` | `NOT NULL`, with an index |
 
-`account.session`, without `version`, because a session never changes:
+`account.session`, with `version`, because sudo mode and the last activity change it (D-793, D-795):
 
 | Column | Type | Constraint |
 | --- | --- | --- |
 | `account_id` | `uuid` | `NOT NULL`, references `account.account (id)` `ON DELETE RESTRICT`, with an index |
 | `value_hash` | `bytea` | `NOT NULL`, `UNIQUE`, exactly 32 bytes |
 | `expires_at` | `timestamptz` | `NOT NULL`, with an index |
+| `sudo_until` | `timestamptz` | null without sudo mode |
+| `user_agent` | `text` | `NOT NULL DEFAULT ''`, at most 512 bytes |
+| `ip_address` | `inet` | null when unknown |
+| `last_active_at` | `timestamptz` | `NOT NULL DEFAULT now()` |
+
+- `created_at` MUST serve as the login time. No column of its own holds it.
 
 Members add seven tables. Only those whose rows change have `version`:
 
@@ -164,15 +184,15 @@ Members add seven tables. Only those whose rows change have `version`:
 - The database MUST NOT hold a token or a session value, only its hash.
 - The database MUST NOT hold a private key of a passkey. The authenticator keeps it.
 
-## 5. Version 0.3.0 knows two kinds of account and five kinds of link
+## 5. Version 0.4.0 knows two kinds of account and five kinds of link
 
-| Kind | Exists in 0.3.0 | Arrived with |
+| Kind | Exists in 0.4.0 | Arrived with |
 | --- | --- | --- |
 | account `superadmin` | yes | P2 |
 | account `member` | yes | P4a (D-438, D-670) |
 | link `setup` | yes | P2 (D-603) |
 | link `superadmin` | yes | P3 (D-647) |
-| link `invite` | yes | P3 creates it, and P4a accepts it (D-568, D-670) |
+| link `invite` | yes | P3 creates it, P4a accepts it, and P4b gives it a role, a scope, and an inviter (D-568, D-670, D-796) |
 | link `reset` | yes | P3, for the passkey of a superadmin (D-605) |
 | link `member_reset` | yes | P4a, for the login data of a member (D-679) |
 
@@ -181,7 +201,7 @@ Members add seven tables. Only those whose rows change have `version`:
 - A `setup` and a `superadmin` link name nobody.
 - A reset MUST keep the existing account, so the account and its history stay (D-605).
 
-## 6. account exports functions for links, accounts, and logins
+## 6. account exports functions for links, accounts, logins, members, and sessions
 
 ```go
 package account
@@ -212,7 +232,57 @@ type Link struct {
 	AccountID uuid.UUID // zero unless Kind is LinkReset or LinkMemberReset
 	OrganisationID uuid.UUID // zero unless Kind is LinkInvite
 	Email     string    // empty unless Kind is LinkInvite
+	Role      string    // a value of binding.role, empty unless Kind is LinkInvite
+	ProjectID uuid.UUID // zero unless Kind is LinkInvite and the scope is a project
+	CreatedBy uuid.UUID // zero unless an account sent the invite
 	ExpiresAt time.Time
+}
+
+// Invite is the input of CreateInvite, and one row of FindInvite and ListInvites.
+// CreateInvite reads only OrganisationID, Email, Role, ProjectID, and CreatedBy.
+type Invite struct {
+	ID             uuid.UUID
+	OrganisationID uuid.UUID
+	Email          string
+	Role           string    // a value of binding.role
+	ProjectID      uuid.UUID // zero for the organisation
+	ProjectName    string    // empty for the organisation
+	CreatedBy      uuid.UUID // zero for the first invite of a superadmin
+	InviterName    string    // empty when CreatedBy is zero
+	ExpiresAt      time.Time
+	Expired        bool      // by the clock of PostgreSQL
+}
+
+// InviteFilter holds the terms of a listfilter.Filter. Every entry MUST hold.
+type InviteFilter struct {
+	EmailPatterns []string    // LIKE patterns from listfilter.Filter.Patterns
+	ProjectIDs    []uuid.UUID // exact projects
+}
+
+type InviteCursor struct {
+	Email string
+	ID    uuid.UUID
+}
+
+// Member is one member of one organisation, for the member list and the member page.
+type Member struct {
+	AccountID        uuid.UUID
+	Name             string
+	Email            string
+	OrganisationRole string // a value of binding.role, empty without a binding on the organisation
+	ProjectCount     int    // projects with a binding of the member
+	LastLoginAt      *time.Time
+}
+
+// MemberFilter holds the terms of a listfilter.Filter. Every entry MUST hold.
+type MemberFilter struct {
+	TextPatterns []string // LIKE patterns from listfilter.Filter.Patterns, on the name or the address
+	Roles        []string // a value of binding.role, or "none" for no role on the organisation
+}
+
+type MemberCursor struct {
+	Name string
+	ID   uuid.UUID
 }
 
 type Challenge struct {
@@ -252,9 +322,23 @@ type Account struct {
 }
 
 type Session struct {
-	ID        uuid.UUID
-	Account   Account
-	ExpiresAt time.Time
+	ID           uuid.UUID
+	Account      Account
+	ExpiresAt    time.Time
+	SudoUntil    *time.Time // nil without sudo mode
+	UserAgent    string
+	IPAddress    netip.Addr // the zero value when unknown
+	CreatedAt    time.Time  // the login time
+	LastActiveAt time.Time
+}
+
+// NewSession is the input of CreateSession.
+type NewSession struct {
+	AccountID  uuid.UUID
+	Replaced   uuid.UUID     // the session that this login replaces; zero replaces nothing
+	UserAgent  string        // raw, cut to 512 bytes by CreateSession
+	IPAddress  netip.Addr    // the zero value when unknown
+	SudoLength time.Duration // core.sudo.length
 }
 
 // SessionValue is the secret of a session cookie. It never reaches the database.
@@ -316,6 +400,7 @@ var (
 	ErrSessionInvalid   = errors.New("account: session is unknown or expired")
 	ErrLinkInvalid      = errors.New("account: link is unknown, ended, or expired")
 	ErrChallengeInvalid = errors.New("account: no live passkey challenge")
+	ErrMembershipNotFound = errors.New("account: no such membership")
 )
 
 func NewUserHandle() ([]byte, error)
@@ -326,7 +411,10 @@ func EndLinks(ctx context.Context, tx db.Tx, kind LinkKind, used uuid.UUID) erro
 func UseLink(ctx context.Context, tx db.Tx, id uuid.UUID) error
 func FindLinkKind(ctx context.Context, r db.Reader, token Token) (LinkKind, error)
 func CreateResetLink(ctx context.Context, tx db.Tx, accountID uuid.UUID) (Token, Link, error)
-func CreateInvite(ctx context.Context, tx db.Tx, organisationID uuid.UUID, email string) (Token, Link, error)
+func CreateInvite(ctx context.Context, tx db.Tx, i Invite) (Token, Link, error)
+func FindInvite(ctx context.Context, r db.Reader, id uuid.UUID) (Invite, error)
+func ListInvites(ctx context.Context, r db.Reader, organisationID uuid.UUID, f InviteFilter, after InviteCursor, limit int) (page []Invite, total int, err error)
+func EndInvite(ctx context.Context, tx db.Tx, id uuid.UUID) error
 func CreateMemberResetLink(ctx context.Context, tx db.Tx, accountID uuid.UUID) (Token, Link, error)
 
 func CreateChallenge(ctx context.Context, tx db.Tx, c Challenge) (Challenge, error)
@@ -350,6 +438,10 @@ func LockMember(ctx context.Context, tx db.Tx, id uuid.UUID) error
 func CreateMember(ctx context.Context, tx db.Tx, a Account, d LoginData) error
 func ReplaceLoginData(ctx context.Context, tx db.Tx, accountID uuid.UUID, d LoginData) error
 func CreateMembership(ctx context.Context, tx db.Tx, accountID, organisationID uuid.UUID) error
+func DeleteMembership(ctx context.Context, tx db.Tx, accountID, organisationID uuid.UUID) (remaining int, err error)
+func CountMemberships(ctx context.Context, r db.Reader, accountID uuid.UUID) (int, error)
+func FindMembership(ctx context.Context, r db.Reader, accountID, organisationID uuid.UUID) (Member, error)
+func ListMembers(ctx context.Context, r db.Reader, organisationID uuid.UUID, f MemberFilter, after MemberCursor, limit int) (page []Member, total int, err error)
 
 func CreatePasswordSetup(ctx context.Context, tx db.Tx, s PasswordSetup) error
 func FindPasswordSetup(ctx context.Context, r db.Reader, linkID uuid.UUID) (PasswordSetup, error)
@@ -370,10 +462,15 @@ func AddPasskey(ctx context.Context, tx db.Tx, accountID uuid.UUID, p Passkey) e
 func FindPasskey(ctx context.Context, r db.Reader, credentialID []byte) (Passkey, Account, error)
 func UsePasskey(ctx context.Context, tx db.Tx, credentialID []byte, signCount uint32, backupState bool) error
 
-func CreateSession(ctx context.Context, tx db.Tx, accountID uuid.UUID, replaced uuid.UUID) (SessionValue, Session, error)
+func CreateSession(ctx context.Context, tx db.Tx, n NewSession) (SessionValue, Session, error)
 func FindSession(ctx context.Context, r db.Reader, value SessionValue) (Session, error)
 func FindSessionByID(ctx context.Context, r db.Reader, id uuid.UUID) (Session, error)
 func EndSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
+func TouchSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
+func RenewSudo(ctx context.Context, tx db.Tx, sessionID uuid.UUID, until time.Time) (SessionValue, Session, error)
+func EndSudo(ctx context.Context, tx db.Tx, sessionID uuid.UUID) error
+func ListSessions(ctx context.Context, r db.Reader, accountID uuid.UUID) ([]Session, error)
+func EndSessions(ctx context.Context, tx db.Tx, accountID uuid.UUID) (int, error)
 ```
 
 - `NewUserHandle` MUST return 32 bytes from `crypto/rand`.
@@ -399,8 +496,26 @@ func EndSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
 - `FindLinkKind` MUST answer the kind of every known link, live or not, and `ErrLinkInvalid` for an unknown token.
 - `CreateResetLink` MUST lock the row of the account, end its earlier reset links, and create the new one (D-648).
 - `CreateMemberResetLink` MUST follow the same steps for the kind `member_reset`.
-- `CreateInvite` MUST end the earlier invites of the same organisation and the same `lower(email)` (D-648).
+- `CreateInvite` MUST end the earlier invites of the same organisation, the same `lower(email)`, and the same scope (D-648).
+  The scope is the organisation, or one project. An invite to another project of the same address stays live.
+- `CreateInvite` MUST store `role`, `project_id`, and `created_by` of the input. It MUST NOT check permissions or memberships.
 - The caller of `CreateInvite` MUST hold the lock on the row of the organisation (organisation spec §6).
+- `FindLink` MUST return the role, the project, and the inviter of an invite, so its acceptance writes the binding (D-796).
+
+## 7a. The invite list shows every invite that nobody used or ended
+
+- `FindInvite` MUST return an invite whose `ended_at` is null, live or expired. Otherwise it returns `ErrLinkInvalid`.
+- `FindInvite` MUST return `ErrLinkInvalid` for a link of another kind.
+- `ListInvites` MUST list the invites of the organisation whose `ended_at` is null, live and expired (D-778).
+- `ListInvites` MUST order by `lower(email)`, then by ID, and start after the cursor `after`.
+- `ListInvites` MUST return `total` as the count of every match at the time of the call (public API spec §7).
+- Each pattern of `InviteFilter.EmailPatterns` MUST match the address, with PostgreSQL `lower` on both sides.
+- Each ID of `InviteFilter.ProjectIDs` MUST equal the project of the invite.
+- `account` MUST pass patterns and IDs as query parameters. It never builds SQL from their text (listfilter spec).
+- `ListInvites` MUST read the name of the project from the exports of `project`, and the inviter from `account.account`.
+- `Expired` MUST compare `expires_at` with `now()` of PostgreSQL.
+- `EndInvite` MUST set `ended_at`, `updated_at`, and `version` on an invite whose `ended_at` is null, expired or not.
+- `EndInvite` MUST return `ErrLinkInvalid` for an invite that has ended, and for a link of another kind.
 
 ## 8. A passkey challenge lives 5 minutes and works once
 
@@ -420,14 +535,32 @@ func EndSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
 - `TakeLoginChallenge` MUST delete the challenge and return its ceremony, in one statement. A second call gets `ErrChallengeInvalid`.
 - `TakeLoginChallenge` MUST return `ErrChallengeInvalid` for an expired challenge.
 
-## 8b. A session lives 12 hours
+## 8b. A session lives 12 hours and starts in sudo mode
 
 - `CreateSession` MUST draw 32 bytes from `crypto/rand` and store only their SHA-256 hash.
 - A session MUST expire 12 hours after `CreateSession` (D-391).
-- `CreateSession` MUST delete the session `replaced`. The zero value replaces nothing (D-645).
+- `CreateSession` MUST delete the session `Replaced`. The zero value replaces nothing (D-645).
 - `CreateSession` MUST also delete up to 100 expired sessions, and MUST skip rows that another call locks.
+- `CreateSession` MUST set `sudo_until = now() + SudoLength`, because a login is a second factor (issuer spec §5, D-793).
+- `CreateSession` MUST set `last_login_at = now()` on the account of a member. A superadmin keeps null.
+- `CreateSession` MUST store the user agent cut to at most 512 bytes, at a UTF-8 character boundary.
+- `CreateSession` MUST store the zero `IPAddress` as null.
 - `FindSession` MUST look a session up by the hash of its value only, and return `ErrSessionInvalid` after its expiry.
 - `EndSession` MUST delete the session, and MUST succeed when it no longer exists.
+
+## 8f. Sudo mode and the last activity change a live session
+
+- `TouchSession` MUST run one `UPDATE … WHERE id = $1 AND last_active_at < now() - interval '1 minute'` (D-753, D-795).
+  A session in use therefore writes at most once a minute.
+- `TouchSession` MUST succeed when no row matches, for an ended session too.
+- `RenewSudo` MUST draw a new session value, store its hash, and set `sudo_until = until`, in one statement.
+  Every entry into sudo mode thereby yields a new session value (issuer spec §7).
+- `RenewSudo` MUST return `ErrSessionInvalid` for an unknown or expired session. The old value stops working at its commit.
+- `EndSudo` MUST set `sudo_until` to null, and MUST succeed when the session no longer exists.
+- `TouchSession`, `RenewSudo`, and `EndSudo` MUST set `updated_at` and `version` (db spec §7). None of them filters on a version.
+- `ListSessions` MUST return the live sessions of the account, ordered by `last_active_at` descending, then by ID.
+- `EndSessions` MUST delete every session of the account, and return how many it deleted.
+- No function MUST store a location or anything else derived from the IP address (D-753).
 
 ## 8c. A password setup lives 1 hour
 
@@ -467,6 +600,18 @@ func EndSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
 - `CreateMember` MUST insert the account of the kind `member` with its login data, under the ID of the caller.
 - `CreateMember` MUST return `ErrEmailTaken` when the address belongs to another member, in any letter case.
 - `CreateMembership` MUST succeed when the membership exists. It MUST refuse an account of the kind `superadmin` (D-438).
+- `DeleteMembership` MUST delete the membership, and return the number of memberships the account still holds.
+- `DeleteMembership` MUST return `ErrMembershipNotFound` when the membership does not exist.
+- The caller of `DeleteMembership` MUST delete the bindings of the member in that organisation first (db spec §9).
+- The caller MUST call `EndSessions` when `remaining` is 0 (D-781). `DeleteMembership` itself ends no session.
+- `CountMemberships` MUST count the memberships of the account at the time of the call (D-780).
+- `FindMembership` MUST return the member of one organisation, or `ErrMembershipNotFound`.
+- `ListMembers` MUST list the accounts with a membership in the organisation, ordered by `name`, then by ID.
+  It starts after the cursor `after`, and returns `total` as public API spec §7 requires.
+- `ListMembers` and `FindMembership` MUST read the organisation role from the binding with a null `project_id`.
+- They MUST count the distinct projects of the bindings of the member in that organisation as `ProjectCount`.
+- Each pattern of `MemberFilter.TextPatterns` MUST match the name or the address, with PostgreSQL `lower` on both sides.
+- Each entry of `MemberFilter.Roles` MUST equal the organisation role. `none` matches members without one.
 - `ReplaceLoginData` MUST delete the password, the passkeys, the authenticator, the recovery codes, and the password logins of the member.
   It MUST then delete the sessions, and store the new login data (D-679). In this order, a login in progress cannot outlive the reset.
 - `ReplaceLoginData` MUST refuse an account of the kind `superadmin` (D-646).
@@ -493,6 +638,12 @@ The flow tests live in the specs of `setup`, `superadmin`, `member`, `login`, an
 | --- | --- |
 | a copy of the database opens no setup | create a link, read its `token_hash`, call `BeginSetup` with that value as token, expect `SETUP_LINK_INVALID` |
 | a copy of the database opens no session | log in, read the `value_hash`, send it as the cookie, expect `unauthenticated` |
+| a cookie from before a sudo renewal stops working | log in, renew sudo mode, send the old cookie, expect `unauthenticated` and the new cookie to work |
+| a fresh login can change protected things at once | log in, remove a member, expect success without the sudo dialog |
+| the member list shows when a person last logged in | log in as a member, list the members, expect a last login time; expect none for a member who never logged in |
+| the member page shows the sessions with browser and address | log in with a user agent and a client address, read the member, expect both and the login time |
+| an invite to a second project leaves the first one working | invite an address to two projects, expect both invite links to work |
+| a new invite to the same scope ends the old link | invite an address twice to one project, expect `MEMBER_LINK_INVALID` for the first link |
 | an export of the database reads no token hash | the ownership test runs the queries of `organisation` as `core_organisation` |
 | `setup` changes no table of `account` behind its back | the ownership test of the database spec runs every query of `account` as `core_account` |
 
@@ -501,16 +652,21 @@ The flow tests live in the specs of `setup`, `superadmin`, `member`, `login`, an
 | Change | Safe in one deploy | How |
 | --- | --- | --- |
 | Add a kind of account or link | yes | `ALTER TYPE … ADD VALUE` in a migration of `account`. Use it from the next release on. |
+| Add a column to a table of `account` | yes | Add it nullable or with a default. An older replica writes rows without it. |
+| Add a role to `binding.role` | yes | `binding` adds the value in its own migration. An invite takes it from the next release on. |
+| Add a column to a check of `account.link` | yes | Drop and add the check in one migration, after the backfill of earlier rows. |
 | Export a column to another capability | yes | Add `exports.sql` and its line in CODEOWNERS. |
 | Change the lifetime of a kind of link | yes | Change the code. Live links keep their `expires_at`. |
 | Change the format of a token | no | Accept both formats in `FindLink` for one release, then create only the new one. |
 
-## 12. Version 0.3.0 does not cover these cases
+## 12. Version 0.4.0 does not cover these cases
 
 - The proof that an address belongs to a person. Every address counts as unverified (D-674).
-- The end of a membership.
 - A registration challenge without a link, such as a second passkey of a logged-in person. `link_id` stays `NOT NULL` until then.
 - The removal of expired links and expired registration challenges. No schedule exists yet.
-- A session limit per organisation (D-391). Every session lives 12 hours.
+- A session limit and an idle limit per organisation (D-391, D-409, D-758). Every session lives 12 hours. P4c brings them.
+- The own Sessions page, and ending one session of the own account (D-753, D-795). P4c brings them.
+- The groups of an identity provider in a session (D-440). Single sign-on brings them.
+- A mark for members from SCIM or single sign-on (D-795).
 - The deletion of an account.
 - The Go type of an ID. The plan picks it, together with the sqlc setup.
