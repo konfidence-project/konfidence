@@ -92,6 +92,10 @@ var _ = Describe("the members of an organisation", func() {
 		otherAdmin := p.organisationWithAdministrator(superadmin, membersOtherOrgSlug, membersOtherAdmin)
 		person := p.memberWith(admin, "noor.amini@example.com", accessv1alpha1.Role_ROLE_DEVELOPER, "")
 		inOther := p.membersJoin(otherAdmin, person, accessv1alpha1.Role_ROLE_DEVELOPER, "")
+		laptop := p.newBrowser()
+		Expect(laptop.passwordLogin(person.saved)).To(Succeed())
+		onLaptop := &member{b: laptop, saved: person.saved, accountID: person.accountID, organisationID: person.organisationID}
+		Expect(onLaptop.membersMyAccess()).To(Succeed(), "the second login works before")
 		p.expireSudo(admin.b)
 
 		_, err := admin.b.members().EndMemberSessions(context.Background(), &memberv1alpha1.EndMemberSessionsRequest{
@@ -101,6 +105,7 @@ var _ = Describe("the members of an organisation", func() {
 
 		Expect(outcome(person.membersMyAccess())).To(Equal(membersUnauthenticated), "logged out of this organisation")
 		Expect(outcome(inOther.membersMyAccess())).To(Equal(membersUnauthenticated), "logged out of the other organisation")
+		Expect(outcome(onLaptop.membersMyAccess())).To(Equal(membersUnauthenticated), "logged out on the second browser")
 	})
 
 	It("finds members by part of their name and by their role, with the total of the matches", func() {
