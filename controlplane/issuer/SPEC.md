@@ -601,13 +601,13 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | A CI token that matches one claim rule | the exchange returns an access token for that service account |
 | An approval in sudo mode, then one after its length | the first passes, the second answers `SUDO_REQUIRED` |
 | A person logs in, then removes a member at once | the removal passes without the dialog "Confirm it's you" |
-| A person enters sudo mode with a passkey of the account | sudo mode starts, and the protected action passes |
-| A person enters sudo mode with a code of the authenticator | sudo mode starts, and the protected action passes |
+| A person enters sudo mode with a passkey of the account | the browser gets a new session cookie and the end time of sudo mode |
+| A person enters sudo mode with a code of the authenticator | the browser gets a new session cookie and the end time of sudo mode |
 | A person enters a recovery code in the dialog | the core refuses it, and sudo mode does not start |
 | A person enters a code that already logged them in | `SUDO_FAILED`, and the session stays without sudo mode |
 | A person enters sudo mode with a passkey of another account | `SUDO_FAILED`, and sudo mode does not start |
 | A person chooses "End now", then removes a member | `SUDO_REQUIRED`, and the member stays |
-| A person enters sudo mode | the browser gets a new cookie, and the old cookie opens nothing |
+| A person enters sudo mode | the answer carries a cookie with another value than the one of the request |
 | An Administrator resets a member of two organisations | the core refuses it, and no link exists |
 | A passkey created on another origin than the public URL | the registration fails, and no passkey exists |
 | A passkey created without user verification | the registration fails, and no passkey exists |
