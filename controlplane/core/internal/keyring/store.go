@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	keyringv1 "konfidence.cloud/api/konfidence/internalapi/keyring/v1"
@@ -92,9 +93,10 @@ func storedOf(k KeyringKey) *keyringv1.StoredKey {
 	return s
 }
 
-// readKeys returns every key of the table (keyring spec §7.1, step 1).
+// readKeys returns the keys of the installation. Keys of organisations stay
+// out: Unlock refuses more than 64 keys (keyring spec §7.1, D-764).
 func readKeys(ctx context.Context, r db.Reader) ([]KeyringKey, error) {
-	keys, err := New(r).ListKeys(ctx)
+	keys, err := New(r).ListInstallationKeys(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("keyring: list keys: %w", err)
 	}
@@ -137,6 +139,10 @@ func storeKey(ctx context.Context, tx db.Tx, s *keyringv1.StoredKey) (bool, erro
 	if err != nil {
 		return false, fmt.Errorf("keyring: key %s has an organisation that is no public ID", s.GetKey().GetKeyId())
 	}
+	var createdAt pgtype.Timestamptz
+	if s.GetCreatedAt() != nil {
+		createdAt = pgtype.Timestamptz{Time: s.GetCreatedAt().AsTime(), Valid: true}
+	}
 	n, err := New(tx).InsertKey(ctx, InsertKeyParams{
 		KeyID:          s.GetKey().GetKeyId(),
 		Purpose:        purpose,
@@ -145,6 +151,7 @@ func storeKey(ctx context.Context, tx db.Tx, s *keyringv1.StoredKey) (bool, erro
 		KekID:          s.GetKey().GetKekId(),
 		WrappedKey:     s.GetKey().GetWrapped(),
 		PublicKey:      s.GetPublicKey(),
+		CreatedAt:      createdAt,
 	})
 	if err != nil {
 		return false, fmt.Errorf("keyring: insert key %s: %w", s.GetKey().GetKeyId(), err)

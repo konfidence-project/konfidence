@@ -4,7 +4,6 @@ package keyring
 
 import (
 	"context"
-	"log/slog"
 	"time"
 
 	connect "connectrpc.com/connect/v2"
@@ -29,9 +28,10 @@ type Forwarder struct {
 
 var _ keyringv1connect.KeyringServiceHandler = (*Forwarder)(nil)
 
-// NewForwarder returns the forwarder to the keyring behind kr.
-func NewForwarder(store Store, kr keyringv1connect.KeyringServiceClient, log *slog.Logger) *Forwarder {
-	return &Forwarder{store: store, client: NewClient(store, kr, log)}
+// NewForwarder returns the forwarder behind client. It shares the client of
+// the core, so both turn available together after the start.
+func NewForwarder(store Store, client *Client) *Forwarder {
+	return &Forwarder{store: store, client: client}
 }
 
 func permissionDenied() error {
@@ -109,5 +109,10 @@ func (f *Forwarder) CreateKey(context.Context, *keyringv1.CreateKeyRequest) (*ke
 
 // HmacWithSecret is refused until a caller exists (keyring spec §10).
 func (f *Forwarder) HmacWithSecret(context.Context, *keyringv1.HmacWithSecretRequest) (*keyringv1.HmacWithSecretResponse, error) {
+	return nil, permissionDenied()
+}
+
+// VerifyWithSecret is refused until a caller exists (keyring spec §10).
+func (f *Forwarder) VerifyWithSecret(context.Context, *keyringv1.VerifyWithSecretRequest) (*keyringv1.VerifyWithSecretResponse, error) {
 	return nil, permissionDenied()
 }

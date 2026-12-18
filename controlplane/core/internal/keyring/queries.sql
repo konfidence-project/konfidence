@@ -1,6 +1,7 @@
--- name: ListKeys :many
+-- name: ListInstallationKeys :many
 SELECT id, key_id, purpose, organisation_id, algorithm, kek_id, wrapped_key, public_key, created_at, updated_at
 FROM keyring.key
+WHERE organisation_id IS NULL
 ORDER BY created_at, id;
 
 -- name: GetKeyByScope :one
@@ -21,6 +22,6 @@ WHERE organisation_id IS NOT DISTINCT FROM sqlc.narg('organisation_id')::uuid
 ORDER BY created_at, id;
 
 -- name: InsertKey :execrows
-INSERT INTO keyring.key (key_id, purpose, organisation_id, algorithm, kek_id, wrapped_key, public_key)
-VALUES (@key_id, @purpose, sqlc.narg('organisation_id')::uuid, @algorithm, @kek_id, @wrapped_key, @public_key)
+INSERT INTO keyring.key (key_id, purpose, organisation_id, algorithm, kek_id, wrapped_key, public_key, created_at)
+VALUES (@key_id, @purpose, sqlc.narg('organisation_id')::uuid, @algorithm, @kek_id, @wrapped_key, @public_key, COALESCE(sqlc.narg('created_at')::timestamptz, now()))
 ON CONFLICT DO NOTHING;

@@ -144,7 +144,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	// each method checks the component against the access table.
 	for _, m := range internalMethods(
 		login.NewIssuerService(pool, keyringClient, env.PublicURL, env.Logger, opts.now),
-		keyring.NewForwarder(pool, keyringv1connect.NewKeyringServiceClient(keyringConn), env.Logger),
+		keyring.NewForwarder(pool, keyringClient),
 	) {
 		m.Handler = hideCauses(access.Internal(m.Handler))
 		env.Servers.Internal.Register(m)

@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getKeyByKeyID = `-- name: GetKeyByKeyID :one
@@ -65,8 +66,8 @@ func (q *Queries) GetKeyByScope(ctx context.Context, arg GetKeyByScopeParams) (K
 }
 
 const insertKey = `-- name: InsertKey :execrows
-INSERT INTO keyring.key (key_id, purpose, organisation_id, algorithm, kek_id, wrapped_key, public_key)
-VALUES ($1, $2, $3::uuid, $4, $5, $6, $7)
+INSERT INTO keyring.key (key_id, purpose, organisation_id, algorithm, kek_id, wrapped_key, public_key, created_at)
+VALUES ($1, $2, $3::uuid, $4, $5, $6, $7, COALESCE($8::timestamptz, now()))
 ON CONFLICT DO NOTHING
 `
 
@@ -78,6 +79,7 @@ type InsertKeyParams struct {
 	KekID          string
 	WrappedKey     []byte
 	PublicKey      []byte
+	CreatedAt      pgtype.Timestamptz
 }
 
 func (q *Queries) InsertKey(ctx context.Context, arg InsertKeyParams) (int64, error) {
@@ -89,6 +91,7 @@ func (q *Queries) InsertKey(ctx context.Context, arg InsertKeyParams) (int64, er
 		arg.KekID,
 		arg.WrappedKey,
 		arg.PublicKey,
+		arg.CreatedAt,
 	)
 	if err != nil {
 		return 0, err
@@ -96,14 +99,15 @@ func (q *Queries) InsertKey(ctx context.Context, arg InsertKeyParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
-const listKeys = `-- name: ListKeys :many
+const listInstallationKeys = `-- name: ListInstallationKeys :many
 SELECT id, key_id, purpose, organisation_id, algorithm, kek_id, wrapped_key, public_key, created_at, updated_at
 FROM keyring.key
+WHERE organisation_id IS NULL
 ORDER BY created_at, id
 `
 
-func (q *Queries) ListKeys(ctx context.Context) ([]KeyringKey, error) {
-	rows, err := q.db.Query(ctx, listKeys)
+func (q *Queries) ListInstallationKeys(ctx context.Context) ([]KeyringKey, error) {
+	rows, err := q.db.Query(ctx, listInstallationKeys)
 	if err != nil {
 		return nil, err
 	}

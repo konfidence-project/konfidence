@@ -38,7 +38,7 @@ func (c *Client) Start(ctx context.Context, accountsExist bool) error {
 	}
 
 	// Step 4.
-	if err := c.createMissing(ctx); err != nil {
+	if err := c.createMissing(ctx, accountsExist); err != nil {
 		return err
 	}
 
@@ -48,8 +48,11 @@ func (c *Client) Start(ctx context.Context, accountsExist bool) error {
 	if err != nil {
 		return err
 	}
-	_, err = c.unlock(ctx, keys, accountsExist)
-	return err
+	if _, err = c.unlock(ctx, keys, accountsExist); err != nil {
+		return err
+	}
+	c.started.Store(true)
+	return nil
 }
 
 func (c *Client) unlock(ctx context.Context, keys []KeyringKey, accountsExist bool) (*keyringv1.UnlockResponse, error) {
@@ -64,39 +67,38 @@ func (c *Client) unlock(ctx context.Context, keys []KeyringKey, accountsExist bo
 	return res, nil
 }
 
-// storeImported stores the keys of the key file in one transaction. A key that
-// exists already is skipped (D-766).
+// storeImported stores the keys of the key file in one transaction. When the
+// table refuses one, it stores none and the start goes on with step 5 (D-766).
 func (c *Client) storeImported(ctx context.Context, imported []*keyringv1.StoredKey) error {
 	if len(imported) == 0 {
 		return nil
 	}
-	stored := 0
 	err := c.store.InTx(ctx, db.TxOptions{}, func(ctx context.Context, tx db.Tx) error {
-		stored = 0
 		for _, k := range imported {
 			ok, err := storeKey(ctx, tx, k)
 			if err != nil {
 				return err
 			}
-			if ok {
-				stored++
+			if !ok {
+				return errRefusedKey
 			}
 		}
 		return nil
 	})
+	if errors.Is(err, errRefusedKey) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	if stored > 0 {
-		c.log.WarnContext(ctx, "keyring file imported", slog.Int("keys", stored))
-	}
+	c.log.WarnContext(ctx, "keyring file imported", slog.Int("keys", len(imported)))
 	return nil
 }
 
 // createMissing creates each missing start key outside any transaction, then
 // stores all of them or none. When another replica stored a purpose first, this
 // replica stores nothing, and step 5 checks the KEK against that replica.
-func (c *Client) createMissing(ctx context.Context) error {
+func (c *Client) createMissing(ctx context.Context, accountsExist bool) error {
 	keys, err := readKeys(ctx, c.store)
 	if err != nil {
 		return err
@@ -106,6 +108,11 @@ func (c *Client) createMissing(ctx context.Context) error {
 		if !k.OrganisationID.Valid {
 			have[k.Purpose] = true
 		}
+	}
+	// A new pepper would invalidate every stored password hash. The check runs
+	// before any key is created, so a failed start leaves the table as it was.
+	if pepper, _ := purposeText(keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER); accountsExist && !have[pepper] {
+		return errors.New("keyring: pepper missing while accounts exist, restore it from a backup; a new pepper would invalidate every stored password")
 	}
 	var created []*keyringv1.StoredKey
 	for _, p := range startPurposes {
@@ -121,10 +128,14 @@ func (c *Client) createMissing(ctx context.Context) error {
 		}
 		created = append(created, res.GetKey())
 	}
+	return c.storeCreated(ctx, created)
+}
+
+func (c *Client) storeCreated(ctx context.Context, created []*keyringv1.StoredKey) error {
 	if len(created) == 0 {
 		return nil
 	}
-	err = c.store.InTx(ctx, db.TxOptions{}, func(ctx context.Context, tx db.Tx) error {
+	err := c.store.InTx(ctx, db.TxOptions{}, func(ctx context.Context, tx db.Tx) error {
 		for _, k := range created {
 			ok, err := storeKey(ctx, tx, k)
 			if err != nil {

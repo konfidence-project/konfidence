@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -27,6 +28,9 @@ type Client struct {
 	store   Store
 	keyring keyringv1connect.KeyringServiceClient
 	log     *slog.Logger
+	// started turns true once the start steps passed. Before that, a replica
+	// with a wrong KEK would store keys the other replicas cannot use.
+	started atomic.Bool
 }
 
 // NewClient returns the client for the keyring behind kr.
@@ -49,6 +53,10 @@ func invalid(msg string) error {
 	return apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, msg)
 }
 
+func unavailable() error {
+	return apierror.New(connect.CodeUnavailable, apiv1alpha1.ApiErrorReason_INTERNAL, "keyring not started")
+}
+
 func notFound(msg string) error {
 	return apierror.New(connect.CodeNotFound, apiv1alpha1.ApiErrorReason_NOT_FOUND, msg)
 }
@@ -56,6 +64,9 @@ func notFound(msg string) error {
 // Sign signs with the key of the purpose and the scope. A scope without a key
 // gets one first (keyring spec §7.2).
 func (c *Client) Sign(ctx context.Context, req *keyringv1.SignRequest) (*keyringv1.SignResponse, error) {
+	if !c.started.Load() {
+		return nil, unavailable()
+	}
 	switch req.GetPurpose() {
 	case keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN, keyringv1.KeyPurpose_KEY_PURPOSE_STATEMENT:
 	default:
@@ -77,6 +88,7 @@ func (c *Client) Sign(ctx context.Context, req *keyringv1.SignRequest) (*keyring
 	}
 	out := proto.Clone(req).(*keyringv1.SignRequest)
 	out.Key = wrappedOf(row)
+	out.PublicKey = row.PublicKey
 	res, err := call(ctx, func(ctx context.Context) (*keyringv1.SignResponse, error) { return c.keyring.Sign(ctx, out) })
 	if err != nil {
 		return nil, apierror.Forward(err)
@@ -87,6 +99,9 @@ func (c *Client) Sign(ctx context.Context, req *keyringv1.SignRequest) (*keyring
 // Hmac computes the MAC with the key of key_id, or with the key of the purpose
 // when key_id is empty. An unknown key answers not_found before any call.
 func (c *Client) Hmac(ctx context.Context, req *keyringv1.HmacRequest) (*keyringv1.HmacResponse, error) {
+	if !c.started.Load() {
+		return nil, unavailable()
+	}
 	text, ok := purposeText(req.GetPurpose())
 	if !ok {
 		return nil, invalid("purpose missing")
@@ -107,6 +122,9 @@ func (c *Client) Hmac(ctx context.Context, req *keyringv1.HmacRequest) (*keyring
 // Encrypt encrypts with the key of the purpose. The scope is the installation,
 // or the organisation of the request.
 func (c *Client) Encrypt(ctx context.Context, req *keyringv1.EncryptRequest) (*keyringv1.EncryptResponse, error) {
+	if !c.started.Load() {
+		return nil, unavailable()
+	}
 	text, ok := purposeText(req.GetPurpose())
 	if !ok {
 		return nil, invalid("purpose missing")
@@ -133,6 +151,9 @@ func (c *Client) Encrypt(ctx context.Context, req *keyringv1.EncryptRequest) (*k
 
 // Decrypt decrypts with the key of key_id, which it requires.
 func (c *Client) Decrypt(ctx context.Context, req *keyringv1.DecryptRequest) (*keyringv1.DecryptResponse, error) {
+	if !c.started.Load() {
+		return nil, unavailable()
+	}
 	text, ok := purposeText(req.GetPurpose())
 	if !ok {
 		return nil, invalid("purpose missing")
