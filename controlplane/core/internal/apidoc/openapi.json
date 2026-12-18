@@ -6,6 +6,153 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/v1alpha1/jobs": {
+      "get": {
+        "tags": [
+          "konfidence.jobs.v1alpha1.BackgroundJobService"
+        ],
+        "summary": "ListJobs",
+        "operationId": "konfidence.jobs.v1alpha1.BackgroundJobService.ListJobs",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Fields, all with \"=\": organisation_id, project_id, application_id, queue, kind, state.\n The handler lists only the jobs that the caller may see.\nstring.max_bytes = 512\n",
+            "schema": {
+              "type": "string",
+              "title": "filter"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.jobs.v1alpha1.ListJobsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/jobs/{jobId}": {
+      "get": {
+        "tags": [
+          "konfidence.jobs.v1alpha1.BackgroundJobService"
+        ],
+        "summary": "GetJob",
+        "operationId": "konfidence.jobs.v1alpha1.BackgroundJobService.GetJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "job_id",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.jobs.v1alpha1.GetJobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/jobs/{jobId}:retry": {
+      "post": {
+        "tags": [
+          "konfidence.jobs.v1alpha1.BackgroundJobService"
+        ],
+        "summary": "RetryJob",
+        "operationId": "konfidence.jobs.v1alpha1.BackgroundJobService.RetryJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "job_id",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.jobs.v1alpha1.RetryJobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/members:beginPasskey": {
       "post": {
         "tags": [
@@ -3235,9 +3382,33 @@
         "additionalProperties": true,
         "description": "Contains an arbitrary serialized message along with a @type that describes the type of the serialized message."
       },
+      "google.protobuf.Duration": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]{1,9})?s$",
+        "description": "A signed duration in seconds, with up to nine fractional digits and an `s` suffix (for example, `3s` or `-0.001s`)."
+      },
       "google.protobuf.FieldMask": {
         "type": "string",
         "description": "Comma-separated field paths in lowerCamelCase (for example, `user.displayName,photo`)."
+      },
+      "google.protobuf.ListValue": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/google.protobuf.Value"
+        },
+        "description": "A JSON array whose elements may be any JSON value."
+      },
+      "google.protobuf.NullValue": {
+        "type": "null",
+        "title": "NullValue",
+        "description": "The JSON `null` value."
+      },
+      "google.protobuf.Struct": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/google.protobuf.Value"
+        },
+        "description": "A JSON object whose property values may be any JSON value."
       },
       "google.protobuf.Timestamp": {
         "type": "string",
@@ -3247,6 +3418,30 @@
         ],
         "format": "date-time",
         "description": "A point in time in RFC 3339 format, with up to nanosecond precision. Output uses UTC (`Z`); input may use an offset from UTC."
+      },
+      "google.protobuf.Value": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "array"
+          },
+          {
+            "type": "object",
+            "additionalProperties": true
+          }
+        ],
+        "description": "Any JSON value: `null`, number, string, boolean, array, or object."
       },
       "google.rpc.Status": {
         "type": "object",
@@ -4073,6 +4268,244 @@
       "konfidence.auth.v1alpha1.VerifyCodeResponse": {
         "type": "object",
         "title": "VerifyCodeResponse",
+        "additionalProperties": false
+      },
+      "konfidence.jobs.v1alpha1.GetJobRequest": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "title": "job_id",
+            "format": "uuid"
+          }
+        },
+        "title": "GetJobRequest",
+        "additionalProperties": false
+      },
+      "konfidence.jobs.v1alpha1.GetJobResponse": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "title": "job",
+            "$ref": "#/components/schemas/konfidence.jobs.v1alpha1.Job"
+          },
+          "args": {
+            "title": "args",
+            "description": "The arguments of the job, decoded from their Protobuf binary.",
+            "$ref": "#/components/schemas/google.protobuf.Struct"
+          }
+        },
+        "title": "GetJobResponse",
+        "additionalProperties": false
+      },
+      "konfidence.jobs.v1alpha1.Job": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "The UUID of the job."
+          },
+          "queue": {
+            "type": "string",
+            "title": "queue"
+          },
+          "kind": {
+            "type": "string",
+            "title": "kind",
+            "description": "Full name of the argument message."
+          },
+          "priority": {
+            "type": "integer",
+            "title": "priority",
+            "format": "int32",
+            "description": "1 to 4, where 1 runs first."
+          },
+          "state": {
+            "title": "state",
+            "$ref": "#/components/schemas/konfidence.jobs.v1alpha1.JobState"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "attempt",
+            "format": "int32"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "title": "max_attempts",
+            "format": "int32"
+          },
+          "timeout": {
+            "title": "timeout",
+            "description": "Run time of one attempt.",
+            "$ref": "#/components/schemas/google.protobuf.Duration"
+          },
+          "runAt": {
+            "title": "run_at",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "leaseExpiresAt": {
+            "title": "lease_expires_at",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "deadline": {
+            "title": "deadline",
+            "description": "End of the current attempt.",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.jobs.v1alpha1.JobError"
+            },
+            "title": "errors"
+          },
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "description": "org_…, empty with a scope of the whole installation."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "description": "prj_…, empty without a project."
+          },
+          "applicationId": {
+            "type": "string",
+            "title": "application_id",
+            "description": "app_…, empty without an application."
+          },
+          "requiredRight": {
+            "type": "string",
+            "title": "required_right",
+            "description": "The right of the kind when the core enqueued the job."
+          },
+          "periodStart": {
+            "title": "period_start",
+            "description": "The period of a scheduled job, unset otherwise.",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "createTime": {
+            "title": "create_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "finishTime": {
+            "title": "finish_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "updateTime": {
+            "title": "update_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag"
+          }
+        },
+        "title": "Job",
+        "additionalProperties": false,
+        "description": "Every field of the job table except the raw arguments and the lease token."
+      },
+      "konfidence.jobs.v1alpha1.JobError": {
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "title": "attempt",
+            "format": "int32"
+          },
+          "time": {
+            "title": "time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "message": {
+            "type": "string",
+            "title": "message",
+            "description": "The public message of the failure."
+          }
+        },
+        "title": "JobError",
+        "additionalProperties": false,
+        "description": "One failed attempt of a job."
+      },
+      "konfidence.jobs.v1alpha1.JobState": {
+        "type": "string",
+        "title": "JobState",
+        "enum": [
+          "JOB_STATE_UNSPECIFIED",
+          "JOB_STATE_AVAILABLE",
+          "JOB_STATE_LEASED",
+          "JOB_STATE_COMPLETED",
+          "JOB_STATE_DEAD"
+        ]
+      },
+      "konfidence.jobs.v1alpha1.ListJobsRequest": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "title": "filter",
+            "description": "Fields, all with \"=\": organisation_id, project_id, application_id, queue, kind, state.\n The handler lists only the jobs that the caller may see.\nstring.max_bytes = 512\n"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          }
+        },
+        "title": "ListJobsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.jobs.v1alpha1.ListJobsResponse": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.jobs.v1alpha1.Job"
+            },
+            "title": "jobs"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListJobsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.jobs.v1alpha1.RetryJobRequest": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "title": "job_id",
+            "format": "uuid"
+          }
+        },
+        "title": "RetryJobRequest",
+        "additionalProperties": false
+      },
+      "konfidence.jobs.v1alpha1.RetryJobResponse": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "title": "job",
+            "$ref": "#/components/schemas/konfidence.jobs.v1alpha1.Job"
+          }
+        },
+        "title": "RetryJobResponse",
         "additionalProperties": false
       },
       "konfidence.member.v1alpha1.BeginPasskeyRequest": {
@@ -5790,6 +6223,10 @@
     {
       "name": "konfidence.auth.v1alpha1.AuthService",
       "description": "AuthService acts on the session of the caller. The core forwards each call to the issuer."
+    },
+    {
+      "name": "konfidence.jobs.v1alpha1.BackgroundJobService",
+      "description": "BackgroundJobService shows and retries background jobs (jobs spec §12).\n Each method carries OPEN_AUTHENTICATED. Its handler checks every job with access.Allowed,\n on the right and the scope that the job stores (D-831, D-847).\n A job that the caller may not see answers not_found."
     },
     {
       "name": "konfidence.member.v1alpha1.MemberService",

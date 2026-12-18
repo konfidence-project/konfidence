@@ -1,0 +1,112 @@
+syntax = "proto3";
+
+package konfidence.jobs.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// BackgroundJobService shows and retries background jobs (jobs spec §12).
+// Each method carries OPEN_AUTHENTICATED. Its handler checks every job with access.Allowed,
+// on the right and the scope that the job stores (D-831, D-847).
+// A job that the caller may not see answers not_found.
+service BackgroundJobService {
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {get: "/api/v1alpha1/jobs"};
+  }
+  rpc GetJob(GetJobRequest) returns (GetJobResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {get: "/api/v1alpha1/jobs/{job_id}"};
+  }
+  rpc RetryJob(RetryJobRequest) returns (RetryJobResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {post: "/api/v1alpha1/jobs/{job_id}:retry"};
+  }
+}
+
+enum JobState {
+  JOB_STATE_UNSPECIFIED = 0;
+  JOB_STATE_AVAILABLE = 1;
+  JOB_STATE_LEASED = 2;
+  JOB_STATE_COMPLETED = 3;
+  JOB_STATE_DEAD = 4;
+}
+
+// One failed attempt of a job.
+message JobError {
+  int32 attempt = 1;
+  google.protobuf.Timestamp time = 2;
+  // The public message of the failure.
+  string message = 3;
+}
+
+// Every field of the job table except the raw arguments and the lease token.
+message Job {
+  // The UUID of the job.
+  string id = 1;
+  string queue = 2;
+  // Full name of the argument message.
+  string kind = 3;
+  // 1 to 4, where 1 runs first.
+  int32 priority = 4;
+  JobState state = 5;
+  int32 attempt = 6;
+  int32 max_attempts = 7;
+  // Run time of one attempt.
+  google.protobuf.Duration timeout = 8;
+  google.protobuf.Timestamp run_at = 9;
+  google.protobuf.Timestamp lease_expires_at = 10;
+  // End of the current attempt.
+  google.protobuf.Timestamp deadline = 11;
+  repeated JobError errors = 12;
+  // org_…, empty with a scope of the whole installation.
+  string organisation_id = 13;
+  // prj_…, empty without a project.
+  string project_id = 14;
+  // app_…, empty without an application.
+  string application_id = 15;
+  // The right of the kind when the core enqueued the job.
+  string required_right = 16;
+  // The period of a scheduled job, unset otherwise.
+  google.protobuf.Timestamp period_start = 17;
+  google.protobuf.Timestamp create_time = 18;
+  google.protobuf.Timestamp finish_time = 19;
+  google.protobuf.Timestamp update_time = 20;
+  string etag = 21;
+}
+
+message ListJobsRequest {
+  // Fields, all with "=": organisation_id, project_id, application_id, queue, kind, state.
+  // The handler lists only the jobs that the caller may see.
+  string filter = 1 [(buf.validate.field).string.max_bytes = 512];
+  int32 page_size = 2 [(buf.validate.field).int32.gte = 0];
+  string page_token = 3 [(buf.validate.field).string.max_len = 1024];
+}
+
+message ListJobsResponse {
+  repeated Job jobs = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message GetJobRequest {
+  string job_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message GetJobResponse {
+  Job job = 1;
+  // The arguments of the job, decoded from their Protobuf binary.
+  google.protobuf.Struct args = 2;
+}
+
+message RetryJobRequest {
+  string job_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message RetryJobResponse {
+  Job job = 1;
+}
