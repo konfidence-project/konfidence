@@ -14,6 +14,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -40,13 +42,58 @@ import (
 // of the keyring prove that real keys come from crypto/rand.
 //
 // The suite has no key file of version 0.2.0, so an Unlock without keys finds
-// none (keyring spec §6.1).
+// none (keyring spec §6.1). Like the real keyring it serves no key until an
+// Unlock succeeded.
 
 type testKeyringConfig struct{}
 
-// keyringRecord stays for the helpers of the suite, which pass one to each
-// process. The test keyring keeps no state, as CreateKey keeps none.
-type keyringRecord struct{}
+// keyringRecord belongs to one process. A test holds Unlock through it, as a
+// slow keyring does, to see what the core answers before its start passed.
+type keyringRecord struct {
+	mu      sync.Mutex
+	release chan struct{} // nil while Unlock is not held
+	waiting chan struct{} // closed once an Unlock waits for release
+}
+
+// holdUnlock keeps every Unlock of the process waiting until release runs.
+// waiting closes once the core called Unlock.
+func (r *keyringRecord) holdUnlock() (waiting <-chan struct{}, release func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.release, r.waiting = make(chan struct{}), make(chan struct{})
+	held := r.release
+	release = func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.release == held {
+			close(held)
+			r.release = nil
+		}
+	}
+	return r.waiting, release
+}
+
+// waitForRelease returns once the test released a held Unlock, or the call
+// ends.
+func (r *keyringRecord) waitForRelease(ctx context.Context) error {
+	r.mu.Lock()
+	held, waiting := r.release, r.waiting
+	r.mu.Unlock()
+	if held == nil {
+		return nil
+	}
+	select {
+	case <-waiting:
+	default:
+		close(waiting)
+	}
+	select {
+	case <-held:
+		return nil
+	case <-ctx.Done():
+		return connect.NewError(connect.CodeDeadlineExceeded, "the held unlock ended: "+ctx.Err().Error())
+	}
+}
 
 const (
 	maxUnlockKeys     = 64
@@ -164,7 +211,7 @@ func isKeyScope(id string) bool {
 	return id == "" || organisationIDForm.MatchString(id)
 }
 
-func testKeyring(_ *keyringRecord) runtime.Component {
+func testKeyring(record *keyringRecord) runtime.Component {
 	return runtime.DefineRequestPath("keyring", testKeyringConfig{},
 		func(_ context.Context, env runtime.RequestPathEnv, _ testKeyringConfig) (runtime.Service, error) {
 			block, err := aes.NewCipher(testKEK())
@@ -175,14 +222,36 @@ func testKeyring(_ *keyringRecord) runtime.Component {
 			if err != nil {
 				return nil, err
 			}
-			keyringv1connect.RegisterKeyringServiceHandler(env.Internal, &testKeys{kek: kek, kekID: testKEKID()})
+			keyringv1connect.RegisterKeyringServiceHandler(env.Internal, &testKeys{kek: kek, kekID: testKEKID(), record: record})
 			return runtime.HandlersOnly(), nil
 		})
 }
 
 type testKeys struct {
-	kek   cipher.AEAD
-	kekID string
+	kek    cipher.AEAD
+	kekID  string
+	record *keyringRecord
+	// unlocked stands for a keyring that holds its KEK. Every call but Unlock
+	// and CreateKey fails before (keyring spec §6).
+	unlocked atomic.Bool
+}
+
+// beforeUnlock is the answer to a call that needs the KEK before an Unlock
+// succeeded (keyring spec §6.4).
+func (k *testKeys) beforeUnlock() error {
+	if k.unlocked.Load() {
+		return nil
+	}
+	return unusableKey("the keyring holds no KEK, unlock it first")
+}
+
+// publicKeyOf returns the public key of an ML-DSA-65 seed.
+func publicKeyOf(seed []byte) ([]byte, error) {
+	signer, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), seed)
+	if err != nil {
+		return nil, err
+	}
+	return signer.PublicKey().Bytes(), nil
 }
 
 // wrapData is the additional data of keyring spec §5.3.
@@ -217,21 +286,38 @@ func (k *testKeys) unwrap(purpose keyringv1.KeyPurpose, organisationID string, k
 	return secret, nil
 }
 
-func (k *testKeys) Unlock(_ context.Context, req *keyringv1.UnlockRequest) (*keyringv1.UnlockResponse, error) {
+// Unlock follows the table of keyring spec §6.1 for a keyring whose KEK file
+// exists and that has no key file.
+func (k *testKeys) Unlock(ctx context.Context, req *keyringv1.UnlockRequest) (*keyringv1.UnlockResponse, error) {
+	if err := k.record.waitForRelease(ctx); err != nil {
+		return nil, err
+	}
 	if len(req.GetKeys()) > maxUnlockKeys {
 		return nil, invalidKeyringCall()
 	}
 	for _, stored := range req.GetKeys() {
-		if !isKeyScope(stored.GetOrganisationId()) || purposeText(stored.GetPurpose()) == "" {
+		if !isKeyScope(stored.GetOrganisationId()) || purposeText(stored.GetPurpose()) == "" || stored.GetKey() == nil {
 			return nil, invalidKeyringCall()
 		}
-		if _, err := k.unwrap(stored.GetPurpose(), stored.GetOrganisationId(), stored.GetKey()); err != nil {
+		secret, err := k.unwrap(stored.GetPurpose(), stored.GetOrganisationId(), stored.GetKey())
+		if err != nil {
 			return nil, err
+		}
+		if algorithmOf(stored.GetPurpose()) != algorithmMLDSA65 {
+			continue
+		}
+		publicKey, err := publicKeyOf(secret)
+		if err != nil {
+			return nil, err
+		}
+		if !bytes.Equal(publicKey, stored.GetPublicKey()) {
+			return nil, unusableKey(fmt.Sprintf("the stored public key of key %s is not its own", stored.GetKey().GetKeyId()))
 		}
 	}
 	if len(req.GetKeys()) == 0 && req.GetAccountsExist() {
 		return nil, unusableKey(noKeyFileReason)
 	}
+	k.unlocked.Store(true)
 	return &keyringv1.UnlockResponse{KekId: k.kekID}, nil
 }
 
@@ -257,11 +343,9 @@ func (k *testKeys) CreateKey(_ context.Context, req *keyringv1.CreateKeyRequest)
 	}
 	var publicKey []byte
 	if algorithmOf(purpose) == algorithmMLDSA65 {
-		signer, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), secret)
-		if err != nil {
+		if publicKey, err = publicKeyOf(secret); err != nil {
 			return nil, err
 		}
-		publicKey = signer.PublicKey().Bytes()
 	}
 	wrapped, err := k.wrap(purpose, organisationID, keyID, secret)
 	if err != nil {
@@ -283,9 +367,21 @@ func (k *testKeys) Sign(_ context.Context, req *keyringv1.SignRequest) (*keyring
 		!sizeWithin(size, 1, maxSignPayload) || req.GetKey() == nil {
 		return nil, invalidKeyringCall()
 	}
+	if err := k.beforeUnlock(); err != nil {
+		return nil, err
+	}
 	seed, err := k.unwrap(req.GetPurpose(), req.GetOrganisationId(), req.GetKey())
 	if err != nil {
 		return nil, err
+	}
+	// A public key that someone replaced in the table shows at the next
+	// signature (keyring spec §6).
+	publicKey, err := publicKeyOf(seed)
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.Equal(publicKey, req.GetPublicKey()) {
+		return nil, unusableKey(fmt.Sprintf("the public key of the request is not the one of key %s", req.GetKey().GetKeyId()))
 	}
 	signer, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), seed)
 	if err != nil {
@@ -303,6 +399,9 @@ func (k *testKeys) Hmac(_ context.Context, req *keyringv1.HmacRequest) (*keyring
 		req.GetKey() == nil || differentKeyID(req.GetKeyId(), req.GetKey()) {
 		return nil, invalidKeyringCall()
 	}
+	if err := k.beforeUnlock(); err != nil {
+		return nil, err
+	}
 	secret, err := k.unwrap(req.GetPurpose(), "", req.GetKey())
 	if err != nil {
 		return nil, err
@@ -318,6 +417,9 @@ func (k *testKeys) Encrypt(_ context.Context, req *keyringv1.EncryptRequest) (*k
 	if !encryptScope(req.GetPurpose(), req.GetOrganisationId()) || req.GetKey() == nil ||
 		!sizeWithin(len(req.GetContext()), 1, maxContext) || !sizeWithin(len(req.GetPlaintext()), 1, maxPlaintext) {
 		return nil, invalidKeyringCall()
+	}
+	if err := k.beforeUnlock(); err != nil {
+		return nil, err
 	}
 	aead, err := k.sealer(req.GetPurpose(), req.GetOrganisationId(), req.GetKey())
 	if err != nil {
@@ -337,6 +439,9 @@ func (k *testKeys) Decrypt(_ context.Context, req *keyringv1.DecryptRequest) (*k
 		!sizeWithin(len(req.GetContext()), 1, maxContext) || !sizeWithin(len(req.GetCiphertext()), minCiphertext, maxCiphertext) {
 		return nil, invalidKeyringCall()
 	}
+	if err := k.beforeUnlock(); err != nil {
+		return nil, err
+	}
 	plaintext, err := k.open(req.GetPurpose(), "", req.GetKey(), req.GetContext(), req.GetCiphertext())
 	if err != nil {
 		return nil, err
@@ -344,25 +449,49 @@ func (k *testKeys) Decrypt(_ context.Context, req *keyringv1.DecryptRequest) (*k
 	return &keyringv1.DecryptResponse{Plaintext: plaintext}, nil
 }
 
+// HmacWithSecret only computes the MAC. Checking one is VerifyWithSecret
+// (keyring spec §6.3).
 func (k *testKeys) HmacWithSecret(_ context.Context, req *keyringv1.HmacWithSecretRequest) (*keyringv1.HmacWithSecretResponse, error) {
-	expected := req.GetExpectedMac()
-	if req.GetPurpose() != keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET || req.GetOrganisationId() == "" ||
-		!isKeyScope(req.GetOrganisationId()) || req.GetKey() == nil ||
-		!sizeWithin(len(req.GetContext()), 1, maxContext) || !sizeWithin(len(req.GetCiphertext()), minCiphertext, maxCiphertext) ||
-		!sizeWithin(len(req.GetData()), 1, maxWebhookData) || (len(expected) != 0 && len(expected) != webhookMACBytes) {
+	mac, err := k.webhookMAC(req.GetPurpose(), req.GetOrganisationId(), req.GetKey(), req.GetContext(), req.GetCiphertext(), req.GetData())
+	if err != nil {
+		return nil, err
+	}
+	return &keyringv1.HmacWithSecretResponse{Mac: mac}, nil
+}
+
+// VerifyWithSecret answers only whether the MAC matches, so a caller that
+// checks a signature never gets a MAC.
+func (k *testKeys) VerifyWithSecret(_ context.Context, req *keyringv1.VerifyWithSecretRequest) (*keyringv1.VerifyWithSecretResponse, error) {
+	if len(req.GetExpectedMac()) != webhookMACBytes {
 		return nil, invalidKeyringCall()
 	}
-	secret, err := k.open(req.GetPurpose(), req.GetOrganisationId(), req.GetKey(), req.GetContext(), req.GetCiphertext())
+	mac, err := k.webhookMAC(req.GetPurpose(), req.GetOrganisationId(), req.GetKey(), req.GetContext(), req.GetCiphertext(), req.GetData())
+	if err != nil {
+		return nil, err
+	}
+	return &keyringv1.VerifyWithSecretResponse{Matches: subtle.ConstantTimeCompare(mac, req.GetExpectedMac()) == 1}, nil
+}
+
+// webhookMAC decrypts the secret of a webhook as Decrypt does and computes
+// HMAC-SHA-256 over data with it.
+func (k *testKeys) webhookMAC(purpose keyringv1.KeyPurpose, organisationID string, key *keyringv1.WrappedKey,
+	secretContext string, ciphertext, data []byte) ([]byte, error) {
+	if purpose != keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET || organisationID == "" ||
+		!isKeyScope(organisationID) || key == nil ||
+		!sizeWithin(len(secretContext), 1, maxContext) || !sizeWithin(len(ciphertext), minCiphertext, maxCiphertext) ||
+		!sizeWithin(len(data), 1, maxWebhookData) {
+		return nil, invalidKeyringCall()
+	}
+	if err := k.beforeUnlock(); err != nil {
+		return nil, err
+	}
+	secret, err := k.open(purpose, organisationID, key, secretContext, ciphertext)
 	if err != nil {
 		return nil, err
 	}
 	mac := hmac.New(sha256.New, secret)
-	mac.Write(req.GetData())
-	sum := mac.Sum(nil)
-	if len(expected) == 0 {
-		return &keyringv1.HmacWithSecretResponse{Mac: sum}, nil
-	}
-	return &keyringv1.HmacWithSecretResponse{Matches: subtle.ConstantTimeCompare(sum, expected) == 1}, nil
+	mac.Write(data)
+	return mac.Sum(nil), nil
 }
 
 // encryptScope tells whether Encrypt serves the purpose for the scope.

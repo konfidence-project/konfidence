@@ -82,25 +82,35 @@ var _ = Describe("Two core replicas on one database", func() {
 	})
 
 	It("ends with one token key of the installation when both replicas sign first at the same time", func(ctx SpecContext) {
+		const callsPerReplica = 8
 		replicas := inst.startReplicasAtOnce(2)
 
-		signed := make([]*keyringv1.SignResponse, len(replicas))
-		failures := make([]error, len(replicas))
+		n := len(replicas) * callsPerReplica
+		payloads := make([]string, n)
+		signed := make([]*keyringv1.SignResponse, n)
+		failures := make([]error, n)
+		// Closing start releases every caller at once, so the first signatures
+		// of both replicas meet in the database.
+		start := make(chan struct{})
 		var wg sync.WaitGroup
-		for i, r := range replicas {
+		for i := range n {
+			r := replicas[i%len(replicas)]
+			payloads[i] = fmt.Sprintf("access token %d of ada.lovelace@example.com", i)
 			wg.Go(func() {
-				signed[i], failures[i] = r.keyring().Sign(ctx, installationToken("access token of ada.lovelace@example.com"))
+				<-start
+				signed[i], failures[i] = r.keyring().Sign(ctx, installationToken(payloads[i]))
 			})
 		}
+		close(start)
 		wg.Wait()
 
 		Expect(errors.Join(failures...)).NotTo(HaveOccurred())
 		stored := inst.storedKeyIDs(ctx, "token")
 		Expect(stored).To(HaveLen(1))
 		key := inst.storedPublicKey(ctx, stored[0])
-		for _, s := range signed {
+		for i, s := range signed {
 			Expect(s.GetKeyId()).To(Equal(stored[0]))
-			Expect(verify(key, "access token of ada.lovelace@example.com", s)).To(Succeed())
+			Expect(verify(key, payloads[i], s)).To(Succeed())
 		}
 	})
 })
@@ -112,6 +122,10 @@ var _ = Describe("An upgrade of an installation of version 0.2.0", func() {
 		r := inst.startReplica(inst.kekFile)
 
 		Expect(inst.allStoredKeyIDs(ctx)).To(ConsistOf(file.ids()))
+		created := inst.storedCreationTimes(ctx)
+		for _, k := range file.keys() {
+			Expect(created).To(HaveKeyWithValue(k.ID, BeTemporally("==", k.CreatedAt)), "the creation time of the %s key", k.Purpose)
+		}
 
 		peppered, err := r.keyring().Hmac(ctx, pepper(passwordHash))
 		Expect(err).NotTo(HaveOccurred())
@@ -168,7 +182,7 @@ var _ = Describe("A start with a KEK that is not the one of the database", func(
 		out, code := inst.runUntilExit(missing)
 
 		Expect(code).To(BeNumerically(">", 0))
-		Expect(out).To(ContainSubstring("keyring"))
+		Expect(out).To(ContainSubstring(missing))
 		Expect(missing).NotTo(BeAnExistingFile())
 		Expect(inst.storedRows(ctx)).To(Equal(before))
 	})
@@ -447,18 +461,29 @@ type keyFile struct {
 	pepper, loginAddress, recoveryCode, authenticator, token fileKey
 }
 
+func (f keyFile) keys() []fileKey {
+	return []fileKey{f.pepper, f.loginAddress, f.recoveryCode, f.authenticator, f.token}
+}
+
 func (f keyFile) ids() []string {
-	return []string{f.pepper.ID, f.loginAddress.ID, f.recoveryCode.ID, f.authenticator.ID, f.token.ID}
+	ids := make([]string, 0, 5)
+	for _, k := range f.keys() {
+		ids = append(ids, k.ID)
+	}
+	return ids
 }
 
 // writeKeyFile writes the key file of an installation of version 0.2.0 that
 // already signed a token of the installation.
 func (inst *installation) writeKeyFile() keyFile {
 	GinkgoHelper()
+	// Each key gets its own creation time, so a test sees a time that moved to
+	// another key.
 	created := time.Date(2026, 11, 3, 9, 14, 0, 0, time.UTC)
 	newKey := func(purpose, algorithm string) fileKey {
 		secret := make([]byte, 32)
 		_, _ = rand.Read(secret)
+		created = created.Add(37 * time.Hour)
 		return fileKey{ID: newID("key_"), Purpose: purpose, Algorithm: algorithm, CreatedAt: created, Secret: base64.StdEncoding.EncodeToString(secret)}
 	}
 	f := keyFile{
@@ -534,6 +559,25 @@ func (inst *installation) storedKeyIDs(ctx context.Context, purpose string) []st
 func (inst *installation) allStoredKeyIDs(ctx context.Context) []string {
 	GinkgoHelper()
 	return inst.queryStrings(ctx, `SELECT key_id FROM keyring.key ORDER BY key_id`)
+}
+
+// storedCreationTimes maps the key ID of every stored key to its column
+// created_at.
+func (inst *installation) storedCreationTimes(ctx context.Context) map[string]time.Time {
+	GinkgoHelper()
+	rows, err := inst.connect(ctx).Query(ctx, `SELECT key_id, created_at FROM keyring.key`)
+	Expect(err).NotTo(HaveOccurred())
+	times := map[string]time.Time{}
+	var (
+		id string
+		at time.Time
+	)
+	_, err = pgx.ForEachRow(rows, []any{&id, &at}, func() error {
+		times[id] = at
+		return nil
+	})
+	Expect(err).NotTo(HaveOccurred())
+	return times
 }
 
 // storedRows is every stored key as one line, wrapped bytes included, so a

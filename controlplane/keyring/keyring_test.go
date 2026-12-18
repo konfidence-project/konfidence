@@ -172,6 +172,7 @@ var _ = Describe("Keeping the keys of an installation", func() {
 			PayloadType:    accessTokenType,
 			Payload:        accessToken,
 			Key:            northwindKey.GetKey(),
+			PublicKey:      northwindKey.GetPublicKey(),
 		})
 
 		Expect(connect.CodeOf(err)).To(Equal(connect.CodeFailedPrecondition))
@@ -190,6 +191,7 @@ var _ = Describe("Keeping the keys of an installation", func() {
 				PayloadType:    statementType,
 				Payload:        statement,
 				Key:            token.GetKey(),
+				PublicKey:      token.GetPublicKey(),
 			})
 
 			Expect(connect.CodeOf(err)).To(Equal(refusal))
@@ -207,7 +209,12 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		otherKEK := filepath.Join(GinkgoT().TempDir(), "keyring.kek")
 		writeKEK(otherKEK)
 
+		// The other keyring opens its own KEK and signs with its own keys, so
+		// only the KEK of the stored keys can make its signature fail.
 		k = startKeyring(ctx, configOf(otherKEK, keyFile))
+		own := firstStart(ctx, k)
+		signToken(ctx, k, own.keyOf(ctx, k, keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN, northwind), northwind)
+
 		_, err := k.client.Unlock(ctx, &keyringv1.UnlockRequest{Keys: db.keys, AccountsExist: true})
 
 		Expect(connect.CodeOf(err)).To(Equal(connect.CodeFailedPrecondition))
@@ -219,7 +226,7 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		Expect(signed.GetSignature()).To(BeEmpty())
 	})
 
-	It("refuses the stored keys when its KEK is missing, and creates no KEK that would never open them", func(ctx SpecContext) {
+	It("refuses the stored keys when its KEK is missing, names the missing file, and creates no KEK that would never open them", func(ctx SpecContext) {
 		k := startKeyring(ctx, configOf(kekFile, keyFile))
 		db := firstStart(ctx, k)
 		k.stop()
@@ -229,7 +236,44 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		_, err := k.client.Unlock(ctx, &keyringv1.UnlockRequest{Keys: db.keys, AccountsExist: true})
 
 		Expect(connect.CodeOf(err)).To(Equal(connect.CodeFailedPrecondition))
+		Expect(err).To(MatchError(ContainSubstring(missingKEK)))
 		Expect(missingKEK).NotTo(BeAnExistingFile())
+	})
+
+	It("signs nothing with a key whose stored public key someone replaced, so a forged public key shows at once", func(ctx SpecContext) {
+		k := startKeyring(ctx, configOf(kekFile, keyFile))
+		db := firstStart(ctx, k)
+		northwindKey := db.keyOf(ctx, k, keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN, northwind)
+		contosoKey := db.keyOf(ctx, k, keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN, contoso)
+
+		forged := tokenRequest(northwindKey, northwind)
+		forged.PublicKey = contosoKey.GetPublicKey()
+		signed, err := k.client.Sign(ctx, forged)
+
+		Expect(connect.CodeOf(err)).To(Equal(connect.CodeFailedPrecondition))
+		Expect(signed.GetSignature()).To(BeEmpty())
+
+		replaced := make([]*keyringv1.StoredKey, 0, len(db.keys))
+		for _, key := range db.keys {
+			if key == northwindKey {
+				key = withPublicKey(key, contosoKey.GetPublicKey())
+			}
+			replaced = append(replaced, key)
+		}
+		_, err = k.client.Unlock(ctx, &keyringv1.UnlockRequest{Keys: replaced, AccountsExist: true})
+
+		Expect(connect.CodeOf(err)).To(Equal(connect.CodeFailedPrecondition))
+	})
+
+	It("starts and signs with a set KEK file when the process has no home folder, as in a container", func(ctx SpecContext) {
+		withoutEnv("HOME")
+		withoutEnv("XDG_CONFIG_HOME")
+		k := startKeyring(ctx, configOf(kekFile, ""))
+
+		db := firstStart(ctx, k)
+
+		token := db.keyOf(ctx, k, keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN, installation)
+		Expect(verifyToken(publicKeyOf(token), signToken(ctx, k, token, installation))).To(Succeed())
 	})
 
 	DescribeTable("refuses to start with a doubtful KEK file, names it, and leaves it as it is",
@@ -328,6 +372,20 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		Expect(kekFile).NotTo(BeAnExistingFile())
 	})
 
+	It("refuses an upgrade from a key file with two peppers, names the file, and creates no KEK", func(ctx SpecContext) {
+		legacy := legacyKeys()
+		secondPepper := legacyKeys()[0]
+		Expect(secondPepper.purpose).To(Equal("pepper"))
+		writeKeyFile(keyFile, append(legacy, secondPepper))
+		k := startKeyring(ctx, configOf(kekFile, keyFile))
+
+		_, err := k.client.Unlock(ctx, &keyringv1.UnlockRequest{AccountsExist: true})
+
+		Expect(connect.CodeOf(err)).To(Equal(connect.CodeFailedPrecondition))
+		Expect(err).To(MatchError(ContainSubstring(keyFile)))
+		Expect(kekFile).NotTo(BeAnExistingFile())
+	})
+
 	It("decrypts the authenticator secret of one account for no other account", func(ctx SpecContext) {
 		k := startKeyring(ctx, configOf(kekFile, keyFile))
 		db := firstStart(ctx, k)
@@ -372,7 +430,7 @@ var _ = Describe("Keeping the keys of an installation", func() {
 			key := db.keyOf(ctx, k, keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET, northwind)
 			sealed := encryptWebhookSecret(ctx, k, key, northwind, northwindEndpoint, webhookSecret)
 
-			res, err := k.client.HmacWithSecret(ctx, &keyringv1.HmacWithSecretRequest{
+			res, err := k.client.VerifyWithSecret(ctx, &keyringv1.VerifyWithSecretRequest{
 				Purpose:        keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET,
 				OrganisationId: northwind,
 				Key:            key.GetKey(),
@@ -384,7 +442,6 @@ var _ = Describe("Keeping the keys of an installation", func() {
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(res.GetMatches()).To(Equal(matches))
-			Expect(res.GetMac()).To(BeEmpty())
 		},
 		Entry("when the signature is right", func() []byte { return macOf(webhookSecret, releaseEvent) }, true),
 		Entry("when the signature is wrong", func() []byte { return macOf([]byte("whsec_guessed_by_an_attacker"), releaseEvent) }, false),
@@ -426,6 +483,7 @@ var _ = Describe("Keeping the keys of an installation", func() {
 			PayloadType:    statementType,
 			Payload:        statement,
 			Key:            statementKey.GetKey(),
+			PublicKey:      statementKey.GetPublicKey(),
 		})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(signed.GetSignature()).NotTo(BeEmpty())
@@ -452,6 +510,7 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		}
 		for _, key := range db.keys {
 			forbidden = append(forbidden, formsOf(key.GetKey().GetWrapped())...)
+			forbidden = append(forbidden, formsOf(unwrapLocally(kekFile, key))...)
 		}
 		forbidden = append(forbidden, formsOf(webhookSecret)...)
 		forbidden = append(forbidden, formsOf(authenticatorSecret)...)
@@ -565,6 +624,7 @@ func tokenRequest(key *keyringv1.StoredKey, organisationID string) *keyringv1.Si
 		PayloadType:    accessTokenType,
 		Payload:        accessToken,
 		Key:            key.GetKey(),
+		PublicKey:      key.GetPublicKey(),
 	}
 }
 
@@ -660,6 +720,60 @@ func sealLocally(key []byte, aad string, plaintext []byte) []byte {
 	_, err = rand.Read(nonce)
 	Expect(err).NotTo(HaveOccurred())
 	return aead.Seal(nonce, nonce, plaintext, []byte(aad))
+}
+
+// unwrapLocally opens a wrapped key with the KEK of a file, as keyring spec
+// §5.3 wraps it, so a test knows the raw key that must never show.
+func unwrapLocally(kekFile string, key *keyringv1.StoredKey) []byte {
+	GinkgoHelper()
+	block, err := aes.NewCipher(kekOf(kekFile))
+	Expect(err).NotTo(HaveOccurred())
+	aead, err := cipher.NewGCM(block)
+	Expect(err).NotTo(HaveOccurred())
+	wrapped := key.GetKey().GetWrapped()
+	Expect(wrapped).To(HaveLen(60))
+	aad := strings.Join([]string{
+		"konfidence.keyring.wrap.v1",
+		purposeTextOf(key.GetPurpose()),
+		key.GetOrganisationId(),
+		key.GetKey().GetKeyId(),
+		key.GetKey().GetKekId(),
+	}, "\n")
+	raw, err := aead.Open(nil, wrapped[:12], wrapped[12:], []byte(aad))
+	Expect(err).NotTo(HaveOccurred())
+	Expect(raw).To(HaveLen(32))
+	return raw
+}
+
+func purposeTextOf(purpose keyringv1.KeyPurpose) string {
+	GinkgoHelper()
+	for text, p := range purposeOf {
+		if p == purpose {
+			return text
+		}
+	}
+	Fail(fmt.Sprintf("no text for the purpose %s", purpose))
+	return ""
+}
+
+// withPublicKey returns a stored key whose public key someone replaced in
+// the table.
+func withPublicKey(key *keyringv1.StoredKey, publicKey []byte) *keyringv1.StoredKey {
+	return &keyringv1.StoredKey{
+		Key:            key.GetKey(),
+		Purpose:        key.GetPurpose(),
+		OrganisationId: key.GetOrganisationId(),
+		Algorithm:      key.GetAlgorithm(),
+		PublicKey:      publicKey,
+		CreatedAt:      key.GetCreatedAt(),
+	}
+}
+
+// withoutEnv removes an environment variable until the test ends.
+func withoutEnv(name string) {
+	GinkgoHelper()
+	GinkgoT().Setenv(name, "")
+	Expect(os.Unsetenv(name)).To(Succeed())
 }
 
 // writeKEK writes a KEK file as an operator restores it from a backup.
