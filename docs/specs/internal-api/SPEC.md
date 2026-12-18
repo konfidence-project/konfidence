@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-730, D-734, D-750, D-752, D-753
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -104,11 +104,13 @@ The specs of the promoter, the signer, and the notifier add their rows.
 package konfidence.internal.keyring.v1;
 
 service KeyringService {
+  rpc Unlock(UnlockRequest) returns (UnlockResponse);
+  rpc CreateKey(CreateKeyRequest) returns (CreateKeyResponse);
   rpc Sign(SignRequest) returns (SignResponse);
   rpc Hmac(HmacRequest) returns (HmacResponse);
   rpc Encrypt(EncryptRequest) returns (EncryptResponse);
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
-  rpc PublicKeys(PublicKeysRequest) returns (PublicKeysResponse);
+  rpc HmacWithSecret(HmacWithSecretRequest) returns (HmacWithSecretResponse);
 }
 
 message SignRequest {
@@ -116,6 +118,7 @@ message SignRequest {
   string organisation_id = 2;      // the tenant of the key, empty for the installation
   string payload_type = 3;         // checked against the purpose
   bytes payload = 4;
+  WrappedKey key = 5;              // the core fills it from the table keyring.key
 }
 message SignResponse { bytes signature = 1; string key_id = 2; }
 ```
@@ -126,17 +129,21 @@ message SignResponse { bytes signature = 1; string key_id = 2; }
 | `Hmac` | pepper key, recovery code key | the issuer (D-489, D-684) |
 | `Hmac` | login address key | the core itself (D-675) |
 | `Encrypt`, `Decrypt` | authenticator key | the issuer (D-673) |
-| `Hmac` | webhook secret of a project | the core itself (scanner spec) |
+| `Unlock`, `CreateKey` | every key | the core itself, at its start and for a scope without a key (D-747, D-748) |
+| `HmacWithSecret` | webhook secret of an endpoint or a project | the core itself (notifier spec §12, scanner spec §8, D-734) |
 | `Decrypt` | Git and registry credentials | the builder and the scanner, for the credential of their job |
-| `PublicKeys` | token key, statement key | the core itself |
 
-- The keyring MUST serve these five calls and nothing else (D-556, D-673). Version 0.2.0 leaves out the webhook secrets and stored credentials.
-- The keyring spec, [`controlplane/keyring/SPEC.md`](../../../controlplane/keyring/SPEC.md), fixes the messages, the keys, and the key file.
-- The keyring MUST NOT return any of its keys.
+- The keyring MUST serve these seven calls and nothing else (D-556, D-673, D-734, D-750).
+- Version 0.3.0 of the keyring spec leaves out the callers of `HmacWithSecret` and the stored credentials.
+- The keyring spec, [`controlplane/keyring/SPEC.md`](../../../controlplane/keyring/SPEC.md), fixes the messages, the keys, and the KEK file.
+- The core MUST store every key wrapped, and pass the wrapped key with each call (D-730, D-753).
+- The core MUST read public keys from its table `keyring.key`. The keyring serves none (D-750).
+- The core MUST refuse a request of a component that carries a wrapped key.
+- The keyring MUST NOT return any of its keys unwrapped.
 - The keyring MUST refuse a `Sign` whose payload type does not belong to the purpose.
 - The core MUST forward an operation only for the callers of this table.
 - `Decrypt` of a Git or registry credential MUST return it only to the worker whose job names it.
-- The keyring MUST use the KMS when one is configured (D-488).
+- A KMS for the KEK follows later (D-736).
 
 ## 7a. The issuer registers passkeys for the core
 
