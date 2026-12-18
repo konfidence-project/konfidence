@@ -1,6 +1,6 @@
 # Signer specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-079 to D-081, D-114, D-177, D-198, D-347, D-349, D-352, D-353, D-359, D-383. Also D-422, D-462, D-464, D-466, D-555, D-884, D-893 to D-910
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-079 to D-081, D-114, D-177, D-198, D-347, D-349, D-352, D-353, D-359, D-383. Also D-422, D-462, D-464, D-466, D-555, D-884, D-893 to D-910, D-912
 **Implementation plan:** none yet
 
 The signer holds the root key of an installation and the keysets of every organisation, and signs releases with them.
@@ -219,6 +219,7 @@ The signer then runs these checks, in this order:
 - A failed download MUST count as a retry, never as a failed check.
 - After the checks, the signer MUST compose a `ReleaseManifest` from the record (protocol spec §10, D-905).
 - It MUST encode the manifest with deterministic protobuf encoding.
+- `capabilities` and `engines` MUST hold the constants of the newest bridge version (D-912).
 - `created_at` MUST be the creation of the release, so that every signing of one release gives the same payload.
 - The signer MUST sign the payload in a DSSE envelope with the type `application/vnd.konfidence.manifest.v1+protobuf`.
 - It MUST call `PrepareManifest` for an upload link, and upload the envelope through it (blob spec §7).
@@ -318,5 +319,5 @@ The package `signertest` MUST offer a signer with test keys, for tests of the co
 - A root or a KEK in a KMS. They follow the order of D-736 (D-894).
 - A scheduled job that rotates the root without an operator (D-908).
 - The replacement of the signer KEK.
-- Where a release gets its capabilities and engines. The builder spec adds their source.
+- A source of capabilities and engines per release. Version 0.1.0 uses constants (D-912).
 - Keysets of an organisation after its deletion (KR-10).
