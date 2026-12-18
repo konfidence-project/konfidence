@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -60,6 +61,10 @@ func Tracer(tb testing.TB, roots ...string) pgx.QueryTracer {
 	return t
 }
 
+// listenStatement is the LISTEN of db.Pool.Listen, which accepts only a channel
+// of lowercase letters (db spec section 4, D-850).
+var listenStatement = regexp.MustCompile(`^LISTEN [a-z]+$`)
+
 func normalise(sql string) string { return strings.Join(strings.Fields(sql), " ") }
 
 func collect(tb testing.TB, root string, allowed map[string]bool) {
@@ -108,7 +113,7 @@ type tracer struct {
 }
 
 func (t *tracer) check(sql string) {
-	if t.allowed[normalise(sql)] {
+	if t.allowed[normalise(sql)] || listenStatement.MatchString(normalise(sql)) {
 		return
 	}
 	t.mu.Lock()
