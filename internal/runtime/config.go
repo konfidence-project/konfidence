@@ -568,15 +568,14 @@ func LoadPublicURL(configPath string) (*url.URL, error) {
 	return decodePublicURL(n)
 }
 
-// isLoopbackAddress reports whether a host:port names 127.0.0.0/8, ::1, or localhost.
-// An empty host listens on every interface and is refused.
+// isLoopbackAddress reports whether a host:port names 127.0.0.0/8 or ::1.
+// A name is refused, also localhost, because the resolver and the host file
+// decide its address (D-743). An empty host listens on every interface and is
+// refused.
 func isLoopbackAddress(addr string) bool {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
 		return false
-	}
-	if host == "localhost" {
-		return true
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
