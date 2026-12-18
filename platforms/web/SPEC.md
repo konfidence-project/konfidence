@@ -345,6 +345,9 @@ The passkey works in two ways (D-686):
 - The list MUST show every organisation, also beyond one page of the API.
 - The page of an organisation MUST show `New reset link` beside an active administrator, and call `CreateResetLink` of `MemberService` (D-410).
 - The new reset link MUST show in the link card.
+- The page of an organisation MUST offer `Reset a member` with an address field (D-807).
+  It calls `CreateResetLink` with `email`. `not_found` shows `No member of <organisation> has this address.` at the field.
+- Both resets MUST pass the dialog "Confirm it's you" with a passkey (D-780, D-793).
 
 | State of the administrator | Status in the list |
 | --- | --- |
@@ -630,6 +633,8 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A member opens an unknown page or `/admin/organisations` | The page does not exist, and it names no detail. |
 | A superadmin opens `/<slug>` | The page does not exist, and the button leads to the organisations. |
 | A superadmin resets an active administrator | The page of the organisation shows the reset link once. |
+| A superadmin resets a member by address | The link card shows the reset link once. |
+| A superadmin types an address without a membership | The field says that no member has this address, and no link shows. |
 | Wrong password or wrong second factor | The person stays logged out and sees one message that names no cause. |
 | Login with a return path | The person lands on that path. A path on another origin is ignored. |
 | Expired session | The next action, a button included, opens the login and returns to the same path afterwards. |
@@ -712,7 +717,6 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - The SCIM mark, and the SCIM and single sign-on rules of the member page (D-795). They wait for SCIM (D-395).
 - Custom roles, group bindings, and service accounts (D-779).
 - The audit log, also the entry for "Log out everywhere" (D-794).
-- A reset of a member with several memberships in the superadmin console. Gate A decides it.
 - Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
 - The screens for applications, releases, rollouts, and promotions (D-134, D-776).
 - The operator UI and the switch to it (D-085, D-086).
