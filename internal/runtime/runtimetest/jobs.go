@@ -329,10 +329,24 @@ func (s jobService) Claim(ctx context.Context, req *jobsv1.ClaimRequest) (*jobsv
 	}
 }
 
-func (s jobService) Heartbeat(_ context.Context, req *jobsv1.HeartbeatRequest) (*jobsv1.HeartbeatResponse, error) {
+// notOwner refuses a lease of a queue that the caller does not own (D-853).
+func (j *Jobs) notOwner(ctx context.Context, jobID string) error {
+	jb, ok := j.jobs[jobID]
+	if !ok || slices.Contains(runtime.CallerComponents(ctx), j.owners[jb.rec.Queue]) {
+		return nil
+	}
+	return connect.NewError(connect.CodePermissionDenied, "the caller does not own the queue "+jb.rec.Queue)
+}
+
+func (s jobService) Heartbeat(ctx context.Context, req *jobsv1.HeartbeatRequest) (*jobsv1.HeartbeatResponse, error) {
 	j := s.j
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	for _, ref := range req.GetLeases() {
+		if err := j.notOwner(ctx, ref.GetJobId()); err != nil {
+			return nil, err
+		}
+	}
 	now := time.Now()
 	// A lease past its expiry still extends until a sweep took the job (D-271).
 	j.expire(now, false)
@@ -348,10 +362,13 @@ func (s jobService) Heartbeat(_ context.Context, req *jobsv1.HeartbeatRequest) (
 	return res, nil
 }
 
-func (s jobService) Complete(_ context.Context, req *jobsv1.CompleteRequest) (*jobsv1.CompleteResponse, error) {
+func (s jobService) Complete(ctx context.Context, req *jobsv1.CompleteRequest) (*jobsv1.CompleteResponse, error) {
 	j := s.j
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if err := j.notOwner(ctx, req.GetLease().GetJobId()); err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	j.expire(now, false)
 
