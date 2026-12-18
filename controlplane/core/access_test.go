@@ -138,6 +138,7 @@ var _ = Describe("what the roles of a person let them reach", func() {
 			ProjectId:      payments.GetId(),
 		})
 		Expect(outcome(err)).To(Equal(accessInviteNotAllowed))
+		Expect(accessMyAccess(owner, payments.GetId()).GetCanInvite()).To(BeFalse(), "the page offers no Invite")
 	})
 
 	It("tells a Project owner that they may invite to their project while project owners may add people", func() {
