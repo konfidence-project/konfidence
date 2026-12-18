@@ -1,0 +1,334 @@
+# Bundle store specification
+
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892
+**Implementation plan:** none yet
+
+The bundle store keeps the charts, images, and source values of every release in one S3 bucket.
+Engineers and AI agents read it before they change an upload, a link, a lifecycle rule, or the collection.
+The package `konfidence.cloud/controlplane/core/internal/blob` implements it.
+
+## 1. Key words follow RFC 2119
+
+Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
+
+"The implementation" means `konfidence.cloud/controlplane/core/internal/blob`.
+"The core" means `konfidence.cloud/controlplane/core`. "A caller" means another package of the core.
+
+## 2. Each term has one meaning
+
+| Term | Meaning |
+| --- | --- |
+| Bundle store | The one S3 bucket of an installation (D-880). |
+| Blob | One file of a release in the store, named by its SHA-256 digest. A chart, an image layer, or source values. |
+| Object key | The name of a blob in the bucket (section 4). |
+| Upload link | A presigned PUT link for one digest and one size. |
+| Download link | A presigned GET link for one blob, valid for the link lifetime. |
+| Claim | The promise of a build that it reuses or uploads a blob before its deadline. |
+| Kept release | A release whose bundle the store keeps (section 9). |
+| Removed bundle | The state of a release after the store deleted its references. The release stays in the history. |
+| Kept by hand | A release that a person marked on the page Bundle store, so that the rules never remove it. |
+| Collection | The job that deletes blobs that no kept release names (section 10). |
+
+## 3. The core hands out links, and nobody else holds credentials
+
+```text
+builder ── PrepareUpload(digests, sizes) ──► core ── claim rows ──► PostgreSQL
+   │   ◄──── upload links for missing blobs ───┘
+   └── PUT with signed checksum ──────────────────────────────────► bucket
+builder ── FinishBuild ──► core ── HEAD each new blob ──► bucket
+                             └── one transaction: release, blobs live, references, signing job
+bridge  ── FetchFile(digest) ──► core ──► download link ──► bridge ── GET ──► bucket
+signer  ── SignerService ──► core ──► download links ──► signer ── GET ──► bucket
+daily   ── lifecycle job ──► drop references of removed bundles
+daily   ── collection job ──► mark deleting ──► DeleteObjects ──► delete rows
+```
+
+- Only the core MUST hold credentials of the bucket (D-882).
+- The core MUST NOT stream the bytes of a blob, in either direction (D-148).
+- The builder, the signer, and every bridge MUST reach blobs only through links.
+
+## 4. One bucket holds every organisation under its own prefix
+
+- The object key MUST be `orgs/<organisation ID>/blobs/sha256/<64 lowercase hex digits>` (D-881).
+- The organisation ID MUST be its public ID, as public API spec §6 encodes it.
+- The digest MUST be the SHA-256 of the bytes of the object.
+- Two organisations MUST NOT share an object, even for equal bytes (D-149, D-880).
+- All projects of one organisation MUST share each object.
+- The implementation MUST write no other object into the bucket.
+
+## 5. The configuration file names the bucket
+
+```yaml
+core:
+  store:
+    endpoint: https://s3.eu-central-1.amazonaws.com
+    presignEndpoint: ""
+    region: eu-central-1
+    bucket: konfidence-bundles
+    pathStyle: false
+    auth:
+      mode: ambient
+      accessKeyID: ${STORE_ACCESS_KEY_ID:-}
+      secretAccessKeyFile: /secrets/store/secret-access-key
+    linkLifetime: 15m
+    uploadLinkLifetime: 1h
+    lifecycle:
+      keep: 10
+      maxAge: 0s
+    collection:
+      grace: 168h
+      uploadDeadline: 24h
+```
+
+| Key | Rule |
+| --- | --- |
+| `endpoint` | required. The core sends every call of the SDK there. |
+| `presignEndpoint` | optional. Download links for landscapes use it. Empty means `endpoint` (D-889). |
+| `region`, `bucket` | required |
+| `pathStyle` | `true` puts the bucket into the path of each request, as MinIO needs. Default `false`. |
+| `auth.mode` | `ambient` uses the default credential chain of the SDK. `static` uses a key and a secret. Default `ambient` (D-888). |
+| `auth.accessKeyID` | required for `static`, and refused for `ambient` |
+| `auth.secretAccessKey`, `auth.secretAccessKeyFile` | one of both for `static`. Both together MUST stop the start. |
+| `linkLifetime` | lifetime of a download link, default 15 min (D-370) |
+| `uploadLinkLifetime` | lifetime of an upload link, default 1 h |
+| `lifecycle.keep` | releases per application that the store keeps, default 10, from 3 to 50 (D-887) |
+| `lifecycle.maxAge` | age after which a release loses its bundle. `0s` turns it off, the default. |
+| `collection.grace` | time between the last reference and the deletion of a blob, default 7 days (D-886) |
+| `collection.uploadDeadline` | time after a claim until an unfinished upload expires, default 24 h |
+
+- The bucket MUST live in the configuration file, never in the database. The file is the main way to configure an installation.
+- A value MAY come from the environment through `${NAME}` (runtime spec §11.1), or from a file through `secretAccessKeyFile`.
+- The core MUST read `secretAccessKeyFile` again at least every 5 min, so that a rotated secret works without a restart.
+- No key and no value MUST name a product of a cloud provider. `ambient` covers EKS Pod Identity and IRSA through the SDK.
+- `konfidence config validate` MUST check this section like every other one.
+- The configuration of `task dev` MUST point at the MinIO of the development stack, with `pathStyle: true` and `static`.
+- Without `endpoint`, the core MUST start, and every call that needs the store MUST fail with `failed_precondition`.
+
+## 6. PostgreSQL holds one row per blob and one row per reference
+
+```sql
+CREATE TYPE blob.state AS ENUM ('pending', 'live', 'deleting');
+
+CREATE TABLE blob.blob (
+    id              bigint GENERATED ALWAYS AS IDENTITY UNIQUE,
+    organisation_id uuid NOT NULL,
+    digest          bytea NOT NULL CHECK (length(digest) = 32),
+    size            bigint NOT NULL CHECK (size >= 0),
+    state           blob.state NOT NULL,
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    collect_after   timestamptz,           -- NULL: a kept release names the blob
+    PRIMARY KEY (organisation_id, digest)
+);
+CREATE INDEX blob_collect ON blob.blob (collect_after) WHERE collect_after IS NOT NULL;
+
+CREATE TABLE blob.release_blob (
+    release_id uuid NOT NULL,
+    blob_id    bigint NOT NULL REFERENCES blob.blob (id) ON DELETE RESTRICT,
+    PRIMARY KEY (release_id, blob_id)
+);
+CREATE INDEX release_blob_blob ON blob.release_blob (blob_id);
+```
+
+- The capability `blob` MUST own the schema `blob` (D-306).
+- A reference row MUST carry the numeric ID of the blob, never the digest (D-885).
+- A sizing run measured 2.9 GB for 31 M reference rows with numeric IDs. Digests took 5.3 GB.
+- The foreign key MUST stay. A bug then fails the deletion of a row instead of losing a named blob.
+- `exports.sql` MUST grant the digest, the size, and the state of a blob, and every column of `release_blob`.
+
+| State | Meaning | Next state |
+| --- | --- | --- |
+| `pending` | A claim created the row, and the upload has not been confirmed. | `live` through `FinishBuild`, or `deleting` through the collection |
+| `live` | A finished build confirmed the bytes. | `deleting` through the collection |
+| `deleting` | The collection deletes the object. No build may use it. | none: the collection deletes the row |
+
+## 7. A build claims its blobs before it uploads
+
+```proto
+// proto/konfidence/internal/builder/v1/builder_service.proto
+rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse);
+
+message PrepareUploadRequest {
+  string lease_token = 1;
+  repeated BlobRef blobs = 2;        // every blob of the release, chart, images, and source values
+}
+message BlobRef { string digest = 1; int64 size = 2; }
+
+message PrepareUploadResponse {
+  repeated UploadLink uploads = 1;   // only blobs that the organisation lacks
+  repeated string retry = 2;         // digests in the state deleting
+  google.protobuf.Timestamp deadline = 3;
+}
+message UploadLink { string digest = 1; string url = 2; map<string, string> headers = 3; }
+```
+
+`PrepareUpload` runs in one transaction:
+
+1. It sets `collect_after` to at least the deadline on each named blob that is not `deleting` and has a collection time.
+2. It inserts a `pending` row with `collect_after` at the deadline for each missing digest.
+3. It reads the state of each named blob.
+
+| State after the claim | Answer |
+| --- | --- |
+| `live` | no link. The worker skips the blob (D-149). |
+| `pending` | an upload link. An equal upload by two builds does no harm. |
+| `deleting` | the digest in `retry`. The worker calls again after 5 s. |
+
+- The deadline MUST be the time of the claim plus `collection.uploadDeadline`.
+- A second call of the same build MUST extend the claims of that build to a new deadline.
+- An upload link MUST sign the headers `x-amz-checksum-sha256` and `Content-Length` (D-883).
+- `headers` MUST carry both values, and the worker MUST send them unchanged.
+- The bucket then MUST refuse a body with another checksum, another length, or a changed header.
+- The implementation MUST refuse a blob above 5 GiB with `invalid_argument`, because one PUT carries at most 5 GiB.
+- The implementation MUST refuse a request of more than 10 000 blobs with `invalid_argument`.
+- A digest that does not read `sha256:` and 64 lowercase hex digits MUST fail with `invalid_argument`.
+
+## 8. FinishBuild confirms every new blob in one transaction
+
+- Before its transaction, `FinishBuild` MUST call HEAD with the checksum mode on, for each `pending` blob of the release.
+- A blob whose checksum or size differs, or that does not exist, MUST fail the build with a retry.
+- The transaction MUST refuse the call after the deadline of the claim, with `failed_precondition`.
+- The transaction MUST set `state = 'live'` and `collect_after = NULL` on every blob of the release that is not `deleting`.
+- When that update touches fewer rows than the release names, the transaction MUST roll back, and the build retries.
+- The transaction MUST insert the reference rows, and then enqueue the signing job (builder spec §10, D-555).
+- The update MUST write each row. A concurrent collection then waits for the row lock and checks the row again.
+
+A plain `SELECT … FOR SHARE` is not enough: the collection then sees the old version of the row.
+
+## 9. Lifecycle rules decide which releases keep their bundle
+
+A release keeps its bundle when one of these holds:
+
+| Reason | Source |
+| --- | --- |
+| It is among the newest `keep` releases of its application. | D-360, D-887 |
+| It is the newest release of its application. | D-887 |
+| A slot names it, on any landscape. | D-518 |
+| A person kept it by hand. | D-887 |
+
+- Otherwise the lifecycle job MUST remove its bundle once it falls out of the newest `keep`.
+- With `maxAge` above zero, the job MUST also remove the bundle of a release older than `maxAge`.
+- `maxAge` MUST NOT remove a release that a reason of the table keeps, except the first reason.
+- A project MAY override `keep` and `maxAge` for all its applications. Without an override, the configuration file counts.
+- A removal MUST delete the reference rows of the release, and mark its bundle as removed in the capability `release`.
+- In the same transaction, the job MUST set `collect_after = now() + collection.grace` on each blob that lost its last reference.
+- That time is only a hint. The collection checks for references again (section 10).
+- The release MUST stay in the history, with its commits and its signature. It MUST NOT be promoted again.
+
+A promotion and a removal can meet on one release:
+
+- The lifecycle job MUST lock the release row with `FOR UPDATE`, and then check that no slot names it.
+- A promotion MUST lock the release row with `FOR SHARE` before it writes the slot.
+- The promotion MUST then check that the bundle of the release still exists.
+- A promotion that finds a removed bundle MUST fail with `failed_precondition`, and name the release.
+
+## 10. The collection deletes a blob in two steps
+
+| Kind | Queue | Schedule | Timeout | Attempts | Priority |
+| --- | --- | --- | --- | --- | --- |
+| `ApplyLifecycle` | `blobs` | every 24 h | 15 min | 3 | Background |
+| `CollectBlobs` | `blobs` | every 24 h | 15 min | 3 | Background |
+| `AuditBlobs` | `blobs` | every 7 days | 1 h | 3 | Background |
+
+- The core MUST subscribe to the queue `blobs` itself, because only the core holds credentials of the bucket (D-886).
+- `CollectBlobs` MUST first finish every row that is already `deleting`, then pick new candidates.
+
+Each batch of `CollectBlobs` takes up to 1 000 blobs:
+
+1. Transaction one selects blobs with `collect_after < now()` and not `deleting`, with `FOR UPDATE SKIP LOCKED`.
+2. It sets `deleting` on each candidate that no reference row names, and commits.
+3. It sets `collect_after = NULL` on each candidate that a reference row names.
+4. A `DeleteObjects` call removes the objects of the `deleting` rows from the bucket.
+5. Transaction two deletes those rows, only where the state is still `deleting`.
+
+- A crash between the steps MUST leave rows in `deleting`. The next run deletes their objects again, which does no harm.
+- `AuditBlobs` MUST find blobs without a reference and without a collection time, and set `collect_after = now() + collection.grace`.
+- `AuditBlobs` MUST log the count it found. A count above zero points at a missed hint.
+- A failed `DeleteObjects` entry MUST keep its row in `deleting` for the next run.
+
+## 11. Links carry a digest, never a path
+
+```go
+// Link returns a download link for one blob of an organisation.
+// For a landscape, it uses presignEndpoint. For a component, it uses endpoint.
+func (s *Store) Link(ctx context.Context, org uuid.UUID, digest Digest, audience Audience) (Link, error)
+```
+
+- A download link MUST be valid for `linkLifetime`, 15 min by default (D-370).
+- A link for a landscape MUST use `presignEndpoint`, and a link for a component MUST use `endpoint` (D-889).
+- The core MUST hand out a link only for a blob in the state `live`.
+- FetchFile MUST answer `not_found` for a digest that no slot of the landscape needs (bridge protocol spec §12).
+- The signer MUST get links only for the blobs of its job (D-884).
+
+## 12. The page Bundle store shows the space and the rules of a project
+
+```proto
+// proto/konfidence/blob/v1alpha1/bundle_store_service.proto
+service BundleStoreService {
+  rpc GetBundleStore(GetBundleStoreRequest) returns (BundleStore);            // project.read
+  rpc UpdateLifecycleRules(UpdateLifecycleRulesRequest) returns (BundleStore); // project.edit, etag
+  rpc ListStoredReleases(ListStoredReleasesRequest) returns (ListStoredReleasesResponse); // project.read
+  rpc KeepRelease(KeepReleaseRequest) returns (StoredRelease);                // project.edit
+  rpc StopKeepingRelease(StopKeepingReleaseRequest) returns (StoredRelease);  // project.edit
+  rpc PreviewCleanup(PreviewCleanupRequest) returns (PreviewCleanupResponse); // project.edit
+  rpc CleanUp(CleanUpRequest) returns (CleanUpResponse);                      // project.edit, preview token
+}
+```
+
+| Field of `BundleStore` | Content |
+| --- | --- |
+| `used_bytes` | the size of the distinct blobs that the kept releases of the project name |
+| `kept_releases` | the count of releases with a bundle |
+| `keep`, `max_age` | the rules of the project, or the defaults of the installation |
+| `rules_source` | `INSTALLATION` or `PROJECT` |
+| `etag` | the version of the rules (D-538) |
+
+- `used_bytes` MUST count a blob that two projects share in both. The page says so in its help text.
+- `UpdateLifecycleRules` MUST refuse `keep` outside 3 to 50 with `invalid_argument`.
+- An empty override MUST bring back the defaults of the configuration file.
+- `PreviewCleanup` MUST list each release that would lose its bundle, and the bytes that the collection would free.
+- The preview MUST return a token that names exactly that list. `CleanUp` MUST take the token.
+- `CleanUp` MUST refuse a token whose list no longer matches, with `aborted`. The page then shows the new preview.
+- `CleanUp` MUST enqueue `ApplyLifecycle` for the project with the priority Interactive, and return at once.
+- The freed bytes leave the bucket only after `collection.grace`. The preview MUST say that.
+- The MVP sets no quota (D-891).
+
+## 13. Conformance is tested through outcomes
+
+Each test guards an outcome that a person or an operator notices (TC-39).
+
+| Test | Outcome |
+| --- | --- |
+| a build reuses a blob while the collection runs, in both orders, with two scripted connections | the release deploys, and its blob exists |
+| a soak test of builds, lifecycle, and collection for 10 min | every reference names a `live` blob, and HEAD finds each one |
+| an upload with a wrong body, a wrong length, or a missing checksum header, on AWS S3 and on MinIO | the bucket refuses it, and no build uses the blob |
+| a rollback to a release while the lifecycle job removes it | either the rollback deploys the full bundle, or it fails and names the release |
+| a crash of the collection between `DeleteObjects` and the row delete | the next run finishes, and no row points at a missing object |
+| two projects build the same chart | the bucket holds one object, and each page counts it |
+| a project sets `keep` to 3 | the fourth-newest release loses its bundle at the next run, and stays in the history |
+| a release runs on a landscape and falls out of `keep` | its bundle stays |
+| a person keeps a release by hand | no rule removes its bundle |
+| a cleanup after a new release arrived | the cleanup refuses the old preview and shows the new one |
+| a bridge fetches a digest of another organisation | the core answers `not_found` |
+| `auth.mode: static` with a rotated secret file | uploads keep working without a restart |
+
+The package `blobtest` MUST offer a store on MinIO for tests of other packages, started once per test run.
+
+## 14. The bundle store changes safely in these steps
+
+| Change | Safe in one deploy | How |
+| --- | --- | --- |
+| change `keep` or `maxAge` | yes | The next lifecycle run applies it. A smaller value removes bundles after `collection.grace`. |
+| move to another bucket | no | Copy every object, switch the configuration, then keep the old bucket for one `collection.grace`. |
+| partition `blob` and `release_blob` | no | Add `organisation_id` to `release_blob` first. Partition by its hash at about 300 M references (D-885). |
+| add the web identity of Konfidence to `auth.mode` | yes | Add the value. Old files keep their mode. |
+| change the object key | no | Write a new key format beside the old one, and copy before the switch. |
+
+## 15. Version 0.1.0 does not cover these cases
+
+- Uploads in several parts, for a blob above 5 GiB.
+- The deletion of every blob of an organisation after its grace period (KR-10). The slice of organisation deletion adds it.
+- A rebuild of a release whose bundle the store removed.
+- The capability `release`, which owns the release row and the flag of a removed bundle. Its spec adds the export.
+- The owner of the slot table, whose export the lifecycle job reads.
+- Quotas per organisation or per project (D-891).
+- Client-side encryption of value blobs. The bucket encrypts them at rest (D-890).
