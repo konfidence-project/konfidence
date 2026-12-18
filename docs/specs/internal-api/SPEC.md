@@ -113,6 +113,7 @@ service KeyringService {
   rpc Encrypt(EncryptRequest) returns (EncryptResponse);
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
   rpc HmacWithSecret(HmacWithSecretRequest) returns (HmacWithSecretResponse);
+  rpc VerifyWithSecret(VerifyWithSecretRequest) returns (VerifyWithSecretResponse);
 }
 
 message SignRequest {
@@ -132,11 +133,11 @@ message SignResponse { bytes signature = 1; string key_id = 2; }
 | `Hmac` | login address key | the core itself (D-675) |
 | `Encrypt`, `Decrypt` | authenticator key | the issuer (D-673) |
 | `Unlock`, `CreateKey` | every key | the core itself, at its start and for a scope without a key (D-748, D-749) |
-| `HmacWithSecret` | webhook secret of an endpoint or a project | the core itself (notifier spec §12, scanner spec §8, D-734) |
+| `HmacWithSecret`, `VerifyWithSecret` | webhook secret of an endpoint or a project | the core itself (notifier spec §12, scanner spec §8, D-734) |
 | `Decrypt` | Git and registry credentials | the builder and the scanner, for the credential of their job |
 
-- The keyring MUST serve these seven calls and nothing else (D-556, D-673, D-734, D-751).
-- Version 0.3.0 of the keyring spec leaves out the callers of `HmacWithSecret` and the stored credentials.
+- The keyring MUST serve these eight calls and nothing else (D-556, D-673, D-734, D-751).
+- Version 0.3.0 of the keyring spec leaves out the callers of `HmacWithSecret` and `VerifyWithSecret`, and the stored credentials.
 - The keyring spec, [`controlplane/keyring/SPEC.md`](../../../controlplane/keyring/SPEC.md), fixes the messages, the keys, and the KEK file.
 - The core MUST store every key wrapped, and pass the wrapped key with each call (D-730, D-754).
 - The core MUST read public keys from its table `keyring.key`. The keyring serves none (D-751).
