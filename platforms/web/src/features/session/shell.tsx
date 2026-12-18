@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ProjectSwitcherProps } from "../../ui/ProjectSwitcher";
 import { formatResourceSegment, parseResourceSegment } from "../../ui/resourceSegment";
 import type { ShellContextValue } from "../../ui/Page";
+import { Icon } from "../../ui/Icon";
 
 const pageSize = 50;
 // The filter of the core takes 512 bytes. A name has 100 characters of at most four bytes.
@@ -84,6 +85,7 @@ export function memberShell(
   labels: ShellLabels,
   input: {
     name: string;
+    email?: string;
     pathname: string;
     onLogout: () => void;
     organisations: Organisation[];
@@ -101,7 +103,7 @@ export function memberShell(
   const projectSettings = (path: string) => `${projectBase ?? ""}/settings/${path}`;
 
   return {
-    person: { name: input.name },
+    person: { name: input.name, email: input.email },
     organisations: input.organisations.map((candidate) => ({
       name: candidate.name,
       href: `/${candidate.slug}`,
@@ -139,13 +141,41 @@ export function memberShell(
             groups: [
               {
                 entries: [
-                  { label: labels.general, href: projectSettings("general") },
-                  { label: labels.people, href: projectSettings("people") },
-                  { label: labels.repositories, href: projectSettings("repositories") },
-                  { label: labels.values, href: projectSettings("values") },
-                  { label: labels.registries, href: projectSettings("registries") },
-                  { label: labels.bundleStore, href: projectSettings("bundle-store") },
-                  { label: labels.workloadIdentity, href: projectSettings("workload-identity") },
+                  {
+                    label: labels.general,
+                    href: projectSettings("general"),
+                    icon: <Icon name="sliders" />,
+                  },
+                  {
+                    label: labels.people,
+                    href: projectSettings("people"),
+                    icon: <Icon name="people" />,
+                  },
+                  {
+                    label: labels.repositories,
+                    href: projectSettings("repositories"),
+                    icon: <Icon name="branch" />,
+                  },
+                  {
+                    label: labels.values,
+                    href: projectSettings("values"),
+                    icon: <Icon name="braces" />,
+                  },
+                  {
+                    label: labels.registries,
+                    href: projectSettings("registries"),
+                    icon: <Icon name="box" />,
+                  },
+                  {
+                    label: labels.bundleStore,
+                    href: projectSettings("bundle-store"),
+                    icon: <Icon name="archive" />,
+                  },
+                  {
+                    label: labels.workloadIdentity,
+                    href: projectSettings("workload-identity"),
+                    icon: <Icon name="key" />,
+                  },
                 ],
               },
             ],
@@ -164,10 +194,26 @@ export function memberShell(
                     {
                       title: labels.access,
                       entries: [
-                        { label: labels.members, href: settings("members") },
-                        { label: labels.roles, href: settings("roles") },
-                        { label: labels.signIn, href: settings("sign-in") },
-                        { label: labels.security, href: settings("security") },
+                        {
+                          label: labels.members,
+                          href: settings("members"),
+                          icon: <Icon name="people" />,
+                        },
+                        {
+                          label: labels.roles,
+                          href: settings("roles"),
+                          icon: <Icon name="idCard" />,
+                        },
+                        {
+                          label: labels.signIn,
+                          href: settings("sign-in"),
+                          icon: <Icon name="logIn" />,
+                        },
+                        {
+                          label: labels.security,
+                          href: settings("security"),
+                          icon: <Icon name="shield" />,
+                        },
                       ],
                     },
                   ],
@@ -263,6 +309,7 @@ export function useOrganisationScope(organisation: Organisation | undefined, pro
         projects: (found.data?.pages.flatMap((page) => page.projects) ?? []).map((project) => ({
           id: project.id,
           name: project.name,
+          description: project.description,
           href: `/${slug}/projects/${formatResourceSegment(project.name, project.id)}/applications`,
         })),
         search,

@@ -14,8 +14,9 @@ import {
   TextArea,
   TextField,
 } from "react-aria-components";
+import { Icon } from "./Icon";
 
-export type ProjectChoice = { id: string; name: string; href: string };
+export type ProjectChoice = { id: string; name: string; description?: string; href: string };
 
 export type ProjectSwitcherProps = {
   // Absent on a full screen of D-791, where the button says "No project".
@@ -130,24 +131,16 @@ export function ProjectSwitcher(props: ProjectSwitcherProps) {
       <DialogTrigger>
         <Button
           aria-label={t`Project`}
-          className={`flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md border border-border-default bg-surface-default px-3 text-compact-strong text-text-primary sm:max-w-64 ${focus}`}
+          className={`flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md border border-border-default bg-surface-subtle pr-2.5 pl-3 text-compact-strong text-text-primary sm:max-w-64 ${focus}`}
         >
           <span className="truncate">{props.current?.name ?? t`No project`}</span>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 20 20"
-            className="size-4 shrink-0 fill-none stroke-current stroke-[1.5]"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M5 8l5 5 5-5" />
-          </svg>
+          <Icon name="chevronDown" className="size-3.5 text-text-secondary" />
         </Button>
         <Popover
           placement="bottom start"
-          className="w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-border-default bg-surface-default p-2 shadow-md"
+          className="w-[min(340px,calc(100vw-2rem))] rounded-md border border-border-subtle bg-surface-default p-1.5 shadow-md"
         >
-          <Dialog aria-label={t`Switch project`} className="flex flex-col gap-2 outline-none">
+          <Dialog aria-label={t`Switch project`} className="flex flex-col gap-0.5 outline-none">
             {({ close }) => (
               <>
                 <SearchField
@@ -161,18 +154,39 @@ export function ProjectSwitcher(props: ProjectSwitcherProps) {
                     className={`h-9 ${field} text-compact-regular`}
                   />
                 </SearchField>
-                <ul className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
-                  {props.projects.map((project) => (
-                    <li key={project.id}>
-                      <Link
-                        href={project.href}
-                        aria-current={project.name === props.current?.name ? "true" : undefined}
-                        className={`block rounded-md px-3 py-2 text-compact-regular wrap-anywhere text-text-primary hover:bg-surface-subtle ${focus}`}
-                      >
-                        {project.name}
-                      </Link>
-                    </li>
-                  ))}
+                <ul className="flex max-h-80 flex-col overflow-y-auto py-1">
+                  {props.projects.map((project) => {
+                    const isCurrent = project.name === props.current?.name;
+                    return (
+                      <li key={project.id}>
+                        <Link
+                          href={project.href}
+                          aria-current={isCurrent ? "true" : undefined}
+                          className={`flex items-center gap-2 rounded-sm px-2.5 py-2 ${
+                            isCurrent ? "bg-surface-selection" : "hover:bg-surface-subtle"
+                          } ${focus}`}
+                        >
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span
+                              className={`text-compact-strong wrap-anywhere ${
+                                isCurrent ? "text-text-selection" : "text-text-primary"
+                              }`}
+                            >
+                              {project.name}
+                            </span>
+                            {project.description ? (
+                              <span className="text-meta-regular wrap-anywhere text-text-secondary">
+                                {project.description}
+                              </span>
+                            ) : null}
+                          </span>
+                          {isCurrent ? (
+                            <Icon name="check" className="size-3.5 text-text-selection" />
+                          ) : null}
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
                 {props.projects.length === 0 && !props.isLoading ? (
                   <p className="px-3 py-2 text-compact-regular text-text-secondary">
@@ -194,8 +208,9 @@ export function ProjectSwitcher(props: ProjectSwitcherProps) {
                       close();
                       setCreating(true);
                     }}
-                    className={`border-t border-border-subtle px-3 pt-3 pb-1 text-left text-compact-strong text-text-link ${focus}`}
+                    className={`flex items-center gap-2 border-t border-border-subtle px-2.5 pt-2.5 pb-1.5 text-left text-compact-strong text-text-primary ${focus}`}
                   >
+                    <Icon name="plus" className="size-3.5 text-text-secondary" />
                     {t`New project`}
                   </Button>
                 ) : null}

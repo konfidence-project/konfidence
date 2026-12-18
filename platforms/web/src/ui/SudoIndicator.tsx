@@ -30,7 +30,7 @@ export function SudoIndicator({ expireTime, onEnd }: SudoIndicatorProps) {
   return (
     <div
       role="status"
-      className="flex items-center gap-2 rounded-md bg-surface-selection px-3 py-1 text-compact-regular text-text-selection"
+      className="flex items-center gap-2 rounded-md bg-surface-selection px-3 py-1 text-compact-regular whitespace-nowrap text-text-selection"
     >
       <span>{t`Confirmed · ${minutes} min`}</span>
       <Button

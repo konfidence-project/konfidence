@@ -11,10 +11,11 @@ import {
   Separator,
   type Selection,
 } from "react-aria-components";
+import { Icon } from "./Icon";
 import { chooseTheme, currentTheme, type ThemeChoice } from "./theme";
 
 export type UserMenuProps = {
-  person: { name: string };
+  person: { name: string; email?: string };
   organisations: { name: string; href: string; isCurrent: boolean }[];
   onLogout: () => void;
   // Set only for an Administrator of the current organisation (web spec §5c).
@@ -33,20 +34,15 @@ function initials(name: string): string {
 const itemClass =
   "flex cursor-default items-center justify-between rounded-md px-3 py-2 outline-none focus:bg-surface-subtle";
 const plain = `${itemClass} text-compact-regular text-text-primary`;
+// An entry with an icon, such as "Account settings" (web spec §5f).
+const action =
+  "flex cursor-default items-center gap-2.5 rounded-md px-3 py-2 text-compact-strong text-text-primary outline-none focus:bg-surface-subtle";
 const chosen = `${itemClass} bg-surface-selection text-compact-strong text-text-selection`;
 const headerClass = "px-3 py-2 text-label-eyebrow text-text-secondary uppercase";
 const lineClass = "h-px bg-border-subtle";
 
 function Check() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className="size-4 shrink-0 fill-none stroke-current stroke-[1.5]"
-    >
-      <path d="M3.5 8.5l3 3 6-7" />
-    </svg>
-  );
+  return <Icon name="check" />;
 }
 
 export function UserMenu({
@@ -86,15 +82,33 @@ export function UserMenu({
       <Popover className="w-72 rounded-lg border border-border-default bg-surface-default p-2 shadow-md">
         <Menu className="outline-none">
           <MenuSection>
-            <Header className="px-3 py-2 text-body-strong wrap-anywhere text-text-primary">
-              {person.name}
+            <Header className="flex flex-col gap-0.5 px-3 py-2">
+              <span className="text-body-strong wrap-anywhere text-text-primary">
+                {person.name}
+              </span>
+              {person.email === undefined ? null : (
+                <span className="text-meta-regular wrap-anywhere text-text-secondary">
+                  {person.email}
+                </span>
+              )}
             </Header>
           </MenuSection>
+          {accountHref !== undefined && (
+            <>
+              <Separator className={lineClass} />
+              <MenuSection>
+                <MenuItem id="account-settings" href={accountHref} className={action}>
+                  <Icon name="person" />
+                  {t`Account settings`}
+                </MenuItem>
+              </MenuSection>
+            </>
+          )}
           {organisations.length > 0 && (
             <>
               <Separator className={lineClass} />
               <MenuSection>
-                <Header className={headerClass}>{t`Organisation`}</Header>
+                <Header className={headerClass}>{t`Organisations`}</Header>
                 {organisations.map((org) => (
                   <MenuItem
                     key={org.href}
@@ -116,24 +130,18 @@ export function UserMenu({
               </MenuSection>
             </>
           )}
-          {(organisationSettingsHref !== undefined || accountHref !== undefined) && (
+          {organisationSettingsHref !== undefined && (
             <>
               <Separator className={lineClass} />
               <MenuSection>
-                {organisationSettingsHref !== undefined && (
-                  <MenuItem
-                    id="organisation-settings"
-                    href={organisationSettingsHref}
-                    className={plain}
-                  >
-                    {t`Organisation settings`}
-                  </MenuItem>
-                )}
-                {accountHref !== undefined && (
-                  <MenuItem id="account-settings" href={accountHref} className={plain}>
-                    {t`Account settings`}
-                  </MenuItem>
-                )}
+                <MenuItem
+                  id="organisation-settings"
+                  href={organisationSettingsHref}
+                  className={action}
+                >
+                  <Icon name="settings" />
+                  {t`Organisation settings`}
+                </MenuItem>
               </MenuSection>
             </>
           )}
@@ -153,7 +161,8 @@ export function UserMenu({
             ))}
           </MenuSection>
           <Separator className={lineClass} />
-          <MenuItem id="logout" onAction={onLogout} className={plain}>
+          <MenuItem id="logout" onAction={onLogout} className={`${plain} justify-start gap-2.5`}>
+            <Icon name="logOut" />
             {t`Log out`}
           </MenuItem>
         </Menu>

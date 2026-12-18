@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Dialog, DialogTrigger, Link, Modal, ModalOverlay } from "react-aria-components";
 import { BrandLine } from "./BrandLine";
+import { Icon as GlyphIcon } from "./Icon";
 import { Breadcrumbs, type Crumb } from "./Breadcrumbs";
 import { Logo } from "./Logo";
 import {
@@ -35,9 +36,6 @@ export type AppShellProps = UserMenuProps & {
   topBar?: TopBarProps;
   children: ReactNode;
 };
-
-const disabledControl =
-  "flex h-8 items-center gap-2 rounded-md px-2 text-compact-regular text-text-disabled";
 
 const iconButton =
   "flex rounded-xs text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus";
@@ -81,11 +79,11 @@ export function AppShell(props: AppShellProps) {
       <Navigation navigation={navigation} currentHref={currentHref} />
     );
   const topBar = props.topBar;
-  const logo = <Logo className="h-5" />;
+  const logo = <Logo className="h-5 sm:h-6" />;
   return (
     <div className="flex min-h-screen flex-col bg-surface-canvas text-body-regular text-text-primary">
       <BrandLine />
-      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-subtle bg-surface-default px-4 py-2 lg:px-5">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3 border-b border-border-subtle bg-surface-default px-4 py-2 lg:px-5">
         {nav === null ? null : (
           <DialogTrigger isOpen={isNavOpen} onOpenChange={setNavOpen}>
             <Button aria-label={t`Open navigation`} className={`${iconButton} lg:hidden`}>
@@ -121,19 +119,37 @@ export function AppShell(props: AppShellProps) {
           </Link>
         )}
         {/* Below 640 px these controls wrap into a second row, so 320 px needs no sideways scroll. */}
-        <div className="order-last flex w-full min-w-0 flex-wrap items-center gap-2 sm:order-none sm:w-auto sm:flex-1">
+        <div className="order-last flex w-full min-w-0 items-center gap-3 sm:order-none sm:w-auto sm:flex-1">
           {topBar?.switcher === undefined ? null : <ProjectSwitcher {...topBar.switcher} />}
-          <Button isDisabled aria-label={t`Search`} className={disabledControl}>
-            <Icon path="M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zM13.5 13.5L17 17" />
-            <span className="hidden md:inline">{t`Search`}</span>
-          </Button>
-          <Button isDisabled aria-label={t`Approvals`} className={disabledControl}>
-            <Icon path="M4 10.5l4 4 8-9" />
-            <span className="hidden md:inline">{t`Approvals`}</span>
-          </Button>
-          {topBar?.sudo === undefined ? null : <SudoIndicator {...topBar.sudo} />}
+          {/* Disabled until search exists (D-800, D-818). */}
+          <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-border-subtle bg-surface-subtle pr-2 pl-3 sm:max-w-[420px]">
+            <input
+              type="search"
+              disabled
+              aria-label={t`Search`}
+              placeholder={t`Search applications, landscapes, releases`}
+              className="min-w-0 flex-1 bg-transparent text-compact-regular text-text-primary outline-none placeholder:text-text-disabled"
+            />
+            <kbd className="hidden shrink-0 rounded-xs border border-border-default px-1.5 font-sans text-meta-regular text-text-secondary sm:inline">
+              ⌘K
+            </kbd>
+          </div>
         </div>
-        <div className="ml-auto">
+        {/* Below 640 px the indicator takes a row of its own, after the switcher and the search. */}
+        {topBar?.sudo === undefined ? null : (
+          <div className="order-last sm:order-none">
+            <SudoIndicator {...topBar.sudo} />
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <Button
+            isDisabled
+            aria-label={t`Approvals`}
+            className="flex h-8 items-center gap-2 rounded-md border border-border-default px-2 text-compact-strong text-text-disabled sm:px-3"
+          >
+            <GlyphIcon name="approve" className="size-4 sm:hidden" />
+            <span className="hidden sm:inline">{t`Approvals`}</span>
+          </Button>
           <UserMenu
             person={props.person}
             organisations={props.organisations}

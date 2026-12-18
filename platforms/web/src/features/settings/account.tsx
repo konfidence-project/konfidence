@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useSearch } from "@tanstack/react-router";
 import { EmptyCanvas } from "../../ui/EmptyCanvas";
 import { Page, ShellProvider, useShell } from "../../ui/Page";
+import { Icon } from "../../ui/Icon";
 
 // The account settings show only Overview, as an inactive page without a request (web spec §5e, §9i).
 export function AccountOverviewPage() {
@@ -25,7 +26,13 @@ export function AccountOverviewPage() {
         settingsNavigation: {
           back,
           title: t`Account settings`,
-          groups: [{ entries: [{ label: t`Overview`, href: "/account/overview" }] }],
+          groups: [
+            {
+              entries: [
+                { label: t`Overview`, href: "/account/overview", icon: <Icon name="overview" /> },
+              ],
+            },
+          ],
         },
       }}
     >

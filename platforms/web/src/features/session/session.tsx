@@ -12,7 +12,7 @@ import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { AppShell } from "../../ui/AppShell";
 import { EntryLayout } from "../../ui/EntryLayout";
-import { NavIcon } from "../../ui/NavIcon";
+import { Icon } from "../../ui/Icon";
 import { MissingPage, type MissingKind } from "../../ui/MissingPage";
 import { ShellProvider, type ShellContextValue } from "../../ui/Page";
 import { Progress } from "../../ui/Progress";
@@ -32,7 +32,7 @@ function isUnauthenticated(error: unknown): boolean {
   return error instanceof ConnectError && error.code === Code.Unauthenticated;
 }
 
-type Person = { name: string; kind: AccountKind };
+type Person = { name: string; email: string; kind: AccountKind };
 
 type Resolved =
   | { node: ReactNode }
@@ -118,7 +118,7 @@ function useSessionState(): Resolved {
     };
   }
   return {
-    person: { name: person.name, kind: person.accountKind },
+    person: { name: person.name, email: person.email, kind: person.accountKind },
     member: person.accountKind === AccountKind.MEMBER,
     pathname,
     sudoExpire:
@@ -247,7 +247,7 @@ function SessionShellGuard(props: { account: boolean }) {
 
   if (!state.member) {
     const shell: ShellContextValue = {
-      person: { name: person.name },
+      person: { name: person.name, email: person.email },
       // A superadmin belongs to no organisation.
       organisations: [],
       onLogout,
@@ -259,7 +259,7 @@ function SessionShellGuard(props: { account: boolean }) {
           {
             label: t`Organisations`,
             href: "/admin/organisations",
-            icon: <NavIcon name="organisations" />,
+            icon: <Icon name="organisations" />,
           },
         ],
         deliver: [],
@@ -268,7 +268,7 @@ function SessionShellGuard(props: { account: boolean }) {
         settings: {
           label: t`Settings`,
           href: "/admin/settings",
-          icon: <NavIcon name="settings" />,
+          icon: <Icon name="settings" />,
         },
       },
       settingsNavigation: {
@@ -277,7 +277,13 @@ function SessionShellGuard(props: { account: boolean }) {
         groups: [
           {
             title: t`Installation`,
-            entries: [{ label: t`Superadmins`, href: "/admin/settings/superadmins" }],
+            entries: [
+              {
+                label: t`Superadmins`,
+                href: "/admin/settings/superadmins",
+                icon: <Icon name="people" />,
+              },
+            ],
           },
         ],
       },
@@ -299,6 +305,7 @@ function SessionShellGuard(props: { account: boolean }) {
   if (waiting) return waiting;
   const shell = memberShell(labels, {
     name: person.name,
+    email: person.email,
     pathname,
     onLogout,
     organisations: mine.data?.organisations ?? [],
@@ -352,7 +359,7 @@ export function OrganisationGuard() {
 
   if (!state.member) {
     const shell: ShellContextValue = {
-      person: { name: person.name },
+      person: { name: person.name, email: person.email },
       organisations: [],
       onLogout,
       accountHref: "/account/overview",
@@ -363,7 +370,7 @@ export function OrganisationGuard() {
           {
             label: t`Organisations`,
             href: "/admin/organisations",
-            icon: <NavIcon name="organisations" />,
+            icon: <Icon name="organisations" />,
           },
         ],
         deliver: [],
@@ -372,7 +379,7 @@ export function OrganisationGuard() {
         settings: {
           label: t`Settings`,
           href: "/admin/settings",
-          icon: <NavIcon name="settings" />,
+          icon: <Icon name="settings" />,
         },
       },
       settingsNavigation: {
@@ -398,7 +405,13 @@ export function OrganisationGuard() {
   if (waiting) return waiting;
   const organisations = mine.data?.organisations ?? [];
   if (organisation === undefined) {
-    const shell = memberShell(labels, { name: person.name, pathname, onLogout, organisations });
+    const shell = memberShell(labels, {
+      name: person.name,
+      email: person.email,
+      pathname,
+      onLogout,
+      organisations,
+    });
     return (
       <Guarded
         missingNow
@@ -431,6 +444,7 @@ export function OrganisationGuard() {
     inProject && scope.project !== undefined ? { segment, name: scope.project.name } : undefined;
   const base = memberShell(labels, {
     name: person.name,
+    email: person.email,
     pathname,
     onLogout,
     organisations,
