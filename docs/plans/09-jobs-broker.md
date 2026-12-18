@@ -117,6 +117,44 @@ Two tasks never share a file. K-1 owns the protobuf files of part A and runs `ta
   It serves `JobService` on the internal port.
   It adds `JobService` to the access table for `builder`, `scanner`, `promoter`, `signer`, and `notifier` (internal-api §5).
 
+## The broker and the runtime offer this API
+
+The test questions of the first run fixed it, with D-848 and D-849.
+
+```go
+func New(pool *db.Pool, logger *slog.Logger, cfg Config, opts ...Option) (*Broker, error)
+type Config struct {
+    LeaseTime    time.Duration `yaml:"leaseTime"`
+    ClaimWait    time.Duration `yaml:"claimWait"`
+    ClaimRecheck time.Duration `yaml:"claimRecheck"`
+    Sweep        time.Duration `yaml:"sweep"`
+    Retention    Retention     `yaml:"retention"`
+    ErrorLength  int           `yaml:"errorLength"`
+}
+type Retention struct {
+    Completed time.Duration `yaml:"completed"`
+    Dead      time.Duration `yaml:"dead"`
+}
+func DefaultConfig() Config // the defaults of D-253
+func WithQueues(qs ...jobs.Queue) Option
+func WithSchedules(ss ...jobs.Schedule) Option
+func WithBackoff(fn func(attempt int) time.Duration) Option
+func (b *Broker) Run(ctx context.Context) error // LISTEN, claim rechecks, sweep, schedules, retention, until ctx ends; a drain is read with runtime.DrainDeadline(ctx)
+func (b *Broker) Handler() jobsv1connect.JobServiceHandler
+func (b *Broker) Lease(next connect.ServerFunc) connect.ServerFunc // the lease interceptor of jobs §7.1
+func (b *Broker) Retry(ctx context.Context, tx db.Tx, id uuid.UUID) error
+func (b *Broker) Finish(ctx context.Context, tx db.Tx) error
+func (b *Broker) Enqueue(ctx context.Context, tx db.Tx, drafts ...jobs.Draft) ([]uuid.UUID, error)
+func (b *Broker) Get(ctx context.Context, r db.Reader, id uuid.UUID) (Job, error) // ErrNotFound for an unknown ID
+
+// package runtime: the client interceptor of D-836, beside CallAs
+func SendLease(next connect.ClientFunc) connect.ClientFunc
+```
+
+- `broker.Job` carries every field of jobs §9 except `args` and `lease_token`.
+- A test serves `JobService` as `core.go` serves internal methods, with `access.Internal(b.Lease(m.Handler))`.
+- Its `Env.Core` is `connect.NewClient(connectinprocess.New(server), runtime.CallAs(component), runtime.SendLease)`.
+
 ## The second part builds on P4b
 
 | ID | Files | Depends on | Spec rules |
