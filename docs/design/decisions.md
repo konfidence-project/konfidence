@@ -8160,6 +8160,7 @@ D-762 refines D-755.
 A person who did not ask for the change then learns of it at once.
 D-763 refines D-760.
 ## D-746 reads the KEK from one file and names it by a hash
+## D-747 reads the KEK from one file and names it by a hash
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8168,9 +8169,9 @@ D-763 refines D-760.
 - Rejected: A KEK in a configuration value, which would hold the KEK in the configuration struct. A KEK ID stored beside the KEK.
 - Replaces: none
 
-A Kubernetes Secret mounts as a file. D-746 applies D-730.
+A Kubernetes Secret mounts as a file. D-747 applies D-730.
 
-## D-747 checks the KEK against the keys of the installation at each start
+## D-748 checks the KEK against the keys of the installation at each start
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8179,9 +8180,9 @@ A Kubernetes Secret mounts as a file. D-746 applies D-730.
 - Rejected: A check of every stored key, which grows the start with the number of organisations.
 - Replaces: none
 
-D-747 applies D-731.
+D-748 applies D-731.
 
-## D-748 stores the wrapped keys in the table keyring.key
+## D-749 stores the wrapped keys in the table keyring.key
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8192,7 +8193,7 @@ D-747 applies D-731.
 
 Two replicas that create a key at the same time end with the row of one of them.
 
-## D-749 imports the key file without a lock and refuses to replace a pepper
+## D-750 imports the key file without a lock and refuses to replace a pepper
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8201,18 +8202,17 @@ Two replicas that create a key at the same time end with the row of one of them.
 - Rejected: An advisory lock, which needs a transaction around the call of the keyring (D-300).
 - Replaces: none
 
-Without the second rule, a replica without the file creates a new pepper, and every stored password stops working. D-749 applies D-732.
+Without the second rule, a replica without the file creates a new pepper, and every stored password stops working. D-750 applies D-732.
 
-## D-750 removes PublicKeys from the keyring
+## D-751 removes PublicKeys from the keyring
 
 - Date: 2026-12-18
 - Stage: 4
-- Decision: The table `keyring.key` holds the public key of each signing key. The core reads it there. The keyring stops serving `PublicKeys`.
-  The method leaves the protobuf file one minor version later, as internal API spec §10 states.
+- Decision: The table `keyring.key` holds the public key of each signing key. The core reads it there. `KeyringService` loses `PublicKeys` at once (D-756).
 - Rejected: A call to the keyring for data that the core already stores.
 - Replaces: D-556 in part, for `PublicKeys`
 
-## D-751 lets the core log a created key
+## D-752 lets the core log a created key
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8220,7 +8220,7 @@ Without the second rule, a replica without the file creates a new pepper, and ev
 - Rejected: A line of the keyring at creation. It also names a key that lost against another replica.
 - Replaces: D-740 in part, for the component that logs a created key
 
-## D-752 adds the purpose WEBHOOK_SECRET with HmacWithSecret
+## D-753 adds the purpose WEBHOOK_SECRET with HmacWithSecret
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8229,9 +8229,9 @@ Without the second rule, a replica without the file creates a new pepper, and ev
 - Rejected: `HmacWithSecret` without a purpose that encrypts its secret, which no test could call.
 - Replaces: none
 
-D-752 applies D-711 and D-734.
+D-753 applies D-711 and D-734.
 
-## D-753 passes the wrapped key in the messages of each call
+## D-754 passes the wrapped key in the messages of each call
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8242,7 +8242,7 @@ D-752 applies D-711 and D-734.
 
 The change breaks the calls between the core and the keyring. Both run in one process until split mode exists (runtime spec §8.1).
 
-## D-754 commits the spec changes of keyring-envelope on its branch
+## D-755 commits the spec changes of keyring-envelope on its branch
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8250,3 +8250,24 @@ The change breaks the calls between the core and the keyring. Both run in one pr
   The slice works in a worktree on the branch `nirnanaaa/keyring-envelope`.
 - Rejected: Commits on `v2`, which the session of P4a changes at the same time.
 - Replaces: D-563 in part, for this slice only
+
+## D-756 keeps nothing compatible before the first released version
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Until the first released version, nothing keeps compatibility: no API, schema, file format, or configuration key.
+  `buf breaking` skips the internal packages until then. An upgrade path exists only where a decision names one, such as D-732.
+- Rejected: A deprecated `PublicKeys` for one minor version, while no version has shipped.
+- Replaces: D-550 in part, until the first released version
+
+The operator decided D-756 at gate A of the slice `keyring-envelope`.
+
+## D-757 lets the tests of the binary import a Postgres driver
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A `_test.go` file of `cmd/konfidence` MAY import a Postgres driver. Every other rule of D-058 stays.
+- Rejected: Tests of two replicas inside the core, which MUST NOT import the keyring.
+- Replaces: none
+
+The tests of the binary create a database, and read the rows of `keyring.key`.
