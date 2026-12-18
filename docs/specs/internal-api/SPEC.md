@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-730, D-734, D-750, D-752, D-753
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-756, D-730, D-734, D-751, D-753, D-754
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -56,9 +56,11 @@ package konfidence.internal.<component>.v1;
   `buf.gen.yaml` sets this path through a managed `go_package` override and writes both Go plugins with `module=konfidence.cloud/api`.
 
 - An internal package MUST use a stable version, such as `v1` (D-552).
-- `buf breaking` MUST guard every internal package, as for a stable public package (TC-63).
-- An internal method MUST stay compatible for one minor version, for rolling upgrades in split mode (D-550).
-- A removal MUST wait one minor version after the release that stopped every call of it.
+- Until the first released version, an internal package MAY break without a deprecation (D-756).
+- `buf breaking` MUST skip `proto/konfidence/internal` until then (TC-63a).
+- From the first released version on, `buf breaking` MUST guard every internal package, as for a stable public package (TC-63).
+- An internal method MUST then stay compatible for one minor version, for rolling upgrades in split mode (D-550).
+- A removal MUST then wait one minor version after the release that stopped every call of it.
 - An internal package MUST NOT import a package of the public API. It MAY import `konfidence.signed.v1alpha1`.
 
 ## 5. The access table names every allowed call
@@ -111,7 +113,6 @@ service KeyringService {
   rpc Encrypt(EncryptRequest) returns (EncryptResponse);
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
   rpc HmacWithSecret(HmacWithSecretRequest) returns (HmacWithSecretResponse);
-  rpc PublicKeys(PublicKeysRequest) returns (PublicKeysResponse) { option deprecated = true; }
 }
 
 message SignRequest {
@@ -130,16 +131,15 @@ message SignResponse { bytes signature = 1; string key_id = 2; }
 | `Hmac` | pepper key, recovery code key | the issuer (D-489, D-684) |
 | `Hmac` | login address key | the core itself (D-675) |
 | `Encrypt`, `Decrypt` | authenticator key | the issuer (D-673) |
-| `Unlock`, `CreateKey` | every key | the core itself, at its start and for a scope without a key (D-747, D-748) |
+| `Unlock`, `CreateKey` | every key | the core itself, at its start and for a scope without a key (D-748, D-749) |
 | `HmacWithSecret` | webhook secret of an endpoint or a project | the core itself (notifier spec §12, scanner spec §8, D-734) |
 | `Decrypt` | Git and registry credentials | the builder and the scanner, for the credential of their job |
 
-- The keyring MUST serve these seven calls and nothing else (D-556, D-673, D-734, D-750).
+- The keyring MUST serve these seven calls and nothing else (D-556, D-673, D-734, D-751).
 - Version 0.3.0 of the keyring spec leaves out the callers of `HmacWithSecret` and the stored credentials.
 - The keyring spec, [`controlplane/keyring/SPEC.md`](../../../controlplane/keyring/SPEC.md), fixes the messages, the keys, and the KEK file.
-- The core MUST store every key wrapped, and pass the wrapped key with each call (D-730, D-753).
-- The core MUST read public keys from its table `keyring.key`. The keyring serves none (D-750).
-- `PublicKeys` MUST stay in the protobuf file for one minor version, as section 10 states. The keyring answers `unimplemented`.
+- The core MUST store every key wrapped, and pass the wrapped key with each call (D-730, D-754).
+- The core MUST read public keys from its table `keyring.key`. The keyring serves none (D-751).
 - The core MUST refuse a request of a component that carries a wrapped key.
 - The keyring MUST NOT return any of its keys unwrapped.
 - The keyring MUST refuse a `Sign` whose payload type does not belong to the purpose.
@@ -381,7 +381,7 @@ The core forwards each call of `AuthService` after its own chain:
 
 | Violation | Fails in |
 | --- | --- |
-| a breaking change in an internal package | `buf breaking` (TC-63) |
+| a breaking change in an internal package, from the first released version on | `buf breaking` (TC-63) |
 | an internal package in `v1alpha1` | `buf lint` with a rule on `proto/konfidence/internal/` |
 | a component that imports the client of another component | golangci-lint import rules (layout spec) |
 
@@ -399,7 +399,7 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | --- | --- | --- |
 | Add a method or a field | yes | Add it, then let callers use it in the next release. |
 | Let a component call one more service | yes | Change section 5 and the access table in one commit. |
-| Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. |
+| Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. Before the first released version, remove it at once (D-756). |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
 ## 11. Version 0.5.0 does not cover these cases
