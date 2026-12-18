@@ -2,14 +2,8 @@ import "../../../app.css";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
-import type {
-  Landscape,
-  Stage,
-  VectorDeployment,
-  VectorPromotionConfig,
-} from "#lib/konfidence-api/types.ts";
+import type { Landscape, Stage, VectorPromotionConfig } from "#lib/konfidence-api/types.ts";
 import LandscapeOverview from "./LandscapeOverviewTestContainer.svelte";
-import type * as Queries from "#lib/queries.svelte.ts";
 
 const navigation = vi.hoisted(() => ({
   goto: vi.fn<(url: URL | string, options?: Record<string, unknown>) => Promise<void>>(),
@@ -23,57 +17,8 @@ const appState = vi.hoisted(() => ({
   },
 }));
 
-interface MockQueryState {
-  loading: boolean;
-  data: VectorDeployment | undefined;
-  error: { message: string; status?: number } | undefined;
-  reload: () => void;
-}
-
-const vectorDeployment = vi.hoisted(() => ({
-  reload: vi.fn(),
-  states: new Map<string, MockQueryState>(),
-}));
 const api = vi.hoisted(() => ({ GET: vi.fn() }));
 vi.mock("#lib/konfidence-api/client-instance.ts", () => ({ getApiClient: () => api }));
-
-vi.mock("#lib/queries.svelte.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof Queries>()),
-  useVectorDeployment: (paramGetter: () => { vectorDeploymentId: string }): MockQueryState => {
-    const { vectorDeploymentId } = paramGetter();
-    return (
-      vectorDeployment.states.get(vectorDeploymentId) ?? {
-        data: undefined,
-        error: undefined,
-        loading: true,
-        reload: vectorDeployment.reload,
-      }
-    );
-  },
-}));
-
-const setVectorDeploymentState = (id: string, state: Partial<MockQueryState>): void => {
-  vectorDeployment.states.set(id, {
-    data: undefined,
-    error: undefined,
-    loading: false,
-    reload: vectorDeployment.reload,
-    ...state,
-  });
-};
-
-const vectorDeploymentResource = (overrides: Partial<VectorDeployment>): VectorDeployment => ({
-  id: "dev-api-v2",
-  landscapeId: "primary",
-  stageId: "dev-api",
-  status: "DeployingVector",
-  vector: {
-    componentName: "delivery-service",
-    componentVersion: "2.0.0",
-    repository: "registry.example.com/delivery/vector",
-  },
-  ...overrides,
-});
 
 vi.mock("$app/navigation", () => ({
   goto: navigation.goto,
@@ -161,8 +106,6 @@ beforeEach(() => {
   navigation.goto.mockResolvedValue();
   navigation.pushState.mockReset();
   navigation.replaceState.mockReset();
-  vectorDeployment.states.clear();
-  vectorDeployment.reload.mockReset();
   appState.page.state = {};
   setUrl("");
 });
@@ -189,11 +132,12 @@ describe("<LandscapeOverview> stage overlay", () => {
     setStageOverlay("primary", "dev-api");
     await render(LandscapeOverview, baseProps);
 
-    await expect.element(page.getByRole("dialog", { name: "dev-api" })).toBeVisible();
-    await expect.element(page.getByRole("region", { name: "Target version" })).toBeVisible();
-    await expect.element(page.getByRole("region", { name: "Active version" })).toBeVisible();
-    await expect.element(page.getByText("Deploying vector", { exact: true })).toBeVisible();
-    await expect.element(page.getByText("Ready", { exact: true })).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "dev-api" });
+    await expect.element(dialog).toBeVisible();
+    await expect.element(dialog.getByRole("group", { name: "Select stage version" })).toBeVisible();
+    const target = dialog.getByRole("region", { name: "Target version" });
+    await expect.element(target.getByText("dev-api-v2", { exact: true })).toBeVisible();
+    await expect.element(target.getByText("Deploying vector", { exact: true })).toBeVisible();
   });
 
   it("highlights the selected stage's card when its overlay is open", async () => {
@@ -298,100 +242,6 @@ describe("<LandscapeOverview> stage overlay", () => {
         true,
       );
     });
-  });
-});
-
-describe("<LandscapeOverview> vector deployment sections", () => {
-  it("shows a loading indicator for each section while the vector deployment is fetching", async () => {
-    setStageOverlay("primary", "dev-api");
-    await render(LandscapeOverview, baseProps);
-
-    const loaders = page.getByText("Loading vector deployment");
-    await expect.element(loaders.first()).toBeVisible();
-    await expect.element(loaders.nth(1)).toBeVisible();
-    await expect.element(page.getByRole("region", { name: "Target version" })).toBeVisible();
-    await expect.element(page.getByRole("region", { name: "Active version" })).toBeVisible();
-  });
-
-  it("renders every vector deployment field on success", async () => {
-    setVectorDeploymentState("dev-api-v2", {
-      data: vectorDeploymentResource({ id: "dev-api-v2" }),
-    });
-    setVectorDeploymentState("dev-api-v1", {
-      data: vectorDeploymentResource({
-        id: "dev-api-v1",
-        status: "DeploymentReady",
-        vector: {
-          componentName: "delivery-service",
-          componentVersion: "1.0.0",
-          repository: "registry.example.com/delivery/vector",
-        },
-      }),
-    });
-    setStageOverlay("primary", "dev-api");
-    await render(LandscapeOverview, baseProps);
-
-    await expect.element(page.getByText("delivery-service").first()).toBeVisible();
-    await expect.element(page.getByText("2.0.0", { exact: true })).toBeVisible();
-    await expect.element(page.getByText("1.0.0", { exact: true })).toBeVisible();
-    await expect
-      .element(page.getByText("registry.example.com/delivery/vector").first())
-      .toBeVisible();
-    const ids = page.getByTestId("vectordeployment-detail-id");
-    await expect.element(ids.first()).toHaveTextContent("dev-api-v2");
-    await expect.element(ids.nth(1)).toHaveTextContent("dev-api-v1");
-  });
-
-  it("renders an inline error with a retry action that reloads the section", async () => {
-    const reload = vi.fn();
-    setVectorDeploymentState("dev-api-v2", {
-      error: { message: "Vector deployment is currently unavailable.", status: 503 },
-      reload,
-    });
-    setVectorDeploymentState("dev-api-v1", {
-      data: vectorDeploymentResource({ id: "dev-api-v1", status: "DeploymentReady" }),
-    });
-    setStageOverlay("primary", "dev-api");
-    await render(LandscapeOverview, baseProps);
-
-    const alert = page.getByRole("alert").first();
-    await expect.element(alert).toMatchTextContent("Vector deployment could not be loaded");
-    await expect.element(page.getByRole("region", { name: "Target version" })).toBeVisible();
-
-    await page.getByRole("button", { name: "Retry" }).first().click();
-    expect(reload).toHaveBeenCalledOnce();
-  });
-
-  it("shows a 'no vector deployment' empty state on 404 instead of an error", async () => {
-    setVectorDeploymentState("dev-api-v2", {
-      error: { message: "Vector deployment is currently unavailable.", status: 404 },
-    });
-    setVectorDeploymentState("dev-api-v1", {
-      data: vectorDeploymentResource({ id: "dev-api-v1", status: "DeploymentReady" }),
-    });
-    setStageOverlay("primary", "dev-api");
-    await render(LandscapeOverview, baseProps);
-
-    await expect.element(page.getByText("No vector deployment")).toBeVisible();
-    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("collapses to a single vector deployment section when target and active share an id", async () => {
-    setVectorDeploymentState("dev-api-v1", {
-      data: vectorDeploymentResource({ id: "dev-api-v1", status: "DeploymentReady" }),
-    });
-    setStageOverlay("primary", "prod-api");
-    await render(LandscapeOverview, {
-      ...baseProps,
-      landscapes: [{ id: "primary", name: "Primary" }],
-      stages: [rolledOutStage],
-    });
-
-    const ids = page.getByTestId("vectordeployment-detail-id");
-    await expect.element(ids.first()).toHaveTextContent("dev-api-v1");
-    await expect.element(ids.nth(1)).not.toBeInTheDocument();
-    await expect.element(page.getByRole("region", { name: "Target version" })).toBeVisible();
-    await expect.element(page.getByRole("region", { name: "Active version" })).toBeVisible();
   });
 });
 

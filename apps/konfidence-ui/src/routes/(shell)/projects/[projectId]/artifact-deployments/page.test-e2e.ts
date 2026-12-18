@@ -8,9 +8,10 @@ import { signIn } from "../../../../../../e2e/helpers";
  */
 const PROJECT_ID = "payments-platform";
 const ARTIFACT_DEPLOYMENTS_PATH = `/projects/${PROJECT_ID}/artifact-deployments`;
-const EXPECTED_ROW_COUNT = 5;
+const EXPECTED_ROW_COUNT = 9;
 const ARTIFACT_COMPONENT = "github.com/konfidence-project/example-app/payments-api";
-const ARTIFACT_REPOSITORY = "https://bp.common.repositories.cloud.sap/konfidence/delivery-vector";
+// Like the real API, the mock leaves the artifact repository empty.
+const ARTIFACT_REPOSITORY = "";
 const ARTIFACT_VERSION = "2026.9.29-201426000Z";
 const ARTIFACT_ID = "dev-us30-20260929-201426000Z-payments-api";
 
@@ -74,7 +75,7 @@ test.describe("artifact deployments", () => {
     await gotoArtifactDeployments(page);
 
     await expect(page.getByTestId("page-heading")).toHaveText("Artifact Deployments");
-    await expect(page.getByTestId("artifact-view-count")).toHaveText("5 of 5 deployments");
+    await expect(page.getByTestId("artifact-view-count")).toHaveText("9 of 9 deployments");
 
     const rows = page.getByTestId("artifact-row");
     await expect(rows).toHaveCount(EXPECTED_ROW_COUNT);
@@ -101,9 +102,12 @@ test.describe("artifact deployments", () => {
     await page.getByTestId("artifact-search").fill("payments-ui");
 
     const rows = page.getByTestId("artifact-row");
-    await expect(rows).toHaveCount(1);
+    await expect(rows).toHaveCount(2);
     await expect(
       page.locator('[data-row-id="dev-us30-20260929-201426000Z-payments-ui"]'),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-row-id="test-eu20-20260924-151030000Z-payments-ui"]'),
     ).toBeVisible();
   });
 
@@ -113,25 +117,22 @@ test.describe("artifact deployments", () => {
     await page.getByTestId("artifact-status-filter").selectOption("ArtifactFetched");
 
     const rows = page.getByTestId("artifact-row");
-    await expect(rows).toHaveCount(1);
+    await expect(rows).toHaveCount(2);
     await expect(
       page.locator('[data-row-id="dev-us30-20260929-201426000Z-payments-ui"]'),
     ).toBeVisible();
+    await expect(page.locator('[data-row-id="dev-eu10-v6-payments-api"]')).toBeVisible();
   });
 
   test("sorts by version when the column header is activated", async ({ page }) => {
     await gotoArtifactDeployments(page);
 
-    // Only the payments-api rows share a component name; sorting by
-    // version puts the older one first when ascending.
+    // Sorting the payments-api rows by version puts the oldest one first when ascending.
     await page.getByTestId("artifact-search").fill("payments-api");
     await page.getByRole("button", { name: /^Version/ }).click();
 
     const firstRow = page.getByTestId("artifact-row").first();
-    await expect(firstRow).toHaveAttribute(
-      "data-row-id",
-      "test-eu20-20260924-151030000Z-payments-api-1",
-    );
+    await expect(firstRow).toHaveAttribute("data-row-id", "dev-eu10-v5-payments-api");
   });
 
   test("opens the detail drawer and shows the resolved relationships", async ({ page }) => {
@@ -150,9 +151,7 @@ test.describe("artifact deployments", () => {
     await expect(page.getByTestId("artifact-detail-vectors")).toContainText(
       "dev-us30-20260929-201426000Z",
     );
-    await expect(page.getByTestId("artifact-detail-vectors")).toContainText(
-      "github.com/konfidence-project/example-app/vector",
-    );
+    await expect(page.getByTestId("artifact-detail-vectors")).toContainText("delivery-vector");
     await expect(page).toHaveURL(
       `${ARTIFACT_DEPLOYMENTS_PATH}?deployment=dev-us30-20260929-201426000Z-payments-api`,
     );
@@ -270,7 +269,7 @@ test.describe("artifact deployments", () => {
 
     await expect(page).toHaveURL(`${ARTIFACT_DEPLOYMENTS_PATH}?landscapeId=test`);
     const rows = page.getByTestId("artifact-row");
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(4);
     await expect(
       page.locator('[data-row-id="test-eu20-20260924-151030000Z-payments-api-1"]'),
     ).toBeVisible();
@@ -290,7 +289,7 @@ test.describe("artifact deployments", () => {
     await gotoArtifactDeployments(page, `${ARTIFACT_DEPLOYMENTS_PATH}?landscapeId=development`);
 
     const rows = page.getByTestId("artifact-row");
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(5);
     await expect(
       page.locator('[data-row-id="test-eu20-20260924-151030000Z-payments-api-1"]'),
     ).toHaveCount(0);

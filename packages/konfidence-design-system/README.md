@@ -154,6 +154,10 @@ in the design preview for examples.
 panel has no scrim or focus trap, but still moves initial focus to its close
 button and handles `Esc` while focus is elsewhere on the page.
 
+Pass a `toolbar` snippet for controls that must stay visible while the content
+scrolls, such as tabs. It sits below the header, separated by a divider, and
+supplies only horizontal padding so tab bars can sit on the divider.
+
 Use one panel with conditional content for mutually exclusive selections.
 Changing `focusKey` refocuses its close button without closing the panel or
 replaying its animation. The landscape overview shares a SidePanel between

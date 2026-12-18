@@ -12,6 +12,6 @@
 </script>
 
 <section aria-label={name}>
-<NotYetImplemented planned={["<KpiTile>", "<Phases>", "<DiffRow>", "<Timeline>", "<KeyValue>", "<TextInput>", "<Checkbox>", "<RadioGroup>", "<Switch>", "<Tabs>", "<Segmented>", "<Filterbar>", "<Toast>", "<SkeletonBox>", "<ObjectHeader>", "<Promotion>", "<PipelineTimeline>", "<Dialog>", "<MasterDetail>", "<ActivityRow>", "<FilterCard>"]} />
+<NotYetImplemented planned={["<KpiTile>", "<Phases>", "<DiffRow>", "<Timeline>", "<KeyValue>", "<TextInput>", "<Checkbox>", "<RadioGroup>", "<Switch>", "<Segmented>", "<Filterbar>", "<Toast>", "<SkeletonBox>", "<ObjectHeader>", "<Promotion>", "<PipelineTimeline>", "<Dialog>", "<MasterDetail>", "<ActivityRow>", "<FilterCard>"]} />
 <ActivityFeed /><Atoms /><Charts /><LogsAndCode /><MessageStrips /><Misc /><Tags />
 </section>

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { signIn, useScenario } from "../../../../../../e2e/helpers";
 
 const LANDSCAPES_API = "**/api/v1/projects/payments-platform/landscapes";
@@ -26,6 +26,13 @@ const stage = {
     vector: "registry.example:5000//delivery/vector:main",
     vectorDeploymentId: "dev-api-target",
   },
+};
+
+const selectVersion = async (scope: Locator, role: "Target" | "Active"): Promise<void> => {
+  await scope
+    .getByRole("group", { name: "Select stage version" })
+    .getByRole("button", { name: new RegExp(`^${role} version`) })
+    .click();
 };
 
 const mockOverview = async (page: Page): Promise<void> => {
@@ -163,6 +170,7 @@ test("opens real mock details and follows browser history", async ({ page }) => 
   const activeVersion = page.getByRole("region", { name: "Active version" });
   await expect(targetVersion.getByText("Deploying vector", { exact: true })).toBeVisible();
   await expect(targetVersion.getByText("dev-eu10-v6", { exact: true })).toBeVisible();
+  await selectVersion(dialog, "Active");
   await expect(activeVersion.getByText("Ready", { exact: true })).toBeVisible();
   await expect(activeVersion.getByText("dev-eu10-v5", { exact: true })).toBeVisible();
   await expect(page.locator("main")).toHaveCount(1);
@@ -207,6 +215,7 @@ test("uses the canonical stage URL for the overlay and standalone page", async (
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to landscape" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Target version" })).toBeVisible();
+  await selectVersion(page.getByRole("main"), "Active");
   await expect(page.getByRole("region", { name: "Active version" })).toBeVisible();
 });
 
@@ -215,15 +224,16 @@ test("renders a pending target without an active version", async ({ page }) => {
   await page.getByRole("link", { name: "Payments Platform" }).click();
   await page.getByRole("link", { name: /View details for stage DEV-canary/ }).click();
 
-  await expect(page.getByRole("dialog", { name: "DEV-canary" })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "DEV-canary" });
+  await expect(dialog).toBeVisible();
   await expect(
     page
       .getByRole("region", { name: "Target version" })
       .getByText("Pending deployment", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Active version" }).getByText("No active version yet."),
-  ).toBeVisible();
+  const activeCard = dialog.getByRole("button", { name: /^Active version/ });
+  await expect(activeCard).toBeDisabled();
+  await expect(activeCard).toContainText("No active version yet");
 });
 
 test("recovers from a stage detail API error", async ({ page }) => {
@@ -266,6 +276,7 @@ test("recovers from a stage detail API error", async ({ page }) => {
   await expect(
     page.getByTestId("side-panel").getByText("registry.example:5000//delivery/vector:main"),
   ).toBeVisible();
+  await page.getByTestId("side-panel").getByRole("tab", { name: "Vector" }).click();
   await expect(
     page.getByTestId("vectordeployment-detail-id").filter({ hasText: "dev-api-target" }),
   ).toBeVisible();
@@ -689,10 +700,12 @@ test("opens at a readable zoom and reveals offscreen stages for keyboard navigat
   await expect(last).toBeInViewport();
   expect((await last.boundingBox())!.width).toBeGreaterThan(200);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "prod-legacy" })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "prod-legacy" });
+  await expect(dialog).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Target version" }).getByText("Failed", { exact: true }),
   ).toBeVisible();
+  await selectVersion(dialog, "Active");
   await expect(
     page.getByRole("region", { name: "Active version" }).getByText("Ready", { exact: true }),
   ).toBeVisible();

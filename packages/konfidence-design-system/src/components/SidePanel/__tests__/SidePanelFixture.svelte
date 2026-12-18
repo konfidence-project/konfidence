@@ -12,6 +12,8 @@
         headerHeight?: string;
         modal?: boolean;
         secondOpen?: boolean;
+        showToolbar?: boolean;
+        longBody?: boolean;
     }
     let {
         open = $bindable(false),
@@ -24,6 +26,8 @@
         headerHeight,
         modal = true,
         secondOpen = $bindable(false),
+        showToolbar = false,
+        longBody = false,
     }: Props = $props();
 
     // svelte-ignore state_referenced_locally
@@ -36,14 +40,14 @@
     <button type="button" data-testid="set-closed" onclick={() => (open = false)}>Close programmatically</button>
     <button type="button" data-testid="toggle-modal" onclick={() => (modal = !modal)}>Toggle modality</button>
     {#if width === undefined}
-        <SidePanel bind:open {title} {onClose} {fullPageHref} {onWidthChange} {modal}>
+        <SidePanel bind:open {title} {onClose} {fullPageHref} {onWidthChange} {modal} toolbar={showToolbar ? toolbarContent : undefined}>
             {@render body()}
             {#snippet footer()}
                 {@render footerContent()}
             {/snippet}
         </SidePanel>
     {:else}
-        <SidePanel bind:open bind:width={panelWidth} {title} {onClose} {fullPageHref} {onWidthChange} {modal}>
+        <SidePanel bind:open bind:width={panelWidth} {title} {onClose} {fullPageHref} {onWidthChange} {modal} toolbar={showToolbar ? toolbarContent : undefined}>
             {@render body()}
             {#snippet footer()}
                 {@render footerContent()}
@@ -76,6 +80,17 @@
             </dl>
         </div>
     {/if}
+    {#if longBody}
+        <div style="height: 2000px;"></div>
+        <p data-testid="panel-body-end" style="margin: 0;">End of details</p>
+    {/if}
+{/snippet}
+
+{#snippet toolbarContent()}
+    <div data-testid="panel-toolbar" style="display: flex; gap: 8px; padding: 8px 0; font-size: var(--font-size-compact); color: var(--text-secondary);">
+        <span>Overview</span>
+        <span>Artifacts</span>
+    </div>
 {/snippet}
 
 {#snippet footerContent()}

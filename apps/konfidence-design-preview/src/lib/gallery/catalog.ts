@@ -19,6 +19,7 @@ import Shell from "./sections/Shell.svelte";
 import ShellPatterns from "./sections/ShellPatterns.svelte";
 import Signature from "./sections/Signature.svelte";
 import StatusBadges from "./sections/StatusBadges.svelte";
+import TabsSection from "./sections/Tabs.svelte";
 import Typography from "./sections/Typography.svelte";
 
 interface CatalogEntry {
@@ -61,14 +62,19 @@ const componentDemos = {
   StageCardPlaceholder: Primitives,
   StagePhase: Pipeline,
   StatusBadge: StatusBadges,
+  TabPanel: TabsSection,
   Table: DataBlocks,
   TableCell: DataBlocks,
   TableHeaderCell: DataBlocks,
   TableRow: DataBlocks,
+  Tabs: TabsSection,
   Textarea: Forms,
   TogglePill: Changes,
   TopBar: Shell,
-} satisfies Record<Exclude<keyof typeof Components, "isActive">, Component<{ name?: string }>>;
+} satisfies Record<
+  Exclude<keyof typeof Components, "createTabs" | "isActive">,
+  Component<{ name?: string }>
+>;
 
 const aliases: Partial<Record<keyof typeof componentDemos, string>> = {
   AppShell: "application layout",
@@ -86,9 +92,16 @@ const aliases: Partial<Record<keyof typeof componentDemos, string>> = {
   SidePanel: "drawer dialog overlay details",
   StageCard: "pipeline deployment",
   StagePhase: "pipeline progress",
+  TabPanel: "tabs tabpanel",
   Table: "data sortable selectable",
+  Tabs: "tablist navigation tab bar",
   Textarea: "forms multiline text field reason",
   TogglePill: "boolean feature toggle on off status",
+};
+
+const readmeOwners: Partial<Record<keyof typeof componentDemos, string>> = {
+  SelectableRow: "ExpandableGroup",
+  TabPanel: "Tabs",
 };
 
 const entries = [
@@ -97,7 +110,7 @@ const entries = [
     keywords: aliases[name as keyof typeof componentDemos] ?? "",
     kind: "Component" as const,
     name,
-    readme: name === "SelectableRow" ? "ExpandableGroup" : name,
+    readme: readmeOwners[name as keyof typeof componentDemos] ?? name,
     status: "implemented" as const,
   })),
   {
@@ -158,7 +171,6 @@ const entries = [
     "Segmented",
     "SkeletonBox",
     "Switch",
-    "Tabs",
     "Tag",
     "TextInput",
     "Timeline",

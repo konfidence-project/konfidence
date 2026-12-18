@@ -1,7 +1,7 @@
 import cookie from "@fastify/cookie";
 import swagger from "@fastify/swagger";
 import swaggerUI from "@fastify/swagger-ui";
-import fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 import openapiGlue from "fastify-openapi-glue";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +19,22 @@ const DOCS_BANNER = `document.addEventListener("DOMContentLoaded", () => {
 `;
 
 const HTTP_NO_CONTENT = 204;
+
+interface QuerystringSchema {
+  properties?: Record<string, { type?: unknown }>;
+}
+
+// The query parser yields a plain string for a parameter sent once; exploded OpenAPI arrays
+// (e.g. `refs`) accept that form, but type coercion stays off for every other value.
+const wrapSingleArrayQueryValues = async (request: FastifyRequest): Promise<void> => {
+  const schema = request.routeOptions.schema?.querystring as QuerystringSchema | undefined;
+  const query = request.query as Record<string, unknown>;
+  for (const [name, property] of Object.entries(schema?.properties ?? {})) {
+    if (property.type === "array" && typeof query[name] === "string") {
+      query[name] = [query[name]];
+    }
+  }
+};
 
 const createMockServer = async (): Promise<FastifyInstance> => {
   const server = fastify({
@@ -43,6 +59,8 @@ const createMockServer = async (): Promise<FastifyInstance> => {
       return reply.code(HTTP_NO_CONTENT).send();
     }
   });
+
+  server.addHook("preValidation", wrapSingleArrayQueryValues);
 
   server.setErrorHandler((error: FastifyError, _request, reply) => {
     const status = error.statusCode ?? 500;

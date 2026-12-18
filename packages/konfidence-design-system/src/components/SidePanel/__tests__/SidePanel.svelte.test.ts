@@ -94,6 +94,47 @@ describe("<SidePanel>", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  describe("toolbar", () => {
+    it("places the toolbar between the header and the content", async () => {
+      await page.viewport(1200, 600);
+      await render(SidePanelFixture, { open: true, showToolbar: true });
+      await expect.element(page.getByTestId("panel-toolbar")).toBeVisible();
+      const header = page.getByTestId("side-panel").element().querySelector("header")!;
+      const toolbar = page.getByTestId("panel-toolbar").element().getBoundingClientRect();
+      const body = page.getByTestId("panel-body").element().getBoundingClientRect();
+      expect(toolbar.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
+      expect(body.top).toBeGreaterThanOrEqual(toolbar.bottom);
+    });
+
+    it("keeps the toolbar in place while the content scrolls", async () => {
+      await page.viewport(1200, 600);
+      await render(SidePanelFixture, { longBody: true, open: true, showToolbar: true });
+      const toolbar = page.getByTestId("panel-toolbar");
+      await expect.element(toolbar).toBeVisible();
+      const topBefore = toolbar.element().getBoundingClientRect().top;
+
+      page.getByTestId("panel-body-end").element().scrollIntoView();
+
+      await expect.element(page.getByTestId("panel-body-end")).toBeInViewport();
+      await expect.element(page.getByTestId("panel-body")).not.toBeInViewport();
+      await expect.element(toolbar).toBeInViewport();
+      expect(toolbar.element().getBoundingClientRect().top).toBeCloseTo(topBefore, 0);
+    });
+
+    it("separates the toolbar from the content with a divider", async () => {
+      await render(SidePanelFixture, { open: true, showToolbar: true });
+      const region = page.getByTestId("side-panel-toolbar");
+      await expect.element(region).toContainElement(page.getByTestId("panel-toolbar").element());
+      expect(getComputedStyle(region.element()).borderBottomStyle).toBe("solid");
+    });
+
+    it("renders no toolbar region without a toolbar snippet", async () => {
+      await render(SidePanelFixture, { open: true });
+      await expect.element(page.getByTestId("panel-body")).toBeVisible();
+      await expect.element(page.getByTestId("side-panel-toolbar")).not.toBeInTheDocument();
+    });
+  });
+
   describe("full-page link", () => {
     it("hides the link when no full-page URL is given", async () => {
       await render(SidePanelFixture, { open: true });
@@ -300,6 +341,24 @@ describe("<SidePanel>", () => {
           .element() as HTMLElement;
         screenshotResizer.focus();
         screenshotResizer.style.background = "var(--border-strong, rgba(120, 90, 40, 0.7))";
+        await expect.element(screenshotPanel).toMatchScreenshot();
+      });
+
+      it(`renders the open drawer with a toolbar in ${mode} mode`, async () => {
+        await page.viewport(960, 480);
+        document.documentElement.setAttribute("data-theme", "konfidence");
+        document.documentElement.classList.toggle("dark", mode === "dark");
+        await render(SidePanelFixture, {
+          open: true,
+          showToolbar: true,
+          title: "payments-api@3.4.1",
+        });
+        const screenshotPanel = page.getByRole("dialog", { name: "payments-api@3.4.1" });
+        await vi.waitFor(() =>
+          expect(document.activeElement).toBe(
+            screenshotPanel.getByTestId("side-panel-close").element(),
+          ),
+        );
         await expect.element(screenshotPanel).toMatchScreenshot();
       });
     }

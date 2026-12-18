@@ -3,7 +3,7 @@ import { page } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import type { Stage } from "#lib/konfidence-api/types.ts";
-import StageDetails from "#lib/landscape/components/StageDetails.svelte";
+import StageDetails from "./__tests__/StageDetailsFixture.svelte";
 
 const stage: Stage = {
   activeStageVersion: {
@@ -26,6 +26,7 @@ const stage: Stage = {
 };
 const baseProps = {
   onRetry: vi.fn(),
+  projectId: "payments",
 };
 
 describe("<StageDetails>", () => {
@@ -84,17 +85,21 @@ describe("<StageDetails>", () => {
     await expect.element(page.getByRole("heading", { name: "Stage not found" })).toBeVisible();
   });
 
-  it("renders both stage versions without page chrome when ready", async () => {
+  it("renders the default version's overview without page chrome when ready", async () => {
     await render(StageDetails, {
       ...baseProps,
       stage,
       status: "ready",
     });
 
-    await expect.element(page.getByRole("region", { name: "Target version" })).toBeVisible();
-    await expect.element(page.getByRole("region", { name: "Active version" })).toBeVisible();
-    await expect.element(page.getByText("Deploying vector", { exact: true })).toBeVisible();
-    await expect.element(page.getByText("Ready", { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: /^Target version/ }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .element(page.getByRole("tab", { name: "Overview" }))
+      .toHaveAttribute("aria-selected", "true");
+    const target = page.getByRole("region", { name: "Target version" });
+    await expect.element(target.getByText("dev-api-v2", { exact: true })).toBeVisible();
     await expect
       .element(page.getByRole("navigation", { name: "Breadcrumb" }))
       .not.toBeInTheDocument();

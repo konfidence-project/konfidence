@@ -274,6 +274,6 @@
         focusKey={filters.selectedId}
 >
     {#if filters.selected}
-        <VectorDeploymentDetail row={filters.selected}/>
+        <VectorDeploymentDetail {projectId} row={filters.selected}/>
     {/if}
 </SidePanel>
