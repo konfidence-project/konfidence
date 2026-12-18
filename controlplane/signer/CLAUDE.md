@@ -1,0 +1,16 @@
+# controlplane/signer
+
+The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
+
+- The signer never opens the database. It reaches the core only through `JobService` and `SignerService`.
+- The signer KEK wraps every keyset key. The core stores the wrapped bytes and never holds the KEK.
+- One root signs the keysets of every organisation. Each organisation has its own keyset chain.
+- A keyset holds the intent, manifest, and log keys. No bundle key exists, and no engine verifies a signature.
+- Without the KEK or a root file, the signer claims no job, and readiness names the file.
+- Before it signs a release, the signer recomputes the chart and values digests and the release hash.
+- The signer composes the release manifest itself, with deterministic encoding and the creation time of the release.
+- A slot names the SHA-256 of the manifest payload, so a new signature never changes the digest.
+- A rotation stages the keyset, signs every kept manifest again, and only then publishes.
+- The signer verifies an old envelope before it signs its payload again.
+- `konfidence signer keys init` and `rotate-root` never overwrite a file and never print a seed.
+- Intent and checkpoint signing wait for the transparency log spec.
