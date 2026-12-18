@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.12.1 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624.
+**Version:** 0.12.2 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624. And D-746.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -118,8 +118,9 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-41: `task dev` MUST start Postgres, then the control plane and the bridge under Air, and the UI under Vite.
 - TC-41a: The control plane under `task dev` MUST run `konfidence run all --config konfidence.dev.yaml` (D-586).
 - TC-41b: Task MUST derive the public, bridge, internal, operations, and Vite ports from the checkout, as for Postgres.
-- TC-41c: `konfidence.dev.yaml` MUST set `keyring.file` to `tmp/keyring.json` of the checkout, so two checkouts never share keys (D-662).
-- TC-41d: `task web:e2e` MUST start without a key file, and use a path of its own under `tmp/`.
+- TC-41c: `konfidence.dev.yaml` MUST set `keyring.kek.file` to `tmp/keyring.kek` of the checkout (D-746).
+  Two checkouts then never share a KEK. It MUST keep `keyring.file` at `tmp/keyring.json` for one minor version (D-732).
+- TC-41d: `task web:e2e` MUST start without a KEK file, and use a path of its own under `tmp/`.
 - TC-42: The bridge under `task dev` MUST run the fake engine adapter (D-160).
 - TC-43: Air MUST build through the namespace of its end, such as `task controlplane:build`, and start the binary from `bin/`.
 - TC-44: Air MUST keep the last good process when a build fails.
