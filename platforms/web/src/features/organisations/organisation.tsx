@@ -10,10 +10,14 @@ import {
 } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
 import { useState } from "react";
 import { Alert } from "../../ui/Alert";
+import { isNotFound } from "../../ui/apiError";
 import { Button } from "../../ui/Button";
+import { Dialog } from "../../ui/Dialog";
 import { LinkCard } from "../../ui/LinkCard";
 import { Page } from "../../ui/Page";
 import { Progress } from "../../ui/Progress";
+import { SudoCancelledError, useSudo } from "../../ui/sudo";
+import { TextField } from "../../ui/TextField";
 import { type NewLink, takeNewLink } from "./newLink";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
@@ -31,6 +35,12 @@ export function OrganisationPage() {
   const [reset, setReset] = useState<NewLink | undefined>(undefined);
   const link = reset ?? taken;
   const createResetLink = useMutation(MemberService.method.createResetLink);
+  // Member spec §4: a reset link needs sudo mode.
+  const runSudo = useSudo();
+  const [failed, setFailed] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [address, setAddress] = useState("");
+  const [unknownAddress, setUnknownAddress] = useState<string>();
 
   const organisation = query.data?.organisation;
   const breadcrumbs = [
@@ -58,20 +68,50 @@ export function OrganisationPage() {
     );
   }
 
+  // Returns whether a link was created. A closed sudo dialog is no error: nothing was saved.
+  async function createLink(
+    organisationId: string,
+    organisationSlug: string,
+    member: { case: "accountId" | "email"; value: string },
+  ): Promise<boolean> {
+    setFailed(false);
+    try {
+      const response = await runSudo(() => createResetLink.mutateAsync({ organisationId, member }));
+      const created = response.link;
+      if (created?.expireTime === undefined) return false;
+      setReset({
+        slug: organisationSlug,
+        url: created.url,
+        email: created.email,
+        expires: timestampDate(created.expireTime),
+      });
+      return true;
+    } catch (err) {
+      if (err instanceof SudoCancelledError) return false;
+      if (member.case === "email" && isNotFound(err)) {
+        setUnknownAddress(member.value);
+        return false;
+      }
+      setFailed(true);
+      return false;
+    }
+  }
+
   async function newResetLink(accountId: string) {
     if (organisation === undefined) return;
-    const response = await createResetLink.mutateAsync({
-      organisationId: organisation.id,
-      accountId,
+    await createLink(organisation.id, organisation.slug, { case: "accountId", value: accountId });
+  }
+
+  async function resetMember() {
+    if (organisation === undefined) return;
+    const created = await createLink(organisation.id, organisation.slug, {
+      case: "email",
+      value: address.trim(),
     });
-    const created = response.link;
-    if (created?.expireTime === undefined) return;
-    setReset({
-      slug: organisation.slug,
-      url: created.url,
-      email: created.email,
-      expires: timestampDate(created.expireTime),
-    });
+    if (created) {
+      setResetting(false);
+      setAddress("");
+    }
   }
 
   const administrators = organisation.administrators
@@ -95,10 +135,7 @@ export function OrganisationPage() {
           {administrators}
           {activeAdministrators.map((administrator) => (
             <div key={administrator.accountId}>
-              <Button
-                variant="plain"
-                onPress={() => void newResetLink(administrator.accountId).catch(() => undefined)}
-              >
+              <Button variant="plain" onPress={() => void newResetLink(administrator.accountId)}>
                 {t`New reset link`}
               </Button>
             </div>
@@ -116,7 +153,7 @@ export function OrganisationPage() {
 
   return (
     <Page title={organisation.name} breadcrumbs={breadcrumbs} section="installation">
-      {createResetLink.error === null ? null : <Alert>{t`Something went wrong. Try again.`}</Alert>}
+      {failed ? <Alert>{t`Something went wrong. Try again.`}</Alert> : null}
       {link === undefined ? null : (
         <LinkCard
           title={t`Send this link to ${link.email}`}
@@ -139,6 +176,55 @@ export function OrganisationPage() {
           </div>
         ))}
       </dl>
+      <div className="pt-4">
+        <Button variant="secondary" onPress={() => setResetting(true)}>
+          {t`Reset a member`}
+        </Button>
+      </div>
+      {resetting ? (
+        <Dialog
+          title={t`Reset a member`}
+          onClose={() => {
+            setResetting(false);
+            setUnknownAddress(undefined);
+          }}
+        >
+          <form
+            className="flex flex-col gap-4"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void resetMember();
+            }}
+          >
+            <TextField
+              label={t`E-mail address`}
+              type="email"
+              autoComplete="off"
+              autoFocus
+              value={address}
+              onChange={(value) => {
+                setAddress(value);
+                setUnknownAddress(undefined);
+              }}
+              error={
+                unknownAddress !== undefined && unknownAddress === address.trim()
+                  ? t`No member of ${organisation.name} has this address.`
+                  : undefined
+              }
+              isDisabled={createResetLink.isPending}
+            />
+            <div className="flex gap-3">
+              <Button type="submit" isDisabled={createResetLink.isPending || address.trim() === ""}>
+                {t`Create reset link`}
+              </Button>
+              <Button variant="plain" onPress={() => setResetting(false)}>
+                {t`Cancel`}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      ) : null}
     </Page>
   );
 }

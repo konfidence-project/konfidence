@@ -1,26 +1,34 @@
-import { useQuery } from "@connectrpc/connect-query";
 import { useLingui } from "@lingui/react/macro";
 import { useParams } from "@tanstack/react-router";
-import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
-import { EmptyState } from "../../ui/EmptyState";
-import { Page } from "../../ui/Page";
+import { EmptyCanvas } from "../../ui/EmptyCanvas";
+import { Page, useShell } from "../../ui/Page";
 
-// The settings of one organisation (web spec §9d).
-export function SettingsPage() {
+// The guard builds the settings navigation. Sign-in and Security stay inactive pages without a
+// request (web spec §5e, §9i). Members and Roles belong to the members feature.
+function InactiveSettingsPage({ title }: { title: string }) {
   const { t } = useLingui();
   const params: { slug?: string } = useParams({ strict: false });
   const slug = params.slug ?? "";
-  // The guard above has read the list, so this finds it in the cache.
-  const mine = useQuery(MemberService.method.listMyOrganisations);
-  const name = mine.data?.organisations.find((organisation) => organisation.slug === slug)?.name;
+  const shell = useShell();
+  const name = shell.organisations.find((organisation) => organisation.href === `/${slug}`)?.name;
 
   return (
     <Page
-      title={t`Settings`}
+      title={title}
       breadcrumbs={[{ label: name ?? slug, href: `/${slug}` }, { label: t`Settings` }]}
       section="settings"
     >
-      <EmptyState title={t`No settings yet`} />
+      <EmptyCanvas />
     </Page>
   );
+}
+
+export function SignInPage() {
+  const { t } = useLingui();
+  return <InactiveSettingsPage title={t`Sign-in`} />;
+}
+
+export function SecurityPage() {
+  const { t } = useLingui();
+  return <InactiveSettingsPage title={t`Security`} />;
 }
