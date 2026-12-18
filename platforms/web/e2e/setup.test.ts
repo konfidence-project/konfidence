@@ -294,6 +294,10 @@ test("an Administrator creates the first project and invites a Developer to it, 
   // The invite wrote the binding on the project, so the landing is that project (web §9c).
   await expect(page).toHaveURL(projectURL);
   await expect(page.getByText("No applications")).toBeVisible();
+
+  // People of the project lists Alan with the role of the invite.
+  await grace.reload();
+  await expect(grace.getByRole("row", { name: /Alan Turing/ })).toContainText("Developer");
 });
 
 test("the only superadmin, who lost the passkey, gets back in with a link from the server", async ({
