@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-830 to D-845
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-830 to D-847
 **Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 A job is work that the core hands to one component, such as building a release.
@@ -251,6 +251,16 @@ A handler whose argument type differs from its kind therefore fails to compile.
 - The core MUST answer `permission_denied` when the call reaches data outside the scope of the job.
 - A job with an empty scope MAY reach data of the whole installation.
 - A call that stores a result MUST check the token in the transaction that stores it.
+
+```go
+// package broker, in controlplane/core
+// Finish completes the job of the lease in the context, inside the transaction of the result (D-846).
+func (b *Broker) Finish(ctx context.Context, tx db.Tx) error
+```
+
+- A finishing method MUST call `Finish` in the transaction that stores its result.
+- `Finish` MUST lock the job and answer `aborted` when the token no longer holds the lease.
+- `Finish` MUST succeed without a change for a job that it already completed under that token.
 - A stale subscriber therefore never overwrites a newer result.
 - The handler deadline MUST come from the time left of the lease, counted on the monotonic clock (D-260).
 
@@ -347,6 +357,8 @@ message CompleteResponse {}
 
 ## 9. The broker leases jobs fairly with SKIP LOCKED
 
+The table `broker.job` lives in the schema of the broker, as the database spec states.
+
 | Column | Type | Meaning |
 | --- | --- | --- |
 | `id` | `uuid` | `uuidv7()` of PostgreSQL 18 (D-263) |
@@ -367,6 +379,7 @@ message CompleteResponse {}
 | `required_right` | `text` | the right of the kind when the core enqueued the job |
 | `period_start` | `timestamptz` | the period of a scheduled job, or null |
 | `created_at`, `finished_at` | `timestamptz` | when the job entered and left the queue |
+| `updated_at`, `version` | `timestamptz`, `bigint` | the last change of the row, as the database spec states |
 
 | Index | Columns | Serves |
 | --- | --- | --- |
@@ -382,10 +395,10 @@ message CompleteResponse {}
 WITH turns AS (
   SELECT id, priority, run_at,
          row_number() OVER (PARTITION BY priority, organisation_id ORDER BY run_at, id) AS turn
-  FROM job
+  FROM broker.job
   WHERE queue = $1 AND kind = ANY($2) AND state = 'available' AND run_at <= now()
 )
-SELECT job.id, job.kind FROM job JOIN turns USING (id)
+SELECT job.id, job.kind FROM broker.job AS job JOIN turns USING (id)
 ORDER BY turns.priority, turns.turn, turns.run_at, turns.id
 LIMIT $3
 FOR UPDATE OF job SKIP LOCKED;
