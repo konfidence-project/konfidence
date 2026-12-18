@@ -47,7 +47,7 @@ func inviteSuperadmin(ctx context.Context, configPath string, tracer pgx.QueryTr
 // openForCommand loads the configuration and opens the database for a command
 // that starts no process, such as invite and reset.
 func openForCommand(ctx context.Context, configPath string, tracer pgx.QueryTracer) (*db.Pool, *url.URL, error) {
-	cfg, err := runtime.LoadSection(configPath, "core", config{})
+	cfg, err := runtime.LoadSection(configPath, "core", defaultConfig())
 	if err != nil {
 		return nil, nil, err
 	}

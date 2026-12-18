@@ -12,24 +12,29 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"konfidence.cloud/api/konfidence/access/v1alpha1/accessv1alpha1connect"
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
 	"konfidence.cloud/api/konfidence/member/v1alpha1/memberv1alpha1connect"
 	"konfidence.cloud/api/konfidence/organisation/v1alpha1/organisationv1alpha1connect"
+	"konfidence.cloud/api/konfidence/project/v1alpha1/projectv1alpha1connect"
 	"konfidence.cloud/api/konfidence/setup/v1alpha1/setupv1alpha1connect"
 	"konfidence.cloud/api/konfidence/superadmin/v1alpha1/superadminv1alpha1connect"
 	"konfidence.cloud/controlplane/core/internal/access"
 	"konfidence.cloud/controlplane/core/internal/account"
 	"konfidence.cloud/controlplane/core/internal/apierror"
+	"konfidence.cloud/controlplane/core/internal/binding"
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/keyring"
 	"konfidence.cloud/controlplane/core/internal/login"
 	"konfidence.cloud/controlplane/core/internal/member"
 	"konfidence.cloud/controlplane/core/internal/organisation"
+	"konfidence.cloud/controlplane/core/internal/project"
 	"konfidence.cloud/controlplane/core/internal/setup"
 	"konfidence.cloud/controlplane/core/internal/superadmin"
 	"konfidence.cloud/controlplane/core/internal/validation"
@@ -48,7 +53,7 @@ type options struct {
 func Component() runtime.Component { return newComponent(options{}) }
 
 func newComponent(opts options) runtime.Component {
-	return runtime.DefineCore(config{}, func(ctx context.Context, env runtime.CoreEnv, cfg config) (runtime.Service, error) {
+	return runtime.DefineCore(defaultConfig(), func(ctx context.Context, env runtime.CoreEnv, cfg config) (runtime.Service, error) {
 		return newCore(ctx, env, cfg, opts)
 	})
 }
@@ -60,13 +65,25 @@ func publicMethods(
 	organisationSvc organisationv1alpha1connect.OrganisationServiceHandler,
 	memberSvc memberv1alpha1connect.MemberServiceHandler,
 	authSvc authv1alpha1connect.AuthServiceHandler,
+	roleSvc accessv1alpha1connect.RoleServiceHandler,
+	bindingSvc accessv1alpha1connect.BindingServiceHandler,
+	projectSvc projectv1alpha1connect.ProjectServiceHandler,
+	settingsSvc organisationv1alpha1connect.OrganisationSettingsServiceHandler,
 ) []connect.Method {
 	var methods []connect.Method
 	methods = append(methods, access.Methods(func(s *connect.Server) { setupv1alpha1connect.RegisterSetupServiceHandler(s, setupSvc) })...)
 	methods = append(methods, access.Methods(func(s *connect.Server) { superadminv1alpha1connect.RegisterSuperadminServiceHandler(s, superadminSvc) })...)
-	methods = append(methods, access.Methods(func(s *connect.Server) { organisationv1alpha1connect.RegisterOrganisationServiceHandler(s, organisationSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) {
+		organisationv1alpha1connect.RegisterOrganisationServiceHandler(s, organisationSvc)
+	})...)
 	methods = append(methods, access.Methods(func(s *connect.Server) { memberv1alpha1connect.RegisterMemberServiceHandler(s, memberSvc) })...)
 	methods = append(methods, access.Methods(func(s *connect.Server) { authv1alpha1connect.RegisterAuthServiceHandler(s, authSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { accessv1alpha1connect.RegisterRoleServiceHandler(s, roleSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { accessv1alpha1connect.RegisterBindingServiceHandler(s, bindingSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { projectv1alpha1connect.RegisterProjectServiceHandler(s, projectSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) {
+		organisationv1alpha1connect.RegisterOrganisationSettingsServiceHandler(s, settingsSvc)
+	})...)
 	return methods
 }
 
@@ -87,6 +104,10 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		organisationv1alpha1connect.UnimplementedOrganisationServiceHandler{},
 		memberv1alpha1connect.UnimplementedMemberServiceHandler{},
 		authv1alpha1connect.UnimplementedAuthServiceHandler{},
+		accessv1alpha1connect.UnimplementedRoleServiceHandler{},
+		accessv1alpha1connect.UnimplementedBindingServiceHandler{},
+		projectv1alpha1connect.UnimplementedProjectServiceHandler{},
+		organisationv1alpha1connect.UnimplementedOrganisationSettingsServiceHandler{},
 	), opts.publicMethods...)); err != nil {
 		return nil, fmt.Errorf("public api: %w", err)
 	}
@@ -98,6 +119,10 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	}
 	if env.PublicURL == nil {
 		return nil, errors.New("publicURL must be set")
+	}
+	trusted, err := cfg.trustedProxies()
+	if err != nil {
+		return nil, err
 	}
 	issuer, err := env.Dial("issuer")
 	if err != nil {
@@ -116,11 +141,15 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	credentials := issuerv1connect.NewCredentialServiceClient(issuer)
 	keyringClient := keyring.NewClient(pool, keyringv1connect.NewKeyringServiceClient(keyringConn), env.Logger)
 	methods := append(publicMethods(
-		setup.New(pool, passkeys, env.PublicURL, env.Logger),
-		superadmin.New(pool, passkeys, env.PublicURL, env.Logger),
+		setup.New(pool, passkeys, env.PublicURL, cfg.Sudo.Length, trusted, env.Logger),
+		superadmin.New(pool, passkeys, env.PublicURL, cfg.Sudo.Length, trusted, env.Logger),
 		organisation.NewService(pool, env.PublicURL, env.Logger),
-		member.New(pool, passkeys, credentials, env.PublicURL, env.Logger),
-		login.NewForwarder(authv1alpha1connect.NewAuthServiceClient(issuer)),
+		member.New(pool, passkeys, credentials, env.PublicURL, cfg.Sudo.Length, trusted, env.Logger),
+		login.NewForwarder(authv1alpha1connect.NewAuthServiceClient(issuer), trusted),
+		access.NewRoleService(),
+		binding.NewService(pool, env.Logger),
+		project.NewService(pool, env.Logger),
+		organisation.NewSettingsService(pool, env.Logger),
 	), opts.publicMethods...)
 	versions, err := embeddedVersions()
 	if err != nil {
@@ -132,8 +161,9 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	// owns the server, so each handler carries its chain (core spec §5).
 	hideCauses := apierror.HideCauses(env.Logger)
 	authenticate := access.Authenticate(login.CookieName(env.PublicURL), login.NewSessions(pool))
+	check := access.Check(newDirectory(pool))
 	for _, m := range methods {
-		m.Handler = hideCauses(authenticate(validation.Interceptor(access.Interceptor(m.Handler))))
+		m.Handler = hideCauses(authenticate(validation.Interceptor(check(m.Handler))))
 		env.Servers.Public.Register(m)
 	}
 	env.Servers.Public.SetUnknownHandler(func(context.Context, connect.Spec, connect.ServerStream) error {
@@ -143,7 +173,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	// Calls reach these methods in the process and over the network (D-664), so
 	// each method checks the component against the access table.
 	for _, m := range internalMethods(
-		login.NewIssuerService(pool, keyringClient, env.PublicURL, env.Logger, opts.now),
+		login.NewIssuerService(pool, keyringClient, env.PublicURL, cfg.Sudo.Length, env.Logger, opts.now),
 		keyring.NewForwarder(pool, keyringClient),
 	) {
 		m.Handler = hideCauses(access.Internal(m.Handler))
@@ -161,12 +191,50 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	return svc, nil
 }
 
+// newDirectory builds what the access check reads on every request (D-439).
+func newDirectory(pool *db.Pool) access.Directory {
+	return access.Directory{
+		IsMember: func(ctx context.Context, accountID, organisationID uuid.UUID) (bool, error) {
+			_, err := account.FindMembership(ctx, pool, accountID, organisationID)
+			if errors.Is(err, account.ErrMembershipNotFound) {
+				return false, nil
+			}
+			return err == nil, err
+		},
+		Grants: func(ctx context.Context, accountID, organisationID uuid.UUID) ([]access.Grant, error) {
+			bindings, err := binding.ForCaller(ctx, pool, accountID, organisationID)
+			if err != nil {
+				return nil, err
+			}
+			grants := make([]access.Grant, len(bindings))
+			for i, b := range bindings {
+				grants[i] = access.Grant{Role: b.Role, ProjectID: b.ProjectID.UUID}
+			}
+			return grants, nil
+		},
+		ProjectOrganisation: func(ctx context.Context, projectID uuid.UUID) (uuid.UUID, error) {
+			org, err := project.OrganisationOf(ctx, pool, projectID)
+			if errors.Is(err, project.ErrNotFound) {
+				return uuid.Nil, access.ErrScopeNotFound
+			}
+			return org, err
+		},
+		ProjectOwnersInvite: func(ctx context.Context, organisationID uuid.UUID) (bool, error) {
+			s, err := organisation.FindSettings(ctx, pool, organisationID)
+			if err != nil {
+				return false, err
+			}
+			return s.ProjectOwnersInvite, nil
+		},
+	}
+}
+
 // service closes the pool once the process drains.
 type service struct {
 	pool    *db.Pool
 	keyring *keyring.Client
-	ready *readiness
-	log   *slog.Logger
+	ready   *readiness
+	log     *slog.Logger
 	// publicURL is set only while core.setup.logLink is on.
 	publicURL *url.URL
 }

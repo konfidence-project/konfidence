@@ -27,7 +27,7 @@ func migrations() fs.FS {
 // MigrateSchema applies the migrations the database lacks. The core never
 // does this on start (D-195).
 func MigrateSchema(ctx context.Context, configPath string) error {
-	cfg, err := runtime.LoadSection(configPath, "core", config{})
+	cfg, err := runtime.LoadSection(configPath, "core", defaultConfig())
 	if err != nil {
 		return err
 	}
