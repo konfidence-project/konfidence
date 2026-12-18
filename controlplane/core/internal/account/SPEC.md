@@ -7,7 +7,7 @@ The capability `account` owns the accounts of an installation, their memberships
 It also owns the rows of unfinished registrations and logins, and the count of failed logins.
 Engineers and AI agents read this spec before they change one of these tables or call one of its functions.
 The package `konfidence.cloud/controlplane/core/internal/account` implements it.
-Version 0.4.0 adds sudo mode, the session data, and the end of a membership. It exports the role and scope of a link.
+Version 0.4.0 adds sudo mode, the session data, and the end of a membership. It exports the role and scope of a link, and reads the second factor for sudo mode.
 Its invites carry a role, a scope, and an inviter.
 
 ## 1. Key words follow RFC 2119
@@ -462,6 +462,9 @@ func FinishNewAuthenticator(ctx context.Context, tx db.Tx, id uuid.UUID, step in
 func AddPasskey(ctx context.Context, tx db.Tx, accountID uuid.UUID, p Passkey) error
 func FindPasskey(ctx context.Context, r db.Reader, credentialID []byte) (Passkey, Account, error)
 func UsePasskey(ctx context.Context, tx db.Tx, credentialID []byte, signCount uint32, backupState bool) error
+func ListPasskeyIDs(ctx context.Context, r db.Reader, accountID uuid.UUID) ([][]byte, error)
+func FindAuthenticator(ctx context.Context, r db.Reader, accountID uuid.UUID) (Authenticator, error)
+func AdvanceStep(ctx context.Context, tx db.Tx, accountID uuid.UUID, step int64, authenticator RowVersion) error
 
 func CreateSession(ctx context.Context, tx db.Tx, n NewSession) (SessionValue, Session, error)
 func FindSession(ctx context.Context, r db.Reader, value SessionValue) (Session, error)
@@ -562,6 +565,9 @@ func EndSessions(ctx context.Context, tx db.Tx, accountID uuid.UUID) (int, error
 - `ListSessions` MUST return the live sessions of the account, ordered by `last_active_at` descending, then by ID.
 - `EndSessions` MUST delete every session of the account, and return how many it deleted.
 - No function MUST store a location or anything else derived from the IP address (D-753).
+- `ListPasskeyIDs` MUST return the credential IDs of the account for `BeginSudo` (login spec §4.3).
+- `FindAuthenticator` MUST return `ErrNoAuthenticator` for an account without an authenticator app.
+- `AdvanceStep` MUST store a step only above `last_step` and only for the read row version. Otherwise it returns `ErrCodeUsed` (D-744).
 
 ## 8c. A password setup lives 1 hour
 
