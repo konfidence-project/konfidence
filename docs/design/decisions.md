@@ -8417,11 +8417,11 @@ D-786 refines D-777.
 
 - Date: 2026-12-18
 - Stage: 2
-- Decision: The top bar holds the logo, the project switcher, and the search.
-  It also holds the state of the control plane, the approvals, and the avatar.
+- Decision: The top bar holds the logo, the project switcher, the search, the approvals, and the avatar.
   P4b draws all of them, even those that do nothing yet. The user menu switches the organisation.
   It also holds "Organisation settings" for Administrators.
 - Rejected: An organisation part in the project switcher. A top bar that grows with each slice.
+  The state of the control plane in the top bar, because no member acts on it.
 - Replaces: none
 
 ## D-788 picks a project from a menu with a search and a separate "New project"
