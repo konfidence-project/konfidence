@@ -1,0 +1,14 @@
+# controlplane/core/internal/application
+
+The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
+
+- `application` owns applications, sources, rings, ring members, edges, values, and drafts, all in the schema `application`.
+- `CreateApplication` writes the application, its sources, and its graph in one transaction inside `request.Do`. It deletes the draft of the caller.
+- An application has exactly one chart source and ranked values sources. Version 0.1.0 enables only the kind `GIT` (D-823).
+- A source names a repository of its own project by ID. Read repositories only through the exports of `repository`.
+- The graph holds 1 to 50 rings without a cycle. A landscape or group sits in one ring only.
+- A values version never changes. `SaveValues` adds the next number of its level and scope.
+- A draft belongs to one person and holds no secret. Only its author reads it.
+- The promoter reads the graph through `Graph` and writes nothing.
+- Log IDs only. Never log a name, a path, a ref, or a value.
+- Test outcomes through the public API, as section 10 lists.
