@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"os"
 	"reflect"
@@ -128,7 +129,7 @@ func defaultCoreConfig() coreConfig {
 	return coreConfig{Listen: coreListen{
 		Public:   listenConfig{Address: ":8443"},
 		Bridge:   listenConfig{Address: ":8444"},
-		Internal: internalListen{Address: ":8445"},
+		Internal: internalListen{Address: "127.0.0.1:8445"},
 	}}
 }
 
@@ -250,7 +251,7 @@ func loadConfig(configPath string, names []string, registry []Component) (*loade
 		out.sections[name] = value
 	}
 	if p.Core != nil {
-		errs = append(errs, validateCore(p.Core)...)
+		errs = append(errs, validateCore(p.Core, p.Identity.Disabled)...)
 	}
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
@@ -282,7 +283,7 @@ func splitCore(section *yaml.Node, p *processConfig) (*yaml.Node, error) {
 }
 
 // validateCore applies the rules of §10 and §8 to the keys the runtime owns.
-func validateCore(c *coreConfig) []error {
+func validateCore(c *coreConfig, identityDisabled bool) []error {
 	var errs []error
 	for _, l := range []struct {
 		path string
@@ -297,6 +298,9 @@ func validateCore(c *coreConfig) []error {
 	}
 	if c.Listen.Internal.Address == "" {
 		errs = append(errs, errors.New("core.listen.internal.address: must not be empty"))
+	} else if identityDisabled && !isLoopbackAddress(c.Listen.Internal.Address) {
+		// Without identity there is no client authentication, so the port must not face the network (D-671).
+		errs = append(errs, fmt.Errorf("core.listen.internal.address: %q is not a loopback address, which identity: disabled requires", c.Listen.Internal.Address))
 	}
 	// P1 has no request-path component outside the process of the core (§8).
 	names := make([]string, 0, len(c.Upstreams))
@@ -562,4 +566,18 @@ func LoadPublicURL(configPath string) (*url.URL, error) {
 		return nil, errors.Join(errs...)
 	}
 	return decodePublicURL(n)
+}
+
+// isLoopbackAddress reports whether a host:port names 127.0.0.0/8, ::1, or localhost.
+// An empty host listens on every interface and is refused.
+func isLoopbackAddress(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
