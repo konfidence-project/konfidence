@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-830 to D-847
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-830 to D-849
 **Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 A job is work that the core hands to one component, such as building a release.
@@ -156,11 +156,14 @@ type Record struct {
 
 ```go
 // package broker, in controlplane/core
-func (b *Broker) Enqueue(ctx context.Context, tx db.Tx, drafts ...jobs.Draft) error
+func (b *Broker) Enqueue(ctx context.Context, tx db.Tx, drafts ...jobs.Draft) ([]uuid.UUID, error)
+func (b *Broker) Get(ctx context.Context, r db.Reader, id uuid.UUID) (Job, error)
 ```
 
 - The core MUST call `Enqueue` inside the transaction that causes the job (D-041).
 - A rolled-back transaction MUST leave no job behind.
+- `Enqueue` MUST return the IDs of its jobs in the order of the drafts (D-848).
+- `Get` MUST return every field of section 9 except `args` and `lease_token`, and `broker.ErrNotFound` for an unknown ID.
 - `Enqueue` MUST reject a draft whose queue is missing from the queues of the broker.
 - The broker MUST take its queues and schedules at construction. Both default to the catalog (D-837).
 - `Enqueue` MUST call `pg_notify('jobs', <queue>)` only for a draft of priority Interactive (D-264).
@@ -273,9 +276,12 @@ func (b *Broker) Finish(ctx context.Context, tx db.Tx) error
 | returns another error, with attempts left | fail | available after the backoff |
 | returns another error on its last attempt | fail | dead |
 | panics | fail, with the stack in the log | as for another error |
-| runs past its deadline | fail, with "the handler ran past its deadline of <timeout>" (D-838) | as for another error |
+| runs past its deadline | fail, with "the handler ran past its deadline of <timeout>" (D-838, D-849) | as for another error |
 | returns after the drain cancelled it | release | available, in its old place |
 
+- The library MUST report the fail at the deadline, also when the handler ignores its context (D-849).
+- The slot of such a handler MUST stay taken until the handler returns.
+- The message MUST write the timeout as Go formats a duration, such as `1s`.
 - The library MUST send the text of `Public` as the message of a fail or a give-up (D-267).
 - Without `Public`, the library MUST send the text "the handler failed; see the log of <component>, job <ID>".
 - The library MUST log the full error at the subscriber.
