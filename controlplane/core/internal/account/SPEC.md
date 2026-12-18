@@ -7,7 +7,7 @@ The capability `account` owns the accounts of an installation, their memberships
 It also owns the rows of unfinished registrations and logins, and the count of failed logins.
 Engineers and AI agents read this spec before they change one of these tables or call one of its functions.
 The package `konfidence.cloud/controlplane/core/internal/account` implements it.
-Version 0.4.0 adds sudo mode, the session data, and the end of a membership.
+Version 0.4.0 adds sudo mode, the session data, and the end of a membership. It exports the role and scope of a link.
 Its invites carry a role, a scope, and an inviter.
 
 ## 1. Key words follow RFC 2119
@@ -62,7 +62,8 @@ account.CreateChallenge ──► account.passkey_challenge    account.Superadmi
 - It MUST also own `membership`, `password`, `authenticator`, `recovery_code`, `password_setup`, `password_login`, and `login_attempt` (D-678).
 - `account` MUST NOT open a transaction. Its write functions take the `db.Tx` of their caller (D-289, D-297).
 - `account` MUST NOT call another component. The caller calls the issuer outside every transaction (D-300).
-- `exports.sql` MUST grant the columns `id`, `kind`, `organisation_id`, `email`, `expires_at`, and `ended_at` of `account.link`.
+- `exports.sql` MUST grant the columns `id`, `kind`, `organisation_id`, `email`, `role`, `project_id`, `expires_at`, and `ended_at` of `account.link`.
+  `organisation` reads `role` to find the invite of the first Administrator (organisation spec §6).
   The capability `organisation` reads them for its list.
 - `exports.sql` MUST grant the columns `id`, `name`, and `email` of `account.account`, and `account_id` and `organisation_id` of `account.membership`.
   The capability `binding` reads `name` and `email` for the people of a project.
