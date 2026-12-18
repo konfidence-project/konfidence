@@ -208,7 +208,7 @@ func (s *IssuerService) StartCodeLogin(ctx context.Context, req *issuerv1.StartC
 }
 
 // finishLogin runs finish, resets the count, and creates the session in one transaction.
-func (s *IssuerService) finishLogin(ctx context.Context, replacedID string, finish func(context.Context, db.Tx) (account.PasswordLogin, error)) (string, error) {
+func (s *IssuerService) finishLogin(ctx context.Context, replacedID string, client *issuerv1.Client, finish func(context.Context, db.Tx) (account.PasswordLogin, error)) (string, error) {
 	replaced, err := parseReplaced(replacedID)
 	if err != nil {
 		return "", err
@@ -227,7 +227,7 @@ func (s *IssuerService) finishLogin(ctx context.Context, replacedID string, fini
 		if err := account.ResetAttempts(ctx, tx, l.AddressHash); err != nil {
 			return err
 		}
-		value, session, err = account.CreateSession(ctx, tx, l.Account.ID, replaced)
+		value, session, err = account.CreateSession(ctx, tx, s.newSession(l.Account.ID, replaced, client))
 		return err
 	})
 	if err != nil {
@@ -244,7 +244,7 @@ func (s *IssuerService) FinishCodeLogin(ctx context.Context, req *issuerv1.Finis
 		return nil, errNotFound("login not found")
 	}
 	authenticator := rowVersion(req.GetAuthenticator())
-	cookie, err := s.finishLogin(ctx, req.GetReplacedSessionId(), func(ctx context.Context, tx db.Tx) (account.PasswordLogin, error) {
+	cookie, err := s.finishLogin(ctx, req.GetReplacedSessionId(), req.GetClient(), func(ctx context.Context, tx db.Tx) (account.PasswordLogin, error) {
 		return account.FinishCodeLogin(ctx, tx, id, req.GetStep(), authenticator)
 	})
 	if err != nil {
@@ -320,7 +320,7 @@ func (s *IssuerService) FinishNewAuthenticator(ctx context.Context, req *issuerv
 	for i, h := range hashes {
 		codes[i] = account.RecoveryCodeHash{Hash: h.GetHash(), KeyID: h.GetKeyId()}
 	}
-	cookie, err := s.finishLogin(ctx, req.GetReplacedSessionId(), func(ctx context.Context, tx db.Tx) (account.PasswordLogin, error) {
+	cookie, err := s.finishLogin(ctx, req.GetReplacedSessionId(), req.GetClient(), func(ctx context.Context, tx db.Tx) (account.PasswordLogin, error) {
 		return account.FinishNewAuthenticator(ctx, tx, id, req.GetStep(), codes)
 	})
 	if err != nil {

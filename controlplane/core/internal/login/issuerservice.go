@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"time"
 
@@ -24,18 +25,19 @@ import (
 // IssuerService keeps the logins of the issuer (internal API spec §7b). The
 // caller registers it behind HideCauses and access.Internal.
 type IssuerService struct {
-	pool      *db.Pool
-	keyring   *keyring.Client
-	publicURL *url.URL
-	log       *slog.Logger
-	now       func() time.Time // nil in production: the attempt queries use the database clock
+	pool       *db.Pool
+	keyring    *keyring.Client
+	publicURL  *url.URL
+	sudoLength time.Duration
+	log        *slog.Logger
+	now        func() time.Time // nil in production: the attempt queries use the database clock
 }
 
 var _ issuerv1connect.IssuerServiceHandler = (*IssuerService)(nil)
 
 // NewIssuerService returns the service.
-func NewIssuerService(pool *db.Pool, keyring *keyring.Client, publicURL *url.URL, log *slog.Logger, now func() time.Time) *IssuerService {
-	return &IssuerService{pool: pool, keyring: keyring, publicURL: publicURL, log: log, now: now}
+func NewIssuerService(pool *db.Pool, keyring *keyring.Client, publicURL *url.URL, sudoLength time.Duration, log *slog.Logger, now func() time.Time) *IssuerService {
+	return &IssuerService{pool: pool, keyring: keyring, publicURL: publicURL, sudoLength: sudoLength, log: log, now: now}
 }
 
 func errInvalid(message string) error {
@@ -44,6 +46,16 @@ func errInvalid(message string) error {
 
 func errNotFound(message string) error {
 	return apierror.New(connect.CodeNotFound, apiv1alpha1.ApiErrorReason_NOT_FOUND, message)
+}
+
+// newSession builds the input of account.CreateSession from the client data
+// of a request. An address that does not parse is stored as unknown.
+func (s *IssuerService) newSession(accountID, replaced uuid.UUID, c *issuerv1.Client) account.NewSession {
+	n := account.NewSession{AccountID: accountID, Replaced: replaced, UserAgent: c.GetUserAgent(), SudoLength: s.sudoLength}
+	if addr, err := netip.ParseAddr(c.GetIpAddress()); err == nil {
+		n.IPAddress = addr.WithZone("").Unmap()
+	}
+	return n
 }
 
 func errMismatch() error {
@@ -134,7 +146,7 @@ func (s *IssuerService) CreateSession(ctx context.Context, req *issuerv1.CreateS
 		if err := account.UsePasskey(ctx, tx, req.GetCredentialId(), req.GetSignCount(), req.GetBackupState()); err != nil {
 			return err
 		}
-		value, session, err = account.CreateSession(ctx, tx, accountID, replaced)
+		value, session, err = account.CreateSession(ctx, tx, s.newSession(accountID, replaced, req.GetClient()))
 		return err
 	})
 	if err != nil {
@@ -157,13 +169,17 @@ func (s *IssuerService) GetSession(ctx context.Context, req *issuerv1.GetSession
 	if err != nil {
 		return nil, err
 	}
-	return &issuerv1.GetSessionResponse{
+	res := &issuerv1.GetSessionResponse{
 		AccountId:   publicid.Format(publicid.Account, session.Account.ID),
 		Name:        session.Account.Name,
 		Email:       session.Account.Email,
 		ExpiresAt:   timestamppb.New(session.ExpiresAt),
 		AccountKind: accountKind(session.Account.Kind),
-	}, nil
+	}
+	if session.SudoUntil != nil {
+		res.SudoUntil = timestamppb.New(*session.SudoUntil)
+	}
+	return res, nil
 }
 
 // EndSession ends the session. It succeeds for a session that has ended.
