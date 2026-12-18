@@ -9636,3 +9636,13 @@ D-909 refines D-462 and answers SG-23.
 - Replaces: none
 
 D-910 answers SG-24 and extends D-508.
+
+## D-847 builds the landscape tables in slice M1
+
+- Date: 2026-12-18
+- Stage: 9
+- Decision: Slice M1 builds the landscapes and groups of the landscape spec, with `CreateLandscape` against a mocked enrolment. Slice M3 keeps bridge enrolment, the approval, deploy mode, and grants.
+- Rejected: An application without rings until M3, which would break D-839 and the minimum of one ring.
+- Replaces: none
+
+The wizard of M1 needs landscapes for its rings (D-826).
