@@ -8523,13 +8523,14 @@ The checks of D-742 and D-743 guarded a port that no longer opens without a cert
 
 - Date: 2026-12-18
 - Stage: 4
-- Decision: P4b builds sudo mode with the dialog "Confirm it's you" (D-757, D-759), because a reset, a removal, and Administrator changes need it (D-780, D-781).
+- Decision: P4b builds sudo mode with the dialog "Confirm it's you" (D-757, D-759).
+  A reset, a removal, and Administrator changes need it (D-780, D-781).
   A login starts sudo mode. The dialog renews it with a passkey or an authenticator code, and "End now" ends it.
   The configuration file sets its length for the installation, 1 h by default (D-451).
 - Rejected: A fresh login in place of sudo mode until P4c, because P4c would replace it.
 - Replaces: D-747 in part, for sudo mode in P4c
 
-The protected actions of P4b are the reset of a member, the removal of a member, and granting or removing Administrator.
+P4b protects three actions: the reset of a member, the removal of a member, and changes of Administrator.
 P4c uses the same sudo mode for the changes of the own login (D-752) and for leaving an organisation (D-762).
 
 ## D-794 keeps the audit log out of P4b
@@ -8544,13 +8545,14 @@ P4c uses the same sudo mode for the changes of the own login (D-752) and for lea
 
 - Date: 2026-12-18
 - Stage: 4
-- Decision: P4b stores what the session list of D-753 shows: browser and system from the user agent, the IP address at login, the login time, and the last activity.
+- Decision: P4b stores what the session list of D-753 shows. That is browser and system from the user agent, and the IP address at login.
+  It also stores the login time and the last activity.
   The core writes the last activity at most once a minute. The account stores the time of its last login for the member list (D-778).
   The member page shows the live sessions of a member. The own Sessions page stays in P4c.
 - Rejected: The last login and the sessions as empty columns until P4c.
 - Replaces: none
 
-The SCIM mark and the SCIM and single sign-on rules of D-778, D-780, and D-785 wait for SCIM (D-395) and single sign-on (D-685).
+The SCIM mark and the SCIM rules of D-778, D-780, and D-785 wait for SCIM (D-395) and single sign-on (D-685).
 A Todoist task tracks them.
 
 ## D-796 makes an invite carry its role, its scope, and its inviter
@@ -8558,7 +8560,7 @@ A Todoist task tracks them.
 - Date: 2026-12-18
 - Stage: 4
 - Decision: An invite names one role, the organisation or one project as its scope, and the account that sent it. Accepting it writes the membership and the binding in one transaction.
-  An invite to a project for an existing member of the organisation adds the binding at once and creates no link (D-784).
+  A project invite for an existing member adds the binding at once and creates no link (D-784).
   An invite on the organisation for an address with a membership ends in "Already a member" (D-782).
 - Rejected: A binding that an Administrator grants after the person joined.
 - Replaces: none
@@ -8567,7 +8569,8 @@ A Todoist task tracks them.
 
 - Date: 2026-12-18
 - Stage: 4
-- Decision: The capability `request` of the core stores each request ID with its caller, its method, a hash of the request, and the response for 24 hours (public API spec §9).
+- Decision: The capability `request` of the core stores each request ID for 24 hours (public API spec §9).
+  It keeps the caller, the method, a hash of the request, and the response.
   The handler writes the record in the transaction of its change.
 - Rejected: Creates in P4b without a request ID.
 - Replaces: none
@@ -8599,7 +8602,8 @@ Ordering stays fixed per method.
 - Date: 2026-12-18
 - Stage: 2
 - Decision: Search and Approvals in the top bar show as disabled controls. Fleet, Insights, and the later sections of the project settings open an empty canvas.
-  "Account settings" and the link on the own member page open `/account/overview`, an empty page in the settings layout with a back link (D-749).
+  "Account settings" and the link on the own member page open `/account/overview`.
+  That page is empty and uses the settings layout with a back link (D-749).
   None of these pages sends a request beyond the shell.
 - Rejected: Hidden entries, because D-787 and D-790 draw them all. A note that names a later slice (D-776).
 - Replaces: none
@@ -8643,3 +8647,17 @@ D-803 refines D-763 and answers R3-3.
 - Replaces: none
 
 D-804 refines D-760 and answers R3-4.
+
+## D-805 closes the gaps of invites, resets, and own actions
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A new invite ends the earlier invite of the same organisation, address, and scope. An invite with the role Administrator needs sudo mode.
+  A new membership ends every live member reset link of the account. Nobody removes, resets, or logs out themself through the member calls.
+  A Project owner lists the open invites of their project.
+- Rejected: One live invite per organisation and address, because two projects may invite the same person.
+  A reset link that a later membership leaves usable, because it would bypass D-780.
+- Replaces: D-648 in part, for invites per scope
+
+The own member page links to the account settings instead (D-785). Leaving an organisation is P4c (D-755).
+D-805 refines D-778, D-780, D-781, and D-796.
