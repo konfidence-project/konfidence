@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.4.1 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611, D-619
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611, D-619
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -97,14 +97,13 @@ func Migrate(ctx context.Context, url string, migrations fs.FS) error
 - Only an opener MAY hold a `*Pool`. No exported function of a capability MAY take one (D-297).
 - Production code MUST leave `Tracer` nil. Tests set it to the query tracer of `dbtest` (section 12).
 
-`ErrStale` arrives with the first slice that updates a row from a version its caller read (D-611):
+P4b is the first slice that updates a row from a version its caller read, so `ErrStale` arrives with it (D-611):
 
 ```go
 // ErrStale reports an update whose version no longer matches the row (D-320).
 var ErrStale = errors.New("db: stale version")
 ```
 
-- Version 0.4.0 MUST NOT define `ErrStale`, because no query returns it yet.
 - P2 builds sqlc, the ownership test, and the query tracer (D-584, D-611).
 
 ## 5. Only the opener opens a transaction
@@ -242,7 +241,7 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | a failed request leaves no half-written change | return an error after two writes, expect neither row |
 | a repeated upgrade does not fail on migrations | run `Migrate` twice, expect the second run to change nothing |
 | two upgrades started at once apply each migration once | run `Migrate` twice at the same time, expect both to succeed |
-| a change based on an old view does not overwrite a newer change | arrives with `ErrStale` (D-611): update with an old version, expect `db.ErrStale` and the newer row |
+| a change based on an old view does not overwrite a newer change | update with an old version, expect `db.ErrStale` and the newer row (D-611) |
 
 ## 13. The schema changes safely in these steps
 
@@ -261,7 +260,6 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 
 ## 14. Version 0.4.1 does not cover these cases
 
-- `ErrStale` and its test. The first slice with an update from a read version adds them (D-611).
 
 Version 0.4.0 leaves these cases to the operator:
 
