@@ -115,7 +115,7 @@ Entries before D-099 say "wave" or "stage" for a ring.
 | Promoter | The component that walks the rollout graph, checks gates, and writes slots. | D-058, D-191 | D, Q |
 | Builder | The component that reads sources and builds a release. | D-058, D-082, D-191 | D, Q |
 | Signer | The component that alone holds the intent key and the bundle key. | D-041, D-079 | D, Q |
-| Notifier | The component that sends webhooks, chat messages, and e-mail. | D-139, D-146, D-191 | D |
+| Notifier | The component that sends webhooks, chat messages, and e-mail. | D-139, D-146, D-191 | D, S |
 | Scanner | The component that reads Git. | D-146, D-191 | D |
 | Keyring | The component that holds the signing keys and the pepper, decrypts credentials, and serves public keys. | D-152, D-191, D-661 | D |
 | Single-binary mode | One process that runs every component, started with `run all`. | D-177, D-183 | D, S |
@@ -143,6 +143,16 @@ Entries before D-099 say "wave" or "stage" for a ring.
 
 Entries before D-191 say identity service, promotion engine, and build worker.
 Entries before D-174 say mode for a component.
+
+## The notifier sends what the core records
+
+| Term | Definition | Source | Used in |
+|------|------------|--------|---------|
+| Event | A fact that the core records when something changes, such as a new release. It belongs to one organisation. | D-704, D-706 | D, S |
+| Endpoint | A URL of an organisation that receives webhooks. It has a secret and a filter. | D-710 | D, S |
+| Webhook delivery | One attempt to send one event to one endpoint. An October "delivery" means an intent instead. | D-703 | D, S |
+| Link mail | A mail that carries an invite link or a reset link. | D-487, D-719 | D, S |
+| Notice | A mail to one person about one event. The person turns it on or off per event type. | D-724 | D, S |
 
 ## Values differ per level
 
