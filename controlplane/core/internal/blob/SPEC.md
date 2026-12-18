@@ -1,6 +1,6 @@
 # Bundle store specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906
 **Implementation plan:** none yet
 
 The bundle store keeps the charts, images, and source values of every release in one S3 bucket.
@@ -257,6 +257,7 @@ func (s *Store) Link(ctx context.Context, org uuid.UUID, digest Digest, audience
 - A link for a landscape MUST use `presignEndpoint`, and a link for a component MUST use `endpoint` (D-889).
 - The core MUST hand out a link only for a blob in the state `live`.
 - FetchFile MUST answer `not_found` for a digest that no slot of the landscape needs (bridge protocol spec §12).
+- FetchFile MUST resolve a manifest digest to the blob of the current envelope of its release (D-906).
 - The signer MUST get links only for the blobs of its job (D-884).
 
 ## 12. The page Bundle store shows the space and the rules of a project
