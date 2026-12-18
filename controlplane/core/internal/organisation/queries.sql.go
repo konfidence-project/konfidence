@@ -58,6 +58,8 @@ SELECT l.email, l.expires_at
 FROM account.link AS l
 WHERE l.kind = 'invite'
   AND l.ended_at IS NULL
+  AND l.role = 'administrator'
+  AND l.project_id IS NULL
   AND l.organisation_id = $1
 `
 
@@ -123,11 +125,32 @@ func (q *Queries) FindOrganisationBySlug(ctx context.Context, slug string) (Find
 	return i, err
 }
 
+const findOrganisationSettings = `-- name: FindOrganisationSettings :one
+SELECT id, project_owners_invite, version
+FROM organisation.organisation
+WHERE id = $1
+`
+
+type FindOrganisationSettingsRow struct {
+	ID                  uuid.UUID
+	ProjectOwnersInvite bool
+	Version             int64
+}
+
+// project_owners_invite is not exported, so only this package reads it.
+func (q *Queries) FindOrganisationSettings(ctx context.Context, id uuid.UUID) (FindOrganisationSettingsRow, error) {
+	row := q.db.QueryRow(ctx, findOrganisationSettings, id)
+	var i FindOrganisationSettingsRow
+	err := row.Scan(&i.ID, &i.ProjectOwnersInvite, &i.Version)
+	return i, err
+}
+
 const listActiveAdministrators = `-- name: ListActiveAdministrators :many
 SELECT b.organisation_id, b.account_id, a.email
 FROM binding.binding AS b
 JOIN account.account AS a ON a.id = b.account_id
 WHERE b.role = 'administrator'
+  AND b.project_id IS NULL
   AND b.organisation_id = ANY($1::uuid[])
 ORDER BY b.organisation_id, a.email, a.id
 `
@@ -163,6 +186,8 @@ SELECT l.organisation_id, l.email, l.expires_at, (l.expires_at <= now())::boolea
 FROM account.link AS l
 WHERE l.kind = 'invite'
   AND l.ended_at IS NULL
+  AND l.role = 'administrator'
+  AND l.project_id IS NULL
   AND l.organisation_id = ANY($1::uuid[])
 `
 
@@ -306,4 +331,31 @@ func (q *Queries) OrganisationExists(ctx context.Context, id uuid.UUID) (bool, e
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const updateOrganisationSettings = `-- name: UpdateOrganisationSettings :one
+UPDATE organisation.organisation
+SET project_owners_invite = $1, updated_at = now(), version = version + 1
+WHERE id = $2 AND version = $3
+RETURNING id, project_owners_invite, version
+`
+
+type UpdateOrganisationSettingsParams struct {
+	ProjectOwnersInvite bool
+	ID                  uuid.UUID
+	Version             int64
+}
+
+type UpdateOrganisationSettingsRow struct {
+	ID                  uuid.UUID
+	ProjectOwnersInvite bool
+	Version             int64
+}
+
+// No row means the version is stale, or the organisation is gone.
+func (q *Queries) UpdateOrganisationSettings(ctx context.Context, arg UpdateOrganisationSettingsParams) (UpdateOrganisationSettingsRow, error) {
+	row := q.db.QueryRow(ctx, updateOrganisationSettings, arg.ProjectOwnersInvite, arg.ID, arg.Version)
+	var i UpdateOrganisationSettingsRow
+	err := row.Scan(&i.ID, &i.ProjectOwnersInvite, &i.Version)
+	return i, err
 }

@@ -7,6 +7,7 @@ package keyring
 import (
 	"database/sql/driver"
 	"fmt"
+	"net/netip"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -102,7 +103,11 @@ func (ns NullAccountLinkKind) Value() (driver.Value, error) {
 type BindingRole string
 
 const (
-	BindingRoleAdministrator BindingRole = "administrator"
+	BindingRoleAdministrator  BindingRole = "administrator"
+	BindingRoleProjectOwner   BindingRole = "project_owner"
+	BindingRoleProductManager BindingRole = "product_manager"
+	BindingRoleDeveloper      BindingRole = "developer"
+	BindingRoleViewer         BindingRole = "viewer"
 )
 
 func (e *BindingRole) Scan(src interface{}) error {
@@ -141,14 +146,15 @@ func (ns NullBindingRole) Value() (driver.Value, error) {
 }
 
 type AccountAccount struct {
-	ID         uuid.UUID
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	Version    int64
-	Kind       AccountAccountKind
-	Name       string
-	Email      string
-	UserHandle []byte
+	ID          uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	Version     int64
+	Kind        AccountAccountKind
+	Name        string
+	Email       string
+	UserHandle  []byte
+	LastLoginAt pgtype.Timestamptz
 }
 
 type AccountAuthenticator struct {
@@ -175,6 +181,9 @@ type AccountLink struct {
 	AccountID      uuid.NullUUID
 	OrganisationID uuid.NullUUID
 	Email          pgtype.Text
+	Role           pgtype.Text
+	ProjectID      uuid.NullUUID
+	CreatedBy      uuid.NullUUID
 }
 
 type AccountLoginAttempt struct {
@@ -276,12 +285,17 @@ type AccountRecoveryCode struct {
 }
 
 type AccountSession struct {
-	ID        uuid.UUID
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
-	AccountID uuid.UUID
-	ValueHash []byte
-	ExpiresAt pgtype.Timestamptz
+	ID           uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+	AccountID    uuid.UUID
+	ValueHash    []byte
+	ExpiresAt    pgtype.Timestamptz
+	Version      int64
+	SudoUntil    pgtype.Timestamptz
+	UserAgent    string
+	IpAddress    *netip.Addr
+	LastActiveAt pgtype.Timestamptz
 }
 
 type BindingBinding struct {
@@ -291,6 +305,8 @@ type BindingBinding struct {
 	AccountID      uuid.UUID
 	OrganisationID uuid.UUID
 	Role           BindingRole
+	Version        int64
+	ProjectID      uuid.NullUUID
 }
 
 type KeyringKey struct {
@@ -307,10 +323,43 @@ type KeyringKey struct {
 }
 
 type OrganisationOrganisation struct {
-	ID        uuid.UUID
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
-	Version   int64
-	Name      string
-	Slug      string
+	ID                  uuid.UUID
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+	Version             int64
+	Name                string
+	Slug                string
+	ProjectOwnersInvite bool
+}
+
+type ProjectLastProject struct {
+	ID             uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	Version        int64
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
+	ProjectID      uuid.UUID
+}
+
+type ProjectProject struct {
+	ID             uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	Version        int64
+	OrganisationID uuid.UUID
+	Name           string
+	Description    string
+}
+
+type RequestRequest struct {
+	ID          uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	CallerID    uuid.UUID
+	Method      string
+	RequestID   uuid.UUID
+	RequestHash []byte
+	Response    []byte
+	ExpiresAt   pgtype.Timestamptz
 }

@@ -11,36 +11,350 @@ import (
 	"github.com/google/uuid"
 )
 
-const createAdministrator = `-- name: CreateAdministrator :exec
-INSERT INTO binding.binding (account_id, organisation_id, role)
-VALUES ($1, $2, 'administrator')
-ON CONFLICT (account_id, organisation_id, role) DO NOTHING
+const changeRole = `-- name: ChangeRole :one
+UPDATE binding.binding
+SET role = $1, updated_at = now(), version = version + 1
+WHERE id = $2 AND version = $3
+RETURNING id, account_id, organisation_id, project_id, role, version
 `
 
-type CreateAdministratorParams struct {
+type ChangeRoleParams struct {
+	Role    BindingRole
+	ID      uuid.UUID
+	Version int64
+}
+
+type ChangeRoleRow struct {
+	ID             uuid.UUID
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
+	ProjectID      uuid.NullUUID
+	Role           BindingRole
+	Version        int64
+}
+
+// No row means the version is stale, or the binding is gone.
+func (q *Queries) ChangeRole(ctx context.Context, arg ChangeRoleParams) (ChangeRoleRow, error) {
+	row := q.db.QueryRow(ctx, changeRole, arg.Role, arg.ID, arg.Version)
+	var i ChangeRoleRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.OrganisationID,
+		&i.ProjectID,
+		&i.Role,
+		&i.Version,
+	)
+	return i, err
+}
+
+const countAdministrators = `-- name: CountAdministrators :one
+SELECT count(*)
+FROM binding.binding
+WHERE organisation_id = $1 AND role = 'administrator'
+`
+
+func (q *Queries) CountAdministrators(ctx context.Context, organisationID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countAdministrators, organisationID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countBindings = `-- name: CountBindings :one
+SELECT count(*)
+FROM binding.binding AS b
+JOIN account.account AS a ON a.id = b.account_id
+WHERE b.organisation_id = $1
+  AND (b.project_id = $2 OR ($3::boolean AND b.project_id IS NULL))
+  AND NOT EXISTS (
+      SELECT 1 FROM unnest($4::text[]) AS t
+      WHERE NOT (lower(a.name) LIKE lower(t) OR lower(a.email) LIKE lower(t))
+  )
+  AND b.role::text = ALL ($5::text[])
+`
+
+type CountBindingsParams struct {
+	OrganisationID   uuid.UUID
+	ProjectID        uuid.NullUUID
+	IncludeInherited bool
+	TextPatterns     []string
+	Roles            []string
+}
+
+func (q *Queries) CountBindings(ctx context.Context, arg CountBindingsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countBindings,
+		arg.OrganisationID,
+		arg.ProjectID,
+		arg.IncludeInherited,
+		arg.TextPatterns,
+		arg.Roles,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createBinding = `-- name: CreateBinding :one
+INSERT INTO binding.binding (account_id, organisation_id, project_id, role)
+SELECT m.account_id, m.organisation_id, $1::uuid, $2
+FROM account.membership AS m
+WHERE m.account_id = $3
+  AND m.organisation_id = $4
+  AND (
+      $1::uuid IS NULL
+      OR EXISTS (
+          SELECT 1 FROM project.project AS p
+          WHERE p.id = $1::uuid AND p.organisation_id = $4
+      )
+  )
+RETURNING id, account_id, organisation_id, project_id, role, version
+`
+
+type CreateBindingParams struct {
+	ProjectID      uuid.NullUUID
+	Role           BindingRole
 	AccountID      uuid.UUID
 	OrganisationID uuid.UUID
 }
 
-func (q *Queries) CreateAdministrator(ctx context.Context, arg CreateAdministratorParams) error {
-	_, err := q.db.Exec(ctx, createAdministrator, arg.AccountID, arg.OrganisationID)
-	return err
+type CreateBindingRow struct {
+	ID             uuid.UUID
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
+	ProjectID      uuid.NullUUID
+	Role           BindingRole
+	Version        int64
 }
 
-const isAdministrator = `-- name: IsAdministrator :one
+// No row means the account holds no membership in the organisation, or the project belongs to another organisation.
+// A binding on the same scope raises a unique violation.
+func (q *Queries) CreateBinding(ctx context.Context, arg CreateBindingParams) (CreateBindingRow, error) {
+	row := q.db.QueryRow(ctx, createBinding,
+		arg.ProjectID,
+		arg.Role,
+		arg.AccountID,
+		arg.OrganisationID,
+	)
+	var i CreateBindingRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.OrganisationID,
+		&i.ProjectID,
+		&i.Role,
+		&i.Version,
+	)
+	return i, err
+}
+
+const deleteBinding = `-- name: DeleteBinding :execrows
+DELETE FROM binding.binding
+WHERE id = $1 AND ($2::bigint = 0 OR version = $2)
+`
+
+type DeleteBindingParams struct {
+	ID      uuid.UUID
+	Version int64
+}
+
+// Version 0 deletes whatever version is current.
+func (q *Queries) DeleteBinding(ctx context.Context, arg DeleteBindingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBinding, arg.ID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteBindingsForMember = `-- name: DeleteBindingsForMember :execrows
+DELETE FROM binding.binding
+WHERE account_id = $1 AND organisation_id = $2
+`
+
+type DeleteBindingsForMemberParams struct {
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
+}
+
+func (q *Queries) DeleteBindingsForMember(ctx context.Context, arg DeleteBindingsForMemberParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBindingsForMember, arg.AccountID, arg.OrganisationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const findBinding = `-- name: FindBinding :one
+SELECT id, account_id, organisation_id, project_id, role, version
+FROM binding.binding
+WHERE id = $1
+`
+
+type FindBindingRow struct {
+	ID             uuid.UUID
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
+	ProjectID      uuid.NullUUID
+	Role           BindingRole
+	Version        int64
+}
+
+func (q *Queries) FindBinding(ctx context.Context, id uuid.UUID) (FindBindingRow, error) {
+	row := q.db.QueryRow(ctx, findBinding, id)
+	var i FindBindingRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.OrganisationID,
+		&i.ProjectID,
+		&i.Role,
+		&i.Version,
+	)
+	return i, err
+}
+
+const listBindings = `-- name: ListBindings :many
+SELECT b.id, b.account_id, a.name, a.email, b.role, b.organisation_id, b.project_id, b.version,
+       (b.project_id IS NULL)::boolean AS inherited
+FROM binding.binding AS b
+JOIN account.account AS a ON a.id = b.account_id
+WHERE b.organisation_id = $1
+  AND (b.project_id = $2 OR ($3::boolean AND b.project_id IS NULL))
+  AND NOT EXISTS (
+      SELECT 1 FROM unnest($4::text[]) AS t
+      WHERE NOT (lower(a.name) LIKE lower(t) OR lower(a.email) LIKE lower(t))
+  )
+  AND b.role::text = ALL ($5::text[])
+  AND (a.name, b.id) > ($6::text, $7::uuid)
+ORDER BY a.name, b.id
+LIMIT $8
+`
+
+type ListBindingsParams struct {
+	OrganisationID   uuid.UUID
+	ProjectID        uuid.NullUUID
+	IncludeInherited bool
+	TextPatterns     []string
+	Roles            []string
+	AfterName        string
+	AfterID          uuid.UUID
+	N                int32
+}
+
+type ListBindingsRow struct {
+	ID             uuid.UUID
+	AccountID      uuid.UUID
+	Name           string
+	Email          string
+	Role           BindingRole
+	OrganisationID uuid.UUID
+	ProjectID      uuid.NullUUID
+	Version        int64
+	Inherited      bool
+}
+
+// The People list of one project. With include_inherited, the bindings on the organisation join it.
+// Each pattern must match the name or the address. Each entry of roles must equal the role.
+func (q *Queries) ListBindings(ctx context.Context, arg ListBindingsParams) ([]ListBindingsRow, error) {
+	rows, err := q.db.Query(ctx, listBindings,
+		arg.OrganisationID,
+		arg.ProjectID,
+		arg.IncludeInherited,
+		arg.TextPatterns,
+		arg.Roles,
+		arg.AfterName,
+		arg.AfterID,
+		arg.N,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBindingsRow
+	for rows.Next() {
+		var i ListBindingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.Name,
+			&i.Email,
+			&i.Role,
+			&i.OrganisationID,
+			&i.ProjectID,
+			&i.Version,
+			&i.Inherited,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBindingsOfAccount = `-- name: ListBindingsOfAccount :many
+SELECT id, account_id, organisation_id, project_id, role, version
+FROM binding.binding
+WHERE account_id = $1 AND organisation_id = $2
+`
+
+type ListBindingsOfAccountParams struct {
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
+}
+
+type ListBindingsOfAccountRow struct {
+	ID             uuid.UUID
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
+	ProjectID      uuid.NullUUID
+	Role           BindingRole
+	Version        int64
+}
+
+func (q *Queries) ListBindingsOfAccount(ctx context.Context, arg ListBindingsOfAccountParams) ([]ListBindingsOfAccountRow, error) {
+	rows, err := q.db.Query(ctx, listBindingsOfAccount, arg.AccountID, arg.OrganisationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBindingsOfAccountRow
+	for rows.Next() {
+		var i ListBindingsOfAccountRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.OrganisationID,
+			&i.ProjectID,
+			&i.Role,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const projectInOrganisation = `-- name: ProjectInOrganisation :one
 SELECT EXISTS (
-    SELECT 1 FROM binding.binding
-    WHERE account_id = $1 AND organisation_id = $2 AND role = 'administrator'
+    SELECT 1 FROM project.project WHERE id = $1 AND organisation_id = $2
 )
 `
 
-type IsAdministratorParams struct {
-	AccountID      uuid.UUID
+type ProjectInOrganisationParams struct {
+	ProjectID      uuid.UUID
 	OrganisationID uuid.UUID
 }
 
-func (q *Queries) IsAdministrator(ctx context.Context, arg IsAdministratorParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isAdministrator, arg.AccountID, arg.OrganisationID)
+func (q *Queries) ProjectInOrganisation(ctx context.Context, arg ProjectInOrganisationParams) (bool, error) {
+	row := q.db.QueryRow(ctx, projectInOrganisation, arg.ProjectID, arg.OrganisationID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

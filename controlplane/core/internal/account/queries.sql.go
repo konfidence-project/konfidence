@@ -7,6 +7,7 @@ package account
 
 import (
 	"context"
+	"net/netip"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -92,6 +93,67 @@ func (q *Queries) AdvanceAuthenticatorStep(ctx context.Context, arg AdvanceAuthe
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const countInvites = `-- name: CountInvites :one
+SELECT count(*)
+FROM account.link AS l
+WHERE l.kind = 'invite'
+  AND l.ended_at IS NULL
+  AND l.organisation_id = $1
+  AND lower(l.email) LIKE ALL (SELECT lower(t) FROM unnest($2::text[]) AS t)
+  AND l.project_id = ALL ($3::uuid[])
+`
+
+type CountInvitesParams struct {
+	OrganisationID uuid.NullUUID
+	EmailPatterns  []string
+	ProjectIds     []uuid.UUID
+}
+
+func (q *Queries) CountInvites(ctx context.Context, arg CountInvitesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countInvites, arg.OrganisationID, arg.EmailPatterns, arg.ProjectIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countMembers = `-- name: CountMembers :one
+SELECT count(*)
+FROM account.membership AS m
+JOIN account.account AS a ON a.id = m.account_id
+LEFT JOIN binding.binding AS ob
+    ON ob.account_id = a.id AND ob.organisation_id = m.organisation_id AND ob.project_id IS NULL
+WHERE m.organisation_id = $1
+  AND NOT EXISTS (
+      SELECT 1 FROM unnest($2::text[]) AS t
+      WHERE NOT (lower(a.name) LIKE lower(t) OR lower(a.email) LIKE lower(t))
+  )
+  AND coalesce(ob.role::text, 'none') = ALL ($3::text[])
+`
+
+type CountMembersParams struct {
+	OrganisationID uuid.UUID
+	TextPatterns   []string
+	Roles          []string
+}
+
+func (q *Queries) CountMembers(ctx context.Context, arg CountMembersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countMembers, arg.OrganisationID, arg.TextPatterns, arg.Roles)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countMemberships = `-- name: CountMemberships :one
+SELECT count(*) FROM account.membership WHERE account_id = $1
+`
+
+func (q *Queries) CountMemberships(ctx context.Context, accountID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countMemberships, accountID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const countSuperadmins = `-- name: CountSuperadmins :one
@@ -207,9 +269,10 @@ func (q *Queries) CreateChallenge(ctx context.Context, arg CreateChallengeParams
 }
 
 const createLink = `-- name: CreateLink :one
-INSERT INTO account.link (kind, token_hash, expires_at, account_id, organisation_id, email)
-VALUES ($1, $2, now() + $3::interval, $4, $5, $6)
-RETURNING id, kind, account_id, organisation_id, email, expires_at
+INSERT INTO account.link (kind, token_hash, expires_at, account_id, organisation_id, email, role, project_id, created_by)
+VALUES ($1, $2, now() + $3::interval, $4, $5, $6,
+        $7, $8, $9)
+RETURNING id, kind, account_id, organisation_id, email, role, project_id, created_by, expires_at
 `
 
 type CreateLinkParams struct {
@@ -219,6 +282,9 @@ type CreateLinkParams struct {
 	AccountID      uuid.NullUUID
 	OrganisationID uuid.NullUUID
 	Email          pgtype.Text
+	Role           pgtype.Text
+	ProjectID      uuid.NullUUID
+	CreatedBy      uuid.NullUUID
 }
 
 type CreateLinkRow struct {
@@ -227,6 +293,9 @@ type CreateLinkRow struct {
 	AccountID      uuid.NullUUID
 	OrganisationID uuid.NullUUID
 	Email          pgtype.Text
+	Role           pgtype.Text
+	ProjectID      uuid.NullUUID
+	CreatedBy      uuid.NullUUID
 	ExpiresAt      pgtype.Timestamptz
 }
 
@@ -238,6 +307,9 @@ func (q *Queries) CreateLink(ctx context.Context, arg CreateLinkParams) (CreateL
 		arg.AccountID,
 		arg.OrganisationID,
 		arg.Email,
+		arg.Role,
+		arg.ProjectID,
+		arg.CreatedBy,
 	)
 	var i CreateLinkRow
 	err := row.Scan(
@@ -246,6 +318,9 @@ func (q *Queries) CreateLink(ctx context.Context, arg CreateLinkParams) (CreateL
 		&i.AccountID,
 		&i.OrganisationID,
 		&i.Email,
+		&i.Role,
+		&i.ProjectID,
+		&i.CreatedBy,
 		&i.ExpiresAt,
 	)
 	return i, err
@@ -429,35 +504,61 @@ func (q *Queries) CreateRecoveryCodes(ctx context.Context, arg CreateRecoveryCod
 }
 
 const createSession = `-- name: CreateSession :one
-INSERT INTO account.session (account_id, value_hash, expires_at)
-VALUES ($1, $2, now() + interval '12 hours')
-RETURNING id, expires_at
+INSERT INTO account.session (account_id, value_hash, expires_at, sudo_until, user_agent, ip_address)
+VALUES ($1, $2, now() + interval '12 hours', now() + $3::interval, $4, $5)
+RETURNING id, expires_at, sudo_until, user_agent, ip_address, created_at, last_active_at
 `
 
 type CreateSessionParams struct {
-	AccountID uuid.UUID
-	ValueHash []byte
+	AccountID  uuid.UUID
+	ValueHash  []byte
+	SudoLength pgtype.Interval
+	UserAgent  string
+	IpAddress  *netip.Addr
 }
 
 type CreateSessionRow struct {
-	ID        uuid.UUID
-	ExpiresAt pgtype.Timestamptz
+	ID           uuid.UUID
+	ExpiresAt    pgtype.Timestamptz
+	SudoUntil    pgtype.Timestamptz
+	UserAgent    string
+	IpAddress    *netip.Addr
+	CreatedAt    pgtype.Timestamptz
+	LastActiveAt pgtype.Timestamptz
 }
 
+// A login is a second factor, so the session starts in sudo mode (account spec §8b).
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (CreateSessionRow, error) {
-	row := q.db.QueryRow(ctx, createSession, arg.AccountID, arg.ValueHash)
+	row := q.db.QueryRow(ctx, createSession,
+		arg.AccountID,
+		arg.ValueHash,
+		arg.SudoLength,
+		arg.UserAgent,
+		arg.IpAddress,
+	)
 	var i CreateSessionRow
-	err := row.Scan(&i.ID, &i.ExpiresAt)
+	err := row.Scan(
+		&i.ID,
+		&i.ExpiresAt,
+		&i.SudoUntil,
+		&i.UserAgent,
+		&i.IpAddress,
+		&i.CreatedAt,
+		&i.LastActiveAt,
+	)
 	return i, err
 }
 
-const deleteAccountSessions = `-- name: DeleteAccountSessions :exec
+const deleteAccountSessions = `-- name: DeleteAccountSessions :execrows
 DELETE FROM account.session WHERE account_id = $1
 `
 
-func (q *Queries) DeleteAccountSessions(ctx context.Context, accountID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteAccountSessions, accountID)
-	return err
+func (q *Queries) DeleteAccountSessions(ctx context.Context, accountID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAccountSessions, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteAuthenticator = `-- name: DeleteAuthenticator :exec
@@ -574,6 +675,24 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
 	return err
 }
 
+const deleteMembership = `-- name: DeleteMembership :execrows
+DELETE FROM account.membership
+WHERE account_id = $1 AND organisation_id = $2
+`
+
+type DeleteMembershipParams struct {
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
+}
+
+func (q *Queries) DeleteMembership(ctx context.Context, arg DeleteMembershipParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteMembership, arg.AccountID, arg.OrganisationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deletePasskeys = `-- name: DeletePasskeys :exec
 DELETE FROM account.passkey WHERE account_id = $1
 `
@@ -660,22 +779,39 @@ func (q *Queries) EmailTaken(ctx context.Context, email string) (bool, error) {
 	return exists, err
 }
 
+const endInvite = `-- name: EndInvite :execrows
+UPDATE account.link
+SET ended_at = now(), updated_at = now(), version = version + 1
+WHERE id = $1 AND kind = 'invite' AND ended_at IS NULL
+`
+
+func (q *Queries) EndInvite(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, endInvite, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const endInvites = `-- name: EndInvites :exec
 UPDATE account.link
 SET ended_at = now(), updated_at = now(), version = version + 1
 WHERE kind = 'invite'
   AND organisation_id = $1
   AND lower(email) = lower($2::text)
+  AND project_id IS NOT DISTINCT FROM $3::uuid
   AND ended_at IS NULL
 `
 
 type EndInvitesParams struct {
 	OrganisationID uuid.NullUUID
 	Email          string
+	ProjectID      uuid.NullUUID
 }
 
+// An invite to another project of the same address stays live (account spec §7).
 func (q *Queries) EndInvites(ctx context.Context, arg EndInvitesParams) error {
-	_, err := q.db.Exec(ctx, endInvites, arg.OrganisationID, arg.Email)
+	_, err := q.db.Exec(ctx, endInvites, arg.OrganisationID, arg.Email, arg.ProjectID)
 	return err
 }
 
@@ -717,6 +853,17 @@ func (q *Queries) EndResetLinks(ctx context.Context, accountID uuid.NullUUID) er
 	return err
 }
 
+const endSudo = `-- name: EndSudo :exec
+UPDATE account.session
+SET sudo_until = NULL, updated_at = now(), version = version + 1
+WHERE id = $1
+`
+
+func (q *Queries) EndSudo(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, endSudo, id)
+	return err
+}
+
 const endUsedLink = `-- name: EndUsedLink :exec
 UPDATE account.link
 SET used_at = now(), ended_at = now(), updated_at = now(), version = version + 1
@@ -751,6 +898,32 @@ func (q *Queries) FindAttemptWait(ctx context.Context, arg FindAttemptWaitParams
 	return remaining, err
 }
 
+const findAuthenticator = `-- name: FindAuthenticator :one
+SELECT id, version, secret, key_id, last_step FROM account.authenticator
+WHERE account_id = $1
+`
+
+type FindAuthenticatorRow struct {
+	ID       uuid.UUID
+	Version  int64
+	Secret   []byte
+	KeyID    string
+	LastStep int64
+}
+
+func (q *Queries) FindAuthenticator(ctx context.Context, accountID uuid.UUID) (FindAuthenticatorRow, error) {
+	row := q.db.QueryRow(ctx, findAuthenticator, accountID)
+	var i FindAuthenticatorRow
+	err := row.Scan(
+		&i.ID,
+		&i.Version,
+		&i.Secret,
+		&i.KeyID,
+		&i.LastStep,
+	)
+	return i, err
+}
+
 const findChallenge = `-- name: FindChallenge :one
 SELECT id, link_id, user_handle, ceremony, name, email, expires_at
 FROM account.passkey_challenge
@@ -782,8 +955,50 @@ func (q *Queries) FindChallenge(ctx context.Context, linkID uuid.UUID) (FindChal
 	return i, err
 }
 
+const findInvite = `-- name: FindInvite :one
+SELECT l.id, l.organisation_id, coalesce(l.email, '')::text AS email, coalesce(l.role, '')::text AS role,
+       l.project_id, coalesce(p.name, '')::text AS project_name,
+       l.created_by, coalesce(i.name, '')::text AS inviter_name,
+       l.expires_at, (l.expires_at <= now())::boolean AS expired
+FROM account.link AS l
+LEFT JOIN project.project AS p ON p.id = l.project_id
+LEFT JOIN account.account AS i ON i.id = l.created_by
+WHERE l.id = $1 AND l.kind = 'invite' AND l.ended_at IS NULL
+`
+
+type FindInviteRow struct {
+	ID             uuid.UUID
+	OrganisationID uuid.NullUUID
+	Email          string
+	Role           string
+	ProjectID      uuid.NullUUID
+	ProjectName    string
+	CreatedBy      uuid.NullUUID
+	InviterName    string
+	ExpiresAt      pgtype.Timestamptz
+	Expired        bool
+}
+
+func (q *Queries) FindInvite(ctx context.Context, id uuid.UUID) (FindInviteRow, error) {
+	row := q.db.QueryRow(ctx, findInvite, id)
+	var i FindInviteRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrganisationID,
+		&i.Email,
+		&i.Role,
+		&i.ProjectID,
+		&i.ProjectName,
+		&i.CreatedBy,
+		&i.InviterName,
+		&i.ExpiresAt,
+		&i.Expired,
+	)
+	return i, err
+}
+
 const findLink = `-- name: FindLink :one
-SELECT id, kind, account_id, organisation_id, email, expires_at
+SELECT id, kind, account_id, organisation_id, email, role, project_id, created_by, expires_at
 FROM account.link
 WHERE token_hash = $1
   AND kind = $2
@@ -802,6 +1017,9 @@ type FindLinkRow struct {
 	AccountID      uuid.NullUUID
 	OrganisationID uuid.NullUUID
 	Email          pgtype.Text
+	Role           pgtype.Text
+	ProjectID      uuid.NullUUID
+	CreatedBy      uuid.NullUUID
 	ExpiresAt      pgtype.Timestamptz
 }
 
@@ -814,6 +1032,9 @@ func (q *Queries) FindLink(ctx context.Context, arg FindLinkParams) (FindLinkRow
 		&i.AccountID,
 		&i.OrganisationID,
 		&i.Email,
+		&i.Role,
+		&i.ProjectID,
+		&i.CreatedBy,
 		&i.ExpiresAt,
 	)
 	return i, err
@@ -882,6 +1103,50 @@ func (q *Queries) FindMemberByEmail(ctx context.Context, email string) (FindMemb
 		&i.Email,
 		&i.UserHandle,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const findMembership = `-- name: FindMembership :one
+SELECT a.id, a.name, a.email, a.last_login_at,
+       coalesce((
+           SELECT b.role::text FROM binding.binding AS b
+           WHERE b.account_id = a.id AND b.organisation_id = m.organisation_id AND b.project_id IS NULL
+       ), '')::text AS organisation_role,
+       (
+           SELECT count(DISTINCT b.project_id) FROM binding.binding AS b
+           WHERE b.account_id = a.id AND b.organisation_id = m.organisation_id AND b.project_id IS NOT NULL
+       )::int AS project_count
+FROM account.membership AS m
+JOIN account.account AS a ON a.id = m.account_id
+WHERE m.account_id = $1 AND m.organisation_id = $2
+`
+
+type FindMembershipParams struct {
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
+}
+
+type FindMembershipRow struct {
+	ID               uuid.UUID
+	Name             string
+	Email            string
+	LastLoginAt      pgtype.Timestamptz
+	OrganisationRole string
+	ProjectCount     int32
+}
+
+// The organisation role is the binding without a project. ProjectCount counts the distinct projects of the bindings of the member.
+func (q *Queries) FindMembership(ctx context.Context, arg FindMembershipParams) (FindMembershipRow, error) {
+	row := q.db.QueryRow(ctx, findMembership, arg.AccountID, arg.OrganisationID)
+	var i FindMembershipRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.LastLoginAt,
+		&i.OrganisationRole,
+		&i.ProjectCount,
 	)
 	return i, err
 }
@@ -1038,21 +1303,27 @@ func (q *Queries) FindPasswordSetup(ctx context.Context, linkID uuid.UUID) (Find
 }
 
 const findSession = `-- name: FindSession :one
-SELECT s.id, s.expires_at, a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
+SELECT s.id, s.expires_at, (CASE WHEN s.sudo_until > now() THEN s.sudo_until END)::timestamptz AS sudo_until, s.user_agent, s.ip_address, s.created_at AS login_at, s.last_active_at,
+       a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
 FROM account.session AS s
 JOIN account.account AS a ON a.id = s.account_id
 WHERE s.value_hash = $1 AND s.expires_at > now()
 `
 
 type FindSessionRow struct {
-	ID         uuid.UUID
-	ExpiresAt  pgtype.Timestamptz
-	AccountID  uuid.UUID
-	Kind       AccountAccountKind
-	Name       string
-	Email      string
-	UserHandle []byte
-	CreatedAt  pgtype.Timestamptz
+	ID           uuid.UUID
+	ExpiresAt    pgtype.Timestamptz
+	SudoUntil    pgtype.Timestamptz
+	UserAgent    string
+	IpAddress    *netip.Addr
+	LoginAt      pgtype.Timestamptz
+	LastActiveAt pgtype.Timestamptz
+	AccountID    uuid.UUID
+	Kind         AccountAccountKind
+	Name         string
+	Email        string
+	UserHandle   []byte
+	CreatedAt    pgtype.Timestamptz
 }
 
 func (q *Queries) FindSession(ctx context.Context, valueHash []byte) (FindSessionRow, error) {
@@ -1061,6 +1332,11 @@ func (q *Queries) FindSession(ctx context.Context, valueHash []byte) (FindSessio
 	err := row.Scan(
 		&i.ID,
 		&i.ExpiresAt,
+		&i.SudoUntil,
+		&i.UserAgent,
+		&i.IpAddress,
+		&i.LoginAt,
+		&i.LastActiveAt,
 		&i.AccountID,
 		&i.Kind,
 		&i.Name,
@@ -1072,21 +1348,27 @@ func (q *Queries) FindSession(ctx context.Context, valueHash []byte) (FindSessio
 }
 
 const findSessionByID = `-- name: FindSessionByID :one
-SELECT s.id, s.expires_at, a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
+SELECT s.id, s.expires_at, (CASE WHEN s.sudo_until > now() THEN s.sudo_until END)::timestamptz AS sudo_until, s.user_agent, s.ip_address, s.created_at AS login_at, s.last_active_at,
+       a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
 FROM account.session AS s
 JOIN account.account AS a ON a.id = s.account_id
 WHERE s.id = $1 AND s.expires_at > now()
 `
 
 type FindSessionByIDRow struct {
-	ID         uuid.UUID
-	ExpiresAt  pgtype.Timestamptz
-	AccountID  uuid.UUID
-	Kind       AccountAccountKind
-	Name       string
-	Email      string
-	UserHandle []byte
-	CreatedAt  pgtype.Timestamptz
+	ID           uuid.UUID
+	ExpiresAt    pgtype.Timestamptz
+	SudoUntil    pgtype.Timestamptz
+	UserAgent    string
+	IpAddress    *netip.Addr
+	LoginAt      pgtype.Timestamptz
+	LastActiveAt pgtype.Timestamptz
+	AccountID    uuid.UUID
+	Kind         AccountAccountKind
+	Name         string
+	Email        string
+	UserHandle   []byte
+	CreatedAt    pgtype.Timestamptz
 }
 
 func (q *Queries) FindSessionByID(ctx context.Context, id uuid.UUID) (FindSessionByIDRow, error) {
@@ -1095,6 +1377,11 @@ func (q *Queries) FindSessionByID(ctx context.Context, id uuid.UUID) (FindSessio
 	err := row.Scan(
 		&i.ID,
 		&i.ExpiresAt,
+		&i.SudoUntil,
+		&i.UserAgent,
+		&i.IpAddress,
+		&i.LoginAt,
+		&i.LastActiveAt,
 		&i.AccountID,
 		&i.Kind,
 		&i.Name,
@@ -1157,6 +1444,245 @@ func (q *Queries) FindSuperadminByEmail(ctx context.Context, email string) (Find
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listInvites = `-- name: ListInvites :many
+SELECT l.id, l.organisation_id, coalesce(l.email, '')::text AS email, coalesce(l.role, '')::text AS role,
+       l.project_id, coalesce(p.name, '')::text AS project_name,
+       l.created_by, coalesce(i.name, '')::text AS inviter_name,
+       l.expires_at, (l.expires_at <= now())::boolean AS expired
+FROM account.link AS l
+LEFT JOIN project.project AS p ON p.id = l.project_id
+LEFT JOIN account.account AS i ON i.id = l.created_by
+WHERE l.kind = 'invite'
+  AND l.ended_at IS NULL
+  AND l.organisation_id = $1
+  AND lower(l.email) LIKE ALL (SELECT lower(t) FROM unnest($2::text[]) AS t)
+  AND l.project_id = ALL ($3::uuid[])
+  AND (lower(l.email), l.id) > (lower($4::text), $5::uuid)
+ORDER BY lower(l.email), l.id
+LIMIT $6
+`
+
+type ListInvitesParams struct {
+	OrganisationID uuid.NullUUID
+	EmailPatterns  []string
+	ProjectIds     []uuid.UUID
+	AfterEmail     string
+	AfterID        uuid.UUID
+	N              int32
+}
+
+type ListInvitesRow struct {
+	ID             uuid.UUID
+	OrganisationID uuid.NullUUID
+	Email          string
+	Role           string
+	ProjectID      uuid.NullUUID
+	ProjectName    string
+	CreatedBy      uuid.NullUUID
+	InviterName    string
+	ExpiresAt      pgtype.Timestamptz
+	Expired        bool
+}
+
+// Each term of email_patterns must match the address. Each entry of project_ids must equal the project.
+func (q *Queries) ListInvites(ctx context.Context, arg ListInvitesParams) ([]ListInvitesRow, error) {
+	rows, err := q.db.Query(ctx, listInvites,
+		arg.OrganisationID,
+		arg.EmailPatterns,
+		arg.ProjectIds,
+		arg.AfterEmail,
+		arg.AfterID,
+		arg.N,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInvitesRow
+	for rows.Next() {
+		var i ListInvitesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganisationID,
+			&i.Email,
+			&i.Role,
+			&i.ProjectID,
+			&i.ProjectName,
+			&i.CreatedBy,
+			&i.InviterName,
+			&i.ExpiresAt,
+			&i.Expired,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMembers = `-- name: ListMembers :many
+SELECT a.id, a.name, a.email, a.last_login_at,
+       coalesce(ob.role::text, '')::text AS organisation_role,
+       (
+           SELECT count(DISTINCT b.project_id) FROM binding.binding AS b
+           WHERE b.account_id = a.id AND b.organisation_id = m.organisation_id AND b.project_id IS NOT NULL
+       )::int AS project_count
+FROM account.membership AS m
+JOIN account.account AS a ON a.id = m.account_id
+LEFT JOIN binding.binding AS ob
+    ON ob.account_id = a.id AND ob.organisation_id = m.organisation_id AND ob.project_id IS NULL
+WHERE m.organisation_id = $1
+  AND NOT EXISTS (
+      SELECT 1 FROM unnest($2::text[]) AS t
+      WHERE NOT (lower(a.name) LIKE lower(t) OR lower(a.email) LIKE lower(t))
+  )
+  AND coalesce(ob.role::text, 'none') = ALL ($3::text[])
+  AND (a.name, a.id) > ($4::text, $5::uuid)
+ORDER BY a.name, a.id
+LIMIT $6
+`
+
+type ListMembersParams struct {
+	OrganisationID uuid.UUID
+	TextPatterns   []string
+	Roles          []string
+	AfterName      string
+	AfterID        uuid.UUID
+	N              int32
+}
+
+type ListMembersRow struct {
+	ID               uuid.UUID
+	Name             string
+	Email            string
+	LastLoginAt      pgtype.Timestamptz
+	OrganisationRole string
+	ProjectCount     int32
+}
+
+// Each pattern must match the name or the address. A role of "none" matches a member without an organisation role.
+func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]ListMembersRow, error) {
+	rows, err := q.db.Query(ctx, listMembers,
+		arg.OrganisationID,
+		arg.TextPatterns,
+		arg.Roles,
+		arg.AfterName,
+		arg.AfterID,
+		arg.N,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMembersRow
+	for rows.Next() {
+		var i ListMembersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.LastLoginAt,
+			&i.OrganisationRole,
+			&i.ProjectCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPasskeyIDs = `-- name: ListPasskeyIDs :many
+SELECT credential_id FROM account.passkey
+WHERE account_id = $1
+ORDER BY created_at, id
+`
+
+func (q *Queries) ListPasskeyIDs(ctx context.Context, accountID uuid.UUID) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, listPasskeyIDs, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items [][]byte
+	for rows.Next() {
+		var credential_id []byte
+		if err := rows.Scan(&credential_id); err != nil {
+			return nil, err
+		}
+		items = append(items, credential_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSessions = `-- name: ListSessions :many
+SELECT s.id, s.expires_at, (CASE WHEN s.sudo_until > now() THEN s.sudo_until END)::timestamptz AS sudo_until, s.user_agent, s.ip_address, s.created_at AS login_at, s.last_active_at,
+       a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
+FROM account.session AS s
+JOIN account.account AS a ON a.id = s.account_id
+WHERE s.account_id = $1 AND s.expires_at > now()
+ORDER BY s.last_active_at DESC, s.id
+`
+
+type ListSessionsRow struct {
+	ID           uuid.UUID
+	ExpiresAt    pgtype.Timestamptz
+	SudoUntil    pgtype.Timestamptz
+	UserAgent    string
+	IpAddress    *netip.Addr
+	LoginAt      pgtype.Timestamptz
+	LastActiveAt pgtype.Timestamptz
+	AccountID    uuid.UUID
+	Kind         AccountAccountKind
+	Name         string
+	Email        string
+	UserHandle   []byte
+	CreatedAt    pgtype.Timestamptz
+}
+
+func (q *Queries) ListSessions(ctx context.Context, accountID uuid.UUID) ([]ListSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listSessions, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSessionsRow
+	for rows.Next() {
+		var i ListSessionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ExpiresAt,
+			&i.SudoUntil,
+			&i.UserAgent,
+			&i.IpAddress,
+			&i.LoginAt,
+			&i.LastActiveAt,
+			&i.AccountID,
+			&i.Kind,
+			&i.Name,
+			&i.Email,
+			&i.UserHandle,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listSuperadmins = `-- name: ListSuperadmins :many
@@ -1283,6 +1809,63 @@ func (q *Queries) MemberExists(ctx context.Context, id uuid.UUID) (bool, error) 
 	return exists, err
 }
 
+const renewSudo = `-- name: RenewSudo :one
+WITH s AS (
+    UPDATE account.session AS u
+    SET value_hash = $1, sudo_until = now() + $2::interval, updated_at = now(), version = u.version + 1
+    WHERE u.id = $3 AND u.expires_at > now()
+    RETURNING u.id, u.expires_at, u.sudo_until, u.user_agent, u.ip_address, u.created_at, u.last_active_at, u.account_id
+)
+SELECT s.id, s.expires_at, (CASE WHEN s.sudo_until > now() THEN s.sudo_until END)::timestamptz AS sudo_until, s.user_agent, s.ip_address, s.created_at AS login_at, s.last_active_at,
+       a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
+FROM s
+JOIN account.account AS a ON a.id = s.account_id
+`
+
+type RenewSudoParams struct {
+	ValueHash []byte
+	Length    pgtype.Interval
+	ID        uuid.UUID
+}
+
+type RenewSudoRow struct {
+	ID           uuid.UUID
+	ExpiresAt    pgtype.Timestamptz
+	SudoUntil    pgtype.Timestamptz
+	UserAgent    string
+	IpAddress    *netip.Addr
+	LoginAt      pgtype.Timestamptz
+	LastActiveAt pgtype.Timestamptz
+	AccountID    uuid.UUID
+	Kind         AccountAccountKind
+	Name         string
+	Email        string
+	UserHandle   []byte
+	CreatedAt    pgtype.Timestamptz
+}
+
+// Every entry into sudo mode draws a new session value, so the old cookie stops working at the commit.
+func (q *Queries) RenewSudo(ctx context.Context, arg RenewSudoParams) (RenewSudoRow, error) {
+	row := q.db.QueryRow(ctx, renewSudo, arg.ValueHash, arg.Length, arg.ID)
+	var i RenewSudoRow
+	err := row.Scan(
+		&i.ID,
+		&i.ExpiresAt,
+		&i.SudoUntil,
+		&i.UserAgent,
+		&i.IpAddress,
+		&i.LoginAt,
+		&i.LastActiveAt,
+		&i.AccountID,
+		&i.Kind,
+		&i.Name,
+		&i.Email,
+		&i.UserHandle,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const replaceAuthenticator = `-- name: ReplaceAuthenticator :execrows
 UPDATE account.authenticator
 SET secret = $1, key_id = $2, last_step = $3, updated_at = now(), version = version + 1
@@ -1315,6 +1898,17 @@ DELETE FROM account.login_attempt WHERE address_hash = $1
 
 func (q *Queries) ResetAttempts(ctx context.Context, addressHash []byte) error {
 	_, err := q.db.Exec(ctx, resetAttempts, addressHash)
+	return err
+}
+
+const setLastLogin = `-- name: SetLastLogin :exec
+UPDATE account.account
+SET last_login_at = now(), updated_at = now(), version = version + 1
+WHERE id = $1 AND kind = 'member'
+`
+
+func (q *Queries) SetLastLogin(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, setLastLogin, id)
 	return err
 }
 
@@ -1425,6 +2019,18 @@ func (q *Queries) TakePasswordLoginWithNewSecret(ctx context.Context, id uuid.UU
 		&i.NewKeyID,
 	)
 	return i, err
+}
+
+const touchSession = `-- name: TouchSession :exec
+UPDATE account.session
+SET last_active_at = now(), updated_at = now(), version = version + 1
+WHERE id = $1 AND last_active_at < now() - interval '1 minute'
+`
+
+// A session in use writes at most once a minute (D-753, D-795).
+func (q *Queries) TouchSession(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, touchSession, id)
+	return err
 }
 
 const useLink = `-- name: UseLink :execrows

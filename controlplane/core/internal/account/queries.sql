@@ -1,10 +1,11 @@
 -- name: CreateLink :one
-INSERT INTO account.link (kind, token_hash, expires_at, account_id, organisation_id, email)
-VALUES (@kind, @token_hash, now() + @lifetime::interval, sqlc.narg(account_id), sqlc.narg(organisation_id), sqlc.narg(email))
-RETURNING id, kind, account_id, organisation_id, email, expires_at;
+INSERT INTO account.link (kind, token_hash, expires_at, account_id, organisation_id, email, role, project_id, created_by)
+VALUES (@kind, @token_hash, now() + @lifetime::interval, sqlc.narg(account_id), sqlc.narg(organisation_id), sqlc.narg(email),
+        sqlc.narg(role), sqlc.narg(project_id), sqlc.narg(created_by))
+RETURNING id, kind, account_id, organisation_id, email, role, project_id, created_by, expires_at;
 
 -- name: FindLink :one
-SELECT id, kind, account_id, organisation_id, email, expires_at
+SELECT id, kind, account_id, organisation_id, email, role, project_id, created_by, expires_at
 FROM account.link
 WHERE token_hash = @token_hash
   AND kind = @kind
@@ -53,13 +54,57 @@ UPDATE account.link
 SET ended_at = now(), updated_at = now(), version = version + 1
 WHERE kind = 'member_reset' AND account_id = @account_id AND ended_at IS NULL;
 
+-- An invite to another project of the same address stays live (account spec §7).
 -- name: EndInvites :exec
 UPDATE account.link
 SET ended_at = now(), updated_at = now(), version = version + 1
 WHERE kind = 'invite'
   AND organisation_id = @organisation_id
   AND lower(email) = lower(@email::text)
+  AND project_id IS NOT DISTINCT FROM sqlc.narg(project_id)::uuid
   AND ended_at IS NULL;
+
+-- name: FindInvite :one
+SELECT l.id, l.organisation_id, coalesce(l.email, '')::text AS email, coalesce(l.role, '')::text AS role,
+       l.project_id, coalesce(p.name, '')::text AS project_name,
+       l.created_by, coalesce(i.name, '')::text AS inviter_name,
+       l.expires_at, (l.expires_at <= now())::boolean AS expired
+FROM account.link AS l
+LEFT JOIN project.project AS p ON p.id = l.project_id
+LEFT JOIN account.account AS i ON i.id = l.created_by
+WHERE l.id = @id AND l.kind = 'invite' AND l.ended_at IS NULL;
+
+-- Each term of email_patterns must match the address. Each entry of project_ids must equal the project.
+-- name: ListInvites :many
+SELECT l.id, l.organisation_id, coalesce(l.email, '')::text AS email, coalesce(l.role, '')::text AS role,
+       l.project_id, coalesce(p.name, '')::text AS project_name,
+       l.created_by, coalesce(i.name, '')::text AS inviter_name,
+       l.expires_at, (l.expires_at <= now())::boolean AS expired
+FROM account.link AS l
+LEFT JOIN project.project AS p ON p.id = l.project_id
+LEFT JOIN account.account AS i ON i.id = l.created_by
+WHERE l.kind = 'invite'
+  AND l.ended_at IS NULL
+  AND l.organisation_id = @organisation_id
+  AND lower(l.email) LIKE ALL (SELECT lower(t) FROM unnest(@email_patterns::text[]) AS t)
+  AND l.project_id = ALL (@project_ids::uuid[])
+  AND (lower(l.email), l.id) > (lower(@after_email::text), @after_id::uuid)
+ORDER BY lower(l.email), l.id
+LIMIT @n;
+
+-- name: CountInvites :one
+SELECT count(*)
+FROM account.link AS l
+WHERE l.kind = 'invite'
+  AND l.ended_at IS NULL
+  AND l.organisation_id = @organisation_id
+  AND lower(l.email) LIKE ALL (SELECT lower(t) FROM unnest(@email_patterns::text[]) AS t)
+  AND l.project_id = ALL (@project_ids::uuid[]);
+
+-- name: EndInvite :execrows
+UPDATE account.link
+SET ended_at = now(), updated_at = now(), version = version + 1
+WHERE id = @id AND kind = 'invite' AND ended_at IS NULL;
 
 -- name: CreateChallenge :one
 INSERT INTO account.passkey_challenge (link_id, user_handle, ceremony, name, email, expires_at)
@@ -165,10 +210,16 @@ UPDATE account.passkey
 SET sign_count = @sign_count, backup_state = @backup_state, updated_at = now(), version = version + 1
 WHERE credential_id = @credential_id;
 
+-- A login is a second factor, so the session starts in sudo mode (account spec §8b).
 -- name: CreateSession :one
-INSERT INTO account.session (account_id, value_hash, expires_at)
-VALUES (@account_id, @value_hash, now() + interval '12 hours')
-RETURNING id, expires_at;
+INSERT INTO account.session (account_id, value_hash, expires_at, sudo_until, user_agent, ip_address)
+VALUES (@account_id, @value_hash, now() + interval '12 hours', now() + @sudo_length::interval, @user_agent, sqlc.narg(ip_address))
+RETURNING id, expires_at, sudo_until, user_agent, ip_address, created_at, last_active_at;
+
+-- name: SetLastLogin :exec
+UPDATE account.account
+SET last_login_at = now(), updated_at = now(), version = version + 1
+WHERE id = @id AND kind = 'member';
 
 -- name: DeleteSession :exec
 DELETE FROM account.session WHERE id = @id;
@@ -185,19 +236,53 @@ WHERE id IN (
 );
 
 -- name: FindSession :one
-SELECT s.id, s.expires_at, a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
+SELECT s.id, s.expires_at, (CASE WHEN s.sudo_until > now() THEN s.sudo_until END)::timestamptz AS sudo_until, s.user_agent, s.ip_address, s.created_at AS login_at, s.last_active_at,
+       a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
 FROM account.session AS s
 JOIN account.account AS a ON a.id = s.account_id
 WHERE s.value_hash = @value_hash AND s.expires_at > now();
 
 -- name: FindSessionByID :one
-SELECT s.id, s.expires_at, a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
+SELECT s.id, s.expires_at, (CASE WHEN s.sudo_until > now() THEN s.sudo_until END)::timestamptz AS sudo_until, s.user_agent, s.ip_address, s.created_at AS login_at, s.last_active_at,
+       a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
 FROM account.session AS s
 JOIN account.account AS a ON a.id = s.account_id
 WHERE s.id = @id AND s.expires_at > now();
 
--- name: DeleteAccountSessions :exec
+-- name: DeleteAccountSessions :execrows
 DELETE FROM account.session WHERE account_id = @account_id;
+
+-- A session in use writes at most once a minute (D-753, D-795).
+-- name: TouchSession :exec
+UPDATE account.session
+SET last_active_at = now(), updated_at = now(), version = version + 1
+WHERE id = @id AND last_active_at < now() - interval '1 minute';
+
+-- Every entry into sudo mode draws a new session value, so the old cookie stops working at the commit.
+-- name: RenewSudo :one
+WITH s AS (
+    UPDATE account.session AS u
+    SET value_hash = @value_hash, sudo_until = now() + @length::interval, updated_at = now(), version = u.version + 1
+    WHERE u.id = @id AND u.expires_at > now()
+    RETURNING u.id, u.expires_at, u.sudo_until, u.user_agent, u.ip_address, u.created_at, u.last_active_at, u.account_id
+)
+SELECT s.id, s.expires_at, (CASE WHEN s.sudo_until > now() THEN s.sudo_until END)::timestamptz AS sudo_until, s.user_agent, s.ip_address, s.created_at AS login_at, s.last_active_at,
+       a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
+FROM s
+JOIN account.account AS a ON a.id = s.account_id;
+
+-- name: EndSudo :exec
+UPDATE account.session
+SET sudo_until = NULL, updated_at = now(), version = version + 1
+WHERE id = @id;
+
+-- name: ListSessions :many
+SELECT s.id, s.expires_at, (CASE WHEN s.sudo_until > now() THEN s.sudo_until END)::timestamptz AS sudo_until, s.user_agent, s.ip_address, s.created_at AS login_at, s.last_active_at,
+       a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
+FROM account.session AS s
+JOIN account.account AS a ON a.id = s.account_id
+WHERE s.account_id = @account_id AND s.expires_at > now()
+ORDER BY s.last_active_at DESC, s.id;
 
 -- name: FindMember :one
 SELECT id, name, email, user_handle, created_at
@@ -221,6 +306,63 @@ SELECT a.id, @organisation_id
 FROM account.account AS a
 WHERE a.id = @account_id AND a.kind = 'member'
 ON CONFLICT (account_id, organisation_id) DO NOTHING;
+
+-- name: DeleteMembership :execrows
+DELETE FROM account.membership
+WHERE account_id = @account_id AND organisation_id = @organisation_id;
+
+-- name: CountMemberships :one
+SELECT count(*) FROM account.membership WHERE account_id = @account_id;
+
+-- The organisation role is the binding without a project. ProjectCount counts the distinct projects of the bindings of the member.
+-- name: FindMembership :one
+SELECT a.id, a.name, a.email, a.last_login_at,
+       coalesce((
+           SELECT b.role::text FROM binding.binding AS b
+           WHERE b.account_id = a.id AND b.organisation_id = m.organisation_id AND b.project_id IS NULL
+       ), '')::text AS organisation_role,
+       (
+           SELECT count(DISTINCT b.project_id) FROM binding.binding AS b
+           WHERE b.account_id = a.id AND b.organisation_id = m.organisation_id AND b.project_id IS NOT NULL
+       )::int AS project_count
+FROM account.membership AS m
+JOIN account.account AS a ON a.id = m.account_id
+WHERE m.account_id = @account_id AND m.organisation_id = @organisation_id;
+
+-- Each pattern must match the name or the address. A role of "none" matches a member without an organisation role.
+-- name: ListMembers :many
+SELECT a.id, a.name, a.email, a.last_login_at,
+       coalesce(ob.role::text, '')::text AS organisation_role,
+       (
+           SELECT count(DISTINCT b.project_id) FROM binding.binding AS b
+           WHERE b.account_id = a.id AND b.organisation_id = m.organisation_id AND b.project_id IS NOT NULL
+       )::int AS project_count
+FROM account.membership AS m
+JOIN account.account AS a ON a.id = m.account_id
+LEFT JOIN binding.binding AS ob
+    ON ob.account_id = a.id AND ob.organisation_id = m.organisation_id AND ob.project_id IS NULL
+WHERE m.organisation_id = @organisation_id
+  AND NOT EXISTS (
+      SELECT 1 FROM unnest(@text_patterns::text[]) AS t
+      WHERE NOT (lower(a.name) LIKE lower(t) OR lower(a.email) LIKE lower(t))
+  )
+  AND coalesce(ob.role::text, 'none') = ALL (@roles::text[])
+  AND (a.name, a.id) > (@after_name::text, @after_id::uuid)
+ORDER BY a.name, a.id
+LIMIT @n;
+
+-- name: CountMembers :one
+SELECT count(*)
+FROM account.membership AS m
+JOIN account.account AS a ON a.id = m.account_id
+LEFT JOIN binding.binding AS ob
+    ON ob.account_id = a.id AND ob.organisation_id = m.organisation_id AND ob.project_id IS NULL
+WHERE m.organisation_id = @organisation_id
+  AND NOT EXISTS (
+      SELECT 1 FROM unnest(@text_patterns::text[]) AS t
+      WHERE NOT (lower(a.name) LIKE lower(t) OR lower(a.email) LIKE lower(t))
+  )
+  AND coalesce(ob.role::text, 'none') = ALL (@roles::text[]);
 
 -- name: MemberExists :one
 SELECT EXISTS (SELECT 1 FROM account.account WHERE id = @id AND kind = 'member');
@@ -410,3 +552,12 @@ UPDATE account.password_login
 SET new_secret = @new_secret, new_key_id = @new_key_id, expires_at = now() + interval '1 hour',
     updated_at = now(), version = version + 1
 WHERE id = @id AND expires_at > now() AND new_secret IS NULL;
+
+-- name: ListPasskeyIDs :many
+SELECT credential_id FROM account.passkey
+WHERE account_id = @account_id
+ORDER BY created_at, id;
+
+-- name: FindAuthenticator :one
+SELECT id, version, secret, key_id, last_step FROM account.authenticator
+WHERE account_id = @account_id;

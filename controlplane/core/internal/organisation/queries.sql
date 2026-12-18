@@ -37,6 +37,8 @@ SELECT l.organisation_id, l.email, l.expires_at, (l.expires_at <= now())::boolea
 FROM account.link AS l
 WHERE l.kind = 'invite'
   AND l.ended_at IS NULL
+  AND l.role = 'administrator'
+  AND l.project_id IS NULL
   AND l.organisation_id = ANY(@organisation_ids::uuid[]);
 
 -- name: FindCurrentInvite :one
@@ -44,6 +46,8 @@ SELECT l.email, l.expires_at
 FROM account.link AS l
 WHERE l.kind = 'invite'
   AND l.ended_at IS NULL
+  AND l.role = 'administrator'
+  AND l.project_id IS NULL
   AND l.organisation_id = @organisation_id;
 
 -- name: ListOrganisationsOfMember :many
@@ -58,5 +62,19 @@ SELECT b.organisation_id, b.account_id, a.email
 FROM binding.binding AS b
 JOIN account.account AS a ON a.id = b.account_id
 WHERE b.role = 'administrator'
+  AND b.project_id IS NULL
   AND b.organisation_id = ANY(@organisation_ids::uuid[])
 ORDER BY b.organisation_id, a.email, a.id;
+
+-- project_owners_invite is not exported, so only this package reads it.
+-- name: FindOrganisationSettings :one
+SELECT id, project_owners_invite, version
+FROM organisation.organisation
+WHERE id = @id;
+
+-- No row means the version is stale, or the organisation is gone.
+-- name: UpdateOrganisationSettings :one
+UPDATE organisation.organisation
+SET project_owners_invite = @project_owners_invite, updated_at = now(), version = version + 1
+WHERE id = @id AND version = @version
+RETURNING id, project_owners_invite, version;
