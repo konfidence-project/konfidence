@@ -575,7 +575,8 @@ action ── call ── SUDO_REQUIRED ──► "Confirm it's you" ── Begi
 ## 9i. Inactive elements send no request
 
 - Search and Approvals MUST show as disabled controls in the top bar (D-800).
-- Fleet, Insights, the later project sections, Security, and `/account/overview` MUST open an empty canvas.
+- Fleet, Insights, the later project sections, Sign-in, Security, and `/account/overview` MUST open an empty canvas.
+- Sign-in stays inactive until single sign-on arrives (D-685). Section 8 holds its rules for that slice.
 - An inactive page MUST NOT name a later slice (D-800).
 - An inactive page MUST NOT send a request beyond the shell (D-800).
 - The shell MUST send only `ListMyOrganisations`, `GetSession`, `GetMyAccess`, and `ListProjects` for the switcher.
