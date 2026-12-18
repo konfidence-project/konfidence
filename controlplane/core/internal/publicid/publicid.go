@@ -20,6 +20,7 @@ const (
 	Project      Kind = "prj"
 	Binding      Kind = "bnd"
 	Invite       Kind = "inv"
+	Job          Kind = "job"
 )
 
 const (

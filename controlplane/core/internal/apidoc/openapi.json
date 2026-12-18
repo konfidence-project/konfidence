@@ -82,7 +82,7 @@
             "schema": {
               "type": "string",
               "title": "job_id",
-              "format": "uuid"
+              "pattern": "^job_[0-9a-hjkmnp-tv-z]{26}$"
             }
           }
         ],
@@ -125,7 +125,7 @@
             "schema": {
               "type": "string",
               "title": "job_id",
-              "format": "uuid"
+              "pattern": "^job_[0-9a-hjkmnp-tv-z]{26}$"
             }
           }
         ],
@@ -4276,7 +4276,7 @@
           "jobId": {
             "type": "string",
             "title": "job_id",
-            "format": "uuid"
+            "pattern": "^job_[0-9a-hjkmnp-tv-z]{26}$"
           }
         },
         "title": "GetJobRequest",
@@ -4491,7 +4491,7 @@
           "jobId": {
             "type": "string",
             "title": "job_id",
-            "format": "uuid"
+            "pattern": "^job_[0-9a-hjkmnp-tv-z]{26}$"
           }
         },
         "title": "RetryJobRequest",

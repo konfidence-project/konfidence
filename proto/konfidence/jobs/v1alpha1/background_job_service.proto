@@ -94,7 +94,7 @@ message ListJobsResponse {
 }
 
 message GetJobRequest {
-  string job_id = 1 [(buf.validate.field).string.uuid = true];
+  string job_id = 1 [(buf.validate.field).string.pattern = "^job_[0-9a-hjkmnp-tv-z]{26}$"];
 }
 
 message GetJobResponse {
@@ -104,7 +104,7 @@ message GetJobResponse {
 }
 
 message RetryJobRequest {
-  string job_id = 1 [(buf.validate.field).string.uuid = true];
+  string job_id = 1 [(buf.validate.field).string.pattern = "^job_[0-9a-hjkmnp-tv-z]{26}$"];
 }
 
 message RetryJobResponse {
