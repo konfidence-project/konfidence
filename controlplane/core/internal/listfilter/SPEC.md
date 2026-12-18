@@ -118,6 +118,7 @@ func (f Filter) Patterns(field string) []string
 - An owner MUST map a field to its columns in its own SQL. `text` MAY cover several columns, such as name and address.
 - An owner MUST check a value that names a closed set, such as a role. An unknown value answers `INVALID_REQUEST` on `filter`.
 - An owner MUST bind the expression into its page token. A token with another filter answers `INVALID_REQUEST` (public API §7).
+  Its `BadRequest` violation MUST name the field `page_token`.
 - `total_size` MUST count the rows that match the filter (D-537).
 
 ```sql
