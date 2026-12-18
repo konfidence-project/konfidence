@@ -160,3 +160,61 @@ WHERE (
             WHERE period.kind = job.kind AND job.period_start + make_interval(secs => period.seconds) > now()
         )
   );
+
+-- The API for background jobs. Each list filter is an array that compares with = ALL, so an
+-- empty array filters nothing (listfilter spec §6). A job is visible when the caller sees
+-- jobs without a scope and the job has none, or when its organisation, project, and right
+-- are among the keys that the handler checked with access.Allowed. A key is the organisation,
+-- the project, and the right, joined by "|", with a zero UUID for no project.
+
+-- name: ListJobScopes :many
+SELECT DISTINCT organisation_id, project_id, required_right
+FROM broker.job
+WHERE queue = ALL(@queues::text[])
+  AND kind = ALL(@kinds::text[])
+  AND state = ALL(@states::text[])
+  AND organisation_id = ALL(@organisation_ids::uuid[])
+  AND project_id = ALL(@project_ids::uuid[])
+  AND application_id = ALL(@application_ids::uuid[]);
+
+-- name: ListVisibleJobs :many
+SELECT job.id, job.queue, job.kind, job.priority, job.state, job.attempt, job.max_attempts, job.timeout, job.run_at,
+       job.lease_expires_at, job.deadline, job.errors, job.organisation_id, job.project_id, job.application_id,
+       job.required_right, job.period_start, job.created_at, job.finished_at, job.updated_at, job.version
+FROM broker.job AS job
+WHERE job.queue = ALL(@queues::text[])
+  AND job.kind = ALL(@kinds::text[])
+  AND job.state = ALL(@states::text[])
+  AND job.organisation_id = ALL(@organisation_ids::uuid[])
+  AND job.project_id = ALL(@project_ids::uuid[])
+  AND job.application_id = ALL(@application_ids::uuid[])
+  AND (
+        (@include_unscoped::bool AND job.organisation_id IS NULL AND job.project_id IS NULL AND job.application_id IS NULL)
+     OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY(@visible_keys::text[])
+  )
+  AND (
+        sqlc.narg('after_created_at')::timestamptz IS NULL
+     OR (job.created_at, job.id) < (sqlc.narg('after_created_at')::timestamptz, sqlc.narg('after_id')::uuid)
+  )
+ORDER BY job.created_at DESC, job.id DESC
+LIMIT @max_rows;
+
+-- name: CountVisibleJobs :one
+SELECT count(*)
+FROM broker.job AS job
+WHERE job.queue = ALL(@queues::text[])
+  AND job.kind = ALL(@kinds::text[])
+  AND job.state = ALL(@states::text[])
+  AND job.organisation_id = ALL(@organisation_ids::uuid[])
+  AND job.project_id = ALL(@project_ids::uuid[])
+  AND job.application_id = ALL(@application_ids::uuid[])
+  AND (
+        (@include_unscoped::bool AND job.organisation_id IS NULL AND job.project_id IS NULL AND job.application_id IS NULL)
+     OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY(@visible_keys::text[])
+  );
+
+-- name: ReadJob :one
+SELECT id, queue, kind, args, priority, state, attempt, max_attempts, timeout, run_at, lease_expires_at, deadline, errors,
+       organisation_id, project_id, application_id, required_right, period_start, created_at, finished_at, updated_at, version
+FROM broker.job
+WHERE id = @id;
