@@ -1,6 +1,6 @@
 # Plan 07: two core replicas use the same keys, and a backup is the database plus one KEK
 
-**Slice:** keyring-envelope · **Branch:** `nirnanaaa/keyring-envelope` (D-772) · **Status:** built
+**Slice:** keyring-envelope · **Branch:** `nirnanaaa/keyring-envelope` (D-772) · **Status:** merged
 **Specs:** the five of the table below. **Decisions:** D-730 to D-732, D-734, D-740, D-741, D-764 to D-774
 
 Status values: draft, approved, built, merged.
