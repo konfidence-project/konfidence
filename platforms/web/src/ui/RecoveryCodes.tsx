@@ -20,7 +20,7 @@ export function RecoveryCodes(props: { codes: string[]; onDone: () => void }) {
   return (
     <EntryLayout
       title={t`Save your recovery codes`}
-      subtitle={t`Each code works once if you lose your authenticator app. You see them only now.`}
+      subtitle={t`Each code logs you in once if you lose your authenticator app. You see them only now.`}
     >
       <ul className="grid grid-cols-2 gap-2 rounded-md bg-surface-sunken p-3 font-mono text-mono-meta text-text-primary">
         {props.codes.map((code) => (
@@ -28,10 +28,10 @@ export function RecoveryCodes(props: { codes: string[]; onDone: () => void }) {
         ))}
       </ul>
       <div className="flex flex-col gap-3">
+        <Button onPress={props.onDone}>{t`I saved the codes`}</Button>
         <Button variant="secondary" onPress={() => void copy()}>
           {copied ? t`Copied` : t`Copy codes`}
         </Button>
-        <Button onPress={props.onDone}>{t`I saved the codes`}</Button>
       </div>
     </EntryLayout>
   );

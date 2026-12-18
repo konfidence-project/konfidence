@@ -203,7 +203,10 @@ export function NewLoginData(props: {
   }
   if (step.name === "password") {
     return (
-      <EntryLayout title={t`Choose a password`} subtitle={t`For ${props.email}.`}>
+      <EntryLayout
+        title={t`Choose a password`}
+        subtitle={t`At least 15 characters. Any characters count.`}
+      >
         {step.expired && (
           <Alert>{t`The setup took too long and ended. Choose a password again.`}</Alert>
         )}
@@ -229,6 +232,9 @@ export function NewLoginData(props: {
           />
           <Button type="submit" isDisabled={busy}>
             {t`Continue`}
+          </Button>
+          <Button variant="plain" isDisabled={busy} onPress={() => setStep({ name: "choose" })}>
+            {t`Back`}
           </Button>
         </form>
       </EntryLayout>
@@ -301,7 +307,7 @@ function AuthenticatorApp(props: {
   return (
     <EntryLayout
       title={t`Add an authenticator app`}
-      subtitle={t`Scan the QR code with your authenticator app. Then enter the code that the app shows.`}
+      subtitle={t`Scan the code with the app, then enter the 6 digits it shows.`}
     >
       {failed && <Alert>{t`Something went wrong. Try again.`}</Alert>}
       <QrCode value={props.otpauthUri} />

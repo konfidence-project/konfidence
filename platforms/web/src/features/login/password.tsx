@@ -1,4 +1,5 @@
 import { ConnectError } from "@connectrpc/connect";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { RetryInfoSchema } from "kden-api/google/rpc/error_details_pb";
 import { useEffect, useState } from "react";
@@ -44,7 +45,15 @@ export function ProblemAlert(props: { problem: Problem | undefined; secondsLeft?
   if (problem.kind === "busy") return <Alert>{t`Too many logins right now. Try again.`}</Alert>;
   if (problem.kind === "delayed" && props.secondsLeft !== undefined) {
     if (props.secondsLeft <= 0) return null;
-    return <Alert>{t`Too many attempts. Try again in ${props.secondsLeft} seconds.`}</Alert>;
+    const seconds = props.secondsLeft;
+    return (
+      <Alert>
+        {t`${plural(seconds, {
+          one: "Too many attempts. Try again in # second.",
+          other: "Too many attempts. Try again in # seconds.",
+        })}`}
+      </Alert>
+    );
   }
   return <Alert>{t`Login failed. Try again.`}</Alert>;
 }
