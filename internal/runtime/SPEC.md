@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.12.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664, D-805–D-807
+**Version:** 0.12.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664, D-805–D-808
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -236,7 +236,7 @@ Network clients and `Dial` over the network follow with split mode (D-587).
 - Without `identity`, `core.listen.internal` MUST stop the start. The error MUST name both keys.
 - A set `identity` without `cert`, `key`, or `ca` MUST stop the start. `identity` has no value `disabled`.
 - The default address of the internal port MUST be `:8445`.
-- The process MUST log a warning for each disabled certificate.
+- The process MUST log a warning for each port with `tls: disabled`. A process without `identity` opens no port to warn about.
 - The operations port MAY run without TLS. It serves no data of a project.
 
 The core authorizes each internal call by the component of its caller (D-277).
@@ -315,6 +315,7 @@ func LoadPublicURL(configPath string) (*url.URL, error)
 - `konfidence config validate --config <file>` MUST run the expansion, the decode, and `Validate` for every section of the registry.
 - `konfidence config validate` MUST report every unset variable, not only the first.
 - `konfidence config defaults` MUST print every section of the registry with its defaults.
+- It MUST leave out `identity` and `core.listen.internal`, because both need certificates (D-808).
 - `LoadSection` MUST apply the rules of section 11 to its section, and strip the keys that the runtime owns.
 - `konfidence schema migrate` MUST read `core.database.url` through `LoadSection` (D-593).
 - `LoadPublicURL` MUST apply the rules of section 11.3.
@@ -404,13 +405,14 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | a typo in the section of a component stops the start | unknown key under `builder`, expect exit 1 and the key path in the log |
 | an unset variable stops the start | `${MISSING}` in the section of a named component, expect exit 1 and the variable name |
 | `config defaults` prints every component | run it, expect each section with its defaults |
+| `config defaults` describes a single binary | run it, expect neither `identity` nor `core.listen.internal` |
 | `/metrics` shows a meter of a component | record a value, read `/metrics` |
 | a renewed certificate reaches new connections | replace the files, open a call, read the peer certificate |
 | an IP address in `publicURL` stops the start | set `publicURL: https://10.0.0.1`, expect exit 1 and the key |
 | `run core` without the issuer stops before split mode | start `run core` with core and issuer in the registry, expect exit 1 and the name `issuer` |
 | a foreign web page cannot act for a logged-in person | POST to the public port with `Sec-Fetch-Site: cross-site`, expect 403 and no change |
 | a tool without a browser still calls the API | POST to the public port without `Origin` and `Sec-Fetch-Site`, expect the answer of the handler |
-| an installation without certificates opens no internal port | `run all` without `identity`, dial 8445, expect refusal |
+| an installation without certificates opens no internal port | start a core without `identity`, dial 8445, expect refusal |
 | an installation without certificates refuses an internal address | `run all` without `identity` and with `core.listen.internal`, expect exit 1 and both keys |
 | a caller that names no component reaches nothing | call `IssuerService` on the internal port with a certificate without a component, expect `permission_denied` |
 | a slow issuer cannot hold a database transaction of the core open | call the issuer inside `InTx`, expect `failed_precondition` and no request at the issuer |
@@ -426,7 +428,7 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.11.0 does not cover these cases
+## 18. Version 0.12.0 does not cover these cases
 
 - Network clients of the core, `Dial` over the network, and request-path components outside the core process. They follow with split mode (D-587).
 

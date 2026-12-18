@@ -125,7 +125,7 @@ Entries before D-099 say "wave" or "stage" for a ring.
 | Worker | A component that only calls the core, such as the builder. No generic worker exists. | D-218, D-226 | D, S |
 | Request-path component | A component that answers synchronous calls of the core, such as the issuer. | D-221, D-226 | D, S |
 | Environment | The value that the runtime hands to the constructor of a component. | D-226 | D, S |
-| Identity | The certificate of a pod. It names each component of the pod, serves the internal port, and goes with every internal call. | D-232, D-276, D-278, D-281 | D, S |
+| Identity | The certificate of a pod. It names each component of the pod, serves the internal port, and goes with every internal call. | D-232, D-276, D-281, D-805, D-806 | D, S |
 | Access table | The compiled list of internal procedures that each component may call on the core. | D-277 | D, S |
 | Table owner | The one capability package of the core that writes a table. Its schema carries its name. | D-287, D-306 | D, S |
 | Export | A column that its table owner lets other packages read, listed in `exports.sql`. | D-307 | D, S |

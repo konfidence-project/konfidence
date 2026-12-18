@@ -1,6 +1,6 @@
 # Login specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-300, D-391, D-473. Also D-632, D-644, D-645, D-652 to D-655, D-672, D-673, D-675, D-680, D-684, D-688
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-300, D-391, D-473. Also D-632, D-644, D-645, D-652 to D-655, D-672, D-673, D-675, D-680, D-684, D-688, D-806
 **Implementation plan:** `docs/plans/05-member-login.md`
 
 The capability `login` is the side of the core in a login. The issuer decides who may log in.
@@ -141,7 +141,7 @@ The tests of the password login act as the issuer. They call `IssuerService` on 
 | a session ends after 12 hours | move its expiry into the past, expect `unauthenticated` |
 | a new login replaces the session of the browser | log in twice with the cookie jar of one browser, expect the first cookie to open nothing |
 | a script of a page cannot read the cookie, and it never leaves HTTPS | log in under an `https` public URL, expect `HttpOnly`, `Secure`, `SameSite=Lax`, and the `__Host-` name |
-| a caller that names no component creates no session | call `CreateSession` on the internal port without the header, expect `permission_denied` and no session |
+| a caller that names no component creates no session | call `CreateSession` on the internal port with a certificate of the identity CA that names no component, expect `permission_denied` and no session |
 | a member logs in with a passkey and is known | log in, call `GetSession`, expect `ACCOUNT_KIND_MEMBER`, the name, and the address |
 | a password alone opens no session | call `StartPasswordLogin` and `AcceptPassword`, expect no session, and `not_found` from `FinishNewAuthenticator` |
 | a one-time code works once | finish two logins with one time step at the same time, expect one session |
