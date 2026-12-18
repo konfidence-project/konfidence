@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -182,7 +182,7 @@ func RequireSudo(ctx context.Context) error
 | `promotion.cancel` | cancelling a running promotion |
 | `landscape.read` | landscapes, landscape groups, and their state |
 | `landscapegroup.edit` | landscape groups |
-| `landscape.enrol` | enrolment approvals (D-327) |
+| `landscape.manage` | landscapes, their enrolment, labels, and deploy mode (D-327, D-842) |
 | `key.edit` | signing keys |
 | `gate.override` | passing a failed gate in the control plane (D-444) |
 
@@ -191,6 +191,7 @@ func RequireSudo(ctx context.Context) error
 - A role MUST only allow. No role denies a permission (D-435).
 - A binding on a landscape group or a landscape MUST carry only `landscape.read` and `gate.override` (D-432).
 - A custom role MAY hold no permission. An approval rule then gives it meaning.
+- A custom role on the organisation MAY carry `landscape.manage`. A binding on a project MUST NOT carry it (D-846).
 - The catalogue holds no approval permission. Holding the role of an approval rule is enough (D-104).
 
 ## 6. Five built-in roles ship with fixed permissions
@@ -199,7 +200,7 @@ func RequireSudo(ctx context.Context) error
 | --- | --- | --- | --- | --- | --- |
 | `organisation.read` | org | no | no | no | no |
 | `organisation.edit`, `webhook.edit`, `role.edit`, `serviceaccount.edit` | org | no | no | no | no |
-| `project.create`, `landscapegroup.edit`, `landscape.enrol`, `key.edit` | org | no | no | no | no |
+| `project.create`, `landscapegroup.edit`, `landscape.manage`, `key.edit` | org | no | no | no | no |
 | `gate.override` | org | no | no | no | no |
 | `role.bind` | org | own | no | no | no |
 | `project.read`, `application.read`, `landscape.read` | org | own | own | own | own |
@@ -247,7 +248,8 @@ func RequireSudo(ctx context.Context) error
 ## 9. A member sees only what their roles reach
 
 - A list of projects MUST hold only projects where the caller holds `project.read` (D-442).
-- A list of landscapes MUST hold only landscapes granted to such a project.
+- A list of landscapes MUST hold every landscape of the organisation, with name, labels, and deploy mode only (D-845).
+- Any other field of a landscape MUST need `landscape.read` on the landscape or on a project it is granted to.
 - `landscape.read` on a project MUST reach every landscape granted to that project.
 - An administrator MUST see every project and every landscape of the organisation.
 - Any principal MUST read the name and the slug of its organisations, and its own bindings.
@@ -437,7 +439,7 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.7.0 does not cover these cases
+## 18. Version 0.8.0 does not cover these cases
 
 - The events of the audit log (Q-398). P4b writes none, also not for "log out everywhere" (D-794).
 - Custom roles, group bindings, and service accounts (D-779). The caller `service account` does not exist yet.
