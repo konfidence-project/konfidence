@@ -1,30 +1,20 @@
-import {
-  createConnectQueryKey,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-} from "@connectrpc/connect-query";
+import { createConnectQueryKey, useMutation, useQuery } from "@connectrpc/connect-query";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "@tanstack/react-router";
 import { RoleService } from "kden-api/konfidence/access/v1alpha1/role_service_pb";
 import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
-import {
-  ProjectService,
-  type ListProjectsResponse,
-} from "kden-api/konfidence/project/v1alpha1/project_service_pb";
+import { ProjectService } from "kden-api/konfidence/project/v1alpha1/project_service_pb";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { FullScreen } from "../../ui/FullScreen";
-import { Link } from "../../ui/Link";
 import { useShell } from "../../ui/Page";
 import { Progress } from "../../ui/Progress";
 import { formatResourceSegment } from "../../ui/resourceSegment";
 import { TextField } from "../../ui/TextField";
 import { useCurrentProject } from "../session/session";
 
-const pageSize = 50;
 const maxName = 100;
 const maxDescription = 500;
 
@@ -51,7 +41,7 @@ export function useProjectCrumbs(last: string) {
   ];
 }
 
-// `/<slug>` (web spec §9d): the landing project, "Select project", or a full screen of D-791.
+// `/<slug>` (web spec §9d): the landing project, or a full screen of D-791 (D-815).
 export function ProjectsPage() {
   const { t } = useLingui();
   const router = useRouter();
@@ -73,16 +63,6 @@ export function ProjectsPage() {
     RoleService.method.getMyAccess,
     { organisationId },
     { enabled: none, ...cached },
-  );
-  const listed = useInfiniteQuery(
-    ProjectService.method.listProjects,
-    { organisationId, pageSize, filter: "", pageToken: "" },
-    {
-      enabled: none,
-      pageParamKey: "pageToken" as const,
-      getNextPageParam: (last: ListProjectsResponse) => last.nextPageToken || undefined,
-      ...cached,
-    },
   );
   const createProject = useMutation(ProjectService.method.createProject);
   // A retry of the same input keeps its request_id, so the core creates the project once.
@@ -106,7 +86,7 @@ export function ProjectsPage() {
     accountHref: shell.accountHref,
     topBar: shell.topBar,
   };
-  const reads = [mine, landing, ...(none ? [access, listed] : [])];
+  const reads = [mine, landing, ...(none ? [access] : [])];
   const failedRead = reads.find((read) => read.error !== null);
   if (failedRead) {
     return (
@@ -120,43 +100,11 @@ export function ProjectsPage() {
     organisation === undefined ||
     landing.isPending ||
     landingProject !== undefined ||
-    (none && (access.isPending || listed.isPending))
+    (none && access.isPending)
   ) {
     return (
       <FullScreen {...frame}>
         <Progress label={t`Loading`} />
-      </FullScreen>
-    );
-  }
-
-  const projects = listed.data?.pages.flatMap((page) => page.projects) ?? [];
-  if (projects.length > 0) {
-    return (
-      <FullScreen {...frame}>
-        <h1 className="text-heading-h1 text-text-primary">{t`Select project`}</h1>
-        <ul className="flex w-full flex-col gap-3 text-left">
-          {projects.map((project) => (
-            <li
-              key={project.id}
-              className="flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface-default p-4"
-            >
-              <Link
-                variant="name"
-                href={projectHref(slug, project.name, project.id, "applications")}
-              >
-                {project.name}
-              </Link>
-              {project.description === "" ? null : (
-                <p className="text-body-regular text-text-secondary">{project.description}</p>
-              )}
-            </li>
-          ))}
-        </ul>
-        {listed.hasNextPage ? (
-          <Button variant="secondary" onPress={() => void listed.fetchNextPage()}>
-            {t`Show more`}
-          </Button>
-        ) : null}
       </FullScreen>
     );
   }
