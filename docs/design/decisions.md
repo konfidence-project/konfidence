@@ -8376,3 +8376,37 @@ D-782 answers the open point of D-677.
 - Decision: A save with a stale etag (D-538) shows a banner "Changed by someone else" with a reload. The form keeps its input.
 - Rejected: A silent overwrite. A reload that drops the input.
 - Replaces: none
+
+## D-784 lets one switch decide whether project owners add people
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The switch "Project owners may add people to their projects" sits on the Invites tab and is off by default.
+  It covers new addresses and existing members of the organisation alike. Both use the invite dialog of the project.
+  An existing member joins the project at once, without a link.
+- Rejected: A switch for new addresses only, while project owners add existing members freely.
+- Replaces: none
+
+D-784 refines D-779.
+
+## D-785 sends SCIM removals to the identity provider and own changes to the account
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The page of a SCIM member disables the removal and says "Remove Jonas in your identity provider." Role changes stay possible.
+  The member page of the viewer offers no reset and no logout. It links to the account settings instead.
+- Rejected: A removal here that SCIM undoes at its next sync.
+- Replaces: none
+
+D-785 refines D-778.
+
+## D-786 builds the empty project pages in P4b
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: P4b builds the empty state "No applications". Its button comes with M1.
+  The project settings list every section of D-777. A section without its slice shows an empty page.
+- Rejected: A navigation that grows with each slice.
+- Replaces: D-776 in part, for the button in P4b
+
+D-786 refines D-777.
