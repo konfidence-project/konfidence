@@ -457,13 +457,15 @@ func ValidateConfig(configPath string, registry []Component) error {
 }
 
 // WriteDefaults writes every section of the registry with its defaults, as YAML.
+// It leaves out identity and core.listen.internal, which need certificates, so
+// the output describes a single binary (D-808).
 func WriteDefaults(w io.Writer, registry []Component) error {
 	var b strings.Builder
 	process := defaultProcessConfig()
 	for _, top := range []struct {
 		key   string
 		value any
-	}{{"identity", identityConfig{}}, {"operations", process.Operations}, {"telemetry", process.Telemetry}} {
+	}{{"operations", process.Operations}, {"telemetry", process.Telemetry}} {
 		out, err := yaml.Dump(map[string]any{top.key: top.value})
 		if err != nil {
 			return fmt.Errorf("write defaults of %s: %w", top.key, err)
@@ -479,7 +481,7 @@ func WriteDefaults(w io.Writer, registry []Component) error {
 			for _, kv := range []struct {
 				key   string
 				value any
-			}{{"address", core.Address}, {"listen", core.Listen}} {
+			}{{"address", core.Address}, {"listen", map[string]listenConfig{"public": core.Listen.Public, "bridge": core.Listen.Bridge}}} {
 				out, err := yaml.Dump(map[string]any{kv.key: kv.value})
 				if err != nil {
 					return fmt.Errorf("write defaults of core.%s: %w", kv.key, err)
