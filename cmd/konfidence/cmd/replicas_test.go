@@ -348,13 +348,14 @@ func (r *replica) stop() {
 	Expect(r.cmd.Process.Signal(syscall.SIGTERM)).To(Succeed())
 	var err error
 	Eventually(r.exited, 35*time.Second).Should(Receive(&err))
+	// The result goes back, so stopIfRunning sees an exited replica.
+	r.exited <- err
 	Expect(err).NotTo(HaveOccurred(), "a replica exits with 0 after SIGTERM:\n%s", r.output)
 }
 
+// stopIfRunning reads only the channel. The field ProcessState of the command
+// belongs to the goroutine that waits for the process.
 func (r *replica) stopIfRunning() {
-	if r.cmd.ProcessState != nil {
-		return
-	}
 	select {
 	case err := <-r.exited:
 		r.exited <- err
