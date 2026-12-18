@@ -244,7 +244,7 @@ A resource segment follows these rules (D-638, D-639):
 
 These rules hold for every page:
 
-- Every page after login MUST show breadcrumbs from its root to itself (D-102).
+- Every page after login MUST show breadcrumbs from its root to itself (D-102). The full screens of D-791 show none.
 - Pages before login, such as `/setup` and `/login`, need no breadcrumbs (D-619).
 - The user menu MUST be the only place to switch the organisation (D-083).
 - A settings page MUST be a full page, with sections on the left and controls on the right (D-101).
@@ -583,6 +583,8 @@ action ── call ── SUDO_REQUIRED ──► "Confirm it's you" ── Begi
 - An inactive page MUST NOT name a later slice (D-800).
 - An inactive page MUST NOT send a request beyond the shell (D-800).
 - The shell MUST send only `ListMyOrganisations`, `GetSession`, `GetMyAccess`, and `ListProjects` for the switcher.
+- The project layout belongs to the shell. It MAY send `GetProject` for the name and the redirect of §6, and `MarkProjectVisited` (§9d).
+- The back link of the organisation settings MUST read `Back to <organisation>` and open the landing project.
 
 ## 9j. Tables, empty states, and forms behave the same everywhere
 
