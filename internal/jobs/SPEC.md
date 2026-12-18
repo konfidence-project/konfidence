@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-830 to D-849
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-830 to D-852
 **Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 A job is work that the core hands to one component, such as building a release.
@@ -395,17 +395,23 @@ The table `broker.job` lives in the schema of the broker, as the database spec s
 | schedule | unique `kind, period_start` where `period_start` is not null | one job per period (D-254) |
 | listing | `organisation_id, project_id, application_id, created_at` | `ListJobs` |
 
+The table `broker.turn` holds one row per queue, priority, and organisation, with `served_at` (D-852).
+A null organisation uses the zero UUID there, so it counts as one organisation.
+
 ```sql
 -- One transaction per claim round of a queue. Go assigns rows to waiting claims
 -- before the UPDATE, so rows that no claim can take stay available.
 WITH turns AS (
-  SELECT id, priority, run_at,
-         row_number() OVER (PARTITION BY priority, organisation_id ORDER BY run_at, id) AS turn
-  FROM broker.job
-  WHERE queue = $1 AND kind = ANY($2) AND state = 'available' AND run_at <= now()
+  SELECT j.id, j.priority, j.run_at, t.served_at,
+         row_number() OVER (PARTITION BY j.priority, j.organisation_id ORDER BY j.run_at, j.id) AS turn
+  FROM broker.job AS j
+  LEFT JOIN broker.turn AS t
+    ON t.queue = j.queue AND t.priority = j.priority
+   AND t.organisation = coalesce(j.organisation_id, '00000000-0000-0000-0000-000000000000')
+  WHERE j.queue = $1 AND j.kind = ANY($2) AND j.state = 'available' AND j.run_at <= now()
 )
 SELECT job.id, job.kind FROM broker.job AS job JOIN turns USING (id)
-ORDER BY turns.priority, turns.turn, turns.run_at, turns.id
+ORDER BY turns.priority, turns.turn, turns.served_at NULLS FIRST, turns.run_at, turns.id
 LIMIT $3
 FOR UPDATE OF job SKIP LOCKED;
 ```
@@ -413,6 +419,9 @@ FOR UPDATE OF job SKIP LOCKED;
 - `konfidence schema migrate` MUST create the job table and its indexes with the schema of the core (D-234).
 - Within one priority, the broker MUST hand out jobs round-robin across organisations (D-270).
 - A null organisation MUST count as one organisation.
+- Equal turns MUST go first to the organisation served least recently in that queue and priority (D-852).
+- A claim round MUST record the time it served each organisation in `broker.turn`, in the transaction of its leases.
+- The retention of section 11 MUST delete a row of `broker.turn` that has served nobody for the retention of dead jobs.
 - Each core replica MUST hold one `LISTEN jobs` connection.
 - A replica MUST run at most one claim round per queue at a time.
 - A claim round MUST query the kinds of all waiting claims, up to the sum of their free capacity.
