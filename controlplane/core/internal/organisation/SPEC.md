@@ -1,10 +1,11 @@
 # Organisation specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-302, D-306, D-393, D-402, D-477, D-568, D-637. Also D-641, D-643, D-648, D-652, D-656, D-657, D-659, D-677, D-678, D-679, D-687
-**Implementation plan:** `docs/plans/05-member-login.md`
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-302, D-306, D-393, D-402, D-477, D-538, D-568, D-637. Also D-641, D-643, D-648, D-652, D-656, D-657, D-659, D-677, D-678, D-679. Also D-687, D-784, D-799
+**Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The capability `organisation` owns the organisations of an installation.
 A superadmin creates an organisation and gets the invite link for its first administrator.
+An Administrator reads and changes the settings of the organisation.
 Engineers and AI agents read this spec before they change an organisation or refer to one.
 The package `konfidence.cloud/controlplane/core/internal/organisation` implements it.
 
@@ -25,6 +26,8 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | First administrator | The person whom the first invite names. |
 | Active administrator | A member with an Administrator binding on the organisation (binding spec §2). |
 | Invite link | The URL `<publicURL>/invite#<token>`, backed by a link row of `account` with the kind `invite`. |
+| Organisation settings | The values of one organisation that an Administrator changes. The name and the slug are not settings. |
+| Invite switch | The setting "Project owners may add people to their projects" (D-784). |
 
 ## 3. One call creates the organisation and its invite
 
@@ -60,6 +63,15 @@ func ListOfMember(ctx context.Context, q db.Reader, accountID uuid.UUID) ([]Orga
 
 // Lock locks the row until the transaction ends. Each call that uses or replaces an invite takes it first.
 func Lock(ctx context.Context, tx db.Tx, id uuid.UUID) error
+
+type Settings struct {
+	OrganisationID      uuid.UUID
+	ProjectOwnersInvite bool
+	Version             int64
+}
+
+// FindSettings returns the settings, or ErrNotFound. member and access read the invite switch through it.
+func FindSettings(ctx context.Context, q db.Reader, id uuid.UUID) (Settings, error)
 ```
 
 ## 4. One table holds the organisations
@@ -70,9 +82,12 @@ func Lock(ctx context.Context, tx db.Tx, id uuid.UUID) error
 | --- | --- | --- |
 | `name` | `text` | `NOT NULL`, 1 to 100 characters |
 | `slug` | `text` | `NOT NULL`, `UNIQUE`, 3 to 63 characters, the pattern of section 5 |
+| `project_owners_invite` | `boolean` | `NOT NULL DEFAULT false`, the invite switch (D-784) |
 
 - Two organisations MAY share a name (D-643).
 - The slug MUST NOT change (D-637). No function of the implementation updates it.
+- An update of a setting MUST set `version = version + 1` and filter on the version of the etag (db spec §7).
+- `project_owners_invite` MUST NOT be exported. Other packages read it through `FindSettings`.
 
 ## 5. A slug is short, lowercase, and free
 
@@ -164,7 +179,50 @@ enum OrganisationErrorReason { ORGANISATION_ERROR_REASON_UNSPECIFIED = 0; SLUG_U
 | the organisation has an active administrator | `failed_precondition` | `ADMINISTRATOR_ACTIVE` |
 | no organisation has this slug or ID | `not_found` | `NOT_FOUND` |
 
-## 7. Conformance is tested through the public API
+## 7. OrganisationSettingsService serves Administrators
+
+```proto
+package konfidence.organisation.v1alpha1;
+
+// proto/konfidence/organisation/v1alpha1/organisation_settings_service.proto
+service OrganisationSettingsService {
+  rpc GetOrganisationSettings(GetOrganisationSettingsRequest) returns (GetOrganisationSettingsResponse);          // GET   /api/v1alpha1/organisations/{organisation_id}/settings
+  rpc UpdateOrganisationSettings(UpdateOrganisationSettingsRequest) returns (UpdateOrganisationSettingsResponse);  // PATCH /api/v1alpha1/organisations/{settings.organisation_id}/settings
+}
+
+message OrganisationSettings {
+  string organisation_id = 1;                   // org_…
+  bool project_owners_invite = 2;               // D-784, false by default
+  string etag = 3;                              // from version
+}
+
+message GetOrganisationSettingsRequest { string organisation_id = 1; }
+message GetOrganisationSettingsResponse { OrganisationSettings settings = 1; }
+message UpdateOrganisationSettingsRequest { OrganisationSettings settings = 1; google.protobuf.FieldMask update_mask = 2; }
+message UpdateOrganisationSettingsResponse { OrganisationSettings settings = 1; }
+```
+
+| Method | Access rule | Extra rule |
+| --- | --- | --- |
+| `GetOrganisationSettings` | `Permission{organisation.read, organisation_id}` | |
+| `UpdateOrganisationSettings` | `Permission{organisation.edit, settings.organisation_id}` | etag and mask (D-538) |
+
+- `update_mask` MUST name only `project_owners_invite`. Another path or an empty mask answers `INVALID_REQUEST`.
+- A stale etag MUST answer `aborted` with `STALE_ETAG` (public API §8).
+- The update MUST take effect for the next invite. An invite sent before stays valid.
+- The Terraform provider sets the switch, and the UI shows it on the Invites tab (D-784).
+- The switch MUST NOT become a configuration key. It belongs to one organisation, not to the installation.
+- A superadmin MUST reach neither method, because both carry a permission (access spec §8).
+- The core MUST log `organisation settings updated` at INFO with `organisation_id` and `by_account_id`.
+
+| Failure | Code | Reason |
+| --- | --- | --- |
+| the mask names another field, or is empty | `invalid_argument` | `INVALID_REQUEST` |
+| the caller is no member of the organisation | `not_found` | `NOT_FOUND` |
+| the caller is a member without the permission | `permission_denied` | `PERMISSION_DENIED` |
+| the etag is stale | `aborted` | `STALE_ETAG` |
+
+## 8. Conformance is tested through the public API
 
 | Outcome | Test |
 | --- | --- |
@@ -178,19 +236,25 @@ enum OrganisationErrorReason { ORGANISATION_ERROR_REASON_UNSPECIFIED = 0; SLUG_U
 | nobody but a superadmin reads the organisations | list them without a session and as a member, expect `unauthenticated` and `permission_denied` |
 | a superadmin pages through many organisations | list 3 organisations with a page size of 2, expect 2 pages without a repeat and a total of 3 |
 | the log names no person | create an organisation, expect no address, name, slug, or token in the log |
+| a new organisation keeps project owners from inviting | read the settings of a new organisation, expect the switch off |
+| an Administrator lets project owners invite | turn the switch on, read it back, expect it on |
+| a Project owner cannot change the switch | update as a Project owner, expect `permission_denied` and the switch unchanged |
+| two Administrators change the switch from one etag | update twice from the same etag, expect `STALE_ETAG` for the second |
+| a superadmin cannot change the switch | update as a superadmin, expect `permission_denied` |
 
-## 8. An organisation changes safely in these steps
+## 9. An organisation changes safely in these steps
 
 | Change | Safe in one deploy | How |
 | --- | --- | --- |
 | Add a state of an administrator | yes | An old UI shows an unknown state without a text. |
 | Reserve another slug | no | Check first that no organisation holds it. |
 | Change a slug rule | no | Loosen it at any time. Never tighten it, because slugs stay forever. |
+| Add a setting | yes | Add the column with a default, the field, and the mask path in one change. |
 
-## 9. Version 0.2.0 does not cover these cases
+## 10. Version 0.3.0 does not cover these cases
 
-- Accepting an invite and the reset of an administrator. The [member spec](../member/SPEC.md) fixes them.
-- A second administrator of an organisation. P4b adds invites from an administrator (D-670).
+- Accepting an invite, invites from an Administrator, members, and resets. The [member spec](../member/SPEC.md) fixes them.
+- Projects and the last project of a person. The [project spec](../project/SPEC.md) fixes them (D-799).
 - Changing the name of an organisation, and deleting an organisation.
 - Correcting a wrong address of the first administrator (D-659).
 - The usage of an organisation (D-641).
