@@ -471,7 +471,7 @@ func FindSession(ctx context.Context, r db.Reader, value SessionValue) (Session,
 func FindSessionByID(ctx context.Context, r db.Reader, id uuid.UUID) (Session, error)
 func EndSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
 func TouchSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
-func RenewSudo(ctx context.Context, tx db.Tx, sessionID uuid.UUID, until time.Time) (SessionValue, Session, error)
+func RenewSudo(ctx context.Context, tx db.Tx, sessionID uuid.UUID, length time.Duration) (SessionValue, Session, error)
 func EndSudo(ctx context.Context, tx db.Tx, sessionID uuid.UUID) error
 func ListSessions(ctx context.Context, r db.Reader, accountID uuid.UUID) ([]Session, error)
 func EndSessions(ctx context.Context, tx db.Tx, accountID uuid.UUID) (int, error)
@@ -557,10 +557,12 @@ func EndSessions(ctx context.Context, tx db.Tx, accountID uuid.UUID) (int, error
 - `TouchSession` MUST run one `UPDATE … WHERE id = $1 AND last_active_at < now() - interval '1 minute'` (D-753, D-795).
   A session in use therefore writes at most once a minute.
 - `TouchSession` MUST succeed when no row matches, for an ended session too.
-- `RenewSudo` MUST draw a new session value, store its hash, and set `sudo_until = until`, in one statement.
+- `RenewSudo` MUST draw a new session value, store its hash, and set `sudo_until = now() + length`, in one statement.
   Every entry into sudo mode thereby yields a new session value (issuer spec §7).
 - `RenewSudo` MUST return `ErrSessionInvalid` for an unknown or expired session. The old value stops working at its commit.
 - `EndSudo` MUST set `sudo_until` to null, and MUST succeed when the session no longer exists.
+- Every read of a session MUST return `SudoUntil` as nil once `sudo_until` lies before `now()` of PostgreSQL.
+  A caller thus never compares sudo mode with a clock of its own.
 - `TouchSession`, `RenewSudo`, and `EndSudo` MUST set `updated_at` and `version` (db spec §7). None of them filters on a version.
 - `ListSessions` MUST return the live sessions of the account, ordered by `last_active_at` descending, then by ID.
 - `EndSessions` MUST delete every session of the account, and return how many it deleted.
