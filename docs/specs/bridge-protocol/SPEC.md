@@ -400,6 +400,7 @@ The folder `proto/konfidence/signed/v1alpha1/testdata/` holds the golden vectors
 | `keyset-chain` | keysets 1 to 3, with a root change at keyset 3 |
 | `intent` | an intent of three slots, one of them a removal, with its slots root |
 | `attestation` | an attestation of three leaves, one field redacted, with its root |
+| `release-manifest` | one manifest payload with envelopes of two manifest keys, and its digest (D-906) |
 
 Each vector holds the test keys as seeds, the envelopes, and the expected roots and digests.
 Tests of the core and of the bridge MUST both verify every vector.
