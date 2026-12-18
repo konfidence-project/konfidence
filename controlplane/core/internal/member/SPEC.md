@@ -117,7 +117,13 @@ message MyOrganisation { string id = 1; string name = 2; string slug = 3; }   //
 message ListMyOrganisationsRequest {}
 message ListMyOrganisationsResponse { repeated MyOrganisation organisations = 1; }
 
-message CreateResetLinkRequest { string organisation_id = 1; string account_id = 2; }
+message CreateResetLinkRequest {
+  string organisation_id = 1;
+  oneof member {
+    string account_id = 2;          // acc_…, from the list of administrators
+    string email = 3;               // any member, by the address that the person tells the superadmin
+  }
+}
 message CreateResetLinkResponse { ResetLink link = 1; }
 message ResetLink { string url = 1; string email = 2; google.protobuf.Timestamp expire_time = 3; }
 
@@ -204,6 +210,8 @@ enum MemberErrorReason {
 - `ListMyOrganisations` MUST return every organisation of the caller, ordered by name. It has no pages, because a person belongs to few.
 - `ListMyOrganisations` MUST return an empty list to a superadmin (D-438).
 - `CreateResetLink` MUST create a link for any member of that organisation (D-780). Otherwise it answers `not_found`.
+- `CreateResetLink` MUST find the member by `account_id` or by `email`, compared with `lower(email)` (D-689, D-807).
+  With `email`, it uses the path `POST /api/v1alpha1/organisations/{organisation_id}/members:createResetLink`.
 - `CreateResetLink` MUST call `access.RequireSudo` before it writes. It accepts a member of several organisations.
 - `CreateResetLink` and `CreateMemberResetLink` MUST end the earlier reset link of the account (D-648).
 - No call MUST take a `request_id` (D-656). Each create returns a token or acts at once and idempotently.
@@ -419,6 +427,8 @@ The tests use the test issuer of setup spec §10. It also serves `CredentialServ
 | an unfinished reset changes nothing | create a reset link and begin, expect the old login to work |
 | a superadmin resets any member of that organisation | reset a Developer of two organisations as superadmin, expect a link |
 | a superadmin resets nobody outside that organisation | ask for an account of another organisation, expect `not_found` and no link |
+| a superadmin resets a member by address | reset a Developer by the address in another letter case, expect a link for that member |
+| an address without a membership gets no link | reset by an address of another organisation, expect `not_found` and no link |
 | an Administrator resets a member of one organisation | reset in sudo mode, expect a link, and the old login to fail after the finish |
 | an Administrator cannot take over another organisation | reset a member of two organisations, expect `MEMBER_SEVERAL_ORGANISATIONS` and no link |
 | a reset outside sudo mode changes nothing | let sudo mode expire, reset, expect `SUDO_REQUIRED` and no link |
