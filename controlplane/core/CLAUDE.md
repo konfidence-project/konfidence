@@ -13,7 +13,11 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The core never migrates on start. It turns ready once the database holds every embedded migration.
 - The core stops at start without `publicURL`. Only `konfidence.dev.yaml` sets `core.setup.logLink`, which logs a setup link at start.
 - `login` forwards `AuthService` to the issuer and serves `IssuerService`. The internal port checks every call against the access table.
-- `member` serves the invite and the reset of a member. `binding` owns the role bindings.
+- `member` serves members, invites, resets, and removals. `binding` owns the role bindings and serves `BindingService`.
+- `access` serves `RoleService`. `project` owns the projects and the last project. `organisation` serves the settings of an organisation.
+- `request` stores every request ID. `listfilter` parses every `filter`. No package builds SQL from the text of a filter.
+- `core.sudo.length` sets sudo mode for the installation, from `5m` to `12h`, `1h` by default.
+- `core.http.trustedProxies` lists the CIDRs whose `X-Forwarded-For` entry names the client. Empty trusts nobody.
 - Build and read public IDs only with `internal/publicid`.
 - The issuer and the keyring run in the process of the core. Reach them only through `CoreEnv.Dial`, never inside a transaction.
 - `internal/keyring` owns the table `keyring.key` and fills the wrapped key of every keyring call. Call the keyring only through it.

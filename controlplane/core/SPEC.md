@@ -1,7 +1,7 @@
 # Core specification
 
-**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806
-**Implementation plan:** `docs/plans/05-member-login.md`
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799
+**Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The core is the component that owns the public API, the database, and the job broker.
 This spec fixes its configuration, the owner of each public path, the embedded UI, and its readiness.
@@ -28,6 +28,8 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Setup | The time before the first superadmin exists (D-573, D-574). |
 | Public URL | The top-level key `publicURL`: the address under which people reach the installation (D-602). |
 | Setup link | A URL `<publicURL>/setup#<token>` that opens the setup of the first superadmin (D-603). |
+| Sudo mode | The time after a second factor in which protected actions pass (issuer spec §7.1). |
+| Trusted proxy | A hop whose `X-Forwarded-For` entry the core believes, listed in `core.http.trustedProxies`. |
 
 ## 3. The public port routes every path to one owner
 
@@ -133,10 +135,16 @@ controlplane/core/internal/webui/
 | `core.database.maxConns` | integer | `0` | `0` keeps the pgxpool default. A negative value stops the start. |
 | `core.ui.devServer` | URL | empty | Empty serves the embedded UI. Otherwise `http` or `https` with a host. |
 | `core.setup.logLink` | boolean | `false` | `true` logs a setup link at each start while no superadmin exists (D-603). |
+| `core.sudo.length` | duration | `1h` | How long sudo mode lasts after a second factor, from `5m` to `12h` (D-451, D-793). |
+| `core.http.trustedProxies` | list of CIDRs | empty | Hops whose `X-Forwarded-For` entry names the client (login spec §5.2, D-795). |
 | `publicURL` | URL | empty | Top-level key of the runtime, runtime spec §11.3. Required by the core. |
 
 - The runtime owns `address`, `listen`, and `upstreams`, and strips them before it decodes the section (runtime §11).
 - `Validate` of the core MUST reject an empty `database.url`, a negative `maxConns`, and a `devServer` that is no HTTP URL.
+- `Validate` MUST reject a `sudo.length` below `5m` or above `12h`. The upper end is the life of a session (D-391).
+- `Validate` MUST reject an entry of `http.trustedProxies` that `netip.ParsePrefix` refuses, such as a bare address.
+  The refusal MUST name the entry by its index, such as `core.http.trustedProxies[2]`.
+- D-451 lets a superadmin set the sudo length. The configuration file of the installation satisfies it (D-793).
 - Each refusal MUST name the full key, such as `core.database.url`.
 - A listener MUST hold `tls: disabled` or a `tls` with `cert` and `key` (runtime §10).
 - The single binary MUST accept certificates on every port (D-587).
@@ -155,29 +163,40 @@ An upgrade then runs `schema migrate` first, and new replicas turn ready once it
 
 - With `core.setup.logLink` on, the core MUST create and log one setup link once the migrations arrive (setup spec §9).
 
-## 9. Seven capabilities serve superadmins and members, and the issuer runs beside them
+## 9. Ten capabilities serve superadmins and members, and the issuer runs beside them
 
 ```text
 process: konfidence run all
-  core ─┬─ setup, superadmin ─┬─► account ───────► schema account
-        ├─ member ────────────┼─► binding ───────► schema binding
-        ├─ login ─────────────┘
-        └─ organisation ─────────────────────────► schema organisation
+  core ─┬─ setup, superadmin ─┬─► account ───────────────► schema account
+        ├─ member ────────────┼─► binding ─┬─────────────► schema binding
+        ├─ login ─────────────┘            └─► request ──► schema request
+        ├─ access: RoleService ──► binding (read)
+        ├─ project ───────────────► request, schema project
+        ├─ organisation ─────────────────────────────────► schema organisation
+        └─ member, binding, project ──► listfilter: parse a filter, no table
     │  ▲
     │  └── IssuerService, internal port, in process ── issuer
     ├── CoreEnv.Dial("issuer"), in process ──────────► issuer: PasskeyService, CredentialService, AuthService
     └── CoreEnv.Dial("keyring"), in process ─────────► keyring: KeyringService
 ```
 
-- `controlplane/core/internal/setup` MUST implement `konfidence.setup.v1alpha1.SetupService`.
-- Its spec, [`internal/setup/SPEC.md`](internal/setup/SPEC.md), fixes its methods and its states.
-- `controlplane/core/internal/account` MUST own the accounts, memberships, login data, links, and sessions (D-601, D-678).
-- Its spec, [`internal/account/SPEC.md`](internal/account/SPEC.md), fixes the tables and the functions.
-- `controlplane/core/internal/organisation` MUST implement `OrganisationService` ([spec](internal/organisation/SPEC.md)).
-- `controlplane/core/internal/superadmin` MUST implement `SuperadminService` ([spec](internal/superadmin/SPEC.md)).
-- `controlplane/core/internal/member` MUST implement `MemberService` ([spec](internal/member/SPEC.md)).
-- `controlplane/core/internal/binding` MUST own the role bindings ([spec](internal/binding/SPEC.md)).
-- `controlplane/core/internal/login` MUST forward `AuthService` and serve `IssuerService` ([spec](internal/login/SPEC.md)).
+| Package under `controlplane/core/internal/` | Public service | Owns | Spec |
+| --- | --- | --- | --- |
+| `setup` | `SetupService` | none | [spec](internal/setup/SPEC.md) |
+| `account` | none | accounts, memberships, login data, links, sessions (D-601, D-678) | [spec](internal/account/SPEC.md) |
+| `organisation` | `OrganisationService`, `OrganisationSettingsService` | schema `organisation` | [spec](internal/organisation/SPEC.md) |
+| `superadmin` | `SuperadminService` | none | [spec](internal/superadmin/SPEC.md) |
+| `member` | `MemberService`, with members, invites, resets, and removals (D-799) | none | [spec](internal/member/SPEC.md) |
+| `binding` | `BindingService` of the area `access` | schema `binding` | [spec](internal/binding/SPEC.md) |
+| `access` | `RoleService` of the area `access` | none | [spec](internal/access/SPEC.md) |
+| `project` | `ProjectService` | schema `project`, with the last project (D-776, D-799) | [spec](internal/project/SPEC.md) |
+| `request` | none | schema `request`, the stored request IDs (D-797) | [spec](internal/request/SPEC.md) |
+| `listfilter` | none | no table. It parses filter expressions (D-798) | [spec](internal/listfilter/SPEC.md) |
+| `login` | forwards `AuthService`, serves `IssuerService` | no table | [spec](internal/login/SPEC.md) |
+
+- Each package of this table MUST implement the services of its row, by the rules of its spec.
+- `binding` and `project` MUST store request IDs only through `request` (D-797).
+- A list method that takes `filter` MUST parse it only through `listfilter`. No package builds SQL from the text.
 - An ID of the public API MUST be built and read only by `controlplane/core/internal/publicid` (public API spec §6).
 - The registry of `cmd/konfidence` MUST hold `core`, `issuer`, and `keyring` (D-588, D-600, D-661).
 - `controlplane/core/internal/keyring` MUST forward `Sign`, `Hmac`, `Encrypt`, and `Decrypt` ([spec](../keyring/SPEC.md), section 7).
@@ -185,6 +204,7 @@ process: konfidence run all
 - The core MUST unlock the keyring before it turns ready, as section 7.1 of that spec states (D-765, D-767).
 - `controlplane/core/internal/keyring` MUST own the schema `keyring` with the table `keyring.key` (D-766).
 - The core MUST reach the issuer only through `CoreEnv.Dial("issuer")`. In P2 the issuer runs in the process of the core (runtime spec §8.1).
+- The core MUST hand `core.sudo.length` and `core.http.trustedProxies` to `login` at construction.
 
 ## 10. Conformance is tested through the binary
 
@@ -226,6 +246,8 @@ process: konfidence run all
 | the public port serves TLS from files | start with a certificate, call over HTTPS, expect the certificate |
 | a core without a public URL stops the start | leave `publicURL` empty, expect exit 1 and the key |
 | a development start shows a setup link | start with `core.setup.logLink: true`, expect the `setup link` line in the log |
+| a sudo length outside its range stops the start | set `core.sudo.length: 13h`, expect exit 1 and the key |
+| a trusted proxy that is no CIDR stops the start | set `core.http.trustedProxies: ["10.0.0.1"]`, expect exit 1 and the key with its index |
 
 The test of the handler call counts no calls. It reads a value that only the handler writes.
 
@@ -240,7 +262,7 @@ The test of the handler call counts no calls. It reads a value that only the han
 | Add a migration | yes | Run `schema migrate` before the new replicas. Old replicas stay ready. |
 | Rename a key | no | Accept both for one release with a warning, then drop the old one. |
 
-## 12. Version 0.5.0 does not cover these cases
+## 12. Version 0.7.0 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
 - The content of `/auth/`, of the OIDC metadata, and of Client ID Metadata Documents. The issuer spec adds them.
@@ -248,6 +270,11 @@ The test of the handler call counts no calls. It reads a value that only the han
 - Network clients of the core and `CoreEnv.Dial` over the network. They follow with split mode (D-587).
 - The job broker. The jobs spec fixes it.
 - The check of `Konfidence-Client-Version` of public API spec §13.
+- The deletion of a project (D-777).
+- The own Sessions page of a person, the changes of the own login, and leaving an organisation (D-795). They follow in P4c.
+- The SCIM mark and the rules of D-780 for members from SCIM or single sign-on (D-795).
+- A sudo length per organisation. One length holds for the installation (D-451).
+- Custom roles. The five built-in roles live in the code of `access`.
 
 ## Appendix A. Example: the configuration of a single binary with TLS
 
