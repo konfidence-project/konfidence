@@ -1,6 +1,6 @@
 # Plan 06: an Administrator creates a project, and an invited Developer lands in it
 
-**Slice:** projects-and-roles · **Branch:** `nirnanaaa/feat-p4b-projects-and` · **Status:** built
+**Slice:** projects-and-roles · **Branch:** `nirnanaaa/feat-p4b-projects-and` · **Status:** merged
 **Specs:** the seventeen of the table below. **Decisions:** D-776 to D-809
 
 Status values: draft, approved, built, merged.
