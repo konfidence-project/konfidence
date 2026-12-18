@@ -309,6 +309,43 @@ type BindingBinding struct {
 	ProjectID      uuid.NullUUID
 }
 
+type BrokerJob struct {
+	ID             uuid.UUID
+	Queue          string
+	Kind           string
+	Args           []byte
+	Priority       int16
+	State          string
+	Attempt        int32
+	MaxAttempts    int32
+	Timeout        pgtype.Interval
+	RunAt          pgtype.Timestamptz
+	LeaseToken     uuid.NullUUID
+	LeaseExpiresAt pgtype.Timestamptz
+	Deadline       pgtype.Timestamptz
+	Errors         []byte
+	OrganisationID uuid.NullUUID
+	ProjectID      uuid.NullUUID
+	ApplicationID  uuid.NullUUID
+	RequiredRight  string
+	PeriodStart    pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+	FinishedAt     pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	Version        int64
+}
+
+type BrokerTurn struct {
+	ID           uuid.UUID
+	Queue        string
+	Priority     int16
+	Organisation uuid.UUID
+	ServedAt     pgtype.Timestamptz
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+	Version      int64
+}
+
 type KeyringKey struct {
 	ID             uuid.UUID
 	KeyID          string
