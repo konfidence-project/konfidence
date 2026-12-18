@@ -7971,3 +7971,138 @@ A code of an authenticator that a recovery replaced then opens no session (D-680
 
 An installation that must meet NIST SP 800-63B-4, section 3.1.1.2, needs another identity provider.
 D-746 answers Q-546.
+
+## D-747 adds the slice P4c, in which a person manages their own login
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P4c follows P4b. It builds the account settings, sudo mode, and the session limits of an organisation.
+- Rejected: Sudo mode and the session limits in a later quarter.
+- Replaces: none
+
+The design owner set the order on 2026-12-18.
+Figma drafts come before the plan of P4c.
+
+## D-748 lets a person reset only their password by mail
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The login page offers "Forgot password?" when the installation has a mail server. The mail link resets the password only. The second factor stays.
+- Rejected: A mail reset of every login. Access to the mailbox would then suffice to take over the account.
+- Replaces: D-476 in part, for "recovery codes cover the case without help"
+
+Without a mail server, the login page shows no such link, and no UI shows the reset link.
+A lost second factor still needs recovery codes or a reset by an administrator (D-476, D-679).
+
+## D-749 places the account settings at /account with sections on the left
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The user menu opens "Account settings" at `/account/<section>`, outside any organisation. Sections: Overview, Personal info, Security, Sessions, Notifications, Organisations, and Keys.
+- Rejected: Account settings inside the pages of one organisation.
+- Replaces: web spec §4 in part, for "the user menu holds the only theme choice"
+
+The theme moves into Personal info.
+A superadmin gets the same page with Personal info, Security with passkeys only, and Sessions.
+A link "Back to <organisation>" leads back to the organisation that the person came from.
+
+## D-750 shows an overview of the login without warnings
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The overview lists the passkeys, the password, the authenticator, the recovery codes, and the open sessions. It shows no warnings.
+- Rejected: Warnings such as "only one passkey".
+- Replaces: none
+
+## D-751 lets a person edit their name and address unless SCIM provisioned them
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A person edits their name and address. When SCIM provisioned the account, both fields stay read-only.
+- Rejected: An address that only an administrator changes.
+- Replaces: none
+
+The first release has no SCIM (D-395), so every account edits both fields until then.
+
+## D-752 changes every login in sudo mode and keeps one complete login
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A change of the password, a passkey, the authenticator, or the recovery codes needs sudo mode. At least one passkey, or one password with an authenticator, MUST remain.
+- Rejected: A field for the current password next to sudo mode.
+- Replaces: none
+
+A person MAY add a password to a passkey, or a passkey to a password.
+The passkey list shows a name to edit, the date of creation, and the last use.
+A new authenticator replaces the old one after the first correct code.
+The page shows only that recovery codes exist, and offers new ones. New codes end the old ones.
+A password change offers "Log out everywhere else", off by default.
+
+## D-753 lists the sessions of a person and lets them end any of them
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The session list shows browser, system, IP address at login, login time, expiry, and last activity. A person ends one session, or every other session, without sudo mode.
+- Rejected: A location from a GeoIP database. A write of the last activity on every request.
+- Replaces: login spec §9 in part, for "a page that lists or ends the other sessions"
+
+The core writes the last activity of a session at most once a minute.
+A `kden` login appears as "kden on <host>", because its refresh token ends with the session (D-482).
+The list marks the session of the current browser.
+
+## D-754 groups notice settings by organisation and event type
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Notifications lists each organisation, then each event type with a mail switch. A list holds the muted projects, and "Turn off all" sits on top.
+- Rejected: One flat list across organisations.
+- Replaces: none
+
+The page states that link mails cannot be turned off (D-724).
+
+## D-755 lets a person leave an organisation after an explicit confirmation
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: Organisations lists each organisation with roles and the date of joining. A person leaves one in sudo mode, after an explicit confirmation.
+- Rejected: Leaving without confirmation.
+- Replaces: none
+
+The last Administrator of an organisation cannot leave it.
+A membership that SCIM provisioned cannot be left from this page.
+Leaving needs the end of a membership, which P4b builds.
+
+## D-756 shows Git signing keys and signed actions under Keys
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: Keys holds the public SSH and GPG keys of a person. It also lists the actions that the issuer signed for them.
+- Rejected: Personal API tokens. A key that the person holds to sign approvals.
+- Replaces: none
+
+The signed actions come from the statements of issuer spec §12.
+The use of the Git signing keys is still open.
+
+## D-757 confirms sudo mode in a dialog in place
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A protected action without sudo mode opens the dialog "Confirm it's you". After the check, the action continues on the same page.
+- Rejected: A separate page for sudo mode.
+- Replaces: none
+
+The top bar shows "Confirmed · 42 min" with "End now" while sudo mode lasts.
+An action that meets an expired sudo mode asks again and saves nothing.
+"Sudo mode" stays the term of the specs.
+
+## D-758 lets an organisation limit its sessions, and the strictest limit wins
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: An Administrator sets the session length from 1 h to 24 h. The idle limit runs from 15 min to 8 h, or stays off. The setting sits in Settings, Security, and needs sudo mode.
+- Rejected: Limits per project.
+- Replaces: none
+
+A new limit applies from the next login. Open sessions keep their expiry.
+For a member of several organisations, the strictest limit of these organisations applies to the session.
+The defaults stay 12 h and no idle limit (D-391, D-409).
