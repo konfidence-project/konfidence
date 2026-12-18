@@ -97,7 +97,9 @@ part  = 1*( %x61-7A / DIGIT )  ; a-z and 0-9
 ```
 
 - The core MUST refuse the reserved slugs of D-637 and `new` (D-643):
-  `admin`, `api`, `assets`, `auth`, `invite`, `licenses`, `login`, `mcp`, `new`, `reset`, and `setup`.
+  `account`, `admin`, `api`, `assets`, `auth`, `invite`, `licenses`, `login`, `mcp`, `new`, `reset`, and `setup`.
+- `account` joins the list in 0.3.0, because the account settings live at `/account` (D-749, D-800).
+  No organisation can hold it before the first release (D-773).
 - A reserved and a taken slug MUST answer the same code, reason, and message.
 - The list of reserved slugs MUST live in one place of the implementation.
 
