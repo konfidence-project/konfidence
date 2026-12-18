@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 
 const run = promisify(execFile);
 
@@ -97,11 +97,51 @@ function oneTimeCode(key: string, step: number): string {
   return String(number % 1_000_000).padStart(6, "0");
 }
 
+// The invite page of web §9c with a password: the person chooses it, adds the
+// authenticator app from the key on the page, and saves the recovery codes.
+async function joinWithPassword(
+  page: Page,
+  name: string,
+  password: string,
+): Promise<{ key: string; enrolledStep: number }> {
+  await page.getByRole("textbox", { name: "Name" }).fill(name);
+  await page.getByRole("button", { name: "Use a password instead" }).click();
+
+  await expect(page.getByRole("heading", { name: "Choose a password" })).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  // The person types the key into the app, so the code comes from the key on the page.
+  await expect(page.getByRole("heading", { name: "Add an authenticator app" })).toBeVisible();
+  await expect(page.getByText("Cannot scan it? Enter this key:")).toBeVisible();
+  const shownKey = await page.getByText(/^[A-Z2-7]{4}(?:[\s-]?[A-Z2-7]{4}){7}$/).innerText();
+  const key = shownKey.replace(/[\s-]/g, "");
+  expect(key).toHaveLength(32);
+  const enrolledStep = currentStep();
+  await page
+    .getByRole("textbox", { name: "Code", exact: true })
+    .fill(oneTimeCode(key, enrolledStep));
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("heading", { name: "Save your recovery codes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy codes" })).toBeVisible();
+  await page.getByRole("button", { name: "I saved the codes" }).click();
+  return { key, enrolledStep };
+}
+
+// A browser of its own, which outlives one test: the Administrator of the invite flow
+// stays logged in for the projects flow.
+async function newBrowserPage(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  return context.newPage();
+}
+
 // The second flow needs the superadmin of the first one, and the invite flow its link.
 test.describe.configure({ mode: "serial" });
 
 let setupLink: string;
 let inviteLinkOfGrace: string;
+let pageOfGrace: Page;
 
 test.beforeAll(async () => {
   setupLink = await printLink("invite");
@@ -166,44 +206,27 @@ test("a person sets up an installation, creates an organisation, and logs in aga
   await expect(page.getByRole("table").getByText("Acme Bank")).toBeVisible();
 });
 
-test("the invited administrator chooses a password and an authenticator app, lands on the empty Projects page, and logs in again with password and code", async ({
-  page,
+test("the invited administrator chooses a password and an authenticator app, lands on the screen that creates the first project, and logs in again with password and code", async ({
+  browser,
 }) => {
   // A fresh browser: the session of the superadmin stays in the first flow.
+  const page = await newBrowserPage(browser);
+  pageOfGrace = page;
   await page.goto(inviteLinkOfGrace);
   await expect(page.getByRole("heading", { level: 1, name: "Join Acme Bank" })).toBeVisible();
   await expect(
     page.getByText("You become its administrator and log in with grace@acme.example."),
   ).toBeVisible();
-  await page.getByRole("textbox", { name: "Name" }).fill("Grace Hopper");
-  await page.getByRole("button", { name: "Use a password instead" }).click();
-
-  await expect(page.getByRole("heading", { name: "Choose a password" })).toBeVisible();
   const password = "compiler cobol nanosecond wire";
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Continue" }).click();
+  const { key, enrolledStep } = await joinWithPassword(page, "Grace Hopper", password);
 
-  // The person types the key into the app, so the code comes from the key on the page.
-  await expect(page.getByRole("heading", { name: "Add an authenticator app" })).toBeVisible();
-  await expect(page.getByText("Cannot scan it? Enter this key:")).toBeVisible();
-  const shownKey = await page.getByText(/^[A-Z2-7]{4}(?:[\s-]?[A-Z2-7]{4}){7}$/).innerText();
-  const key = shownKey.replace(/[\s-]/g, "");
-  expect(key).toHaveLength(32);
-  const enrolledStep = currentStep();
-  await page
-    .getByRole("textbox", { name: "Code", exact: true })
-    .fill(oneTimeCode(key, enrolledStep));
-  await page.getByRole("button", { name: "Continue" }).click();
-
-  await expect(page.getByRole("heading", { name: "Save your recovery codes" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy codes" })).toBeVisible();
-  await page.getByRole("button", { name: "I saved the codes" }).click();
-
-  // The person is logged in from the moment the codes show (D-676).
-  const projects = page.getByRole("heading", { level: 1, name: "Projects" });
-  await expect(projects).toBeVisible();
+  // The person is logged in from the moment the codes show (D-676). The organisation
+  // holds no project yet, and an Administrator may create one (web §9d).
+  const firstProject = page.getByRole("heading", {
+    name: "Create the first project of Acme Bank",
+  });
+  await expect(firstProject).toBeVisible();
   await expect(page).toHaveURL("/acme-bank");
-  await expect(page.getByText("No projects yet")).toBeVisible();
 
   await chooseInUserMenu(page, "menuitem", "Log out");
   await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
@@ -219,8 +242,58 @@ test("the invited administrator chooses a password and an authenticator app, lan
   await page.getByRole("textbox", { name: "Code", exact: true }).fill(oneTimeCode(key, loginStep));
   await page.getByRole("button", { name: "Log in", exact: true }).click();
 
-  await expect(projects).toBeVisible();
+  await expect(firstProject).toBeVisible();
   await expect(page).toHaveURL("/acme-bank");
+});
+
+test("an Administrator creates the first project and invites a Developer to it, who joins with a password and lands on the Applications page of that project", async ({
+  page,
+}) => {
+  const grace = pageOfGrace;
+  const applicationsOfPayments = /\/acme-bank\/projects\/payments-[A-Za-z0-9]+\/applications$/;
+
+  // The full screen of web §9d holds the form for name and description.
+  await grace.getByRole("textbox", { name: "Name", exact: true }).fill("Payments");
+  await grace.getByRole("textbox", { name: "Description" }).fill("Card payments of Acme Bank");
+  await grace.getByRole("button", { name: "Create project" }).click();
+
+  await expect(grace).toHaveURL(applicationsOfPayments);
+  await expect(grace.getByText("No applications")).toBeVisible();
+  const projectURL = new URL(grace.url()).pathname;
+
+  // The project settings sit at the bottom of the sidebar, People among their sections (web §5d, §5e).
+  await grace.getByRole("link", { name: "Project settings" }).click();
+  await grace.getByRole("link", { name: "People", exact: true }).click();
+  await grace.getByRole("button", { name: "Invite", exact: true }).click();
+
+  // "Invite" on People opens the dialog with the scope of the project (web §9e).
+  const dialog = grace.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "E-mail address" }).fill("alan@acme.example");
+  await dialog
+    .getByRole("radio", { name: /^Developer/ })
+    .or(dialog.getByRole("option", { name: /^Developer/ }))
+    .first()
+    .click();
+  await dialog.getByRole("button", { name: "Invite", exact: true }).click();
+
+  // The address has no account, so the invite answers with a link (D-796).
+  await expect(
+    grace.getByRole("heading", { name: "Send this link to alan@acme.example" }),
+  ).toBeVisible();
+  const linkText = grace.getByText(/\/invite#[A-Za-z0-9_-]{43}/);
+  await expect(linkText).toBeVisible();
+  const inviteLinkOfAlan =
+    (await linkText.innerText()).match(/\S*\/invite#[A-Za-z0-9_-]{43}/)?.[0] ?? "";
+  expect(inviteLinkOfAlan).not.toBe("");
+
+  // A fresh browser: the session of the Administrator stays in their own one.
+  await page.goto(inviteLinkOfAlan);
+  await expect(page.getByRole("heading", { level: 1, name: "Join Acme Bank" })).toBeVisible();
+  await joinWithPassword(page, "Alan Turing", "enigma bombe turing machine");
+
+  // The invite wrote the binding on the project, so the landing is that project (web §9c).
+  await expect(page).toHaveURL(projectURL);
+  await expect(page.getByText("No applications")).toBeVisible();
 });
 
 test("the only superadmin, who lost the passkey, gets back in with a link from the server", async ({

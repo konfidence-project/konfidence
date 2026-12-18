@@ -31,6 +31,8 @@ type StoredOrganisation = {
   expiresAt: Date;
   // Only an active administrator has an account.
   accountId?: string;
+  // Members besides the administrator, which a superadmin sees only by the address a person names.
+  members?: { accountId: string; email: string }[];
 };
 
 const acme: StoredOrganisation = {
@@ -70,9 +72,15 @@ function inviteUrl(slug: string): string {
   return `https://konfidence.example.com/invite#${slug.padEnd(43, "x")}`;
 }
 
-function resetUrl(slug: string): string {
-  return `https://konfidence.example.com/reset#${slug.padEnd(43, "r")}`;
+function resetUrl(key: string): string {
+  return `https://konfidence.example.com/reset#${key.padEnd(43, "r")}`;
 }
+
+// Acme with Grace, a Developer whom only her address names to a superadmin.
+const acmeWithDeveloper: StoredOrganisation = {
+  ...acmeWithActiveAdministrator,
+  members: [{ accountId: "acc_01kcp5w0g0e8r9v2m4t6x8z0g7", email: "grace@acme.example" }],
+};
 
 function organisationMessage(organisation: StoredOrganisation) {
   return {
@@ -183,19 +191,31 @@ function installation(stored: StoredOrganisation[], unavailableSlugs: string[] =
     service(MemberService, {
       // A superadmin never holds a membership (member spec §4).
       listMyOrganisations: () => ({ organisations: [] }),
-      // The core creates a reset link only for an active administrator of that organisation.
+      // The core creates a reset link for any member of that organisation, found by account or by
+      // address in any letter case (member spec §4).
       createResetLink: (request) => {
         const found = organisations.find(
-          (organisation) =>
-            organisation.id === request.organisationId &&
-            organisation.accountId !== undefined &&
-            organisation.accountId === request.accountId,
+          (organisation) => organisation.id === request.organisationId,
         );
         if (!found) throw notFound();
+        const people = [
+          ...(found.accountId ? [{ accountId: found.accountId, email: found.administrator }] : []),
+          ...(found.members ?? []),
+        ];
+        const { member } = request;
+        const person = people.find((candidate) =>
+          member.case === "accountId"
+            ? candidate.accountId === member.value
+            : member.case === "email" && candidate.email === member.value.toLowerCase(),
+        );
+        if (!person) throw notFound();
         return {
           link: {
-            url: resetUrl(found.slug),
-            email: found.administrator,
+            // The key inside tells the links of two members apart.
+            url: resetUrl(
+              person.email === found.administrator ? found.slug : person.email.split("@")[0],
+            ),
+            email: person.email,
             expireTime: timestampFromDate(expiresAt),
           },
         };
@@ -327,6 +347,31 @@ function type(input: HTMLInputElement, value: string): void {
   });
 }
 
+// A person sends a form with its submit button, or with Enter in a field.
+function submit(field: HTMLInputElement): void {
+  const form = field.form;
+  if (!form) throw new Error("the field sits in no form");
+  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+  act(() => (button ? button.click() : form.requestSubmit()));
+}
+
+// The address field of "Reset a member" (web spec §9). It may sit behind a button of that name.
+async function resetAddressField(): Promise<HTMLInputElement> {
+  const opener = Array.from(document.querySelectorAll<HTMLElement>('button, [role="button"]')).find(
+    (candidate) => (candidate.textContent ?? "").trim() === "Reset a member",
+  );
+  if (opener) act(() => opener.click());
+  let found: HTMLInputElement | undefined;
+  await eventually(() => {
+    const inputs = Array.from(document.querySelectorAll<HTMLInputElement>("input"));
+    found =
+      inputs.find((input) => input.type === "email") ??
+      inputs.find((input) => /e-mail|address/i.test(accessibleName(input)));
+    if (!found) throw new Error("no address field to reset a member");
+  });
+  return found as HTMLInputElement;
+}
+
 describe("the organisations of an installation", () => {
   let clipboard = "";
 
@@ -454,6 +499,41 @@ describe("the organisations of an installation", () => {
     await eventually(() => expect(pageText()).toContain("ada@acme.example, active"));
     expect(headings()).not.toContain("Send this link to ada@acme.example");
     expect(pageText()).not.toContain(resetUrl("acme"));
+  });
+
+  it("shows a superadmin who resets a member by address the reset link once in the link card", async () => {
+    const transport = installation([acmeWithDeveloper]);
+    const history = open("/admin/organisations/acme", transport);
+    await eventually(() => expect(pageText()).toContain("ada@acme.example, active"));
+    const field = await resetAddressField();
+    type(field, "grace@acme.example");
+    submit(field);
+
+    await eventually(() => expect(pageText()).toContain(resetUrl("grace")));
+    expect(headings()).toContain("Send this link to grace@acme.example");
+    expect(pageText()).toContain("You see this link only now.");
+    expect(history.location.href).toBe("/admin/organisations/acme");
+
+    reload(transport, history);
+
+    await eventually(() => expect(pageText()).toContain("ada@acme.example, active"));
+    expect(pageText()).not.toContain(resetUrl("grace"));
+  });
+
+  it("tells a superadmin who types an address without a membership so at the field, and shows no link", async () => {
+    open("/admin/organisations/acme", installation([acmeWithDeveloper]));
+    await eventually(() => expect(pageText()).toContain("ada@acme.example, active"));
+    const field = await resetAddressField();
+    type(field, "nobody@acme.example");
+    submit(field);
+
+    await eventually(() =>
+      expect(textOfIds(field.getAttribute("aria-describedby"))).toContain(
+        "No member of Acme has this address.",
+      ),
+    );
+    expect(field.value).toBe("nobody@acme.example");
+    expect(pageText()).not.toContain("/reset#");
   });
 
   it("shows a superadmin who opens the address of an organisation a page that does not exist, with the way to the organisations", async () => {

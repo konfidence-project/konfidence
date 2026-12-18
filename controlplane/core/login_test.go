@@ -242,6 +242,32 @@ var _ = Describe("the login of a member", func() {
 		Expect(session.GetEmail()).To(Equal(loginMemberEmail))
 	})
 
+	It("logs a login, sudo mode, and a logout without the name, the address, the browser, or a session cookie", func() {
+		p := startReady(core.NewTestComponent(nil, nil), settings{trustedProxies: []string{"127.0.0.1/32"}})
+		_, passkey := sudoMemberWithPasskey(p)
+		b := p.newBrowser()
+		b.clientHeader(sessionUserAgent)
+		b.sudoSendHeader("X-Forwarded-For", sessionClientAddress)
+		Expect(b.login(passkey)).To(Succeed())
+		loggedIn := b.cookie()
+		_, err := b.sudoWithPasskey(passkey)
+		Expect(err).NotTo(HaveOccurred())
+		renewed := b.cookie()
+		_, err = b.auth().EndSudo(context.Background(), &authv1alpha1.EndSudoRequest{})
+		Expect(err).NotTo(HaveOccurred())
+		_, err = b.auth().Logout(context.Background(), &authv1alpha1.LogoutRequest{})
+		Expect(err).NotTo(HaveOccurred())
+
+		for _, line := range []string{"level=INFO msg=login ", `level=INFO msg="sudo started" `, `level=INFO msg="sudo ended" `, "level=INFO msg=logout "} {
+			Eventually(func() []string { return linesWith(p.logs.String(), line) }, 5*time.Second, 20*time.Millisecond).
+				Should(ContainElement(ContainSubstring("account_id=")), "the log names the account by its ID")
+		}
+		logs := strings.ToLower(p.logs.String())
+		for _, secret := range []string{loginMemberName, "Hopper", loginMemberEmail, sessionUserAgent, sessionClientAddress, loggedIn.Value, renewed.Value} {
+			Expect(logs).NotTo(ContainSubstring(strings.ToLower(secret)))
+		}
+	})
+
 	It("logs a password login and a logout without the name, the e-mail address, the secrets, or the session cookie", func() {
 		p, saved := loginMemberWithPassword(nil)
 		b := p.newBrowser()

@@ -276,7 +276,15 @@ type loginSession struct {
 	cookie    string
 	accountID string
 	expiresAt time.Time
+	// sudoUntil is zero without sudo mode.
+	sudoUntil time.Time
+	// client is what the issuer passed back of Konfidence-Client-Agent and
+	// Konfidence-Client-Address (issuer spec §7.2).
+	client *issuerv1.Client
 }
+
+// loginSudoLength is core.sudo.length of this core.
+const loginSudoLength = time.Hour
 
 // loginAccount is an account as the core stores it.
 type loginAccount struct {
@@ -385,6 +393,19 @@ func (c *loginCore) credentials() issuerv1connect.CredentialServiceClient {
 // setUpSuperadmin registers a passkey through the issuer and stores it for the
 // account, as the setup does.
 func (c *loginCore) setUpSuperadmin(ctx context.Context) loginPasskey {
+	c.mu.Lock()
+	c.accounts[adaAccountID] = &loginAccount{
+		id: adaAccountID, name: adaName, email: adaEmail,
+		kind: issuerv1.AccountKind_ACCOUNT_KIND_SUPERADMIN,
+	}
+	c.mu.Unlock()
+	return c.addPasskey(ctx, adaAccountID)
+}
+
+// addPasskey registers a passkey through the issuer and stores it for the
+// account, as the core does when a person adds one.
+func (c *loginCore) addPasskey(ctx context.Context, accountID string) loginPasskey {
+	GinkgoHelper()
 	passkeys := issuerv1connect.NewPasskeyServiceClient(c.client)
 	reg := beginRegistration(ctx, passkeys)
 	k := newLoginPasskey()
@@ -396,12 +417,8 @@ func (c *loginCore) setUpSuperadmin(ctx context.Context) loginPasskey {
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.accounts[adaAccountID] = &loginAccount{
-		id: adaAccountID, name: adaName, email: adaEmail,
-		kind: issuerv1.AccountKind_ACCOUNT_KIND_SUPERADMIN,
-	}
 	c.passkeys[string(res.GetCredentialId())] = &issuerv1.FindPasskeyResponse{
-		AccountId:      adaAccountID,
+		AccountId:      accountID,
 		UserHandle:     reg.userHandle,
 		PublicKey:      res.GetPublicKey(),
 		SignCount:      res.GetSignCount(),
@@ -483,6 +500,28 @@ func (c *loginCore) opens(cookie string) bool {
 	return ok
 }
 
+// sudoMode reports whether the session that the cookie opens is in sudo mode,
+// by the clock of the core.
+func (c *loginCore) sudoMode(cookie string) bool {
+	id, ok := c.sessionBehind(cookie)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return ok && c.now().Before(c.sessions[id].sudoUntil)
+}
+
+// unusedRecoveryCodes counts the recovery codes of the member that still work.
+func (c *loginCore) unusedRecoveryCodes(email string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for _, rc := range c.accountOfLocked(email).recoveryCodes {
+		if !rc.used {
+			n++
+		}
+	}
+	return n
+}
+
 func (c *loginCore) liveSessions() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -558,19 +597,41 @@ func (c *loginCore) loginOfLocked(id string, recovered bool) (*passwordLogin, *l
 	return l, c.accounts[l.accountID], nil
 }
 
-func (c *loginCore) newSessionLocked(accountID, replaced string) (string, error) {
-	value := make([]byte, 32)
-	if _, err := rand.Read(value); err != nil {
+// newSessionLocked creates a session, which starts in sudo mode, because a
+// login is a second factor (issuer spec §7.1).
+func (c *loginCore) newSessionLocked(accountID, replaced string, client *issuerv1.Client) (string, error) {
+	cookie, err := loginSessionValue()
+	if err != nil {
 		return "", err
 	}
 	delete(c.sessions, replaced)
-	cookie := base64.RawURLEncoding.EncodeToString(value)
 	c.sessions[uuid.New().String()] = loginSession{
 		cookie:    cookie,
 		accountID: accountID,
 		expiresAt: c.now().Add(12 * time.Hour),
+		sudoUntil: c.now().Add(loginSudoLength),
+		client:    client,
 	}
 	return loginCookie(cookie, int((12 * time.Hour).Seconds())), nil
+}
+
+// loginSessionValue is 32 random bytes, base64url without padding.
+func loginSessionValue() (string, error) {
+	value := make([]byte, 32)
+	if _, err := rand.Read(value); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(value), nil
+}
+
+// liveSessionLocked returns the session with the ID, or not_found once it
+// ended.
+func (c *loginCore) liveSessionLocked(id string) (loginSession, error) {
+	s, ok := c.sessions[id]
+	if !ok || !c.now().Before(s.expiresAt) {
+		return loginSession{}, connect.NewError(connect.CodeNotFound, "no such session")
+	}
+	return s, nil
 }
 
 func (c *loginCore) CreateLoginChallenge(_ context.Context, req *issuerv1.CreateLoginChallengeRequest) (*issuerv1.CreateLoginChallengeResponse, error) {
@@ -617,7 +678,7 @@ func (c *loginCore) CreateSession(_ context.Context, req *issuerv1.CreateSession
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the passkey belongs to another account")
 	}
 	k.SignCount, k.BackupState = req.GetSignCount(), req.GetBackupState()
-	setCookie, err := c.newSessionLocked(req.GetAccountId(), req.GetReplacedSessionId())
+	setCookie, err := c.newSessionLocked(req.GetAccountId(), req.GetReplacedSessionId(), req.GetClient())
 	if err != nil {
 		return nil, err
 	}
@@ -702,7 +763,7 @@ func (c *loginCore) FinishCodeLogin(_ context.Context, req *issuerv1.FinishCodeL
 	a.authenticatorVersion++
 	delete(c.logins, req.GetChallengeId())
 	delete(c.attempts, loginAddress(a.email))
-	setCookie, err := c.newSessionLocked(a.id, req.GetReplacedSessionId())
+	setCookie, err := c.newSessionLocked(a.id, req.GetReplacedSessionId(), req.GetClient())
 	if err != nil {
 		return nil, err
 	}
@@ -756,7 +817,7 @@ func (c *loginCore) FinishNewAuthenticator(_ context.Context, req *issuerv1.Fini
 	}
 	delete(c.logins, req.GetChallengeId())
 	delete(c.attempts, loginAddress(a.email))
-	setCookie, err := c.newSessionLocked(a.id, req.GetReplacedSessionId())
+	setCookie, err := c.newSessionLocked(a.id, req.GetReplacedSessionId(), req.GetClient())
 	if err != nil {
 		return nil, err
 	}
@@ -766,21 +827,25 @@ func (c *loginCore) FinishNewAuthenticator(_ context.Context, req *issuerv1.Fini
 func (c *loginCore) GetSession(_ context.Context, req *issuerv1.GetSessionRequest) (*issuerv1.GetSessionResponse, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s, ok := c.sessions[req.GetSessionId()]
-	if !ok || !c.now().Before(s.expiresAt) {
-		return nil, connect.NewError(connect.CodeNotFound, "no such session")
+	s, err := c.liveSessionLocked(req.GetSessionId())
+	if err != nil {
+		return nil, err
 	}
 	a, ok := c.accounts[s.accountID]
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, "no such account")
 	}
-	return &issuerv1.GetSessionResponse{
+	res := &issuerv1.GetSessionResponse{
 		AccountId:   a.id,
 		Name:        a.name,
 		Email:       a.email,
 		ExpiresAt:   timestamppb.New(s.expiresAt),
 		AccountKind: a.kind,
-	}, nil
+	}
+	if c.now().Before(s.sudoUntil) {
+		res.SudoUntil = timestamppb.New(s.sudoUntil)
+	}
+	return res, nil
 }
 
 func (c *loginCore) EndSession(_ context.Context, req *issuerv1.EndSessionRequest) (*issuerv1.EndSessionResponse, error) {
@@ -788,6 +853,107 @@ func (c *loginCore) EndSession(_ context.Context, req *issuerv1.EndSessionReques
 	defer c.mu.Unlock()
 	delete(c.sessions, req.GetSessionId())
 	return &issuerv1.EndSessionResponse{SetCookie: loginCookie("", -1)}, nil
+}
+
+func (c *loginCore) BeginSudo(_ context.Context, req *issuerv1.BeginSudoRequest) (*issuerv1.BeginSudoResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s, err := c.liveSessionLocked(req.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	res := &issuerv1.BeginSudoResponse{AccountId: s.accountID}
+	for id, k := range c.passkeys {
+		if k.GetAccountId() == s.accountID {
+			res.CredentialIds = append(res.CredentialIds, []byte(id))
+		}
+	}
+	if a := c.accounts[s.accountID]; a != nil && a.kind == issuerv1.AccountKind_ACCOUNT_KIND_MEMBER && a.secret != nil {
+		res.HasAuthenticator = true
+	}
+	return res, nil
+}
+
+func (c *loginCore) FindSudoAuthenticator(_ context.Context, req *issuerv1.FindSudoAuthenticatorRequest) (*issuerv1.FindSudoAuthenticatorResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s, err := c.liveSessionLocked(req.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	a := c.accounts[s.accountID]
+	if a == nil || a.secret == nil {
+		return nil, connect.NewError(connect.CodeNotFound, "no authenticator")
+	}
+	address := loginAddress(a.email)
+	if wait := c.waitLocked(address); wait > 0 {
+		return nil, loginDelayed(wait)
+	}
+	return &issuerv1.FindSudoAuthenticatorResponse{
+		AccountId:     a.id,
+		Secret:        a.secret,
+		AttemptId:     c.addAttemptLocked(address),
+		Authenticator: &issuerv1.Version{Id: a.authenticatorRow, Version: a.authenticatorVersion},
+	}, nil
+}
+
+func (c *loginCore) RenewSudo(_ context.Context, req *issuerv1.RenewSudoRequest) (*issuerv1.RenewSudoResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s, err := c.liveSessionLocked(req.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	if err := c.useSudoProofLocked(s.accountID, req); err != nil {
+		return nil, err
+	}
+	cookie, err := loginSessionValue()
+	if err != nil {
+		return nil, err
+	}
+	s.cookie, s.sudoUntil = cookie, c.now().Add(loginSudoLength)
+	c.sessions[req.GetSessionId()] = s
+	return &issuerv1.RenewSudoResponse{SetCookie: loginCookie(cookie, int(s.expiresAt.Sub(c.now()).Seconds()))}, nil
+}
+
+// useSudoProofLocked checks and uses the passkey or the code that renews sudo
+// mode, by the rules of internal API spec §7b.
+func (c *loginCore) useSudoProofLocked(accountID string, req *issuerv1.RenewSudoRequest) error {
+	if p := req.GetPasskey(); p != nil {
+		k, ok := c.passkeys[string(p.GetCredentialId())]
+		if !ok || k.GetAccountId() != accountID {
+			return connect.NewError(connect.CodeFailedPrecondition, "the passkey belongs to another account")
+		}
+		k.SignCount, k.BackupState = p.GetSignCount(), p.GetBackupState()
+		return nil
+	}
+	p := req.GetCode()
+	a := c.accounts[accountID]
+	if p == nil || a == nil {
+		return connect.NewError(connect.CodeInvalidArgument, "no proof")
+	}
+	if v := p.GetAuthenticator(); v.GetId() != a.authenticatorRow || v.GetVersion() != a.authenticatorVersion {
+		return connect.NewError(connect.CodeFailedPrecondition, "the authenticator changed")
+	}
+	if p.GetStep() <= a.lastStep {
+		return connect.NewError(connect.CodeFailedPrecondition, "the time step is used")
+	}
+	a.lastStep = p.GetStep()
+	a.authenticatorVersion++
+	delete(c.attempts, loginAddress(a.email))
+	return nil
+}
+
+func (c *loginCore) EndSudo(_ context.Context, req *issuerv1.EndSudoRequest) (*issuerv1.EndSudoResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s, err := c.liveSessionLocked(req.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	s.sudoUntil = time.Time{}
+	c.sessions[req.GetSessionId()] = s
+	return &issuerv1.EndSudoResponse{}, nil
 }
 
 // loginDelayed is the answer of the core while an address waits.

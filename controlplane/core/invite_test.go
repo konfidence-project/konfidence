@@ -12,6 +12,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	accessv1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
 	authv1alpha1 "konfidence.cloud/api/konfidence/auth/v1alpha1"
 	memberv1alpha1 "konfidence.cloud/api/konfidence/member/v1alpha1"
 	organisationv1alpha1 "konfidence.cloud/api/konfidence/organisation/v1alpha1"
@@ -280,6 +281,30 @@ var _ = Describe("the invite of an administrator", func() {
 		for what, secret := range inviteSecretsOf(saved, token) {
 			Expect(database).NotTo(ContainSubstring(secret), "the copy holds the %s", what)
 		}
+	})
+})
+
+var _ = Describe("the invite of a Developer to a project", func() {
+	It("lets an invited Developer of a project join with that role only", func() {
+		p := startReady(core.NewTestComponent(nil, nil), settings{})
+		superadmin := p.newBrowser()
+		superadmin.setUp()
+		admin := p.organisationWithAdministrator(superadmin, membersOrgSlug, membersAdminEmail)
+		payments := admin.b.createProject(admin.organisationID, "Payments")
+		admin.b.createProject(admin.organisationID, "Billing")
+		token := p.membersInviteToken(admin, inviteOtherEmail, accessv1alpha1.Role_ROLE_DEVELOPER, payments.GetId())
+
+		developer := p.newBrowser()
+		developer.joinWithPassword(token, inviteOtherName, inviteOtherPassword)
+
+		Expect(invitesProjectNames(developer, admin.organisationID)).To(Equal([]string{"Payments"}),
+			"the Developer sees only the project of the invite")
+		access, err := developer.roles().GetMyAccess(context.Background(), &accessv1alpha1.GetMyAccessRequest{
+			OrganisationId: admin.organisationID, ProjectId: payments.GetId(),
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(access.GetOrganisationRole()).To(Equal(accessv1alpha1.Role_ROLE_UNSPECIFIED), "no role on the organisation")
+		Expect(access.GetProjectRole()).To(Equal(accessv1alpha1.Role_ROLE_DEVELOPER))
 	})
 })
 

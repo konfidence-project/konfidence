@@ -1,13 +1,21 @@
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
+import {
+  Code,
+  ConnectError,
+  createRouterTransport,
+  type ConnectRouter,
+  type Transport,
+} from "@connectrpc/connect";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
+import { RoleService } from "kden-api/konfidence/access/v1alpha1/role_service_pb";
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
 import {
   LinkKind as MemberLinkKind,
   MemberService,
 } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
+import { ProjectService } from "kden-api/konfidence/project/v1alpha1/project_service_pb";
 import { SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -68,14 +76,118 @@ function adaOfGlobex(): Account {
   };
 }
 
+// A project of an organisation. Its ID is the base32 form of a UUIDv7 (public API spec §6).
+type Project = { id: string; organisationId: string; name: string; description: string };
+
+const payments: Project = {
+  id: "prj_01kcp5w0g0e8r9v2m4t6x8z0p3",
+  organisationId: acme.id,
+  name: "Payments",
+  description: "Card payments and refunds",
+};
+
+// The resource segment of a project in a path: name as slug, then the ID without its prefix
+// (web spec §6).
+function segmentOf(project: Project): string {
+  return `${project.name.toLowerCase()}-${project.id.slice("prj_".length)}`;
+}
+
+// The invite makes Ada an administrator of Acme, so she holds every permission of the
+// organisation (access spec §6). This test keeps her an administrator of Globex too.
+const administratorPermissions = [
+  "organisation.read",
+  "organisation.edit",
+  "webhook.edit",
+  "role.edit",
+  "role.bind",
+  "serviceaccount.edit",
+  "project.create",
+  "project.read",
+  "project.edit",
+  "grant.request",
+  "application.read",
+  "application.edit",
+  "rollout.edit",
+  "values.edit",
+  "release.create",
+  "promotion.start",
+  "promotion.pause",
+  "promotion.cancel",
+  "landscape.read",
+  "landscapegroup.edit",
+  "landscape.enrol",
+  "key.edit",
+  "gate.override",
+];
+
 // The installation as the browser sees it: the invite of Ada to Acme, the accounts, the
-// session cookie, and every password that reached the API.
+// session cookie, the projects, and every password that reached the API.
 type Installation = {
   liveToken: string | undefined;
   accounts: Account[];
   session: Account | undefined;
   passwordsSent: string[];
+  projects: Project[];
 };
+
+// The projects as the core serves them to a member of their organisation. Nobody visited a
+// project yet, so the landing is the first project by name, or none (project spec §9).
+function serveProjects(router: ConnectRouter, installation: Installation): void {
+  function requireMemberOf(organisationId: string): void {
+    const caller = installation.session;
+    if (caller === undefined) throw apiError(Code.Unauthenticated, "UNAUTHENTICATED");
+    if (!caller.organisations.some((organisation) => organisation.id === organisationId)) {
+      throw apiError(Code.NotFound, "NOT_FOUND");
+    }
+  }
+  function projectsOf(organisationId: string): Project[] {
+    requireMemberOf(organisationId);
+    return installation.projects
+      .filter((project) => project.organisationId === organisationId)
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  }
+  function find(organisationId: string, projectId: string): Project {
+    const found = projectsOf(organisationId).find((project) => project.id === projectId);
+    if (!found) throw apiError(Code.NotFound, "NOT_FOUND");
+    return found;
+  }
+  const asMessage = (project: Project) => ({
+    ...project,
+    etag: "1",
+    createTime: timestampFromDate(new Date("2026-11-02T09:00:00Z")),
+  });
+
+  router.service(ProjectService, {
+    listProjects: (request) => {
+      const text = /^text : "(.*)"$/.exec(request.filter.trim())?.[1]?.toLowerCase() ?? "";
+      const matching = projectsOf(request.organisationId).filter((project) =>
+        project.name.toLowerCase().includes(text),
+      );
+      return {
+        projects: matching.slice(0, request.pageSize || 50).map(asMessage),
+        totalSize: matching.length,
+      };
+    },
+    getProject: (request) => ({
+      project: asMessage(find(request.organisationId, request.projectId)),
+    }),
+    getLandingProject: (request) => {
+      const landing = projectsOf(request.organisationId)[0];
+      return landing ? { project: asMessage(landing) } : {};
+    },
+    markProjectVisited: (request) => {
+      find(request.organisationId, request.projectId);
+      return {};
+    },
+  });
+  router.service(RoleService, {
+    getMyAccess: (request) => {
+      requireMemberOf(request.organisationId);
+      if (request.projectId !== "") find(request.organisationId, request.projectId);
+      return { permissions: administratorPermissions, canInvite: true };
+    },
+  });
+}
 
 // The core names the reason of a failure in an ErrorInfo (public API spec §10).
 function apiError(code: Code, reason: string): ConnectError {
@@ -85,13 +197,19 @@ function apiError(code: Code, reason: string): ConnectError {
 }
 
 function inviteInstallation(
-  options: { liveToken?: string; accounts?: Account[]; session?: Account } = {},
+  options: {
+    liveToken?: string;
+    accounts?: Account[];
+    session?: Account;
+    projects?: Project[];
+  } = {},
 ): { installation: Installation; transport: Transport } {
   const installation: Installation = {
     liveToken: options.liveToken,
     accounts: options.accounts ?? [],
     session: options.session,
     passwordsSent: [],
+    projects: options.projects ?? [],
   };
   const invitedEmail = "ada@acme.example";
   let pendingName = "";
@@ -135,7 +253,9 @@ function inviteInstallation(
     return installation.session;
   }
 
-  const transport = createRouterTransport(({ service }) => {
+  const transport = createRouterTransport((router) => {
+    const { service } = router;
+    serveProjects(router, installation);
     service(SetupService, {
       getSetupState: () => {
         throw apiError(Code.NotFound, "SETUP_CLOSED");
@@ -336,22 +456,28 @@ function errorAt(field: string): string {
   return textOfIds(textbox(field).getAttribute("aria-describedby"));
 }
 
-function breadcrumbs(): string[] {
-  return Array.from(document.querySelectorAll('[aria-label="Breadcrumbs"] li')).map((crumb) =>
-    (crumb.textContent ?? "").trim(),
-  );
-}
-
 // The key shows in groups of 4 characters, so the page text counts without its spaces.
 function pageShowsKey(key: string): boolean {
   return pageText().replace(/\s+/g, "").includes(key);
 }
 
-async function expectProjectsOf(history: RouterHistory, organisation: Organisation): Promise<void> {
-  await eventually(() => expect(mainHeading()).toBe("Projects"));
-  await eventually(() => expect(breadcrumbs()).toEqual([organisation.name, "Projects"]));
-  expect(pageText()).toContain("No projects yet");
+// Without a project, the landing of an administrator is the full screen that creates the first
+// project of the organisation (web spec §9d).
+async function expectLandingOf(history: RouterHistory, organisation: Organisation): Promise<void> {
+  await eventually(() =>
+    expect(pageText()).toContain(`Create the first project of ${organisation.name}`),
+  );
   expect(history.location.pathname).toBe(`/${organisation.slug}`);
+}
+
+async function expectApplicationsOf(history: RouterHistory, project: Project): Promise<void> {
+  const organisation = [acme, globex].find((candidate) => candidate.id === project.organisationId);
+  await eventually(() =>
+    expect(history.location.pathname).toBe(
+      `/${organisation?.slug}/projects/${segmentOf(project)}/applications`,
+    ),
+  );
+  await eventually(() => expect(pageText()).toContain("No applications"));
 }
 
 async function chooseName(name: string): Promise<void> {
@@ -412,7 +538,7 @@ describe("the invite page", () => {
     Reflect.deleteProperty(navigator, "credentials");
   });
 
-  it("opens the Projects page of the organisation after an invited person chooses a password, adds the authenticator, and saves the codes", async () => {
+  it("opens the landing of the organisation after an invited person chooses a password, adds the authenticator, and saves the codes", async () => {
     const { transport } = inviteInstallation({ liveToken: token });
     const history = open(`/invite#${token}`, transport);
 
@@ -428,17 +554,17 @@ describe("the invite page", () => {
     for (const code of recoveryCodes) expect(pageText()).toContain(code);
     act(() => button("I saved the codes").click());
 
-    await expectProjectsOf(history, acme);
+    await expectLandingOf(history, acme);
   });
 
-  it("opens the Projects page of the organisation after an invited person creates a passkey", async () => {
-    const { transport } = inviteInstallation({ liveToken: token });
+  it("opens the landing of the organisation after an invited person creates a passkey", async () => {
+    const { transport } = inviteInstallation({ liveToken: token, projects: [payments] });
     const history = open(`/invite#${token}`, transport);
 
     await chooseName("Ada Lovelace");
     act(() => button("Create passkey").click());
 
-    await expectProjectsOf(history, acme);
+    await expectApplicationsOf(history, payments);
   });
 
   it("shows the error at the field and keeps the same key when a person mistypes the code of the new authenticator", async () => {
@@ -462,7 +588,7 @@ describe("the invite page", () => {
     await enterAppCode(appCode);
     await eventually(() => expect(mainHeading()).toBe("Save your recovery codes"));
     act(() => button("I saved the codes").click());
-    await expectProjectsOf(history, acme);
+    await expectLandingOf(history, acme);
   });
 
   it("shows no token in the address bar of a person who opens an invite, and still finishes the invite with it", async () => {
@@ -474,7 +600,7 @@ describe("the invite page", () => {
     expect(history.location.hash).toBe("");
 
     act(() => button("Create passkey").click());
-    await expectProjectsOf(history, acme);
+    await expectLandingOf(history, acme);
   });
 
   it("lets a person with an account log in, confirm, and land in the new organisation", async () => {
@@ -496,7 +622,7 @@ describe("the invite page", () => {
     await eventually(() => button("Join"));
     act(() => button("Join").click());
 
-    await expectProjectsOf(history, acme);
+    await expectLandingOf(history, acme);
   });
 
   it("sends a person whose session ended while the invite was open to the login, which returns to the invite", async () => {
@@ -523,7 +649,7 @@ describe("the invite page", () => {
     await eventually(() => button("Join"));
     act(() => button("Join").click());
 
-    await expectProjectsOf(history, acme);
+    await expectLandingOf(history, acme);
   });
 
   it("warns a logged-in superadmin who opens an invite that joining ends that session", async () => {

@@ -94,6 +94,28 @@ var _ = Describe("the start of the core", func() {
 		Expect(err.Error() + logs).To(ContainSubstring("core.database.url"))
 	})
 
+	It("stops at a sudo length longer than a session and names the key", func() {
+		configPath := writeConfig(configFile(freePorts(),
+			settings{databaseURL: "postgres://konfidence@127.0.0.1:5432/konfidence", sudoLength: "13h"}))
+
+		logs, err := runUntilExit(core.Component(), configPath)
+
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error() + logs).To(ContainSubstring("core.sudo.length"))
+	})
+
+	It("stops at a trusted proxy that is no CIDR and names the key with its index", func() {
+		configPath := writeConfig(configFile(freePorts(), settings{
+			databaseURL:    "postgres://konfidence@127.0.0.1:5432/konfidence",
+			trustedProxies: []string{"10.0.0.0/8", "10.0.0.1"},
+		}))
+
+		logs, err := runUntilExit(core.Component(), configPath)
+
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error() + logs).To(ContainSubstring("core.http.trustedProxies[1]"))
+	})
+
 	Context("on a database without its migrations", func() {
 		var p *process
 

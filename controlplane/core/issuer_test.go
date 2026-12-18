@@ -115,6 +115,7 @@ func newTestIssuer(_ context.Context, env runtime.RequestPathEnv, _ testIssuerCo
 	})
 	authv1alpha1connect.RegisterAuthServiceHandler(env.Internal, &testAuth{
 		webauthn: w, core: issuerv1connect.NewIssuerServiceClient(env.Core), log: env.Logger, sw: sw,
+		keyring: keyringv1connect.NewKeyringServiceClient(env.Core),
 	})
 	sw.core.Store(env.Core)
 	return runtime.HandlersOnly(), nil
@@ -210,12 +211,14 @@ func (u loginUser) WebAuthnCredentials() []webauthn.Credential {
 	return []webauthn.Credential{u.credential}
 }
 
-// testAuth serves the passkey login by the rules of issuer spec §5.2. It
-// reaches challenges, passkeys, and sessions only through the core.
+// testAuth serves the passkey login by the rules of issuer spec §5.2, and
+// sudo mode by the rules of §7.1. It reaches challenges, passkeys, and
+// sessions only through the core.
 type testAuth struct {
 	authv1alpha1connect.UnimplementedAuthServiceHandler
 	webauthn *webauthn.WebAuthn
 	core     issuerv1connect.IssuerServiceClient
+	keyring  keyringv1connect.KeyringServiceClient
 	log      *slog.Logger
 	sw       *issuerSwitch
 }
@@ -274,6 +277,7 @@ func (s *testAuth) FinishPasskey(ctx context.Context, req *authv1alpha1.FinishPa
 		SignCount:         credential.Authenticator.SignCount,
 		BackupState:       credential.Flags.BackupState,
 		ReplacedSessionId: callerSession(ctx),
+		Client:            callerClient(ctx),
 	})
 	if err != nil {
 		return nil, err
@@ -311,20 +315,34 @@ func (s *testAuth) GetSession(ctx context.Context, _ *authv1alpha1.GetSessionReq
 	if err := s.sw.outage(); err != nil {
 		return nil, err
 	}
+	session, err := s.session(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &authv1alpha1.GetSessionResponse{Session: session}, nil
+}
+
+// session returns the session of the caller as the client sees it.
+func (s *testAuth) session(ctx context.Context) (*authv1alpha1.Session, error) {
 	session, err := s.core.GetSession(ctx, &issuerv1.GetSessionRequest{SessionId: callerSession(ctx)})
 	if connect.CodeOf(err) == connect.CodeNotFound {
-		return nil, apierror.New(connect.CodeUnauthenticated, apiv1alpha1.ApiErrorReason_UNAUTHENTICATED, "the session ended")
+		return nil, sessionEnded()
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &authv1alpha1.GetSessionResponse{Session: &authv1alpha1.Session{
-		AccountId:   session.GetAccountId(),
-		AccountKind: accountKindOf(session.GetAccountKind()),
-		Name:        session.GetName(),
-		Email:       session.GetEmail(),
-		ExpireTime:  session.GetExpiresAt(),
-	}}, nil
+	return &authv1alpha1.Session{
+		AccountId:      session.GetAccountId(),
+		AccountKind:    accountKindOf(session.GetAccountKind()),
+		Name:           session.GetName(),
+		Email:          session.GetEmail(),
+		ExpireTime:     session.GetExpiresAt(),
+		SudoExpireTime: session.GetSudoUntil(),
+	}, nil
+}
+
+func sessionEnded() error {
+	return apierror.New(connect.CodeUnauthenticated, apiv1alpha1.ApiErrorReason_UNAUTHENTICATED, "the session ended")
 }
 
 func (s *testAuth) Logout(ctx context.Context, _ *authv1alpha1.LogoutRequest) (*authv1alpha1.LogoutResponse, error) {
@@ -366,6 +384,19 @@ func callerSession(ctx context.Context) string {
 		return ""
 	}
 	return info.RequestHeader().Get("Konfidence-Session-Id")
+}
+
+// callerClient passes the client data that the core sent back unchanged
+// (issuer spec §7.2). The issuer neither parses nor logs it.
+func callerClient(ctx context.Context) *issuerv1.Client {
+	info, ok := connect.CallInfoForServerContext(ctx)
+	if !ok {
+		return nil
+	}
+	return &issuerv1.Client{
+		UserAgent: info.RequestHeader().Get("Konfidence-Client-Agent"),
+		IpAddress: info.RequestHeader().Get("Konfidence-Client-Address"),
+	}
 }
 
 // setCookieHeader passes the cookie of the core on unchanged.
@@ -578,4 +609,190 @@ func recoveryCodeHash(ctx context.Context, keyring keyringv1connect.KeyringServi
 		return nil, err
 	}
 	return &issuerv1.RecoveryCodeHash{Hash: res.GetMac(), KeyId: res.GetKeyId()}, nil
+}
+
+// sudoCeremony is what the test issuer stores for a passkey proof of sudo
+// mode. It carries the session, so a ceremony works only for its own session.
+type sudoCeremony struct {
+	SessionID string               `json:"session_id"`
+	Session   webauthn.SessionData `json:"session"`
+}
+
+// BeginSudo offers the passkeys of the account of the session, and the code
+// of its authenticator app (issuer spec §7.1).
+func (s *testAuth) BeginSudo(ctx context.Context, _ *authv1alpha1.BeginSudoRequest) (*authv1alpha1.BeginSudoResponse, error) {
+	if err := s.sw.outage(); err != nil {
+		return nil, err
+	}
+	sessionID := callerSession(ctx)
+	begun, err := s.core.BeginSudo(ctx, &issuerv1.BeginSudoRequest{SessionId: sessionID})
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return nil, sessionEnded()
+	}
+	if err != nil {
+		return nil, err
+	}
+	res := &authv1alpha1.BeginSudoResponse{CodeAllowed: begun.GetHasAuthenticator()}
+	if len(begun.GetCredentialIds()) == 0 {
+		return res, nil
+	}
+	allowed := make([]protocol.CredentialDescriptor, 0, len(begun.GetCredentialIds()))
+	for _, id := range begun.GetCredentialIds() {
+		allowed = append(allowed, protocol.CredentialDescriptor{Type: protocol.PublicKeyCredentialType, CredentialID: id})
+	}
+	assertion, session, err := s.webauthn.BeginDiscoverableLogin(
+		webauthn.WithAllowedCredentials(allowed), webauthn.WithUserVerification(protocol.VerificationRequired))
+	if err != nil {
+		return nil, err
+	}
+	options, err := json.Marshal(assertion.Response)
+	if err != nil {
+		return nil, err
+	}
+	ceremony, err := json.Marshal(sudoCeremony{SessionID: sessionID, Session: *session})
+	if err != nil {
+		return nil, err
+	}
+	challenge, err := s.core.CreateLoginChallenge(ctx, &issuerv1.CreateLoginChallengeRequest{Ceremony: ceremony})
+	if err != nil {
+		return nil, err
+	}
+	res.RequestOptionsJson = string(options)
+	res.ChallengeId = challenge.GetChallengeId()
+	return res, nil
+}
+
+// FinishSudo renews sudo mode with a passkey or a code. The core answers with
+// a new session value, whose cookie the test issuer passes on.
+func (s *testAuth) FinishSudo(ctx context.Context, req *authv1alpha1.FinishSudoRequest) (*authv1alpha1.FinishSudoResponse, error) {
+	if err := s.sw.outage(); err != nil {
+		return nil, err
+	}
+	var renewed *issuerv1.RenewSudoResponse
+	var err error
+	switch proof := req.GetProof().(type) {
+	case *authv1alpha1.FinishSudoRequest_ResponseJson:
+		renewed, err = s.sudoWithPasskey(ctx, req.GetChallengeId(), proof.ResponseJson)
+	case *authv1alpha1.FinishSudoRequest_Code:
+		renewed, err = s.sudoWithCode(ctx, proof.Code)
+	default:
+		return nil, apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "no proof")
+	}
+	if err != nil {
+		return nil, err
+	}
+	setCookieHeader(ctx, renewed.GetSetCookie())
+	// The session keeps its ID, so the old value of the request still names it to the core.
+	session, err := s.session(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &authv1alpha1.FinishSudoResponse{Session: session}, nil
+}
+
+func (s *testAuth) sudoWithPasskey(ctx context.Context, challengeID, responseJSON string) (*issuerv1.RenewSudoResponse, error) {
+	sessionID := callerSession(ctx)
+	challenge, err := s.core.TakeLoginChallenge(ctx, &issuerv1.TakeLoginChallengeRequest{ChallengeId: challengeID})
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return nil, s.sudoFailed(ctx, "challenge")
+	}
+	if err != nil {
+		return nil, err
+	}
+	var ceremony sudoCeremony
+	if err := json.Unmarshal(challenge.GetCeremony(), &ceremony); err != nil || ceremony.SessionID != sessionID {
+		return nil, s.sudoFailed(ctx, "challenge")
+	}
+	parsed, err := protocol.ParseCredentialRequestResponseBytes([]byte(responseJSON))
+	if err != nil {
+		return nil, s.sudoFailed(ctx, "verification")
+	}
+	credentialID := []byte(parsed.RawID)
+	passkey, err := s.core.FindPasskey(ctx, &issuerv1.FindPasskeyRequest{CredentialId: credentialID})
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return nil, s.sudoFailed(ctx, "passkey")
+	}
+	if err != nil {
+		return nil, err
+	}
+	session, err := json.Marshal(ceremony.Session)
+	if err != nil {
+		return nil, err
+	}
+	credential, err := s.verify(session, passkey, &authv1alpha1.FinishPasskeyRequest{CredentialId: credentialID, ResponseJson: responseJSON})
+	if err != nil {
+		return nil, s.sudoFailed(ctx, "verification")
+	}
+	renewed, err := s.core.RenewSudo(ctx, &issuerv1.RenewSudoRequest{
+		SessionId: sessionID,
+		Proof: &issuerv1.RenewSudoRequest_Passkey{Passkey: &issuerv1.PasskeyProof{
+			CredentialId: credentialID, SignCount: credential.Authenticator.SignCount, BackupState: credential.Flags.BackupState,
+		}},
+	})
+	return renewed, s.sudoAnswer(ctx, err, "passkey")
+}
+
+func (s *testAuth) sudoWithCode(ctx context.Context, code string) (*issuerv1.RenewSudoResponse, error) {
+	sessionID := callerSession(ctx)
+	found, err := s.core.FindSudoAuthenticator(ctx, &issuerv1.FindSudoAuthenticatorRequest{SessionId: sessionID})
+	if err != nil {
+		return nil, s.sudoAnswer(ctx, err, "code")
+	}
+	key, err := decryptAuthenticator(ctx, s.keyring, found.GetAccountId(), found.GetSecret())
+	if err != nil {
+		return nil, err
+	}
+	step, ok := checkCode(key, code, time.Now())
+	if !ok {
+		return nil, s.sudoFailed(ctx, "code")
+	}
+	renewed, err := s.core.RenewSudo(ctx, &issuerv1.RenewSudoRequest{
+		SessionId: sessionID,
+		Proof:     &issuerv1.RenewSudoRequest_Code{Code: &issuerv1.CodeProof{Step: step, Authenticator: found.GetAuthenticator()}},
+	})
+	return renewed, s.sudoAnswer(ctx, err, "code")
+}
+
+// sudoAnswer turns an answer of the core into the one for the client. An
+// ended session logs the person out, and a waiting address keeps its answer.
+func (s *testAuth) sudoAnswer(ctx context.Context, err error, cause string) error {
+	switch connect.CodeOf(err) {
+	case connect.CodeNotFound:
+		if cause == "code" {
+			// Also an account without an authenticator. A session that ended fails the next call.
+			return s.sudoFailed(ctx, cause)
+		}
+		return sessionEnded()
+	case connect.CodeFailedPrecondition:
+		return s.sudoFailed(ctx, cause)
+	case connect.CodeResourceExhausted:
+		return apierror.Forward(err)
+	}
+	return err
+}
+
+// sudoFailed is the one answer to every wrong proof. Only the log names the
+// cause (issuer spec §7.1).
+func (s *testAuth) sudoFailed(ctx context.Context, cause string) error {
+	s.log.InfoContext(ctx, "sudo failed", "cause", cause)
+	return apierror.New(connect.CodeInvalidArgument, authv1alpha1.AuthErrorReason_SUDO_FAILED, "the proof was not accepted")
+}
+
+// EndSudo ends sudo mode and keeps the session ("End now").
+func (s *testAuth) EndSudo(ctx context.Context, _ *authv1alpha1.EndSudoRequest) (*authv1alpha1.EndSudoResponse, error) {
+	if err := s.sw.outage(); err != nil {
+		return nil, err
+	}
+	_, err := s.core.EndSudo(ctx, &issuerv1.EndSudoRequest{SessionId: callerSession(ctx)})
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return nil, sessionEnded()
+	}
+	if err != nil {
+		return nil, err
+	}
+	session, err := s.session(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &authv1alpha1.EndSudoResponse{Session: session}, nil
 }

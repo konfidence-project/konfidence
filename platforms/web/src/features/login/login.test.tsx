@@ -1,10 +1,18 @@
 import { durationFromMs, timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
+import {
+  Code,
+  ConnectError,
+  createRouterTransport,
+  type ConnectRouter,
+  type Transport,
+} from "@connectrpc/connect";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { ErrorInfoSchema, RetryInfoSchema } from "kden-api/google/rpc/error_details_pb";
+import { RoleService } from "kden-api/konfidence/access/v1alpha1/role_service_pb";
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
 import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
+import { ProjectService } from "kden-api/konfidence/project/v1alpha1/project_service_pb";
 import { SetupPhase, SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { SuperadminService } from "kden-api/konfidence/superadmin/v1alpha1/superadmin_service_pb";
 import { act } from "react";
@@ -322,6 +330,54 @@ const grace = {
 };
 const acme = { id: "org_acme", name: "Acme Robotics", slug: "acme-robotics" };
 
+// A project of Acme Robotics. Its ID is the base32 form of a UUIDv7 (public API spec §6).
+type Project = { id: string; name: string; description: string };
+
+const billing: Project = {
+  id: "prj_01kcp5w0g0e8r9v2m4t6x8z0b7",
+  name: "Billing",
+  description: "",
+};
+const payments: Project = {
+  id: "prj_01kcp5w0g0e8r9v2m4t6x8z0p3",
+  name: "Payments",
+  description: "Card payments and refunds",
+};
+
+// The resource segment of a project in a path: name as slug, then the ID without its prefix
+// (web spec §6).
+function segmentOf(project: Project): string {
+  return `${project.name.toLowerCase()}-${project.id.slice("prj_".length)}`;
+}
+
+// Grace administers Acme Robotics, so she holds every permission of the organisation
+// (access spec §6).
+const administratorPermissions = [
+  "organisation.read",
+  "organisation.edit",
+  "webhook.edit",
+  "role.edit",
+  "role.bind",
+  "serviceaccount.edit",
+  "project.create",
+  "project.read",
+  "project.edit",
+  "grant.request",
+  "application.read",
+  "application.edit",
+  "rollout.edit",
+  "values.edit",
+  "release.create",
+  "promotion.start",
+  "promotion.pause",
+  "promotion.cancel",
+  "landscape.read",
+  "landscapegroup.edit",
+  "landscape.enrol",
+  "key.edit",
+  "gate.override",
+];
+
 // The authenticator app that Grace adds after she used a recovery code.
 const newAuthenticator = {
   key: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
@@ -351,7 +407,71 @@ type Core = {
   secondFactorWaitMs?: number;
   // How many of the first BeginPasskey calls fail, as a network failure does.
   beginPasskeyFailures?: number;
+  // The projects of Acme Robotics, and the project that Grace opened last there.
+  projects?: Project[];
+  lastProjectId?: string;
 };
+
+// The projects of Acme Robotics as the core serves them to Grace. The landing is the last
+// project while she reads it, else the first by name, else none (project spec §9).
+function serveProjects(router: ConnectRouter, browser: Browser, core: Core): void {
+  const projects = () =>
+    [...(core.projects ?? [])].sort(
+      (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+    );
+  const asMessage = (project: Project) => ({
+    ...project,
+    organisationId: acme.id,
+    etag: "1",
+    createTime: timestampFromDate(new Date("2026-11-02T09:00:00Z")),
+  });
+  const requireAcme = (organisationId: string) => {
+    if (organisationId !== acme.id) throw apiError(Code.NotFound, "NOT_FOUND");
+  };
+  const find = (organisationId: string, projectId: string): Project => {
+    requireAcme(organisationId);
+    const found = projects().find((project) => project.id === projectId);
+    if (!found) throw apiError(Code.NotFound, "NOT_FOUND");
+    return found;
+  };
+
+  router.service(ProjectService, {
+    listProjects: (request) => {
+      requireSession(browser);
+      requireAcme(request.organisationId);
+      const text = /^text : "(.*)"$/.exec(request.filter.trim())?.[1]?.toLowerCase() ?? "";
+      const matching = projects().filter((project) => project.name.toLowerCase().includes(text));
+      return {
+        projects: matching.slice(0, request.pageSize || 50).map(asMessage),
+        totalSize: matching.length,
+      };
+    },
+    getProject: (request) => {
+      requireSession(browser);
+      return { project: asMessage(find(request.organisationId, request.projectId)) };
+    },
+    getLandingProject: (request) => {
+      requireSession(browser);
+      requireAcme(request.organisationId);
+      const last = projects().find((project) => project.id === core.lastProjectId);
+      const landing = last ?? projects()[0];
+      return landing ? { project: asMessage(landing) } : {};
+    },
+    markProjectVisited: (request) => {
+      requireSession(browser);
+      core.lastProjectId = find(request.organisationId, request.projectId).id;
+      return {};
+    },
+  });
+  router.service(RoleService, {
+    getMyAccess: (request) => {
+      requireSession(browser);
+      requireAcme(request.organisationId);
+      if (request.projectId !== "") find(request.organisationId, request.projectId);
+      return { permissions: administratorPermissions, canInvite: true };
+    },
+  });
+}
 
 function loginDelayed(waitMs: number): ConnectError {
   return new ConnectError("LOGIN_DELAYED", Code.ResourceExhausted, undefined, [
@@ -378,7 +498,9 @@ function memberInstallation(browser: Browser, core: Core): Transport {
     if (secondFactorWaitsUntil > now) throw loginDelayed(secondFactorWaitsUntil - now);
   }
 
-  return createRouterTransport(({ service }) => {
+  return createRouterTransport((router) => {
+    const { service } = router;
+    serveProjects(router, browser, core);
     service(SetupService, {
       getSetupState: () => {
         throw apiError(Code.NotFound, "SETUP_CLOSED");
@@ -610,10 +732,22 @@ async function enterCode(field: string, code: string): Promise<void> {
   act(() => button("Log in").click());
 }
 
-async function expectProjectsOfAcme(history: RouterHistory): Promise<void> {
-  await eventually(() => expect(mainHeading()).toBe("Projects"));
+// Acme Robotics has no project yet, and Grace may create one, so her landing is the full screen
+// that creates the first project (web spec §9d).
+const landingWithoutProjects = "Create the first project of Acme Robotics";
+
+async function expectLandingOfAcme(history: RouterHistory): Promise<void> {
+  await eventually(() => expect(pageText()).toContain(landingWithoutProjects));
   expect(history.location.pathname).toBe(`/${acme.slug}`);
-  expect(pageText()).toContain("No projects yet");
+}
+
+async function expectApplicationsOf(history: RouterHistory, project: Project): Promise<void> {
+  await eventually(() =>
+    expect(history.location.pathname).toBe(
+      `/${acme.slug}/projects/${segmentOf(project)}/applications`,
+    ),
+  );
+  await eventually(() => expect(pageText()).toContain("No applications"));
 }
 
 describe("the login of a member", () => {
@@ -650,7 +784,7 @@ describe("the login of a member", () => {
     expect(seen[1]).toBe(seen[0]);
   });
 
-  it("opens the Projects page of the organisation after the password and the code", async () => {
+  it("opens the landing of the organisation after the password and the code", async () => {
     const browser: Browser = { hasSession: false };
     const history = open(
       "/login",
@@ -660,10 +794,10 @@ describe("the login of a member", () => {
     await reachCodeStep();
     await enterCode("Code", grace.code);
 
-    await expectProjectsOfAcme(history);
+    await expectLandingOfAcme(history);
   });
 
-  it("lets a member with a recovery code add a new authenticator and see new codes before the Projects page opens", async () => {
+  it("lets a member with a recovery code add a new authenticator and see new codes before the landing of the organisation opens", async () => {
     const browser: Browser = { hasSession: false };
     const history = open(
       "/login",
@@ -683,7 +817,25 @@ describe("the login of a member", () => {
     for (const code of newAuthenticator.recoveryCodes) expect(pageText()).toContain(code);
     act(() => button("I saved the codes").click());
 
-    await expectProjectsOfAcme(history);
+    await expectLandingOfAcme(history);
+  });
+
+  it("opens the Applications page of the last project of a member who logs in after working in it", async () => {
+    const browser: Browser = { hasSession: false };
+    const history = open(
+      "/login",
+      memberInstallation(browser, {
+        waitMs: 0,
+        loginTookTooLong: false,
+        projects: [billing, payments],
+        lastProjectId: payments.id,
+      }),
+    );
+
+    await reachCodeStep();
+    await enterCode("Code", grace.code);
+
+    await expectApplicationsOf(history, payments);
   });
 
   it("keeps the button disabled while it counts down the wait, and logs in after it", async () => {
@@ -716,7 +868,7 @@ describe("the login of a member", () => {
   });
 
   it.each([
-    { step: "code", field: "Code", value: grace.code, next: "Projects" },
+    { step: "code", field: "Code", value: grace.code, next: landingWithoutProjects },
     {
       step: "recovery code",
       field: "Recovery code",
@@ -756,7 +908,7 @@ describe("the login of a member", () => {
       });
       await eventually(() => expect(isDisabled(button("Log in"))).toBe(false));
       await enterCode(field, value);
-      await eventually(() => expect(mainHeading()).toBe(next));
+      await eventually(() => expect(pageText()).toContain(next));
     },
   );
 
@@ -834,7 +986,7 @@ describe("the login of a member", () => {
     await eventually(() => expect(autofill.isWaiting()).toBe(true));
     act(() => autofill.pick());
 
-    await expectProjectsOfAcme(history);
+    await expectLandingOfAcme(history);
   });
 
   it("still logs in with the passkey from the autofill after the page stayed open for 6 minutes", async () => {
@@ -852,7 +1004,7 @@ describe("the login of a member", () => {
     await eventually(() => expect(autofill.isWaiting()).toBe(true));
     act(() => autofill.pick());
 
-    await expectProjectsOfAcme(history);
+    await expectLandingOfAcme(history);
   });
 
   it("offers the passkey from the autofill again after the first request failed", async () => {
@@ -877,7 +1029,7 @@ describe("the login of a member", () => {
     await eventually(() => expect(autofill.isWaiting()).toBe(true));
     act(() => autofill.pick());
 
-    await expectProjectsOfAcme(history);
+    await expectLandingOfAcme(history);
   });
 
   it("still logs in with the passkey from the autofill when the tab comes back after 6 minutes", async () => {
@@ -901,6 +1053,6 @@ describe("the login of a member", () => {
     await eventually(() => expect(autofill.isWaiting()).toBe(true));
     act(() => autofill.pick());
 
-    await expectProjectsOfAcme(history);
+    await expectLandingOfAcme(history);
   });
 });

@@ -1,48 +1,91 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { i18n } from "@lingui/core";
-import { I18nProvider } from "@lingui/react";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
+import { RoleService } from "kden-api/konfidence/access/v1alpha1/role_service_pb";
+import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
+import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
+import { ProjectService } from "kden-api/konfidence/project/v1alpha1/project_service_pb";
+import { SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { messages } from "../locales/en/messages.po";
-import { AppShell } from "./AppShell";
+import { App } from "../App";
 
 // React only flushes act() in an environment that declares it.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-i18n.load("en", messages);
-i18n.activate("en");
 
 const webRoot = join(import.meta.dirname, "../..");
 
 let root: Root | undefined;
 
-function openShell(): void {
+function apiError(code: Code, reason: string): ConnectError {
+  return new ConnectError(reason, code, undefined, [
+    { desc: ErrorInfoSchema, value: { reason, domain: "konfidence.cloud" } },
+  ]);
+}
+
+const acme = { id: "org_01kcp5w0g0e8r9v2m4t6x8z0a1", name: "Acme", slug: "acme" };
+const checkoutApi = {
+  id: "prj_01kcp5w0g0e8r9v2m4t6x8z0p1",
+  organisationId: acme.id,
+  name: "Checkout API",
+  description: "Payments of the web shop",
+  etag: "1",
+};
+
+// A Developer of Checkout API in Acme (access spec §6).
+function installation(): Transport {
+  return createRouterTransport(({ service }) => {
+    service(SetupService, {
+      getSetupState: () => {
+        throw apiError(Code.NotFound, "SETUP_CLOSED");
+      },
+    });
+    service(AuthService, {
+      getSession: () => ({
+        session: {
+          accountId: "acc_01kcp5w0g0e8r9v2m4t6x8z0f6",
+          accountKind: AccountKind.MEMBER,
+          name: "Ada Lovelace",
+          email: "ada@acme.example",
+          expireTime: timestampFromDate(new Date(Date.now() + 12 * 60 * 60 * 1000)),
+        },
+      }),
+      logout: () => ({}),
+    });
+    service(MemberService, {
+      listMyOrganisations: () => ({ organisations: [acme] }),
+    });
+    service(RoleService, {
+      getMyAccess: (request) => ({
+        permissions: request.projectId === "" ? [] : ["project.read", "application.read"],
+        canInvite: false,
+      }),
+    });
+    service(ProjectService, {
+      listProjects: () => ({ projects: [checkoutApi], totalSize: 1 }),
+      getProject: () => ({ project: checkoutApi }),
+      getLandingProject: () => ({ project: checkoutApi }),
+      markProjectVisited: () => ({}),
+    });
+  });
+}
+
+// The top bar of a project page holds the avatar that opens the user menu (web spec §5c).
+async function openShell(): Promise<void> {
+  const history = createMemoryHistory({
+    initialEntries: ["/acme/projects/checkout-api-01kcp5w0g0e8r9v2m4t6x8z0p1/applications"],
+  });
   const container = document.createElement("div");
   document.body.append(container);
   act(() => {
     root = createRoot(container);
-    root.render(
-      <I18nProvider i18n={i18n}>
-        <AppShell
-          navigation={{
-            deliver: [{ label: "Applications", href: "/acme/applications" }],
-            observe: [],
-            insight: [],
-            settings: { label: "Settings", href: "/acme/settings" },
-          }}
-          currentHref="/acme/applications"
-          breadcrumbs={[{ label: "Acme", href: "/acme" }, { label: "Applications" }]}
-          person={{ name: "Ada Lovelace" }}
-          organisations={[{ name: "Acme", href: "/acme", isCurrent: true }]}
-          onLogout={() => {}}
-        >
-          <p>checkout-api</p>
-        </AppShell>
-      </I18nProvider>,
-    );
+    root.render(<App transport={installation()} history={history} />);
   });
+  await eventually(() => byRole('button, [role="button"]', "User menu"));
 }
 
 function closeShell(): void {
@@ -132,7 +175,7 @@ describe("the theme choice in the user menu", () => {
   });
 
   it("keeps the page dark from its first paint for a person who picks the dark theme and reloads", async () => {
-    openShell();
+    await openShell();
     await pickTheme("Dark");
     await eventually(() => expect(forcedTheme()).toBe("dark"));
 
@@ -142,7 +185,7 @@ describe("the theme choice in the user menu", () => {
   });
 
   it("follows the system again for a person who goes back from the dark theme to the theme of the system and reloads", async () => {
-    openShell();
+    await openShell();
     await pickTheme("Dark");
     await eventually(() => expect(forcedTheme()).toBe("dark"));
     await eventually(() => expect(document.querySelector('[role="menu"]')).toBeNull());

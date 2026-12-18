@@ -6,10 +6,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	accessv1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
 	organisationv1alpha1 "konfidence.cloud/api/konfidence/organisation/v1alpha1"
 	superadminv1alpha1 "konfidence.cloud/api/konfidence/superadmin/v1alpha1"
 	"konfidence.cloud/controlplane/core"
@@ -33,6 +35,8 @@ const (
 	orgUnauthenticated     = "unauthenticated UNAUTHENTICATED"
 	orgPermissionDenied    = "permission_denied PERMISSION_DENIED"
 	orgAdministratorActive = "failed_precondition ADMINISTRATOR_ACTIVE"
+	orgNotFound            = "not_found NOT_FOUND"
+	orgStaleEtag           = "aborted STALE_ETAG"
 )
 
 const orgInviteLifetime = 7 * 24 * time.Hour
@@ -268,6 +272,82 @@ var _ = Describe("the organisations of an installation", func() {
 		}
 	})
 })
+
+var _ = Describe("the settings of an organisation", func() {
+	var (
+		p          *process
+		superadmin *browser
+		admin      *member
+	)
+
+	BeforeEach(func() {
+		p = startReady(core.NewTestComponent(nil, nil), settings{})
+		superadmin = p.newBrowser()
+		superadmin.setUp()
+		admin = p.organisationWithAdministrator(superadmin, orgSlug, orgAdminEmail)
+	})
+
+	It("keeps project owners of a new organisation from inviting", func() {
+		Expect(orgSettings(admin).GetProjectOwnersInvite()).To(BeFalse())
+	})
+
+	It("lets an Administrator allow project owners to invite", func() {
+		_, err := orgUpdateSettings(admin.b, admin.organisationID, orgSettings(admin).GetEtag(), true)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(orgSettings(admin).GetProjectOwnersInvite()).To(BeTrue())
+	})
+
+	It("refuses a Project owner who changes the switch, and keeps it off", func() {
+		project := admin.b.createProject(admin.organisationID, "Payments")
+		owner := p.memberWith(admin, "priya.nair@acme.example", accessv1alpha1.Role_ROLE_PROJECT_OWNER, project.GetId())
+
+		_, err := orgUpdateSettings(owner.b, admin.organisationID, orgSettings(admin).GetEtag(), true)
+
+		Expect(outcome(err)).To(Equal(orgPermissionDenied))
+		Expect(orgSettings(admin).GetProjectOwnersInvite()).To(BeFalse())
+	})
+
+	It("refuses the second of two Administrators who change the switch from the same read", func() {
+		omar := p.memberWith(admin, "omar.haddad@acme.example", accessv1alpha1.Role_ROLE_ADMINISTRATOR, "")
+		etag := orgSettings(admin).GetEtag()
+		Expect(orgSettings(omar).GetEtag()).To(Equal(etag), "both read the same version")
+
+		_, first := orgUpdateSettings(admin.b, admin.organisationID, etag, true)
+		_, second := orgUpdateSettings(omar.b, omar.organisationID, etag, false)
+
+		Expect(first).NotTo(HaveOccurred())
+		Expect(outcome(second)).To(Equal(orgStaleEtag))
+		Expect(orgSettings(admin).GetProjectOwnersInvite()).To(BeTrue(), "the first change stays")
+	})
+
+	It("hides the switch from a superadmin, and keeps it off", func() {
+		_, err := orgUpdateSettings(superadmin, admin.organisationID, orgSettings(admin).GetEtag(), true)
+
+		Expect(outcome(err)).To(Equal(orgNotFound))
+		Expect(orgSettings(admin).GetProjectOwnersInvite()).To(BeFalse())
+	})
+})
+
+// orgSettings reads the settings of the organisation of m.
+func orgSettings(m *member) *organisationv1alpha1.OrganisationSettings {
+	res, err := m.b.organisationSettings().GetOrganisationSettings(context.Background(),
+		&organisationv1alpha1.GetOrganisationSettingsRequest{OrganisationId: m.organisationID})
+	Expect(err).NotTo(HaveOccurred())
+	return res.GetSettings()
+}
+
+// orgUpdateSettings sets the switch of D-784 as b, from the read of etag.
+func orgUpdateSettings(b *browser, organisationID, etag string, projectOwnersInvite bool) (*organisationv1alpha1.OrganisationSettings, error) {
+	res, err := b.organisationSettings().UpdateOrganisationSettings(context.Background(),
+		&organisationv1alpha1.UpdateOrganisationSettingsRequest{
+			Settings: &organisationv1alpha1.OrganisationSettings{
+				OrganisationId: organisationID, ProjectOwnersInvite: projectOwnersInvite, Etag: etag,
+			},
+			UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"project_owners_invite"}},
+		})
+	return res.GetSettings(), err
+}
 
 func (b *browser) orgCreate(name, slug, administratorEmail string) (*organisationv1alpha1.CreateOrganisationResponse, error) {
 	return b.organisations().CreateOrganisation(context.Background(), &organisationv1alpha1.CreateOrganisationRequest{

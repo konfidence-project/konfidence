@@ -6,6 +6,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	accessv1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
 	authv1alpha1 "konfidence.cloud/api/konfidence/auth/v1alpha1"
 	memberv1alpha1 "konfidence.cloud/api/konfidence/member/v1alpha1"
 	organisationv1alpha1 "konfidence.cloud/api/konfidence/organisation/v1alpha1"
@@ -29,6 +30,13 @@ const (
 	resetNotFound         = "not_found NOT_FOUND"
 	resetUnauthenticated  = "unauthenticated UNAUTHENTICATED"
 	resetPermissionDenied = "permission_denied PERMISSION_DENIED"
+	resetSeveral          = "failed_precondition MEMBER_SEVERAL_ORGANISATIONS"
+)
+
+// A Developer whom the tests of member spec §8 reset.
+const (
+	resetDeveloperName = "Jonas Weber"
+	resetDeveloper     = "jonas.weber@example.com"
 )
 
 var _ = Describe("the reset of the login of an administrator", func() {
@@ -112,20 +120,6 @@ var _ = Describe("the reset of the login of an administrator", func() {
 		Expect(p.count(`SELECT count(*) FROM account.password_setup`)).To(BeZero())
 	})
 
-	It("creates a reset link only for an administrator of the organisation", func() {
-		p.newBrowser().joinWithPasskey(inviteToken, resetAdminName)
-		_, otherInvite := p.inviteTo(superadmin, "Contoso Freight", "contoso-freight", "kofi.mensah@contoso.example")
-		p.newBrowser().joinWithPasskey(otherInvite, "Kofi Mensah")
-		otherAdministrator := resetAdministratorOf(superadmin, "contoso-freight")
-
-		for _, account := range []string{otherAdministrator, superadmin.superSession().GetAccountId()} {
-			_, err := superadmin.resetCreateLink(organisation.GetId(), account)
-			Expect(outcome(err)).To(Equal(resetNotFound), "the account %s does not administrate %s", account, resetOrgName)
-		}
-
-		Expect(p.count(`SELECT count(*) FROM account.link WHERE kind = 'member_reset'`)).To(BeZero())
-	})
-
 	It("creates no reset link for a person who is not logged in, nor for a member", func() {
 		admin := p.newBrowser()
 		admin.joinWithPasskey(inviteToken, resetAdminName)
@@ -136,7 +130,7 @@ var _ = Describe("the reset of the login of an administrator", func() {
 		_, err = admin.resetCreateLink(organisation.GetId(), account)
 		Expect(outcome(err)).To(Equal(resetPermissionDenied), "an administrator cannot reset their own login")
 
-		Expect(p.count(`SELECT count(*) FROM account.link WHERE kind = 'member_reset'`)).To(BeZero())
+		Expect(p.resetLinks()).To(BeZero())
 	})
 
 	It("names no person and no secret in the log when an administrator joins and resets the login", func() {
@@ -171,6 +165,99 @@ var _ = Describe("the reset of the login of an administrator", func() {
 	})
 })
 
+var _ = Describe("the reset of the login of any member", func() {
+	var (
+		p          *process
+		superadmin *browser
+		admin      *member
+		otherAdmin *member
+	)
+
+	BeforeEach(func() {
+		p = startReady(core.NewTestComponent(nil, nil), settings{})
+		superadmin = p.newBrowser()
+		superadmin.setUp()
+		admin = p.organisationWithAdministrator(superadmin, membersOrgSlug, membersAdminEmail)
+		otherAdmin = p.organisationWithAdministrator(superadmin, membersOtherOrgSlug, membersOtherAdmin)
+	})
+
+	It("lets a superadmin reset a Developer who belongs to two organisations", func() {
+		developer := p.membersNew(admin, resetDeveloperName, resetDeveloper, accessv1alpha1.Role_ROLE_DEVELOPER, "")
+		p.membersJoin(otherAdmin, developer, accessv1alpha1.Role_ROLE_DEVELOPER, "")
+
+		res, err := superadmin.resetCreateLink(admin.organisationID, developer.accountID)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res.GetLink().GetEmail()).To(Equal(resetDeveloper), "the superadmin learns whom to send the link to")
+		Expect(res.GetLink().GetUrl()).To(HavePrefix(p.origin + "/reset#"))
+	})
+
+	It("lets a superadmin reset nobody outside that organisation", func() {
+		outsider := p.memberWith(otherAdmin, resetDeveloper, accessv1alpha1.Role_ROLE_DEVELOPER, "")
+
+		_, err := superadmin.resetCreateLink(admin.organisationID, outsider.accountID)
+
+		Expect(outcome(err)).To(Equal(resetNotFound))
+		Expect(p.resetLinks()).To(BeZero(), "no link")
+	})
+
+	It("lets a superadmin reset a member by the address, also in another letter case", func() {
+		developer := p.membersNew(admin, resetDeveloperName, resetDeveloper, accessv1alpha1.Role_ROLE_DEVELOPER, "")
+
+		res, err := superadmin.resetCreateLinkByAddress(admin.organisationID, membersOtherCase(resetDeveloper))
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res.GetLink().GetEmail()).To(Equal(resetDeveloper), "the link belongs to that member")
+		renewed := p.newBrowser()
+		renewed.joinWithPassword(p.superToken(res.GetLink().GetUrl(), "/reset#"), resetDeveloperName, resetNewPassword)
+		Expect(resetAccountOf(renewed)).To(Equal(developer.accountID), "the reset logs that member in")
+	})
+
+	It("gives no link for an address without a membership in the organisation", func() {
+		p.memberWith(otherAdmin, resetDeveloper, accessv1alpha1.Role_ROLE_DEVELOPER, "")
+
+		_, err := superadmin.resetCreateLinkByAddress(admin.organisationID, resetDeveloper)
+
+		Expect(outcome(err)).To(Equal(resetNotFound))
+		Expect(p.resetLinks()).To(BeZero(), "no link")
+	})
+
+	It("lets an Administrator reset a member of one organisation, and the old login fails afterwards", func() {
+		developer := p.memberWith(admin, resetDeveloper, accessv1alpha1.Role_ROLE_DEVELOPER, "")
+
+		res, err := admin.resetMemberLink(developer)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res.GetLink().GetEmail()).To(Equal(resetDeveloper))
+		renewed := p.newBrowser()
+		saved := renewed.joinWithPassword(p.superToken(res.GetLink().GetUrl(), "/reset#"), resetDeveloperName, resetNewPassword)
+		Expect(resetSessionOutcome(developer.b)).To(Equal(resetUnauthenticated), "the session before the reset ends")
+		Expect(p.newBrowser().passwordLogin(developer.saved)).NotTo(Succeed(), "the old login fails")
+		Expect(p.newBrowser().passwordLogin(saved)).To(Succeed(), "the new login works")
+	})
+
+	It("lets an Administrator take over no member of another organisation", func() {
+		developer := p.memberWith(admin, resetDeveloper, accessv1alpha1.Role_ROLE_DEVELOPER, "")
+		p.membersJoin(otherAdmin, developer, accessv1alpha1.Role_ROLE_DEVELOPER, "")
+
+		_, err := admin.resetMemberLink(developer)
+
+		Expect(outcome(err)).To(Equal(resetSeveral))
+		Expect(p.resetLinks()).To(BeZero(), "no link exists")
+		Expect(developer.membersMyAccess()).To(Succeed(), "the login of the member stays")
+	})
+
+	It("creates no reset link outside sudo mode", func() {
+		developer := p.memberWith(admin, resetDeveloper, accessv1alpha1.Role_ROLE_DEVELOPER, "")
+		p.expireSudo(admin.b)
+
+		_, err := admin.resetMemberLink(developer)
+
+		Expect(outcome(err)).To(Equal(membersSudoRequired))
+		Expect(p.resetLinks()).To(BeZero(), "no link")
+	})
+})
+
 // resetAdministratorOf returns the account of the active administrator of an
 // organisation, as the superadmin sees it.
 func resetAdministratorOf(superadmin *browser, slug string) string {
@@ -183,8 +270,29 @@ func resetAdministratorOf(superadmin *browser, slug string) string {
 // resetCreateLink asks for a member reset link for an account of an organisation.
 func (b *browser) resetCreateLink(organisationID, accountID string) (*memberv1alpha1.CreateResetLinkResponse, error) {
 	return b.members().CreateResetLink(context.Background(), &memberv1alpha1.CreateResetLinkRequest{
-		OrganisationId: organisationID, AccountId: accountID,
+		OrganisationId: organisationID, Member: &memberv1alpha1.CreateResetLinkRequest_AccountId{AccountId: accountID},
 	})
+}
+
+// resetCreateLinkByAddress asks for a member reset link by the address that
+// the person tells the superadmin.
+func (b *browser) resetCreateLinkByAddress(organisationID, email string) (*memberv1alpha1.CreateResetLinkResponse, error) {
+	return b.members().CreateResetLink(context.Background(), &memberv1alpha1.CreateResetLinkRequest{
+		OrganisationId: organisationID, Member: &memberv1alpha1.CreateResetLinkRequest_Email{Email: email},
+	})
+}
+
+// resetMemberLink lets an Administrator create a member reset link for a
+// member of their organisation.
+func (m *member) resetMemberLink(person *member) (*memberv1alpha1.CreateMemberResetLinkResponse, error) {
+	return m.b.members().CreateMemberResetLink(context.Background(), &memberv1alpha1.CreateMemberResetLinkRequest{
+		OrganisationId: m.organisationID, AccountId: person.accountID,
+	})
+}
+
+// resetLinks counts the member reset links in the database, live or not.
+func (p *process) resetLinks() int {
+	return p.count(`SELECT count(*) FROM account.link WHERE kind = 'member_reset'`)
 }
 
 // resetLinkFor lets a superadmin create a member reset link, and returns its

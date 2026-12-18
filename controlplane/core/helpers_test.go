@@ -33,6 +33,7 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/connect/v2/connectproto"
 	"github.com/descope/virtualwebauthn"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
@@ -42,6 +43,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	accessv1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
+	"konfidence.cloud/api/konfidence/access/v1alpha1/accessv1alpha1connect"
 	authv1alpha1 "konfidence.cloud/api/konfidence/auth/v1alpha1"
 	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
 	issuerv1 "konfidence.cloud/api/konfidence/internalapi/issuer/v1"
@@ -51,6 +54,8 @@ import (
 	"konfidence.cloud/api/konfidence/member/v1alpha1/memberv1alpha1connect"
 	organisationv1alpha1 "konfidence.cloud/api/konfidence/organisation/v1alpha1"
 	"konfidence.cloud/api/konfidence/organisation/v1alpha1/organisationv1alpha1connect"
+	projectv1alpha1 "konfidence.cloud/api/konfidence/project/v1alpha1"
+	"konfidence.cloud/api/konfidence/project/v1alpha1/projectv1alpha1connect"
 	setupv1alpha1 "konfidence.cloud/api/konfidence/setup/v1alpha1"
 	"konfidence.cloud/api/konfidence/setup/v1alpha1/setupv1alpha1connect"
 	"konfidence.cloud/api/konfidence/superadmin/v1alpha1/superadminv1alpha1connect"
@@ -114,6 +119,10 @@ type settings struct {
 	publicURL        string
 	withoutPublicURL bool
 	logLink          bool
+	// sudoLength is core.sudo.length, such as "30m". Empty keeps the default.
+	sudoLength string
+	// trustedProxies is core.http.trustedProxies. Nil leaves the key out.
+	trustedProxies []string
 }
 
 func publicURLOf(p ports, s settings) string {
@@ -134,6 +143,16 @@ func configFile(p ports, s settings) string {
 	}
 	if s.logLink {
 		ui += "  setup:\n    logLink: true\n"
+	}
+	if s.sudoLength != "" {
+		ui += fmt.Sprintf("  sudo:\n    length: %q\n", s.sudoLength)
+	}
+	if s.trustedProxies != nil {
+		quoted := make([]string, 0, len(s.trustedProxies))
+		for _, cidr := range s.trustedProxies {
+			quoted = append(quoted, fmt.Sprintf("%q", cidr))
+		}
+		ui += fmt.Sprintf("  http:\n    trustedProxies: [%s]\n", strings.Join(quoted, ", "))
 	}
 	publicURL := ""
 	if !s.withoutPublicURL {
@@ -627,17 +646,49 @@ func (p *process) setUp() (token, responseJSON string) {
 // browser is one browser profile on the public URL, with a cookie jar. Two
 // browsers of one process share nothing.
 type browser struct {
-	p      *process
-	jar    http.CookieJar
-	client *connect.Client
+	p       *process
+	jar     http.CookieJar
+	client  *connect.Client
+	headers *browserHeaders
 }
 
 func (p *process) newBrowser() *browser {
 	jar, err := cookiejar.New(nil)
 	Expect(err).NotTo(HaveOccurred())
+	headers := &browserHeaders{header: http.Header{}}
 	httpClient := httpClient()
 	httpClient.Jar = jar
-	return &browser{p: p, jar: jar, client: connect.NewClient(connecthttp.NewTransport(httpClient, p.publicURL()))}
+	httpClient.Transport = headers
+	return &browser{p: p, jar: jar, headers: headers, client: connect.NewClient(connecthttp.NewTransport(httpClient, p.publicURL()))}
+}
+
+// browserHeaders adds the headers that a browser sends with every request,
+// such as its User-Agent, over those of the Connect client.
+type browserHeaders struct {
+	mu     sync.Mutex
+	header http.Header
+}
+
+func (h *browserHeaders) set(name, value string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.header.Set(name, value)
+}
+
+func (h *browserHeaders) RoundTrip(req *http.Request) (*http.Response, error) {
+	h.mu.Lock()
+	header := h.header.Clone()
+	h.mu.Unlock()
+	sent := req.Clone(req.Context())
+	for name, values := range header {
+		sent.Header[name] = values
+	}
+	return http.DefaultTransport.RoundTrip(sent)
+}
+
+// clientHeader sets the User-Agent of every later call of the browser.
+func (b *browser) clientHeader(userAgent string) {
+	b.headers.set("User-Agent", userAgent)
 }
 
 func (b *browser) setup() setupv1alpha1connect.SetupServiceClient {
@@ -658,6 +709,22 @@ func (b *browser) superadmins() superadminv1alpha1connect.SuperadminServiceClien
 
 func (b *browser) members() memberv1alpha1connect.MemberServiceClient {
 	return memberv1alpha1connect.NewMemberServiceClient(b.client)
+}
+
+func (b *browser) roles() accessv1alpha1connect.RoleServiceClient {
+	return accessv1alpha1connect.NewRoleServiceClient(b.client)
+}
+
+func (b *browser) bindings() accessv1alpha1connect.BindingServiceClient {
+	return accessv1alpha1connect.NewBindingServiceClient(b.client)
+}
+
+func (b *browser) projects() projectv1alpha1connect.ProjectServiceClient {
+	return projectv1alpha1connect.NewProjectServiceClient(b.client)
+}
+
+func (b *browser) organisationSettings() organisationv1alpha1connect.OrganisationSettingsServiceClient {
+	return organisationv1alpha1connect.NewOrganisationSettingsServiceClient(b.client)
 }
 
 // address is where the jar keeps the cookies: the address that the test dials.
@@ -1097,4 +1164,89 @@ func (b *browser) loginKeepCookie(setCookie string) {
 	c, err := http.ParseSetCookie(setCookie)
 	Expect(err).NotTo(HaveOccurred())
 	b.setCookie(c)
+}
+
+// memberPassword is the password of every member that joins through
+// organisationWithAdministrator or memberWith.
+const memberPassword = "a quiet harbour under winter stars"
+
+// member is a person who joined an organisation with a password, logged in in b.
+type member struct {
+	b              *browser
+	saved          *savedPassword
+	accountID      string // acc_…
+	organisationID string // org_…
+}
+
+// organisationWithAdministrator creates an organisation as the superadmin. Its
+// first Administrator joins with a password in a new browser.
+func (p *process) organisationWithAdministrator(superadmin *browser, slug, email string) *member {
+	organisation, token := p.inviteTo(superadmin, slug, slug, email)
+	return p.joinAsMember(token, email, organisation.GetId())
+}
+
+// memberWith invites the address with the role, to the project or with an
+// empty projectID to the organisation. The person joins with a password in a
+// new browser.
+func (p *process) memberWith(by *member, email string, role accessv1alpha1.Role, projectID string) *member {
+	created, err := by.b.members().CreateInvite(context.Background(), &memberv1alpha1.CreateInviteRequest{
+		OrganisationId: by.organisationID, Email: email, Role: role, ProjectId: projectID,
+	})
+	Expect(err).NotTo(HaveOccurred())
+	link := created.GetInviteLink().GetUrl()
+	token, found := strings.CutPrefix(link, p.origin+"/invite#")
+	Expect(found).To(BeTrue(), "the link %q opens no invite page of %s", link, p.origin)
+	return p.joinAsMember(token, email, by.organisationID)
+}
+
+// joinAsMember accepts an invite with a password in a new browser. The name
+// of the person is the local part of the address.
+func (p *process) joinAsMember(token, email, organisationID string) *member {
+	b := p.newBrowser()
+	name, _, _ := strings.Cut(email, "@")
+	saved := b.joinWithPassword(token, name, memberPassword)
+	res, err := b.auth().GetSession(context.Background(), &authv1alpha1.GetSessionRequest{})
+	Expect(err).NotTo(HaveOccurred())
+	return &member{b: b, saved: saved, accountID: res.GetSession().GetAccountId(), organisationID: organisationID}
+}
+
+// createProject creates a project in the organisation, with a new request ID.
+func (b *browser) createProject(organisationID, name string) *projectv1alpha1.Project {
+	res, err := b.projects().CreateProject(context.Background(), &projectv1alpha1.CreateProjectRequest{
+		OrganisationId: organisationID,
+		Project:        &projectv1alpha1.Project{Name: name},
+		RequestId:      uuid.NewString(),
+	})
+	Expect(err).NotTo(HaveOccurred())
+	return res.GetProject()
+}
+
+// expireSudo moves the end of sudo mode of the session of b into the past, as
+// if its length ran out.
+func (p *process) expireSudo(b *browser) {
+	id := b.loginSessionID()
+	Expect(id).NotTo(BeEmpty(), "the browser holds a live session")
+	p.sql(`UPDATE account.session SET sudo_until = now() - interval '1 second' WHERE id = $1::uuid`, id)
+}
+
+// confirmWithCode enters sudo mode in the dialog "Confirm it's you" with the
+// next code of the authenticator app of m. The browser keeps the new cookie.
+func (b *browser) confirmWithCode(m *member) error {
+	ctx := context.Background()
+	if _, err := b.auth().BeginSudo(ctx, &authv1alpha1.BeginSudoRequest{}); err != nil {
+		return err
+	}
+	// The core takes no step twice, and the issuer accepts one step of tolerance.
+	// A code of a later step therefore waits for its time.
+	step := max(m.saved.lastStep+1, currentStep(time.Now()))
+	Eventually(func() int64 { return currentStep(time.Now()) + 1 }, 2*codeStep, time.Second).
+		Should(BeNumerically(">=", step))
+	_, err := b.auth().FinishSudo(ctx, &authv1alpha1.FinishSudoRequest{
+		Proof: &authv1alpha1.FinishSudoRequest_Code{Code: testCode(m.saved.key, step)},
+	})
+	if err != nil {
+		return err
+	}
+	m.saved.lastStep = step
+	return nil
 }

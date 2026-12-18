@@ -2,9 +2,11 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
+import { RoleService } from "kden-api/konfidence/access/v1alpha1/role_service_pb";
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
 import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
+import { ProjectService } from "kden-api/konfidence/project/v1alpha1/project_service_pb";
 import { SetupPhase, SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -75,11 +77,66 @@ const globex: MyOrganisation = {
   slug: "globex",
 };
 
-// An installation after the setup, with a logged-in member of the given organisations.
+// Ada administers each of her organisations, so she holds every permission there
+// (access spec §6).
+const administratorPermissions = [
+  "organisation.read",
+  "organisation.edit",
+  "webhook.edit",
+  "role.edit",
+  "role.bind",
+  "serviceaccount.edit",
+  "project.create",
+  "project.read",
+  "project.edit",
+  "grant.request",
+  "application.read",
+  "application.edit",
+  "rollout.edit",
+  "values.edit",
+  "release.create",
+  "promotion.start",
+  "promotion.pause",
+  "promotion.cancel",
+  "landscape.read",
+  "landscapegroup.edit",
+  "landscape.enrol",
+  "key.edit",
+  "gate.override",
+];
+
+// An installation after the setup, with a logged-in member who administers the given
+// organisations, none of which has a project yet.
 // Only a superadmin reads the organisations of the installation, so the member gets
 // permission_denied there, as the core answers (organisation spec §7).
 function installationWithMember(organisations: MyOrganisation[]): Transport {
+  function requireMemberOf(organisationId: string): void {
+    if (!organisations.some((organisation) => organisation.id === organisationId)) {
+      throw apiError(Code.NotFound, "NOT_FOUND");
+    }
+  }
   return createRouterTransport(({ service }) => {
+    service(ProjectService, {
+      listProjects: (request) => {
+        requireMemberOf(request.organisationId);
+        return { projects: [], totalSize: 0 };
+      },
+      getProject: () => {
+        throw apiError(Code.NotFound, "NOT_FOUND");
+      },
+      // Without a readable project, the landing project is empty (project spec §9).
+      getLandingProject: (request) => {
+        requireMemberOf(request.organisationId);
+        return {};
+      },
+    });
+    service(RoleService, {
+      getMyAccess: (request) => {
+        requireMemberOf(request.organisationId);
+        if (request.projectId !== "") throw apiError(Code.NotFound, "NOT_FOUND");
+        return { permissions: administratorPermissions, canInvite: true };
+      },
+    });
     service(SetupService, {
       getSetupState: () => {
         throw apiError(Code.NotFound, "SETUP_CLOSED");
@@ -148,6 +205,18 @@ function mainHeading(): string | undefined {
 
 function pageText(): string {
   return document.body.textContent ?? "";
+}
+
+// An administrator without projects lands on the full screen that creates the first project
+// (web spec §9d).
+async function expectLandingOf(
+  history: RouterHistory,
+  organisation: MyOrganisation,
+): Promise<void> {
+  await eventually(() =>
+    expect(pageText()).toContain(`Create the first project of ${organisation.name}`),
+  );
+  expect(history.location.pathname).toBe(`/${organisation.slug}`);
 }
 
 function breadcrumbs(): string[] | undefined {
@@ -223,31 +292,25 @@ describe("a member in their organisations", () => {
     action("Globex");
     act(() => action("Acme").click());
 
-    await eventually(() => expect(breadcrumbs()).toEqual(["Acme", "Projects"]));
-    expect(history.location.pathname).toBe("/acme");
-    expect(mainHeading()).toBe("Projects");
-    expect(pageText()).toContain("No projects yet");
+    await expectLandingOf(history, acme);
 
     act(() => userMenu().click());
     await eventually(() => menuItem("Globex"));
     act(() => menuItem("Globex").click());
 
-    await eventually(() => expect(breadcrumbs()).toEqual(["Globex", "Projects"]));
-    expect(history.location.pathname).toBe("/globex");
-    expect(pageText()).toContain("No projects yet");
+    await expectLandingOf(history, globex);
   });
 
-  it("leads a member from the projects of their organisation to its settings and back in the navigation", async () => {
+  it("leads an administrator from the landing through the user menu to the members of the organisation", async () => {
     const history = open("/acme", installationWithMember([acme]));
 
-    await eventually(() => expect(mainHeading()).toBe("Projects"));
-    act(() => action("Settings").click());
+    await expectLandingOf(history, acme);
+    act(() => userMenu().click());
+    await eventually(() => menuItem("Organisation settings"));
+    act(() => menuItem("Organisation settings").click());
 
-    await eventually(() => expect(history.location.pathname).toBe("/acme/settings"));
-    await eventually(() => expect(mainHeading()).toBe("Settings"));
-    act(() => action("Projects").click());
-
-    await eventually(() => expect(history.location.pathname).toBe("/acme"));
+    await eventually(() => expect(history.location.pathname).toBe("/acme/settings/members"));
+    expect(pageText()).not.toContain("This page does not exist");
   });
 
   it.each([
@@ -267,7 +330,7 @@ describe("a member in their organisations", () => {
     },
   );
 
-  it("shows a member who opens an unknown page of their organisation whom to ask, and the way back to its projects", async () => {
+  it("shows a member who opens an unknown page of their organisation whom to ask, and the way back to its landing", async () => {
     const history = open("/acme/reports", installationWithMember([acme]));
 
     await eventually(() => expect(pageText()).toContain("This page does not exist"));
@@ -275,7 +338,6 @@ describe("a member in their organisations", () => {
     expect(pageText()).toContain("Ask an administrator of Acme.");
     act(() => action("Go to projects").click());
 
-    await eventually(() => expect(history.location.pathname).toBe("/acme"));
-    await eventually(() => expect(pageText()).toContain("No projects yet"));
+    await expectLandingOf(history, acme);
   });
 });
