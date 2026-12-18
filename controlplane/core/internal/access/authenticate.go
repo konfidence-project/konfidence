@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -23,6 +24,7 @@ type Caller struct {
 	Kind      CallerKind
 	AccountID uuid.UUID // zero for Anonymous
 	SessionID uuid.UUID // zero for Anonymous
+	SudoUntil time.Time // zero without sudo mode
 }
 
 // Sessions finds the caller behind the value of a session cookie. A missing,
