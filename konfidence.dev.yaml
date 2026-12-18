@@ -17,3 +17,5 @@ core:
 
 keyring:
   file: "${KONFIDENCE_KEYRING_FILE}"
+  kek:
+    file: "${KONFIDENCE_KEYRING_KEK_FILE}"
