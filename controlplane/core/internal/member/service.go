@@ -8,6 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -17,6 +20,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
+	accessv1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
 	memberv1alpha1 "konfidence.cloud/api/konfidence/member/v1alpha1"
@@ -39,14 +43,28 @@ type Service struct {
 	passkeys    issuerv1connect.PasskeyServiceClient
 	credentials issuerv1connect.CredentialServiceClient
 	publicURL   *url.URL
+	sudoLength  time.Duration
+	trusted     []netip.Prefix
 	log         *slog.Logger
 }
 
 var _ memberv1alpha1connect.MemberServiceHandler = (*Service)(nil)
 
-// New returns the member service.
-func New(pool *db.Pool, passkeys issuerv1connect.PasskeyServiceClient, credentials issuerv1connect.CredentialServiceClient, publicURL *url.URL, log *slog.Logger) *Service {
-	return &Service{pool: pool, passkeys: passkeys, credentials: credentials, publicURL: publicURL, log: log}
+// New returns the member service. sudoLength is core.sudo.length, and trusted
+// are the proxies whose X-Forwarded-For the core believes (login spec §5.2).
+func New(pool *db.Pool, passkeys issuerv1connect.PasskeyServiceClient, credentials issuerv1connect.CredentialServiceClient, publicURL *url.URL, sudoLength time.Duration, trusted []netip.Prefix, log *slog.Logger) *Service {
+	return &Service{pool: pool, passkeys: passkeys, credentials: credentials, publicURL: publicURL, sudoLength: sudoLength, trusted: trusted, log: log}
+}
+
+// clientOf reads the client data of the request (login spec §5.2).
+func (s *Service) clientOf(ctx context.Context) login.Client {
+	server, ok := connect.CallInfoForServerContext(ctx)
+	if !ok {
+		return login.Client{}
+	}
+	header := make(http.Header)
+	maps.Insert(header, server.RequestHeader().All())
+	return login.ClientOf(header, server.PeerAddr, s.trusted)
 }
 
 func errLinkInvalid() error {
@@ -71,6 +89,34 @@ func errAccountExists() error {
 
 func errAccountMismatch() error {
 	return apierror.New(connect.CodeFailedPrecondition, memberv1alpha1.MemberErrorReason_MEMBER_ACCOUNT_MISMATCH, "the invite names another account")
+}
+
+func errSelf() error {
+	return apierror.New(connect.CodeFailedPrecondition, memberv1alpha1.MemberErrorReason_MEMBER_SELF, "you cannot do this to your own account")
+}
+
+func errSeveralOrganisations() error {
+	return apierror.New(connect.CodeFailedPrecondition, memberv1alpha1.MemberErrorReason_MEMBER_SEVERAL_ORGANISATIONS, "the member belongs to several organisations")
+}
+
+func errAlreadyMember() error {
+	return apierror.New(connect.CodeAlreadyExists, memberv1alpha1.MemberErrorReason_MEMBER_ALREADY_MEMBER, "the address belongs to a member of the organisation")
+}
+
+func errInviteNotAllowed() error {
+	return apierror.New(connect.CodePermissionDenied, memberv1alpha1.MemberErrorReason_INVITE_NOT_ALLOWED, "project owners may not invite people to this organisation")
+}
+
+func errAdministratorOnProject() error {
+	return apierror.New(connect.CodeInvalidArgument, accessv1alpha1.AccessErrorReason_ADMINISTRATOR_ON_PROJECT, "administrator exists only on the organisation")
+}
+
+func errBindingExists() error {
+	return apierror.New(connect.CodeAlreadyExists, accessv1alpha1.AccessErrorReason_BINDING_EXISTS, "the person holds a binding on that scope")
+}
+
+func errLastAdministrator() error {
+	return apierror.New(connect.CodeFailedPrecondition, accessv1alpha1.AccessErrorReason_LAST_ADMINISTRATOR, "the organisation needs one administrator")
 }
 
 func errNotFound() error {
@@ -297,22 +343,29 @@ func (s *Service) complete(ctx context.Context, link account.Link, accountID uui
 			return err
 		}
 		if isInvite(link) {
-			err = createAdministrator(ctx, tx, link, account.Account{ID: accountID, Name: name, Email: link.Email, UserHandle: handle}, data)
+			err = createInvitee(ctx, tx, link, account.Account{ID: accountID, Name: name, Email: link.Email, UserHandle: handle}, data)
 		} else {
 			err = account.ReplaceLoginData(ctx, tx, link.AccountID, data)
 		}
 		if err != nil {
 			return err
 		}
-		// The session replaces the one of the caller (account spec §8b).
-		value, session, err = account.CreateSession(ctx, tx, accountID, access.CallerFrom(ctx).SessionID)
+		// The session replaces the one of the caller and starts in sudo mode (account spec §8b).
+		client := s.clientOf(ctx)
+		value, session, err = account.CreateSession(ctx, tx, account.NewSession{
+			AccountID:  accountID,
+			Replaced:   access.CallerFrom(ctx).SessionID,
+			UserAgent:  client.UserAgent,
+			IPAddress:  client.Address,
+			SudoLength: s.sudoLength,
+		})
 		return err
 	})
 	if err != nil {
 		return err
 	}
 	if isInvite(link) {
-		s.logAccepted(ctx, accountID, link.OrganisationID)
+		s.logAccepted(ctx, accountID, link)
 	} else {
 		s.log.InfoContext(ctx, "member reset finished", "account_id", publicid.Format(publicid.Account, accountID))
 	}

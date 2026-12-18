@@ -16,14 +16,39 @@ import (
 	"konfidence.cloud/controlplane/core/internal/publicid"
 )
 
-func (s *Service) logAccepted(ctx context.Context, accountID, organisationID uuid.UUID) {
-	s.log.InfoContext(ctx, "invite accepted",
-		"account_id", publicid.Format(publicid.Account, accountID),
-		"organisation_id", publicid.Format(publicid.Organisation, organisationID))
+func projectAttr(id uuid.UUID) string {
+	if id == uuid.Nil {
+		return ""
+	}
+	return publicid.Format(publicid.Project, id)
 }
 
-// createAdministrator writes step 6 of member spec §6 for an invite.
-func createAdministrator(ctx context.Context, tx db.Tx, link account.Link, acc account.Account, data account.LoginData) error {
+func (s *Service) logAccepted(ctx context.Context, accountID uuid.UUID, link account.Link) {
+	s.log.InfoContext(ctx, "invite accepted",
+		"account_id", publicid.Format(publicid.Account, accountID),
+		"organisation_id", publicid.Format(publicid.Organisation, link.OrganisationID),
+		"invite_id", publicid.Format(publicid.Invite, link.ID),
+		"role", link.Role,
+		"project_id", projectAttr(link.ProjectID))
+}
+
+// bindInvite writes the binding of the invite on its scope. A binding that
+// exists already keeps its role (member spec §6).
+func bindInvite(ctx context.Context, tx db.Tx, link account.Link, accountID uuid.UUID) error {
+	_, err := binding.Create(ctx, tx, binding.Binding{
+		AccountID:      accountID,
+		OrganisationID: link.OrganisationID,
+		ProjectID:      uuid.NullUUID{UUID: link.ProjectID, Valid: link.ProjectID != uuid.Nil},
+		Role:           access.Role(link.Role),
+	})
+	if errors.Is(err, binding.ErrExists) {
+		return nil
+	}
+	return err
+}
+
+// createInvitee writes step 6 of member spec §6 for an invite.
+func createInvitee(ctx context.Context, tx db.Tx, link account.Link, acc account.Account, data account.LoginData) error {
 	if err := account.CreateMember(ctx, tx, acc, data); errors.Is(err, account.ErrEmailTaken) {
 		return errAccountExists()
 	} else if err != nil {
@@ -32,7 +57,7 @@ func createAdministrator(ctx context.Context, tx db.Tx, link account.Link, acc a
 	if err := account.CreateMembership(ctx, tx, acc.ID, link.OrganisationID); err != nil {
 		return err
 	}
-	return binding.CreateAdministrator(ctx, tx, acc.ID, link.OrganisationID)
+	return bindInvite(ctx, tx, link, acc.ID)
 }
 
 // JoinOrganisation adds the logged-in member with the invited address to the
@@ -71,12 +96,12 @@ func (s *Service) JoinOrganisation(ctx context.Context, req *memberv1alpha1.Join
 		if err := account.CreateMembership(ctx, tx, acc.ID, link.OrganisationID); err != nil {
 			return err
 		}
-		return binding.CreateAdministrator(ctx, tx, acc.ID, link.OrganisationID)
+		return bindInvite(ctx, tx, link, acc.ID)
 	})
 	if err != nil {
 		return nil, err
 	}
-	s.logAccepted(ctx, acc.ID, link.OrganisationID)
+	s.logAccepted(ctx, acc.ID, link)
 
 	org, err := organisation.Find(ctx, s.pool, link.OrganisationID)
 	if errors.Is(err, organisation.ErrNotFound) {
