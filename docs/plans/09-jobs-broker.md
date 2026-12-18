@@ -1,7 +1,7 @@
 # Plan 09: the core hands out jobs, and a core deploy never restarts one
 
-**Slice:** jobs-broker (P5b) · **Branch:** `nirnanaaa/job-broker-setup` · **Status:** approved
-**Specs:** the six of the table below. **Decisions:** D-238 to D-274, D-555, D-725, D-830 to D-851
+**Slice:** jobs-broker (P5b) · **Branch:** `nirnanaaa/job-broker-setup` · **Status:** built
+**Specs:** the six of the table below. **Decisions:** D-238 to D-274, D-555, D-725, D-830 to D-854
 
 Status values: draft, approved, built, merged.
 
@@ -27,10 +27,11 @@ Status values: draft, approved, built, merged.
 | `internal/jobs/SPEC.md` | 0.6.0 | §4 to §16, without the cases of §17 |
 | `internal/jobs/jobstest/SPEC.md` | 0.2.0 | all |
 | `internal/runtime/runtimetest/SPEC.md` | 0.6.0 | §4 to §6, §8 |
-| `internal/runtime/SPEC.md` | 0.12.0 | §4: `WithLease` and `Lease`. §9: the header `Konfidence-Lease` |
+| `internal/runtime/SPEC.md` | 0.13.0 | §4: `WithLease` and `Lease`. §9: the header `Konfidence-Lease` |
 | `docs/specs/internal-api/SPEC.md` | 0.6.0 | §5: `JobService` for the five workers. §6: `JobService.Complete` |
-| `controlplane/core/internal/access/SPEC.md` | 0.7.0, after P4b | §4: the handler check of `BackgroundJobService` (D-847), part B |
-| `controlplane/core/internal/db/SPEC.md` | 0.4.1 | §7, §9, §10 for the table `broker.job` |
+| `controlplane/core/internal/access/SPEC.md` | 0.7.0 | §4: the handler check of `BackgroundJobService` (D-847), part B |
+| `controlplane/core/internal/db/SPEC.md` | 0.6.0 | §4: `Pool.Listen`. §7, §9, §10 for the tables `broker.job` and `broker.turn` |
+| `controlplane/core/SPEC.md` | 0.9.0 | §7: `core.jobs`. §9: the package `broker` |
 
 ## The slice leaves these cases out
 
@@ -64,6 +65,7 @@ Each case is one row of jobs spec §15, in the order of the spec.
 | T-16 | a failure shows no secret in the UI | jobs §15 | G-suite |
 | T-17 | a developer of another project sees none of its jobs | jobs §15 | G-rights, part B |
 | T-18 | a viewer cannot retry a dead build | jobs §15 | G-rights, part B |
+| T-19 | a builder cannot change the reported outcome of a build | jobs §15, D-853 | G-suite, after gate B |
 
 - G-suite writes the rows of both implementations into `jobstest.Run`, with the test kinds and queues of jobstest §4.
 - G-fake runs `jobstest.Run` against the fake job queue. It adds no row (runtimetest §8).
@@ -89,7 +91,7 @@ Two tasks never share a file. K-1 owns the protobuf files of part A and runs `ta
 | K-4 | `internal/jobs/catalog/catalog.go` | K-2 | jobs §5, §6.1 (D-830, D-839) |
 | K-5 | `internal/jobs/subscribe.go`, `internal/jobs/service.go`, `internal/jobs/lease.go` | K-1, K-2, K-3 | jobs §7, §7.1, §7.2, §8, §13, §14 |
 | K-6 | `internal/runtime/runtimetest/runtimetest.go`, `internal/runtime/runtimetest/jobs.go` | K-1, K-2, K-3, K-4 | runtimetest §4 to §6. jobs §8, §10 |
-| K-7 | `controlplane/core/migrations/00011_broker_create_tables.sql`, `controlplane/core/sqlc.yaml`, `controlplane/core/internal/broker/queries.sql`, `queries.sql.go`, `queries_db.go`, `queries_models.go` of that package | K-1 | jobs §9. Database spec §7, §9, §10 |
+| K-7 | `controlplane/core/migrations/00018_broker_create_tables.sql`, `controlplane/core/sqlc.yaml`, `controlplane/core/internal/broker/internal/broker/queries.sql`, `queries.sql.go`, `queries_db.go`, `queries_models.go` of that package | K-1 | jobs §9. Database spec §7, §9, §10 |
 | K-8 | `controlplane/core/internal/broker/broker.go`, `enqueue.go`, `claim.go`, `service.go`, `sweep.go`, `schedule.go`, `retention.go`, `lease.go`, `finish.go`, `retry.go`, `config.go` of that package | K-1, K-2, K-4, K-7, K-10 | jobs §6, §6.1, §7.1, §8 to §11, §13, §14 (D-846) |
 | K-9 | `controlplane/core/core.go`, `controlplane/core/config.go`, `controlplane/core/internal/access/internal.go` | K-8 | jobs §8, §11, §13. internal-api §5 |
 
@@ -163,8 +165,8 @@ func SendLease(next connect.ClientFunc) connect.ClientFunc
 | ID | Files | Depends on | Spec rules |
 | --- | --- | --- | --- |
 | K-B1 | `proto/konfidence/jobs/v1alpha1/background_job_service.proto`, `api/konfidence/jobs/v1alpha1/**` | none | jobs §12 (D-831) |
-| K-B2 | `controlplane/core/internal/broker/background.go`, `controlplane/core/internal/broker/queries.sql`, `queries.sql.go`, `queries_models.go` of that package | K-B1 | jobs §12, §14 (D-831, D-847) |
-| K-B3 | `controlplane/core/core.go` | K-B2 | jobs §12. access §4 of 0.6.0 |
+| K-B2 | `controlplane/core/internal/broker/background.go`, `controlplane/core/internal/broker/internal/broker/queries.sql`, `queries.sql.go`, `queries_models.go` of that package | K-B1 | jobs §12, §14 (D-831, D-847) |
+| K-B3 | `controlplane/core/core.go` | K-B2 | jobs §12. access §4 of 0.7.0 |
 
 - Before part B, the orchestrator commits access spec 0.7.0 on its own, from D-847.
   It allows a handler check beside `OPEN_AUTHENTICATED` for `ListJobs`, `GetJob`, and `RetryJob`.
@@ -260,10 +262,10 @@ Step 4 passes this JSON to the workflow verbatim, for part A.
     },
     {
       "id": "K-7",
-      "files": ["controlplane/core/migrations/00011_broker_create_tables.sql", "controlplane/core/sqlc.yaml", "controlplane/core/internal/broker/queries.sql", "controlplane/core/internal/broker/queries.sql.go", "controlplane/core/internal/broker/queries_db.go", "controlplane/core/internal/broker/queries_models.go"],
+      "files": ["controlplane/core/migrations/00018_broker_create_tables.sql", "controlplane/core/sqlc.yaml", "controlplane/core/internal/broker/internal/broker/queries.sql", "controlplane/core/internal/broker/internal/broker/queries.sql.go", "controlplane/core/internal/broker/internal/broker/queries_db.go", "controlplane/core/internal/broker/internal/broker/queries_models.go"],
       "dependsOn": ["K-1"],
       "specs": ["internal/jobs/SPEC.md", "controlplane/core/internal/db/SPEC.md"],
-      "rules": "Jobs spec §9 and database spec §7, §9, §10: create the schema broker and the table broker.job with the columns and the five indexes of §9, including updated_at and version, in migration 00011. Name the schema in every query, and set updated_at and version in every update. Write the queries for enqueue, the claim round of §9 with SKIP LOCKED, heartbeat, ack, fail, give up, release, finish, retry of a dead job, pg_notify('jobs', queue) as a query, the sweep of §10, the schedule insert with ON CONFLICT DO NOTHING and the skip rule of §6.1, and retention. Add the package to sqlc.yaml and run `mise exec -- task generate`."
+      "rules": "Jobs spec §9 and database spec §7, §9, §10: create the schema broker and the table broker.job with the columns and the five indexes of §9, including updated_at and version, in migration 00018. Name the schema in every query, and set updated_at and version in every update. Write the queries for enqueue, the claim round of §9 with SKIP LOCKED, heartbeat, ack, fail, give up, release, finish, retry of a dead job, pg_notify('jobs', queue) as a query, the sweep of §10, the schedule insert with ON CONFLICT DO NOTHING and the skip rule of §6.1, and retention. Add the package to sqlc.yaml and run `mise exec -- task generate`."
     },
     {
       "id": "K-8",
