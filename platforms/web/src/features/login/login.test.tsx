@@ -1,8 +1,9 @@
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { durationFromMs, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
-import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
+import { ErrorInfoSchema, RetryInfoSchema } from "kden-api/google/rpc/error_details_pb";
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
+import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
 import { SetupPhase, SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { SuperadminService } from "kden-api/konfidence/superadmin/v1alpha1/superadmin_service_pb";
@@ -307,5 +308,502 @@ describe("an expired session", () => {
 
     await eventually(() => expect(mainHeading()).toBe("New organisation"));
     expect(history.location.pathname).toBe("/admin/organisations/new");
+  });
+});
+
+// Grace joined Acme Robotics with a password and an authenticator app. She also holds a passkey.
+const grace = {
+  name: "Grace Hopper",
+  email: "grace@example.com",
+  password: "kettle harbour violet 42",
+  code: "492039",
+  recoveryCode: "h7k3-m9qp",
+  passkeyId: new Uint8Array([91, 3, 177, 64, 12, 230]),
+};
+const acme = { id: "org_acme", name: "Acme Robotics", slug: "acme-robotics" };
+
+// The authenticator app that Grace adds after she used a recovery code.
+const newAuthenticator = {
+  key: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+  code: "281904",
+  recoveryCodes: [
+    "2bcd-efgh",
+    "3jkm-npqr",
+    "4stu-vwxy",
+    "5z23-4567",
+    "689a-bcde",
+    "7fgh-jkmn",
+    "8pqr-stuv",
+    "9wxy-z234",
+    "a567-89ab",
+    "bcde-fghj",
+  ],
+};
+
+const fiveMinutes = 5 * 60 * 1000;
+
+// What the core knows about the address beside the account: how long it waits after failed
+// attempts, counted from the next password, and whether a password login ran out before its
+// second factor.
+type Core = { waitMs: number; loginTookTooLong: boolean };
+
+function loginDelayed(waitMs: number): ConnectError {
+  return new ConnectError("LOGIN_DELAYED", Code.ResourceExhausted, undefined, [
+    { desc: ErrorInfoSchema, value: { reason: "LOGIN_DELAYED", domain: "konfidence.cloud" } },
+    { desc: RetryInfoSchema, value: { retryDelay: durationFromMs(waitMs) } },
+  ]);
+}
+
+// An installation with one organisation and its administrator Grace. It answers as the issuer
+// does: one message for every failed login, and a passkey ceremony that lives 5 minutes.
+function memberInstallation(browser: Browser, core: Core): Transport {
+  type PasswordLogin = { step: "second factor" | "new authenticator" };
+  const passwordLogins = new Map<string, PasswordLogin>();
+  const ceremonies = new Map<string, { challenge: string; issuedAt: number }>();
+  let issued = 0;
+  let waitsUntil: number | undefined;
+
+  return createRouterTransport(({ service }) => {
+    service(SetupService, {
+      getSetupState: () => {
+        throw apiError(Code.NotFound, "SETUP_CLOSED");
+      },
+    });
+    service(AuthService, {
+      getSession: () => {
+        requireSession(browser);
+        return {
+          session: {
+            accountId: "acc_grace",
+            accountKind: AccountKind.MEMBER,
+            name: grace.name,
+            email: grace.email,
+            expireTime: timestampFromDate(new Date(Date.now() + 12 * 60 * 60 * 1000)),
+          },
+        };
+      },
+      logout: () => {
+        browser.hasSession = false;
+        return {};
+      },
+      beginPasskey: () => {
+        issued += 1;
+        const challengeId = `5f0c2b1e-8d3a-4c57-9e21-${String(issued).padStart(12, "0")}`;
+        const challenge = `challenge-${issued}`;
+        ceremonies.set(challengeId, { challenge, issuedAt: Date.now() });
+        return {
+          challengeId,
+          requestOptionsJson: JSON.stringify({ challenge, userVerification: "required" }),
+        };
+      },
+      finishPasskey: (request) => {
+        const ceremony = ceremonies.get(request.challengeId);
+        ceremonies.delete(request.challengeId);
+        const answered = JSON.parse(request.responseJson || "{}") as {
+          response?: { challenge?: string };
+        };
+        const isValid =
+          ceremony !== undefined &&
+          Date.now() - ceremony.issuedAt < fiveMinutes &&
+          answered.response?.challenge === ceremony.challenge &&
+          request.credentialId.join() === grace.passkeyId.join();
+        if (!isValid) throw apiError(Code.Unauthenticated, "LOGIN_FAILED");
+        browser.hasSession = true;
+        return {};
+      },
+      loginPassword: (request) => {
+        const now = Date.now();
+        waitsUntil ??= core.waitMs > 0 ? now + core.waitMs : now;
+        if (waitsUntil > now) throw loginDelayed(waitsUntil - now);
+        if (request.email !== grace.email || request.password !== grace.password) {
+          throw apiError(Code.Unauthenticated, "LOGIN_FAILED");
+        }
+        const challengeId = "9a41d6c2-3f7e-4b18-8c05-e2d7b9a46f31";
+        passwordLogins.set(challengeId, { step: "second factor" });
+        return { challengeId };
+      },
+      verifyCode: (request) => {
+        const login = passwordLogins.get(request.challengeId);
+        if (core.loginTookTooLong || login?.step !== "second factor") {
+          throw apiError(Code.FailedPrecondition, "LOGIN_EXPIRED");
+        }
+        if (request.code !== grace.code) throw apiError(Code.Unauthenticated, "LOGIN_FAILED");
+        passwordLogins.delete(request.challengeId);
+        browser.hasSession = true;
+        return {};
+      },
+      useRecoveryCode: (request) => {
+        const login = passwordLogins.get(request.challengeId);
+        if (core.loginTookTooLong || login?.step !== "second factor") {
+          throw apiError(Code.FailedPrecondition, "LOGIN_EXPIRED");
+        }
+        if (request.recoveryCode !== grace.recoveryCode) {
+          throw apiError(Code.Unauthenticated, "LOGIN_FAILED");
+        }
+        login.step = "new authenticator";
+        return {
+          key: newAuthenticator.key,
+          otpauthUri: `otpauth://totp/Konfidence:grace%40example.com?secret=${newAuthenticator.key}&issuer=Konfidence`,
+        };
+      },
+      confirmAuthenticator: (request) => {
+        const login = passwordLogins.get(request.challengeId);
+        if (login?.step !== "new authenticator") {
+          throw apiError(Code.FailedPrecondition, "LOGIN_EXPIRED");
+        }
+        if (request.code !== newAuthenticator.code) {
+          throw apiError(Code.FailedPrecondition, "NEW_AUTHENTICATOR_CODE_INVALID");
+        }
+        passwordLogins.delete(request.challengeId);
+        browser.hasSession = true;
+        return { recoveryCodes: newAuthenticator.recoveryCodes };
+      },
+    });
+    service(MemberService, {
+      listMyOrganisations: () => {
+        requireSession(browser);
+        return { organisations: [acme] };
+      },
+    });
+  });
+}
+
+// The passkey of Grace, answering the challenge that the page passed to the browser.
+function graceCredential(publicKey: { challenge?: unknown }) {
+  return {
+    rawId: grace.passkeyId.slice().buffer,
+    toJSON: () => ({
+      id: "grace-passkey",
+      type: "public-key",
+      response: { challenge: publicKey.challenge },
+    }),
+  };
+}
+
+// A browser with passkeys. The autofill of the e-mail field waits until the person picks the
+// passkey, or until the page ends it. The dialog of the button returns the passkey at once.
+type Autofill = { pick: () => void; isWaiting: () => boolean };
+
+function browserWithPasskeys(): Autofill {
+  let waiting:
+    { resolve: (credential: unknown) => void; publicKey: { challenge?: unknown } } | undefined;
+  vi.stubGlobal("PublicKeyCredential", {
+    parseCreationOptionsFromJSON: (options: unknown) => options,
+    parseRequestOptionsFromJSON: (options: unknown) => options,
+    isConditionalMediationAvailable: async () => true,
+  });
+  Object.defineProperty(navigator, "credentials", {
+    configurable: true,
+    value: {
+      create: async () => null,
+      get: (options: {
+        mediation?: string;
+        signal?: AbortSignal;
+        publicKey: { challenge?: unknown };
+      }) => {
+        if (options.mediation !== "conditional") {
+          return Promise.resolve(graceCredential(options.publicKey));
+        }
+        return new Promise((resolve, reject) => {
+          const request = { resolve, publicKey: options.publicKey };
+          waiting = request;
+          options.signal?.addEventListener("abort", () => {
+            if (waiting === request) waiting = undefined;
+            reject(new DOMException("The operation was aborted.", "AbortError"));
+          });
+        });
+      },
+    },
+  });
+  return {
+    pick: () => {
+      if (!waiting) throw new Error("no passkey autofill is waiting");
+      const request = waiting;
+      waiting = undefined;
+      request.resolve(graceCredential(request.publicKey));
+    },
+    isWaiting: () => waiting !== undefined,
+  };
+}
+
+// The tab of the login page, which a person can leave in the background.
+function tabVisibility(): { hide: () => void; show: () => void } {
+  let state: DocumentVisibilityState = "visible";
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => state === "hidden" });
+  const change = (next: DocumentVisibilityState) => {
+    state = next;
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+  return { hide: () => change("hidden"), show: () => change("visible") };
+}
+
+function close(): void {
+  act(() => root?.unmount());
+  root = undefined;
+  document.body.innerHTML = "";
+}
+
+function pageText(): string {
+  return (document.body.textContent ?? "").replace(/\s+/g, " ");
+}
+
+function isDisabled(element: HTMLElement): boolean {
+  return (
+    (element as HTMLButtonElement).disabled || element.getAttribute("aria-disabled") === "true"
+  );
+}
+
+function hasTextbox(name: string): boolean {
+  try {
+    textbox(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function enterAddress(email: string): Promise<void> {
+  await eventually(() => textbox("E-mail address"));
+  type(textbox("E-mail address"), email);
+  act(() => button("Continue").click());
+  await eventually(() => textbox("Password"));
+}
+
+async function enterPassword(password: string): Promise<void> {
+  type(textbox("Password"), password);
+  act(() => button("Log in").click());
+}
+
+async function reachCodeStep(): Promise<void> {
+  await enterAddress(grace.email);
+  await enterPassword(grace.password);
+  await eventually(() => expect(mainHeading()).toBe("Enter your code"));
+}
+
+async function enterCode(field: string, code: string): Promise<void> {
+  await eventually(() => textbox(field));
+  type(textbox(field), code);
+  act(() => button("Log in").click());
+}
+
+async function expectProjectsOfAcme(history: RouterHistory): Promise<void> {
+  await eventually(() => expect(mainHeading()).toBe("Projects"));
+  expect(history.location.pathname).toBe(`/${acme.slug}`);
+  expect(pageText()).toContain("No projects yet");
+}
+
+describe("the login of a member", () => {
+  let autofill: Autofill;
+
+  beforeEach(() => {
+    autofill = browserWithPasskeys();
+    tabVisibility();
+  });
+
+  afterEach(() => {
+    close();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "credentials");
+    Reflect.deleteProperty(document, "visibilityState");
+    Reflect.deleteProperty(document, "hidden");
+  });
+
+  it("shows the password field for a known and an unknown address alike", async () => {
+    const seen: string[] = [];
+    for (const email of [grace.email, "nobody@example.com"]) {
+      const browser: Browser = { hasSession: false };
+      open("/login", memberInstallation(browser, { waitMs: 0, loginTookTooLong: false }));
+
+      await enterAddress(email);
+
+      expect(textbox("Password").value).toBe("");
+      expect(pageText()).toContain(email);
+      expect(button("Use another address")).toBeDefined();
+      seen.push(pageText().replaceAll(email, "<address>"));
+      close();
+    }
+    expect(seen[1]).toBe(seen[0]);
+  });
+
+  it("opens the Projects page of the organisation after the password and the code", async () => {
+    const browser: Browser = { hasSession: false };
+    const history = open(
+      "/login",
+      memberInstallation(browser, { waitMs: 0, loginTookTooLong: false }),
+    );
+
+    await reachCodeStep();
+    await enterCode("Code", grace.code);
+
+    await expectProjectsOfAcme(history);
+  });
+
+  it("lets a member with a recovery code add a new authenticator and see new codes before the Projects page opens", async () => {
+    const browser: Browser = { hasSession: false };
+    const history = open(
+      "/login",
+      memberInstallation(browser, { waitMs: 0, loginTookTooLong: false }),
+    );
+
+    await reachCodeStep();
+    act(() => button("Use a recovery code").click());
+    await eventually(() => expect(mainHeading()).toBe("Enter a recovery code"));
+    await enterCode("Recovery code", grace.recoveryCode);
+
+    await eventually(() => expect(mainHeading()).toBe("Add an authenticator app"));
+    type(textbox("Code"), newAuthenticator.code);
+    act(() => button("Continue").click());
+
+    await eventually(() => expect(mainHeading()).toBe("Save your recovery codes"));
+    for (const code of newAuthenticator.recoveryCodes) expect(pageText()).toContain(code);
+    act(() => button("I saved the codes").click());
+
+    await expectProjectsOfAcme(history);
+  });
+
+  it("keeps the button disabled while it counts down the wait, and logs in after it", async () => {
+    const browser: Browser = { hasSession: false };
+    const core: Core = { waitMs: 3000, loginTookTooLong: false };
+    open("/login", memberInstallation(browser, core));
+
+    await enterAddress(grace.email);
+    await enterPassword(grace.password);
+
+    await eventually(() =>
+      expect(pageText()).toContain("Too many attempts. Try again in 3 seconds."),
+    );
+    expect(isDisabled(button("Log in"))).toBe(true);
+    await eventually(
+      () => expect(pageText()).toContain("Too many attempts. Try again in 2 seconds."),
+      2000,
+    );
+    expect(isDisabled(button("Log in"))).toBe(true);
+
+    await eventually(() => expect(isDisabled(button("Log in"))).toBe(false), 4000);
+    await enterPassword(grace.password);
+    await eventually(() => expect(mainHeading()).toBe("Enter your code"));
+  }, 10_000);
+
+  it("starts again at the e-mail step and says why when the login took too long", async () => {
+    const browser: Browser = { hasSession: false };
+    const core: Core = { waitMs: 0, loginTookTooLong: false };
+    const history = open("/login", memberInstallation(browser, core));
+
+    await reachCodeStep();
+    core.loginTookTooLong = true;
+    await enterCode("Code", grace.code);
+
+    await eventually(() => expect(pageText()).toContain("The login took too long. Start again."));
+    expect(hasTextbox("E-mail address")).toBe(true);
+    expect(hasTextbox("Password")).toBe(false);
+    expect(browser.hasSession).toBe(false);
+    expect(history.location.pathname).toBe("/login");
+  });
+
+  it.each([
+    {
+      failure: "a wrong password",
+      step: "Log in",
+      field: "Password",
+      fail: async () => {
+        await enterAddress(grace.email);
+        await enterPassword("kettle harbour violet 43");
+      },
+    },
+    {
+      failure: "a wrong code",
+      step: "Enter your code",
+      field: "Code",
+      fail: async () => {
+        await reachCodeStep();
+        await enterCode("Code", "492040");
+      },
+    },
+    {
+      failure: "a wrong recovery code",
+      step: "Enter a recovery code",
+      field: "Recovery code",
+      fail: async () => {
+        await reachCodeStep();
+        act(() => button("Use a recovery code").click());
+        await enterCode("Recovery code", "h7k3-m9qq");
+      },
+    },
+  ])(
+    "keeps the person logged out after $failure and shows one message that names no cause",
+    async ({ step, field, fail }) => {
+      const browser: Browser = { hasSession: false };
+      const history = open(
+        "/login",
+        memberInstallation(browser, { waitMs: 0, loginTookTooLong: false }),
+      );
+
+      await fail();
+
+      await eventually(() => expect(alerts()).toEqual(["Login failed. Try again."]));
+      expect(mainHeading()).toBe(step);
+      expect(textbox(field).value).toBe("");
+      expect(browser.hasSession).toBe(false);
+      expect(history.location.pathname).toBe("/login");
+    },
+  );
+
+  it("lands a member who picks the passkey from the autofill as the button does", async () => {
+    const browser: Browser = { hasSession: false };
+    const history = open(
+      "/login",
+      memberInstallation(browser, { waitMs: 0, loginTookTooLong: false }),
+    );
+
+    await eventually(() => expect(autofill.isWaiting()).toBe(true));
+    act(() => autofill.pick());
+
+    await expectProjectsOfAcme(history);
+  });
+
+  it("still logs in with the passkey from the autofill after the page stayed open for 6 minutes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const browser: Browser = { hasSession: false };
+    const history = open(
+      "/login",
+      memberInstallation(browser, { waitMs: 0, loginTookTooLong: false }),
+    );
+    await eventually(() => expect(autofill.isWaiting()).toBe(true));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6 * 60 * 1000);
+    });
+    await eventually(() => expect(autofill.isWaiting()).toBe(true));
+    act(() => autofill.pick());
+
+    await expectProjectsOfAcme(history);
+  });
+
+  it("still logs in with the passkey from the autofill when the tab comes back after 6 minutes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const tab = tabVisibility();
+    const browser: Browser = { hasSession: false };
+    const history = open(
+      "/login",
+      memberInstallation(browser, { waitMs: 0, loginTookTooLong: false }),
+    );
+    await eventually(() => expect(autofill.isWaiting()).toBe(true));
+
+    tab.hide();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6 * 60 * 1000);
+    });
+    tab.show();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    await eventually(() => expect(autofill.isWaiting()).toBe(true));
+    act(() => autofill.pick());
+
+    await expectProjectsOfAcme(history);
   });
 });

@@ -3,11 +3,22 @@ package core_test
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha1" //nolint:gosec // RFC 6238 defines the one-time code over HMAC-SHA-1.
+	"crypto/sha256"
+	"encoding/base32"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net/url"
+	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"github.com/descope/virtualwebauthn"
@@ -21,6 +32,8 @@ import (
 	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
 	issuerv1 "konfidence.cloud/api/konfidence/internalapi/issuer/v1"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
+	keyringv1 "konfidence.cloud/api/konfidence/internalapi/keyring/v1"
+	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
 	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/internal/runtime"
 )
@@ -34,6 +47,13 @@ import (
 // it lets go-webauthn judge the expiry of a ceremony by the wall clock, where
 // the real issuer judges it by a clock of its own. The core tests move an
 // expiry in the database instead, so they need no clock.
+//
+// It also serves CredentialService by the rules of issuer spec §5.3, with two
+// differences on purpose: a password hash is a plain SHA-256 without Argon2id
+// and pepper, and no limit of parallel hashing applies. The tests of the core
+// prove what the core stores and counts, and the tests of the issuer prove the
+// hashing. The authenticator secret and the recovery codes pass the keyring
+// through the core, as with the real issuer.
 
 type testIssuerConfig struct{}
 
@@ -90,6 +110,9 @@ func newTestIssuer(_ context.Context, env runtime.RequestPathEnv, _ testIssuerCo
 		return nil, err
 	}
 	issuerv1connect.RegisterPasskeyServiceHandler(env.Internal, &testPasskeys{webauthn: w, sw: sw})
+	issuerv1connect.RegisterCredentialServiceHandler(env.Internal, &testCredentials{
+		keyring: keyringv1connect.NewKeyringServiceClient(env.Core), sw: sw,
+	})
 	authv1alpha1connect.RegisterAuthServiceHandler(env.Internal, &testAuth{
 		webauthn: w, core: issuerv1connect.NewIssuerServiceClient(env.Core), log: env.Logger, sw: sw,
 	})
@@ -297,7 +320,7 @@ func (s *testAuth) GetSession(ctx context.Context, _ *authv1alpha1.GetSessionReq
 	}
 	return &authv1alpha1.GetSessionResponse{Session: &authv1alpha1.Session{
 		AccountId:   session.GetAccountId(),
-		AccountKind: authv1alpha1.AccountKind_ACCOUNT_KIND_SUPERADMIN,
+		AccountKind: accountKindOf(session.GetAccountKind()),
 		Name:        session.GetName(),
 		Email:       session.GetEmail(),
 		ExpireTime:  session.GetExpiresAt(),
@@ -314,6 +337,18 @@ func (s *testAuth) Logout(ctx context.Context, _ *authv1alpha1.LogoutRequest) (*
 	}
 	setCookieHeader(ctx, ended.GetSetCookie())
 	return &authv1alpha1.LogoutResponse{}, nil
+}
+
+// accountKindOf passes the kind that the core returns for a session on to the
+// client (issuer spec §5.2).
+func accountKindOf(kind issuerv1.AccountKind) authv1alpha1.AccountKind {
+	switch kind {
+	case issuerv1.AccountKind_ACCOUNT_KIND_SUPERADMIN:
+		return authv1alpha1.AccountKind_ACCOUNT_KIND_SUPERADMIN
+	case issuerv1.AccountKind_ACCOUNT_KIND_MEMBER:
+		return authv1alpha1.AccountKind_ACCOUNT_KIND_MEMBER
+	}
+	return authv1alpha1.AccountKind_ACCOUNT_KIND_UNSPECIFIED
 }
 
 // loginFailed is the one answer to every failed login. Only the log names the
@@ -367,4 +402,180 @@ func newPasskey(creationOptionsJSON, origin string) (k *savedPasskey, responseJS
 func browserCreatesPasskey(creationOptionsJSON, origin string) string {
 	_, responseJSON := newPasskey(creationOptionsJSON, origin)
 	return responseJSON
+}
+
+// The rules of issuer spec §5.3 that the test issuer keeps.
+const (
+	minPasswordRunes    = 15
+	maxPasswordRunes    = 128
+	authenticatorSecret = 20 // bytes
+	recoveryCodeCount   = 10
+	recoveryCodeLength  = 8
+	recoveryAlphabet    = "23456789abcdefghjkmnpqrstuvwxyz"
+	codeStep            = 30 * time.Second
+	testPasswordPrefix  = "$test-sha256$"
+)
+
+var authenticatorKeyEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
+
+// testCredentials serves CredentialService. It keeps no state: the core stores
+// the hash, the encrypted secret, and the hashes of the codes.
+type testCredentials struct {
+	issuerv1connect.UnimplementedCredentialServiceHandler
+	keyring keyringv1connect.KeyringServiceClient
+	sw      *issuerSwitch
+}
+
+func (s *testCredentials) HashPassword(_ context.Context, req *issuerv1.HashPasswordRequest) (*issuerv1.HashPasswordResponse, error) {
+	if err := s.sw.outage(); err != nil {
+		return nil, err
+	}
+	if n := utf8.RuneCountInString(req.GetPassword()); n < minPasswordRunes || n > maxPasswordRunes {
+		return nil, apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "the password has the wrong length")
+	}
+	return &issuerv1.HashPasswordResponse{PasswordHash: testPasswordHash(req.GetPassword())}, nil
+}
+
+func (s *testCredentials) CreateAuthenticator(ctx context.Context, req *issuerv1.CreateAuthenticatorRequest) (*issuerv1.CreateAuthenticatorResponse, error) {
+	if err := s.sw.outage(); err != nil {
+		return nil, err
+	}
+	key, secret, err := newAuthenticator(ctx, s.keyring, req.GetAccountId())
+	if err != nil {
+		return nil, err
+	}
+	return &issuerv1.CreateAuthenticatorResponse{Secret: secret, Key: key, OtpauthUri: otpauthURI(req.GetEmail(), key)}, nil
+}
+
+func (s *testCredentials) ConfirmAuthenticator(ctx context.Context, req *issuerv1.ConfirmAuthenticatorRequest) (*issuerv1.ConfirmAuthenticatorResponse, error) {
+	if err := s.sw.outage(); err != nil {
+		return nil, err
+	}
+	key, err := decryptAuthenticator(ctx, s.keyring, req.GetAccountId(), req.GetSecret())
+	if err != nil {
+		return nil, err
+	}
+	step, ok := checkCode(key, req.GetCode(), time.Now())
+	if !ok {
+		return nil, apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "the code is wrong")
+	}
+	codes, hashes, err := newRecoveryCodes(ctx, s.keyring, req.GetAccountId())
+	if err != nil {
+		return nil, err
+	}
+	return &issuerv1.ConfirmAuthenticatorResponse{Step: step, RecoveryCodes: codes, RecoveryCodeHashes: hashes}, nil
+}
+
+// testPasswordHash is the stored form of a password at the test issuer. A test
+// that acts as the issuer checks a password against it.
+func testPasswordHash(password string) string {
+	sum := sha256.Sum256([]byte(password))
+	return testPasswordPrefix + hex.EncodeToString(sum[:])
+}
+
+// newAuthenticator draws a secret and lets the keyring of the core encrypt it
+// for the account. It returns the key that the person types into the app.
+func newAuthenticator(ctx context.Context, keyring keyringv1connect.KeyringServiceClient, accountID string) (string, *issuerv1.EncryptedSecret, error) {
+	raw := make([]byte, authenticatorSecret)
+	if _, err := rand.Read(raw); err != nil {
+		return "", nil, err
+	}
+	sealed, err := keyring.Encrypt(ctx, &keyringv1.EncryptRequest{
+		Purpose: keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR, Context: accountID, Plaintext: raw,
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	return authenticatorKeyEncoding.EncodeToString(raw),
+		&issuerv1.EncryptedSecret{Ciphertext: sealed.GetCiphertext(), KeyId: sealed.GetKeyId()}, nil
+}
+
+// decryptAuthenticator returns the key of an encrypted secret of the account.
+func decryptAuthenticator(ctx context.Context, keyring keyringv1connect.KeyringServiceClient, accountID string, secret *issuerv1.EncryptedSecret) (string, error) {
+	opened, err := keyring.Decrypt(ctx, &keyringv1.DecryptRequest{
+		Purpose: keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR, KeyId: secret.GetKeyId(),
+		Context: accountID, Ciphertext: secret.GetCiphertext(),
+	})
+	if err != nil {
+		return "", err
+	}
+	return authenticatorKeyEncoding.EncodeToString(opened.GetPlaintext()), nil
+}
+
+func otpauthURI(email, key string) string {
+	return fmt.Sprintf("otpauth://totp/Konfidence:%s?secret=%s&issuer=Konfidence", url.PathEscape(email), key)
+}
+
+// testCode returns the one-time code that an authenticator app with the key
+// shows in the time step (RFC 6238, 30 s, 6 digits).
+func testCode(key string, step int64) string {
+	raw, err := authenticatorKeyEncoding.DecodeString(key)
+	if err != nil {
+		panic(fmt.Sprintf("not an authenticator key: %v", err))
+	}
+	mac := hmac.New(sha1.New, raw)
+	_ = binary.Write(mac, binary.BigEndian, step)
+	sum := mac.Sum(nil)
+	offset := sum[len(sum)-1] & 0x0f
+	value := binary.BigEndian.Uint32(sum[offset:offset+4]) & 0x7fffffff
+	return fmt.Sprintf("%06d", value%1_000_000)
+}
+
+// currentStep is the time step of RFC 6238 at t.
+func currentStep(t time.Time) int64 {
+	return t.Unix() / int64(codeStep/time.Second)
+}
+
+// checkCode accepts the code of the step before, the current one, and the next,
+// and returns the step of the code.
+func checkCode(key, code string, now time.Time) (int64, bool) {
+	current := currentStep(now)
+	for step := current - 1; step <= current+1; step++ {
+		if hmac.Equal([]byte(testCode(key, step)), []byte(code)) {
+			return step, true
+		}
+	}
+	return 0, false
+}
+
+// newRecoveryCodes draws 10 codes in their shown form, and their hashes for
+// the core.
+func newRecoveryCodes(ctx context.Context, keyring keyringv1connect.KeyringServiceClient, accountID string) ([]string, []*issuerv1.RecoveryCodeHash, error) {
+	codes := make([]string, 0, recoveryCodeCount)
+	hashes := make([]*issuerv1.RecoveryCodeHash, 0, recoveryCodeCount)
+	for range recoveryCodeCount {
+		raw := make([]byte, recoveryCodeLength)
+		if _, err := rand.Read(raw); err != nil {
+			return nil, nil, err
+		}
+		var code strings.Builder
+		for i, b := range raw {
+			if i == recoveryCodeLength/2 {
+				code.WriteByte('-')
+			}
+			// The small bias of the modulo does not matter to a test.
+			code.WriteByte(recoveryAlphabet[int(b)%len(recoveryAlphabet)])
+		}
+		hash, err := recoveryCodeHash(ctx, keyring, accountID, code.String())
+		if err != nil {
+			return nil, nil, err
+		}
+		codes = append(codes, code.String())
+		hashes = append(hashes, hash)
+	}
+	return codes, hashes, nil
+}
+
+// recoveryCodeHash is the MAC of the keyring over the account ID, a zero byte,
+// and the 8 characters of the code, without letter case, spaces, or hyphens.
+func recoveryCodeHash(ctx context.Context, keyring keyringv1connect.KeyringServiceClient, accountID, code string) (*issuerv1.RecoveryCodeHash, error) {
+	plain := strings.NewReplacer("-", "", " ", "").Replace(strings.ToLower(code))
+	res, err := keyring.Hmac(ctx, &keyringv1.HmacRequest{
+		Purpose: keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE,
+		Data:    append(append([]byte(accountID), 0), plain...),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &issuerv1.RecoveryCodeHash{Hash: res.GetMac(), KeyId: res.GetKeyId()}, nil
 }

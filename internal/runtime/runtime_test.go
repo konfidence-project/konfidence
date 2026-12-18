@@ -82,6 +82,32 @@ var _ = Describe("A konfidence process", func() {
 		})
 	})
 
+	Context("when an installation without certificates names an internal address open to the network", func() {
+		DescribeTable("refuses to start and names the address key and identity",
+			func(host string) {
+				proc := newProcess(dir)
+				_, port, err := net.SplitHostPort(proc.internal)
+				Expect(err).NotTo(HaveOccurred())
+				proc.internal = net.JoinHostPort(host, port)
+
+				done := proc.start(newTestCore(coreOptions{}))
+
+				var runErr error
+				Eventually(done).WithTimeout(10 * time.Second).Should(Receive(&runErr))
+				Expect(runErr).To(HaveOccurred())
+				Expect(runErr.Error()).To(And(
+					ContainSubstring("core.listen.internal.address"),
+					ContainSubstring("identity"),
+				))
+				Expect(proc.readyz()).NotTo(Equal(http.StatusOK))
+			},
+			Entry("when the address names no host", ""),
+			Entry("when the address names every IPv4 interface", "0.0.0.0"),
+			Entry("when the address names every IPv6 interface", "::"),
+			Entry("when the address names a host on the network", "konfidence.example.com"),
+		)
+	})
+
 	Context("when a component records a value on its meter", func() {
 		It("shows the value on the metrics page of the operations port", func() {
 			proc := newProcess(dir)

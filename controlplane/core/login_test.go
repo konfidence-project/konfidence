@@ -225,3 +225,41 @@ var _ = Describe("the logout of a superadmin in an installation with two replica
 		Expect(loginOutcomeWith(second, cookie)).To(Equal(loginRequired))
 	})
 })
+
+var _ = Describe("the login of a member", func() {
+	It("logs a member in with a passkey and shows them as a member with their name and e-mail address", func() {
+		p := startReady(core.NewTestComponent(nil, nil), settings{})
+		superadmin := p.newBrowser()
+		superadmin.setUp()
+		_, token := p.inviteTo(superadmin, loginOrganisationName, loginOrganisationSlug, loginMemberEmail)
+		passkey := p.newBrowser().joinWithPasskey(token, loginMemberName)
+		b := p.newBrowser()
+
+		Expect(b.login(passkey)).To(Succeed())
+
+		session, err := loginSession(b)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(session.GetAccountKind()).To(Equal(authv1alpha1.AccountKind_ACCOUNT_KIND_MEMBER))
+		Expect(session.GetName()).To(Equal(loginMemberName))
+		Expect(session.GetEmail()).To(Equal(loginMemberEmail))
+	})
+
+	It("logs a password login and a logout without the name, the e-mail address, the secrets, or the session cookie", func() {
+		p, saved := loginMemberWithPassword()
+		b := p.newBrowser()
+		Expect(b.passwordLogin(saved)).To(Succeed())
+		cookie := b.cookie()
+		Expect(cookie).NotTo(BeNil())
+		_, err := b.auth().Logout(context.Background(), &authv1alpha1.LogoutRequest{})
+		Expect(err).NotTo(HaveOccurred())
+
+		for _, line := range []string{"level=INFO msg=login ", "level=INFO msg=logout "} {
+			Eventually(func() []string { return linesWith(p.logs.String(), line) }, 5*time.Second, 20*time.Millisecond).
+				Should(ContainElement(ContainSubstring("account_id=")), "the log names the account by its ID")
+		}
+		logs := strings.ToLower(p.logs.String())
+		for _, secret := range []string{loginMemberName, "Hopper", loginMemberEmail, cookie.Value, loginMemberPassword, saved.key} {
+			Expect(logs).NotTo(ContainSubstring(strings.ToLower(secret)))
+		}
+	})
+})

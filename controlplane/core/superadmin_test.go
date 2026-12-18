@@ -159,6 +159,18 @@ var _ = Describe("the superadmins of an installation", func() {
 		Expect(ada.superEmails()).To(ConsistOf(setupEmail))
 	})
 
+	It("sends a member with a reset link on to the reset of a member, without naming the e-mail address", func() {
+		organisation, inviteToken := p.inviteTo(ada, resetOrgName, resetOrgSlug, resetAdmin)
+		p.newBrowser().joinWithPasskey(inviteToken, resetAdminName)
+		token := p.resetLinkFor(ada, organisation.GetId(), resetAdministratorOf(ada, resetOrgSlug))
+
+		link, err := p.newBrowser().superCheck(token)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(link.GetKind()).To(Equal(superadminv1alpha1.LinkKind_LINK_KIND_MEMBER_RESET))
+		Expect(link.GetEmail()).To(BeEmpty())
+	})
+
 	It("creates no link for a person who is not logged in", func() {
 		account := ada.superSession().GetAccountId()
 		stranger := p.newBrowser().superadmins()

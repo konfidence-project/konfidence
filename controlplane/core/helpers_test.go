@@ -44,11 +44,18 @@ import (
 
 	authv1alpha1 "konfidence.cloud/api/konfidence/auth/v1alpha1"
 	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
+	issuerv1 "konfidence.cloud/api/konfidence/internalapi/issuer/v1"
+	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
+	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
+	memberv1alpha1 "konfidence.cloud/api/konfidence/member/v1alpha1"
+	"konfidence.cloud/api/konfidence/member/v1alpha1/memberv1alpha1connect"
+	organisationv1alpha1 "konfidence.cloud/api/konfidence/organisation/v1alpha1"
 	"konfidence.cloud/api/konfidence/organisation/v1alpha1/organisationv1alpha1connect"
 	setupv1alpha1 "konfidence.cloud/api/konfidence/setup/v1alpha1"
 	"konfidence.cloud/api/konfidence/setup/v1alpha1/setupv1alpha1connect"
 	"konfidence.cloud/api/konfidence/superadmin/v1alpha1/superadminv1alpha1connect"
 	"konfidence.cloud/controlplane/core"
+	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/controlplane/core/internal/db/dbtest"
 	"konfidence.cloud/internal/runtime"
 )
@@ -548,6 +555,10 @@ func (b *browser) superadmins() superadminv1alpha1connect.SuperadminServiceClien
 	return superadminv1alpha1connect.NewSuperadminServiceClient(b.client)
 }
 
+func (b *browser) members() memberv1alpha1connect.MemberServiceClient {
+	return memberv1alpha1connect.NewMemberServiceClient(b.client)
+}
+
 // address is where the jar keeps the cookies: the address that the test dials.
 func (b *browser) address() *url.URL {
 	u, err := url.Parse(b.p.publicURL())
@@ -749,4 +760,238 @@ func tokenHash(token string) []byte {
 	Expect(err).NotTo(HaveOccurred())
 	sum := sha256.Sum256(raw)
 	return sum[:]
+}
+
+// inviteTo creates an organisation as the superadmin, with the address of its
+// first administrator, and returns the token of the invite link.
+func (p *process) inviteTo(superadmin *browser, name, slug, email string) (organisation *organisationv1alpha1.Organisation, token string) {
+	created, err := superadmin.organisations().CreateOrganisation(context.Background(),
+		&organisationv1alpha1.CreateOrganisationRequest{Name: name, Slug: slug, AdministratorEmail: email})
+	Expect(err).NotTo(HaveOccurred())
+	link := created.GetInviteLink().GetUrl()
+	token, found := strings.CutPrefix(link, p.origin+"/invite#")
+	Expect(found).To(BeTrue(), "the link %q opens no invite page of %s", link, p.origin)
+	return created.GetOrganisation(), token
+}
+
+// joinWithPasskey accepts an invite with a new passkey. The browser is logged
+// in afterwards, and the person keeps the passkey for later logins.
+func (b *browser) joinWithPasskey(token, name string) *savedPasskey {
+	ctx := context.Background()
+	begun, err := b.members().BeginPasskey(ctx, &memberv1alpha1.BeginPasskeyRequest{Token: token, Name: name})
+	Expect(err).NotTo(HaveOccurred())
+	k, responseJSON := b.createPasskey(begun.GetCreationOptionsJson())
+	_, err = b.members().FinishPasskey(ctx, &memberv1alpha1.FinishPasskeyRequest{Token: token, ResponseJson: responseJSON})
+	Expect(err).NotTo(HaveOccurred())
+	return k
+}
+
+// savedPassword is what a person keeps after they chose a password.
+type savedPassword struct {
+	email, password, key string
+	recoveryCodes        []string
+	// lastStep is the time step of the last code that the core took. The core
+	// takes no step twice, so the next login uses a later one.
+	lastStep int64
+}
+
+// joinWithPassword accepts an invite, or finishes a member reset, with a
+// password and a new authenticator app. The browser is logged in afterwards.
+func (b *browser) joinWithPassword(token, name, password string) *savedPassword {
+	ctx := context.Background()
+	link, err := b.members().CheckLink(ctx, &memberv1alpha1.CheckLinkRequest{Token: token})
+	Expect(err).NotTo(HaveOccurred())
+	begun, err := b.members().BeginPassword(ctx, &memberv1alpha1.BeginPasswordRequest{Token: token, Name: name, Password: password})
+	Expect(err).NotTo(HaveOccurred())
+	step := currentStep(time.Now())
+	finished, err := b.members().FinishPassword(ctx, &memberv1alpha1.FinishPasswordRequest{
+		Token: token, Code: testCode(begun.GetKey(), step),
+	})
+	Expect(err).NotTo(HaveOccurred())
+	return &savedPassword{
+		email: link.GetEmail(), password: password, key: begun.GetKey(),
+		recoveryCodes: finished.GetRecoveryCodes(), lastStep: step,
+	}
+}
+
+// passwordLogin logs the browser in with the password and a code of the
+// authenticator app. The test acts as the issuer: it calls the core in the
+// order of issuer spec §5.4, and answers the client as the issuer does.
+func (b *browser) passwordLogin(s *savedPassword) error {
+	ctx := context.Background()
+	challengeID, _, err := b.loginAcceptPassword(s)
+	if err != nil {
+		return err
+	}
+	started, err := b.p.loginIssuerCalls().StartCodeLogin(ctx, &issuerv1.StartCodeLoginRequest{ChallengeId: challengeID})
+	if err != nil {
+		return loginIssuerAnswer(err)
+	}
+	key, err := decryptAuthenticator(ctx, b.p.loginKeyring(), started.GetAccountId(), started.GetSecret())
+	if err != nil {
+		return err
+	}
+	if key != s.key {
+		return loginIssuerRefusal() // the code of the app fits no stored authenticator
+	}
+	finished, err := b.p.loginIssuerCalls().FinishCodeLogin(ctx, &issuerv1.FinishCodeLoginRequest{
+		ChallengeId: challengeID, Step: s.lastStep + 1, ReplacedSessionId: b.loginSessionID(),
+	})
+	if err != nil {
+		return loginIssuerAnswer(err)
+	}
+	s.lastStep++
+	b.loginKeepCookie(finished.GetSetCookie())
+	return nil
+}
+
+// useRecoveryCode logs in with the password, then sends the recovery code as
+// the issuer does, with the secret of a new authenticator app. It opens no
+// session (D-680).
+func (b *browser) useRecoveryCode(s *savedPassword, code string) error {
+	_, err := b.loginRecover(s, code)
+	return err
+}
+
+// loginRecovery is a password login whose recovery code passed. It waits for
+// the code of the new authenticator app.
+type loginRecovery struct {
+	challengeID, accountID string
+	key                    string // the key of the new authenticator app
+}
+
+func (b *browser) loginRecover(s *savedPassword, code string) (loginRecovery, error) {
+	ctx := context.Background()
+	challengeID, _, err := b.loginAcceptPassword(s)
+	if err != nil {
+		return loginRecovery{}, err
+	}
+	started, err := b.p.loginIssuerCalls().StartCodeLogin(ctx, &issuerv1.StartCodeLoginRequest{ChallengeId: challengeID})
+	if err != nil {
+		return loginRecovery{}, loginIssuerAnswer(err)
+	}
+	hash, err := recoveryCodeHash(ctx, b.p.loginKeyring(), started.GetAccountId(), code)
+	if err != nil {
+		return loginRecovery{}, err
+	}
+	key, secret, err := newAuthenticator(ctx, b.p.loginKeyring(), started.GetAccountId())
+	if err != nil {
+		return loginRecovery{}, err
+	}
+	_, err = b.p.loginIssuerCalls().UseRecoveryCode(ctx, &issuerv1.UseRecoveryCodeRequest{
+		ChallengeId: challengeID, Code: hash, NewSecret: secret, AttemptId: started.GetAttemptId(),
+	})
+	if err != nil {
+		return loginRecovery{}, loginIssuerAnswer(err)
+	}
+	return loginRecovery{challengeID: challengeID, accountID: started.GetAccountId(), key: key}, nil
+}
+
+// loginFinishNewAuthenticator confirms the new authenticator app of a
+// recovery with its code, as the issuer does. The browser is logged in
+// afterwards, and the person keeps the new key and the new recovery codes.
+func (b *browser) loginFinishNewAuthenticator(s *savedPassword, r loginRecovery) (*savedPassword, error) {
+	ctx := context.Background()
+	found, err := b.p.loginIssuerCalls().FindNewAuthenticator(ctx, &issuerv1.FindNewAuthenticatorRequest{ChallengeId: r.challengeID})
+	if err != nil {
+		return nil, loginIssuerAnswer(err)
+	}
+	key, err := decryptAuthenticator(ctx, b.p.loginKeyring(), found.GetAccountId(), found.GetSecret())
+	if err != nil {
+		return nil, err
+	}
+	if key != r.key {
+		return nil, apierror.New(connect.CodeFailedPrecondition, authv1alpha1.AuthErrorReason_NEW_AUTHENTICATOR_CODE_INVALID,
+			"the code of the new authenticator app is wrong")
+	}
+	codes, hashes, err := newRecoveryCodes(ctx, b.p.loginKeyring(), found.GetAccountId())
+	if err != nil {
+		return nil, err
+	}
+	step := s.lastStep + 1
+	finished, err := b.p.loginIssuerCalls().FinishNewAuthenticator(ctx, &issuerv1.FinishNewAuthenticatorRequest{
+		ChallengeId: r.challengeID, Step: step, RecoveryCodeHashes: hashes, ReplacedSessionId: b.loginSessionID(),
+	})
+	if err != nil {
+		return nil, loginIssuerAnswer(err)
+	}
+	b.loginKeepCookie(finished.GetSetCookie())
+	return &savedPassword{email: s.email, password: s.password, key: r.key, recoveryCodes: codes, lastStep: step}, nil
+}
+
+// loginAcceptPassword checks the password as the issuer does, and returns the
+// password login that waits for the second factor.
+func (b *browser) loginAcceptPassword(s *savedPassword) (challengeID, accountID string, err error) {
+	ctx := context.Background()
+	started, err := b.p.loginIssuerCalls().StartPasswordLogin(ctx, &issuerv1.StartPasswordLoginRequest{Email: s.email})
+	if err != nil {
+		return "", "", loginIssuerAnswer(err)
+	}
+	if started.GetPasswordHash() == "" || started.GetPasswordHash() != testPasswordHash(s.password) {
+		return "", "", loginIssuerRefusal()
+	}
+	accepted, err := b.p.loginIssuerCalls().AcceptPassword(ctx, &issuerv1.AcceptPasswordRequest{
+		Email: s.email, AccountId: started.GetAccountId(), AttemptId: started.GetAttemptId(),
+	})
+	if err != nil {
+		return "", "", loginIssuerAnswer(err)
+	}
+	return accepted.GetChallengeId(), started.GetAccountId(), nil
+}
+
+// loginIssuerCalls is IssuerService of the core, called in the name of the issuer.
+func (p *process) loginIssuerCalls() issuerv1connect.IssuerServiceClient {
+	return issuerv1connect.NewIssuerServiceClient(p.asIssuer())
+}
+
+// loginKeyring is KeyringService of the core, called in the name of the issuer.
+func (p *process) loginKeyring() keyringv1connect.KeyringServiceClient {
+	return keyringv1connect.NewKeyringServiceClient(p.asIssuer())
+}
+
+// loginIssuerAnswer turns an answer of the core into the one that the issuer
+// gives the client (issuer spec §5.4). A waiting address keeps its answer.
+func loginIssuerAnswer(err error) error {
+	switch connect.CodeOf(err) {
+	case connect.CodeNotFound:
+		return apierror.New(connect.CodeFailedPrecondition, authv1alpha1.AuthErrorReason_LOGIN_EXPIRED, "the login expired")
+	case connect.CodeFailedPrecondition:
+		return loginIssuerRefusal()
+	}
+	return err
+}
+
+// loginIssuerRefusal is the one answer of the issuer to a wrong password, code,
+// or recovery code.
+func loginIssuerRefusal() error {
+	return apierror.New(connect.CodeUnauthenticated, authv1alpha1.AuthErrorReason_LOGIN_FAILED, "login failed")
+}
+
+// loginSessionID is the ID of the session that the browser holds, as the core
+// names it to the issuer, or an empty string without one.
+func (b *browser) loginSessionID() string {
+	c := b.cookie()
+	if c == nil {
+		return ""
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(c.Value)
+	Expect(err).NotTo(HaveOccurred())
+	sum := sha256.Sum256(raw)
+	ctx := context.Background()
+	var id string
+	err = b.p.dbConn(ctx).QueryRow(ctx,
+		`SELECT id::text FROM account.session WHERE value_hash = $1 AND expires_at > now()`, sum[:]).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ""
+	}
+	Expect(err).NotTo(HaveOccurred())
+	return id
+}
+
+// loginKeepCookie stores the cookie of the core in the browser, as the issuer
+// passes it on unchanged.
+func (b *browser) loginKeepCookie(setCookie string) {
+	c, err := http.ParseSetCookie(setCookie)
+	Expect(err).NotTo(HaveOccurred())
+	b.setCookie(c)
 }

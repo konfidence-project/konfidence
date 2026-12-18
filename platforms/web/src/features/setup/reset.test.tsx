@@ -3,6 +3,10 @@ import { Code, ConnectError, createRouterTransport, type Transport } from "@conn
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
+import {
+  LinkKind as MemberLinkKind,
+  MemberService,
+} from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
 import { SetupPhase, SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import {
@@ -84,6 +88,102 @@ function installation(liveToken?: string): Transport {
   });
 }
 
+// The authenticator of a member: the key that the issuer shows, and the code the app shows now.
+const authenticatorKey = "JBSWY3DPEHPK3PXPKZXW6ZLSMFRWK3TU";
+const appCode = "492039";
+const recoveryCodes = [
+  "7kq2-m9xa",
+  "c4hn-p8tw",
+  "zr6e-3bdk",
+  "u2fy-q7mj",
+  "x9sa-v5gn",
+  "4wtc-ke8r",
+  "h3zp-d6uq",
+  "n8mb-2yfx",
+  "s5jv-a9ce",
+  "g7rk-w4ht",
+];
+
+// An installation in which Ada, the administrator of Acme, holds a live member reset link.
+function memberResetInstallation(liveToken: string): Transport {
+  let session = false;
+  let live = true;
+  function requireLiveLink(sent: string): void {
+    if (!live || sent !== liveToken) {
+      throw apiError(Code.FailedPrecondition, "MEMBER_LINK_INVALID");
+    }
+  }
+  function requireMemberSession(): void {
+    if (!session) throw apiError(Code.Unauthenticated, "UNAUTHENTICATED");
+  }
+  return createRouterTransport(({ service }) => {
+    service(SetupService, {
+      getSetupState: () => {
+        throw apiError(Code.NotFound, "SETUP_CLOSED");
+      },
+    });
+    service(SuperadminService, {
+      // A member reset link has no address here (superadmin spec §4).
+      checkLink: (request) => {
+        if (!live || request.token !== liveToken) {
+          throw apiError(Code.FailedPrecondition, "SUPERADMIN_LINK_INVALID");
+        }
+        return { kind: LinkKind.MEMBER_RESET, email: "" };
+      },
+    });
+    service(MemberService, {
+      checkLink: (request) => {
+        requireLiveLink(request.token);
+        return { kind: MemberLinkKind.RESET, email: "ada@acme.example" };
+      },
+      beginPasskey: (request) => {
+        requireLiveLink(request.token);
+        return { creationOptionsJson: "{}" };
+      },
+      finishPasskey: (request) => {
+        requireLiveLink(request.token);
+        session = true;
+        live = false;
+        return {};
+      },
+      beginPassword: (request) => {
+        requireLiveLink(request.token);
+        return {
+          key: authenticatorKey,
+          otpauthUri: `otpauth://totp/Konfidence:ada%40acme.example?secret=${authenticatorKey}&issuer=Konfidence`,
+        };
+      },
+      finishPassword: (request) => {
+        requireLiveLink(request.token);
+        if (request.code !== appCode) {
+          throw apiError(Code.FailedPrecondition, "AUTHENTICATOR_CODE_INVALID");
+        }
+        session = true;
+        live = false;
+        return { recoveryCodes };
+      },
+      listMyOrganisations: () => {
+        requireMemberSession();
+        return { organisations: [{ id: "org_acme", name: "Acme", slug: "acme" }] };
+      },
+    });
+    service(AuthService, {
+      getSession: () => {
+        requireMemberSession();
+        return {
+          session: {
+            accountId: "acc_ada",
+            accountKind: AccountKind.MEMBER,
+            name: "Ada Lovelace",
+            email: "ada@acme.example",
+            expireTime: timestampFromDate(new Date(Date.now() + 12 * 60 * 60 * 1000)),
+          },
+        };
+      },
+    });
+  });
+}
+
 let root: Root | undefined;
 
 // open returns the history, whose location is what the address bar of a browser shows.
@@ -138,6 +238,34 @@ function accessibleName(element: HTMLElement): string {
   return (element.textContent ?? "").trim();
 }
 
+function findTextbox(name: string): HTMLInputElement | undefined {
+  return Array.from(document.querySelectorAll<HTMLInputElement>("input")).find(
+    (input) => accessibleName(input) === name,
+  );
+}
+
+function textbox(name: string): HTMLInputElement {
+  const found = findTextbox(name);
+  if (!found) throw new Error(`no textbox named ${name}`);
+  return found;
+}
+
+// React tracks the value of an input itself, so the value goes through the native setter
+// before the input event, as a browser does when a person types.
+function type(input: HTMLInputElement, value: string): void {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  act(() => {
+    setter?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+function breadcrumbs(): string[] {
+  return Array.from(document.querySelectorAll('[aria-label="Breadcrumbs"] li')).map((crumb) =>
+    (crumb.textContent ?? "").trim(),
+  );
+}
+
 function button(name: string): HTMLButtonElement {
   const found = Array.from(
     document.querySelectorAll<HTMLButtonElement>('button, [role="button"]'),
@@ -190,5 +318,61 @@ describe("the reset page", () => {
     await eventually(() => expect(mainHeading()).toBe("This link does not work"));
     expect(pageText()).toContain("Ask another superadmin for a new one");
     expect(pageText()).toContain("konfidence superadmin reset");
+  });
+});
+
+describe("the reset page of a member", () => {
+  beforeEach(() => {
+    // jsdom has no WebAuthn. These stubs stand in for the browser and its passkey dialog.
+    vi.stubGlobal("PublicKeyCredential", {
+      parseCreationOptionsFromJSON: (options: unknown) => options,
+      parseRequestOptionsFromJSON: (options: unknown) => options,
+    });
+    Object.defineProperty(navigator, "credentials", {
+      configurable: true,
+      value: {
+        create: async () => ({ toJSON: () => ({ id: "credential", type: "public-key" }) }),
+        get: async () => null,
+      },
+    });
+  });
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+    document.body.innerHTML = "";
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "credentials");
+  });
+
+  it("runs the steps of an invite without a name when a member finishes a reset, and opens the organisation", async () => {
+    const history = open(`/reset#${token}`, memberResetInstallation(token));
+
+    await eventually(() => expect(mainHeading()).toBe("Create a new login"));
+    await eventually(() =>
+      expect(pageText()).toContain(
+        "For ada@acme.example. Your old password, passkeys, and codes stop working.",
+      ),
+    );
+    expect(findTextbox("Name")).toBeUndefined();
+
+    act(() => button("Use a password instead").click());
+    await eventually(() => expect(mainHeading()).toBe("Choose a password"));
+    type(textbox("Password"), "correct horse battery staple");
+    act(() => button("Continue").click());
+
+    await eventually(() => expect(mainHeading()).toBe("Add an authenticator app"));
+    expect(pageText().replace(/\s+/g, "")).toContain(authenticatorKey);
+    type(textbox("Code"), appCode);
+    act(() => button("Continue").click());
+
+    await eventually(() => expect(mainHeading()).toBe("Save your recovery codes"));
+    for (const code of recoveryCodes) expect(pageText()).toContain(code);
+    act(() => button("I saved the codes").click());
+
+    await eventually(() => expect(mainHeading()).toBe("Projects"));
+    await eventually(() => expect(breadcrumbs()).toEqual(["Acme", "Projects"]));
+    expect(pageText()).toContain("No projects yet");
+    expect(history.location.pathname).toBe("/acme");
   });
 });

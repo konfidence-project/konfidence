@@ -3,6 +3,7 @@ import { Code, ConnectError, createRouterTransport, type Transport } from "@conn
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
+import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
 import { SetupPhase, SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { act } from "react";
@@ -55,6 +56,60 @@ function installationAfterSetup(browser: { hasSession: boolean }): Transport {
         return { organisations: [], totalSize: 0 };
       },
     });
+    // A superadmin never holds a membership (member spec §4).
+    service(MemberService, {
+      listMyOrganisations: () => {
+        if (!browser.hasSession) throw apiError(Code.Unauthenticated, "UNAUTHENTICATED");
+        return { organisations: [] };
+      },
+    });
+  });
+}
+
+type MyOrganisation = { id: string; name: string; slug: string };
+
+const acme: MyOrganisation = { id: "org_01kcp5w0g0e8r9v2m4t6x8z0a1", name: "Acme", slug: "acme" };
+const globex: MyOrganisation = {
+  id: "org_01kcp5w0g0e8r9v2m4t6x8z0b2",
+  name: "Globex",
+  slug: "globex",
+};
+
+// An installation after the setup, with a logged-in member of the given organisations.
+// Only a superadmin reads the organisations of the installation, so the member gets
+// permission_denied there, as the core answers (organisation spec §7).
+function installationWithMember(organisations: MyOrganisation[]): Transport {
+  return createRouterTransport(({ service }) => {
+    service(SetupService, {
+      getSetupState: () => {
+        throw apiError(Code.NotFound, "SETUP_CLOSED");
+      },
+    });
+    service(AuthService, {
+      getSession: () => ({
+        session: {
+          accountId: "acc_01kcp5w0g0e8r9v2m4t6x8z0f6",
+          accountKind: AccountKind.MEMBER,
+          name: "Ada Lovelace",
+          email: "ada@acme.example",
+          expireTime: timestampFromDate(new Date(Date.now() + 12 * 60 * 60 * 1000)),
+        },
+      }),
+      logout: () => ({}),
+    });
+    service(MemberService, {
+      listMyOrganisations: () => ({
+        organisations: [...organisations].sort((a, b) => a.name.localeCompare(b.name)),
+      }),
+    });
+    service(OrganisationService, {
+      listOrganisations: () => {
+        throw apiError(Code.PermissionDenied, "PERMISSION_DENIED");
+      },
+      getOrganisationBySlug: () => {
+        throw apiError(Code.PermissionDenied, "PERMISSION_DENIED");
+      },
+    });
   });
 }
 
@@ -91,6 +146,40 @@ function mainHeading(): string | undefined {
   return heading?.textContent?.trim();
 }
 
+function pageText(): string {
+  return document.body.textContent ?? "";
+}
+
+function breadcrumbs(): string[] | undefined {
+  const trail = document.querySelector('[aria-label="Breadcrumbs"]');
+  if (!trail) return undefined;
+  return Array.from(trail.querySelectorAll("li"), (crumb) => (crumb.textContent ?? "").trim());
+}
+
+// An action is a button or a link, because a person presses both alike.
+function action(name: string): HTMLElement {
+  const found = Array.from(
+    document.querySelectorAll<HTMLElement>('button, a, [role="button"], [role="link"]'),
+  ).find((candidate) => (candidate.textContent ?? "").trim() === name);
+  if (!found) throw new Error(`no button or link named ${name}`);
+  return found;
+}
+
+// The button of the user menu shows initials, so only its label names it.
+function userMenu(): HTMLElement {
+  const found = document.querySelector<HTMLElement>('button[aria-label="User menu"]');
+  if (!found) throw new Error("no user menu");
+  return found;
+}
+
+function menuItem(name: string): HTMLElement {
+  const found = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+    (candidate) => (candidate.textContent ?? "").trim() === name,
+  );
+  if (!found) throw new Error(`no menu item named ${name}`);
+  return found;
+}
+
 describe("the start page", () => {
   afterEach(() => {
     act(() => root?.unmount());
@@ -111,17 +200,69 @@ describe("the start page", () => {
     expect(history.location.pathname).toBe("/login");
   });
 
-  it("shows no error to the first administrator who opens an invite", async () => {
-    open(`/invite#${"x".repeat(43)}`, installationAfterSetup({ hasSession: false }));
-
-    await eventually(() => expect(document.querySelector("main")).not.toBeNull());
-    expect(document.body.textContent).not.toMatch(/not found|went wrong|does not work/i);
-  });
-
   it("leads a superadmin with a live session who opens / after the setup to the list of organisations", async () => {
     const history = open("/", installationAfterSetup({ hasSession: true }));
 
     await eventually(() => expect(mainHeading()).toBe("Organisations"));
     expect(history.location.pathname).toBe("/admin/organisations");
+  });
+});
+
+describe("a member in their organisations", () => {
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+    document.body.innerHTML = "";
+  });
+
+  it("lets a member of two organisations who opens / pick one, and switch to the other in the user menu", async () => {
+    const history = open("/", installationWithMember([globex, acme]));
+
+    await eventually(() => expect(mainHeading()).toBe("Choose an organisation"));
+    action("Acme");
+    action("Globex");
+    act(() => action("Acme").click());
+
+    await eventually(() => expect(breadcrumbs()).toEqual(["Acme", "Projects"]));
+    expect(history.location.pathname).toBe("/acme");
+    expect(mainHeading()).toBe("Projects");
+    expect(pageText()).toContain("No projects yet");
+
+    act(() => userMenu().click());
+    await eventually(() => menuItem("Globex"));
+    act(() => menuItem("Globex").click());
+
+    await eventually(() => expect(breadcrumbs()).toEqual(["Globex", "Projects"]));
+    expect(history.location.pathname).toBe("/globex");
+    expect(pageText()).toContain("No projects yet");
+  });
+
+  it.each([
+    ["the address of an organisation they do not belong to", "/initech"],
+    ["the organisations of the installation", "/admin/organisations"],
+  ])(
+    "shows a member who opens %s a page that does not exist and names no detail",
+    async (_, path) => {
+      open(path, installationWithMember([acme]));
+
+      await eventually(() => expect(pageText()).toContain("This page does not exist"));
+      expect(pageText()).toContain("Or you have no access to it.");
+      action("Go to your organisation");
+      expect(breadcrumbs()).toBeUndefined();
+      expect(pageText()).not.toMatch(/initech/i);
+      expect(mainHeading()).not.toBe("Organisations");
+    },
+  );
+
+  it("shows a member who opens an unknown page of their organisation whom to ask, and the way back to its projects", async () => {
+    const history = open("/acme/reports", installationWithMember([acme]));
+
+    await eventually(() => expect(pageText()).toContain("This page does not exist"));
+    expect(pageText()).toContain("Or you have no access to it.");
+    expect(pageText()).toContain("Ask an administrator of Acme.");
+    act(() => action("Go to projects").click());
+
+    await eventually(() => expect(history.location.pathname).toBe("/acme"));
+    await eventually(() => expect(pageText()).toContain("No projects yet"));
   });
 });

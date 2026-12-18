@@ -1,13 +1,22 @@
 package issuer_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
+	"regexp"
+	"strings"
 	"sync"
+	"testing"
 	"time"
 	"uuid"
 
@@ -17,12 +26,15 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	authv1alpha1 "konfidence.cloud/api/konfidence/auth/v1alpha1"
 	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
 	issuerv1 "konfidence.cloud/api/konfidence/internalapi/issuer/v1"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
+	keyringv1 "konfidence.cloud/api/konfidence/internalapi/keyring/v1"
+	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
 	"konfidence.cloud/controlplane/issuer"
 	"konfidence.cloud/internal/runtime/runtimetest"
 )
@@ -265,32 +277,85 @@ type loginSession struct {
 	expiresAt time.Time
 }
 
-// loginCore stands in for the core. It keeps challenges, passkeys, and
-// sessions in memory, by the rules of internal API spec §7b.
+// loginAccount is an account as the core stores it.
+type loginAccount struct {
+	id, name, email string
+	kind            issuerv1.AccountKind
+	passwordHash    string
+	secret          *issuerv1.EncryptedSecret
+	lastStep        int64
+	recoveryCodes   []*loginRecoveryCode
+}
+
+type loginRecoveryCode struct {
+	hash *issuerv1.RecoveryCodeHash
+	used bool
+}
+
+// loginAttempt is one failed attempt for an address, until it is taken back.
+type loginAttempt struct {
+	id string
+	at time.Time
+}
+
+// passwordLogin is a password login between its calls. It passed the
+// password, and after a recovery code it holds the new authenticator.
+type passwordLogin struct {
+	accountID string
+	recovered bool
+	newSecret *issuerv1.EncryptedSecret
+	expiresAt time.Time
+}
+
+// loginCore stands in for the core. It keeps challenges, passkeys, accounts,
+// attempts, and sessions in memory, by the rules of internal API spec §7b. It
+// also forwards the keyring calls of the issuer to a keyring in memory.
 type loginCore struct {
 	issuerv1connect.UnimplementedIssuerServiceHandler
 
-	client *connect.Client
-	now    func() time.Time
+	client  *connect.Client
+	now     func() time.Time
+	keyring *loginKeyring
+	log     *loginLog
 
 	mu         sync.Mutex
 	challenges map[string]loginChallenge
 	passkeys   map[string]*issuerv1.FindPasskeyResponse
 	sessions   map[string]loginSession
+	accounts   map[string]*loginAccount
+	attempts   map[string][]loginAttempt
+	logins     map[string]*passwordLogin
 }
+
+// loginTB hands the log of the issuer to the test, besides the output of the
+// spec.
+type loginTB struct {
+	testing.TB
+	out io.Writer
+}
+
+func (t loginTB) Output() io.Writer { return t.out }
 
 // startLoginCore runs the issuer beside a core without any account.
 func startLoginCore(ctx context.Context, now func() time.Time) *loginCore {
 	u, err := url.Parse(publicURL)
 	Expect(err).NotTo(HaveOccurred())
-	fake := runtimetest.NewCore(GinkgoTB(), runtimetest.WithPublicURL(u))
+	log := &loginLog{}
+	tb := loginTB{TB: GinkgoTB(), out: io.MultiWriter(log, GinkgoWriter)}
+	fake := runtimetest.NewCore(tb, runtimetest.WithPublicURL(u))
 	c := &loginCore{
 		now:        now,
+		keyring:    newLoginKeyring(),
+		log:        log,
 		challenges: map[string]loginChallenge{},
 		passkeys:   map[string]*issuerv1.FindPasskeyResponse{},
 		sessions:   map[string]loginSession{},
+		accounts:   map[string]*loginAccount{},
+		attempts:   map[string][]loginAttempt{},
+		logins:     map[string]*passwordLogin{},
 	}
 	issuerv1connect.RegisterIssuerServiceHandler(fake.Server(), c)
+	keyringv1connect.RegisterKeyringServiceHandler(fake.Server(), c.keyring)
 
 	svc, err := issuer.NewWithClock(ctx, fake.RequestPathEnv("issuer"), now)
 	Expect(err).NotTo(HaveOccurred())
@@ -301,6 +366,12 @@ func startLoginCore(ctx context.Context, now func() time.Time) *loginCore {
 
 func (c *loginCore) newBrowser() *loginBrowser {
 	return &loginBrowser{core: c, auth: authv1alpha1connect.NewAuthServiceClient(c.client)}
+}
+
+// credentials is the client the core uses to prepare passwords and
+// authenticators.
+func (c *loginCore) credentials() issuerv1connect.CredentialServiceClient {
+	return issuerv1connect.NewCredentialServiceClient(c.client)
 }
 
 // setUpSuperadmin registers a passkey through the issuer and stores it for the
@@ -317,6 +388,10 @@ func (c *loginCore) setUpSuperadmin(ctx context.Context) loginPasskey {
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.accounts[adaAccountID] = &loginAccount{
+		id: adaAccountID, name: adaName, email: adaEmail,
+		kind: issuerv1.AccountKind_ACCOUNT_KIND_SUPERADMIN,
+	}
 	c.passkeys[string(res.GetCredentialId())] = &issuerv1.FindPasskeyResponse{
 		AccountId:      adaAccountID,
 		UserHandle:     reg.userHandle,
@@ -326,6 +401,15 @@ func (c *loginCore) setUpSuperadmin(ctx context.Context) loginPasskey {
 		BackupState:    res.GetBackupState(),
 	}
 	return k
+}
+
+// storeMember keeps a member with a password and an authenticator, as the
+// core does when the person finishes an invite.
+func (c *loginCore) storeMember(a *loginAccount) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a.kind = issuerv1.AccountKind_ACCOUNT_KIND_MEMBER
+	c.accounts[a.id] = a
 }
 
 // sessionBehind returns the ID of the live session that the cookie opens.
@@ -349,6 +433,90 @@ func (c *loginCore) liveSessions() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return len(c.sessions)
+}
+
+// failedAttempts is the count of failed logins that the core holds for an
+// address.
+func (c *loginCore) failedAttempts(email string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.attempts[loginAddress(email)])
+}
+
+// loginAddress is the normalised form of an address, as the account lookup
+// uses it.
+func loginAddress(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
+func (c *loginCore) accountOfLocked(email string) *loginAccount {
+	for _, a := range c.accounts {
+		if a.kind == issuerv1.AccountKind_ACCOUNT_KIND_MEMBER && loginAddress(a.email) == loginAddress(email) {
+			return a
+		}
+	}
+	return nil
+}
+
+// waitLocked returns how long the address still waits: from the sixth
+// attempt on, 1 s that doubles up to 5 minutes (issuer spec §5.4).
+func (c *loginCore) waitLocked(address string) time.Duration {
+	attempts := c.attempts[address]
+	if len(attempts) < 5 {
+		return 0
+	}
+	wait := time.Second
+	for i := 5; i < len(attempts) && wait < 5*time.Minute; i++ {
+		wait *= 2
+	}
+	wait = min(wait, 5*time.Minute)
+	var last time.Time
+	for _, a := range attempts {
+		if a.at.After(last) {
+			last = a.at
+		}
+	}
+	return max(last.Add(wait).Sub(c.now()), 0)
+}
+
+func (c *loginCore) addAttemptLocked(address string) string {
+	id := uuid.New().String()
+	c.attempts[address] = append(c.attempts[address], loginAttempt{id: id, at: c.now()})
+	return id
+}
+
+func (c *loginCore) takeBackLocked(address, attemptID string) {
+	kept := c.attempts[address][:0]
+	for _, a := range c.attempts[address] {
+		if a.id != attemptID {
+			kept = append(kept, a)
+		}
+	}
+	c.attempts[address] = kept
+}
+
+// loginOfLocked returns a live password login in the given state.
+func (c *loginCore) loginOfLocked(id string, recovered bool) (*passwordLogin, *loginAccount, error) {
+	l, ok := c.logins[id]
+	if !ok || l.recovered != recovered || !c.now().Before(l.expiresAt) {
+		return nil, nil, connect.NewError(connect.CodeNotFound, "no such login challenge")
+	}
+	return l, c.accounts[l.accountID], nil
+}
+
+func (c *loginCore) newSessionLocked(accountID, replaced string) (string, error) {
+	value := make([]byte, 32)
+	if _, err := rand.Read(value); err != nil {
+		return "", err
+	}
+	delete(c.sessions, replaced)
+	cookie := base64.RawURLEncoding.EncodeToString(value)
+	c.sessions[uuid.New().String()] = loginSession{
+		cookie:    cookie,
+		accountID: accountID,
+		expiresAt: c.now().Add(12 * time.Hour),
+	}
+	return loginCookie(cookie, int((12 * time.Hour).Seconds())), nil
 }
 
 func (c *loginCore) CreateLoginChallenge(_ context.Context, req *issuerv1.CreateLoginChallengeRequest) (*issuerv1.CreateLoginChallengeResponse, error) {
@@ -388,10 +556,6 @@ func (c *loginCore) FindPasskey(_ context.Context, req *issuerv1.FindPasskeyRequ
 }
 
 func (c *loginCore) CreateSession(_ context.Context, req *issuerv1.CreateSessionRequest) (*issuerv1.CreateSessionResponse, error) {
-	value := make([]byte, 32)
-	if _, err := rand.Read(value); err != nil {
-		return nil, err
-	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	k, ok := c.passkeys[string(req.GetCredentialId())]
@@ -399,15 +563,130 @@ func (c *loginCore) CreateSession(_ context.Context, req *issuerv1.CreateSession
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the passkey belongs to another account")
 	}
 	k.SignCount, k.BackupState = req.GetSignCount(), req.GetBackupState()
-	delete(c.sessions, req.GetReplacedSessionId())
-
-	cookie := base64.RawURLEncoding.EncodeToString(value)
-	c.sessions[uuid.New().String()] = loginSession{
-		cookie:    cookie,
-		accountID: req.GetAccountId(),
-		expiresAt: c.now().Add(12 * time.Hour),
+	setCookie, err := c.newSessionLocked(req.GetAccountId(), req.GetReplacedSessionId())
+	if err != nil {
+		return nil, err
 	}
-	return &issuerv1.CreateSessionResponse{SetCookie: loginCookie(cookie, int((12 * time.Hour).Seconds()))}, nil
+	return &issuerv1.CreateSessionResponse{SetCookie: setCookie}, nil
+}
+
+func (c *loginCore) StartPasswordLogin(_ context.Context, req *issuerv1.StartPasswordLoginRequest) (*issuerv1.StartPasswordLoginResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	address := loginAddress(req.GetEmail())
+	if wait := c.waitLocked(address); wait > 0 {
+		return nil, loginDelayed(wait)
+	}
+	res := &issuerv1.StartPasswordLoginResponse{AttemptId: c.addAttemptLocked(address)}
+	if a := c.accountOfLocked(address); a != nil && a.passwordHash != "" {
+		res.AccountId, res.PasswordHash = a.id, a.passwordHash
+	}
+	return res, nil
+}
+
+func (c *loginCore) AcceptPassword(_ context.Context, req *issuerv1.AcceptPasswordRequest) (*issuerv1.AcceptPasswordResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	address := loginAddress(req.GetEmail())
+	a := c.accountOfLocked(address)
+	if a == nil || a.id != req.GetAccountId() {
+		return nil, connect.NewError(connect.CodeNotFound, "no such account")
+	}
+	c.takeBackLocked(address, req.GetAttemptId())
+	id := uuid.New().String()
+	c.logins[id] = &passwordLogin{accountID: a.id, expiresAt: c.now().Add(5 * time.Minute)}
+	return &issuerv1.AcceptPasswordResponse{ChallengeId: id}, nil
+}
+
+func (c *loginCore) StartCodeLogin(_ context.Context, req *issuerv1.StartCodeLoginRequest) (*issuerv1.StartCodeLoginResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, a, err := c.loginOfLocked(req.GetChallengeId(), false)
+	if err != nil {
+		return nil, err
+	}
+	address := loginAddress(a.email)
+	if wait := c.waitLocked(address); wait > 0 {
+		return nil, loginDelayed(wait)
+	}
+	return &issuerv1.StartCodeLoginResponse{
+		AccountId: a.id,
+		Email:     a.email,
+		Secret:    a.secret,
+		AttemptId: c.addAttemptLocked(address),
+	}, nil
+}
+
+func (c *loginCore) FinishCodeLogin(_ context.Context, req *issuerv1.FinishCodeLoginRequest) (*issuerv1.FinishCodeLoginResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, a, err := c.loginOfLocked(req.GetChallengeId(), false)
+	if err != nil {
+		return nil, err
+	}
+	if req.GetStep() <= a.lastStep {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the time step is used")
+	}
+	a.lastStep = req.GetStep()
+	delete(c.logins, req.GetChallengeId())
+	delete(c.attempts, loginAddress(a.email))
+	setCookie, err := c.newSessionLocked(a.id, req.GetReplacedSessionId())
+	if err != nil {
+		return nil, err
+	}
+	return &issuerv1.FinishCodeLoginResponse{SetCookie: setCookie}, nil
+}
+
+func (c *loginCore) UseRecoveryCode(_ context.Context, req *issuerv1.UseRecoveryCodeRequest) (*issuerv1.UseRecoveryCodeResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	l, a, err := c.loginOfLocked(req.GetChallengeId(), false)
+	if err != nil {
+		return nil, err
+	}
+	for _, rc := range a.recoveryCodes {
+		if !rc.used && rc.hash.GetKeyId() == req.GetCode().GetKeyId() && bytes.Equal(rc.hash.GetHash(), req.GetCode().GetHash()) {
+			rc.used = true
+			c.takeBackLocked(loginAddress(a.email), req.GetAttemptId())
+			l.recovered, l.newSecret = true, req.GetNewSecret()
+			return &issuerv1.UseRecoveryCodeResponse{}, nil
+		}
+	}
+	return nil, connect.NewError(connect.CodeFailedPrecondition, "no such recovery code")
+}
+
+func (c *loginCore) FindNewAuthenticator(_ context.Context, req *issuerv1.FindNewAuthenticatorRequest) (*issuerv1.FindNewAuthenticatorResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	l, a, err := c.loginOfLocked(req.GetChallengeId(), true)
+	if err != nil {
+		return nil, err
+	}
+	return &issuerv1.FindNewAuthenticatorResponse{AccountId: a.id, Secret: l.newSecret}, nil
+}
+
+func (c *loginCore) FinishNewAuthenticator(_ context.Context, req *issuerv1.FinishNewAuthenticatorRequest) (*issuerv1.FinishNewAuthenticatorResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	l, a, err := c.loginOfLocked(req.GetChallengeId(), true)
+	if err != nil {
+		return nil, err
+	}
+	if req.GetStep() <= a.lastStep {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the time step is used")
+	}
+	a.secret, a.lastStep = l.newSecret, req.GetStep()
+	a.recoveryCodes = nil
+	for _, h := range req.GetRecoveryCodeHashes() {
+		a.recoveryCodes = append(a.recoveryCodes, &loginRecoveryCode{hash: h})
+	}
+	delete(c.logins, req.GetChallengeId())
+	delete(c.attempts, loginAddress(a.email))
+	setCookie, err := c.newSessionLocked(a.id, req.GetReplacedSessionId())
+	if err != nil {
+		return nil, err
+	}
+	return &issuerv1.FinishNewAuthenticatorResponse{SetCookie: setCookie}, nil
 }
 
 func (c *loginCore) GetSession(_ context.Context, req *issuerv1.GetSessionRequest) (*issuerv1.GetSessionResponse, error) {
@@ -417,11 +696,16 @@ func (c *loginCore) GetSession(_ context.Context, req *issuerv1.GetSessionReques
 	if !ok || !c.now().Before(s.expiresAt) {
 		return nil, connect.NewError(connect.CodeNotFound, "no such session")
 	}
+	a, ok := c.accounts[s.accountID]
+	if !ok {
+		return nil, connect.NewError(connect.CodeNotFound, "no such account")
+	}
 	return &issuerv1.GetSessionResponse{
-		AccountId: s.accountID,
-		Name:      adaName,
-		Email:     adaEmail,
-		ExpiresAt: timestamppb.New(s.expiresAt),
+		AccountId:   a.id,
+		Name:        a.name,
+		Email:       a.email,
+		ExpiresAt:   timestamppb.New(s.expiresAt),
+		AccountKind: a.kind,
 	}, nil
 }
 
@@ -430,6 +714,17 @@ func (c *loginCore) EndSession(_ context.Context, req *issuerv1.EndSessionReques
 	defer c.mu.Unlock()
 	delete(c.sessions, req.GetSessionId())
 	return &issuerv1.EndSessionResponse{SetCookie: loginCookie("", -1)}, nil
+}
+
+// loginDelayed is the answer of the core while an address waits.
+func loginDelayed(wait time.Duration) error {
+	err := connect.NewError(connect.CodeResourceExhausted, "the address waits")
+	info, infoErr := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Domain: "konfidence.cloud", Reason: "LOGIN_DELAYED"})
+	retry, retryErr := connectproto.NewErrorDetail(&errdetails.RetryInfo{RetryDelay: durationpb.New(wait)})
+	if infoErr != nil || retryErr != nil {
+		return connect.NewError(connect.CodeInternal, "encode error details")
+	}
+	return err.WithDetail(info).WithDetail(retry)
 }
 
 // loginCookie builds the cookie of issuer spec §7. A negative maxAge removes it.
@@ -444,3 +739,175 @@ func loginCookie(value string, maxAge int) string {
 		SameSite: http.SameSiteLaxMode,
 	}).String()
 }
+
+// loginKeyring stands in for the keyring behind the core: the pepper, the key
+// of recovery codes, and the key of authenticators (keyring spec §6).
+type loginKeyring struct {
+	keyringv1connect.UnimplementedKeyringServiceHandler
+
+	pepper, recoveryCode, authenticator []byte
+
+	mu      sync.Mutex
+	peppers int           // how often the pepper was applied
+	held    int           // pepper calls that wait for release
+	hold    chan struct{} // closed or nil: the pepper answers at once
+}
+
+const (
+	loginPepperKeyID        = "key_01jg0b2c4d6e8f0g2h4j6k8m0n"
+	loginRecoveryCodeKeyID  = "key_01jg0b2c4d6e8f0g2h4j6k8m0p"
+	loginAuthenticatorKeyID = "key_01jg0b2c4d6e8f0g2h4j6k8m0q"
+)
+
+func newLoginKeyring() *loginKeyring {
+	key := func() []byte {
+		b := make([]byte, 32)
+		_, err := rand.Read(b)
+		Expect(err).NotTo(HaveOccurred())
+		return b
+	}
+	return &loginKeyring{pepper: key(), recoveryCode: key(), authenticator: key()}
+}
+
+// pepperWork is how often the keyring applied the pepper, once per hashed
+// password.
+func (k *loginKeyring) pepperWork() int {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.peppers
+}
+
+// holdPepper makes every later pepper call wait until release, so a hash
+// keeps its turn as long as the test wants.
+func (k *loginKeyring) holdPepper() (release func()) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	hold := make(chan struct{})
+	k.hold = hold
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			k.mu.Lock()
+			k.hold = nil
+			k.mu.Unlock()
+			close(hold)
+		})
+	}
+}
+
+// waitingHashes is the count of hashes that wait for the pepper.
+func (k *loginKeyring) waitingHashes() int {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.held
+}
+
+func (k *loginKeyring) Hmac(ctx context.Context, req *keyringv1.HmacRequest) (*keyringv1.HmacResponse, error) {
+	var key []byte
+	var keyID string
+	switch req.GetPurpose() {
+	case keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER:
+		key, keyID = k.pepper, loginPepperKeyID
+	case keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE:
+		key, keyID = k.recoveryCode, loginRecoveryCodeKeyID
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, "purpose not served")
+	}
+	if req.GetKeyId() != "" && req.GetKeyId() != keyID {
+		return nil, connect.NewError(connect.CodeNotFound, "no such key")
+	}
+	if len(req.GetData()) == 0 || len(req.GetData()) > 1024 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "data breaks its rule")
+	}
+
+	if req.GetPurpose() == keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER {
+		k.mu.Lock()
+		k.peppers++
+		hold := k.hold
+		if hold != nil {
+			k.held++
+		}
+		k.mu.Unlock()
+		if hold != nil {
+			select {
+			case <-hold:
+			case <-ctx.Done():
+			}
+			k.mu.Lock()
+			k.held--
+			k.mu.Unlock()
+		}
+	}
+
+	mac := hmac.New(sha256.New, key)
+	mac.Write(req.GetData())
+	return &keyringv1.HmacResponse{Mac: mac.Sum(nil), KeyId: keyID}, nil
+}
+
+func (k *loginKeyring) Encrypt(_ context.Context, req *keyringv1.EncryptRequest) (*keyringv1.EncryptResponse, error) {
+	if req.GetPurpose() != keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR || req.GetContext() == "" || len(req.GetPlaintext()) == 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "field breaks its rule")
+	}
+	aead := k.aead()
+	nonce := make([]byte, aead.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, err
+	}
+	return &keyringv1.EncryptResponse{
+		Ciphertext: aead.Seal(nonce, nonce, req.GetPlaintext(), []byte(req.GetContext())),
+		KeyId:      loginAuthenticatorKeyID,
+	}, nil
+}
+
+func (k *loginKeyring) Decrypt(_ context.Context, req *keyringv1.DecryptRequest) (*keyringv1.DecryptResponse, error) {
+	if req.GetPurpose() != keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "purpose not served")
+	}
+	if req.GetKeyId() != loginAuthenticatorKeyID {
+		return nil, connect.NewError(connect.CodeNotFound, "no such key")
+	}
+	aead := k.aead()
+	ct := req.GetCiphertext()
+	if len(ct) < aead.NonceSize()+aead.Overhead()+1 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "ciphertext breaks its rule")
+	}
+	plain, err := aead.Open(nil, ct[:aead.NonceSize()], ct[aead.NonceSize():], []byte(req.GetContext()))
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "ciphertext does not fit")
+	}
+	return &keyringv1.DecryptResponse{Plaintext: plain}, nil
+}
+
+func (k *loginKeyring) aead() cipher.AEAD {
+	block, err := aes.NewCipher(k.authenticator)
+	Expect(err).NotTo(HaveOccurred())
+	aead, err := cipher.NewGCM(block)
+	Expect(err).NotTo(HaveOccurred())
+	return aead
+}
+
+// loginLog keeps every line that the issuer logs.
+type loginLog struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *loginLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+// lines returns the lines of the log without their time, whose digits could
+// look like a one-time code.
+func (l *loginLog) lines() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var lines []string
+	for _, line := range strings.Split(strings.TrimSpace(l.buf.String()), "\n") {
+		lines = append(lines, loginLogTime.ReplaceAllString(line, ""))
+	}
+	return lines
+}
+
+var loginLogTime = regexp.MustCompile(`^time=\S+ `)

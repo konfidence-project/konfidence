@@ -3,6 +3,7 @@ package keyring_test
 import (
 	"context"
 	"crypto/mldsa"
+	"encoding/base32"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
@@ -34,11 +36,17 @@ const (
 	installation = "" // the scope of a key that no organisation owns
 	northwind    = "org_01ma1njnr0fb7vv94ka4ch20g4"
 	contoso      = "org_01ma1nmgb0f57t6bmza7qea9zb"
+
+	ada   = "acc_01ma1pa7x0fb7vv94ka4ch20g4" // the context of the secret of ada.lovelace@example.com
+	grace = "acc_01ma1pc3t0f57t6bmza7qea9zb" // the context of the secret of grace.hopper@example.com
 )
 
 var (
 	accessToken  = []byte("access token of ada.lovelace@example.com")
 	passwordHash = []byte("argon2id hash of a password")
+	// authenticatorSecret is the secret that ada.lovelace@example.com shares
+	// with her authenticator app, the seed of RFC 6238.
+	authenticatorSecret = []byte("12345678901234567890")
 )
 
 var _ = Describe("Keeping the keys of an installation", func() {
@@ -209,25 +217,78 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		}
 	})
 
-	It("writes no key into the log", func(ctx SpecContext) {
-		log := gbytes.NewBuffer()
-		fake := runtimetest.NewCore(GinkgoTB())
-		env := fake.RequestPathEnv("keyring")
-		env.Logger = slog.New(slog.NewTextHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug}))
-		svc, err := keyring.New(ctx, env, keyring.Config{File: file})
-		Expect(err).NotTo(HaveOccurred())
-		fake.Start(svc)
-		keys := keyringv1connect.NewKeyringServiceClient(fake.Dial("keyring"))
+	It("adds the missing keys to the file of the version before, keeps its pepper, and warns that the backup is out of date", func(ctx SpecContext) {
+		keys, stop := startKeyring(ctx, file)
+		before := pepper(ctx, keys)
+		stop()
+		keepOnlyThePepper(file)
+
+		keys, log := startKeyringWithLog(ctx, file)
+
+		after := pepper(ctx, keys)
+		Expect(after.GetMac()).To(Equal(before.GetMac()))
+		Expect(after.GetKeyId()).To(Equal(before.GetKeyId()))
+		sealed := encrypt(ctx, keys, ada, authenticatorSecret)
+		Expect(decrypt(ctx, keys, ada, sealed)).To(Equal(authenticatorSecret))
+
+		added := map[string]string{} // purpose to key ID
+		for _, k := range keysIn(file) {
+			if k.Purpose != "pepper" {
+				added[k.Purpose] = k.ID
+			}
+		}
+		Expect(added).To(HaveLen(3))
+		Expect(added).To(And(HaveKey("login-address"), HaveKey("recovery-code"), HaveKey("authenticator")))
+		Expect(modeOf(file)).To(Equal(fs.FileMode(0o600)))
+		lines := strings.Split(string(log.Contents()), "\n")
+		for purpose, id := range added {
+			Expect(lines).To(ContainElement(And(
+				ContainSubstring("level=WARN"),
+				ContainSubstring(`msg="keyring key created"`),
+				ContainSubstring("key_id="+id),
+			)), "the warning for the new %s key", purpose)
+		}
+	})
+
+	It("decrypts the authenticator secret of one account for no other account", func(ctx SpecContext) {
+		keys, _ := startKeyring(ctx, file)
+		sealed := encrypt(ctx, keys, ada, authenticatorSecret)
+
+		opened, err := keys.Decrypt(ctx, &keyringv1.DecryptRequest{
+			Purpose:    keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR,
+			KeyId:      sealed.GetKeyId(),
+			Context:    grace,
+			Ciphertext: sealed.GetCiphertext(),
+		})
+
+		expectInvalidRequest(err)
+		Expect(opened.GetPlaintext()).To(BeEmpty())
+	})
+
+	It("keeps an authenticator secret readable across a restart", func(ctx SpecContext) {
+		keys, stop := startKeyring(ctx, file)
+		sealed := encrypt(ctx, keys, ada, authenticatorSecret)
+		stop()
+
+		keys, _ = startKeyring(ctx, file)
+
+		Expect(decrypt(ctx, keys, ada, sealed)).To(Equal(authenticatorSecret))
+	})
+
+	It("writes no key and no authenticator secret into the log", func(ctx SpecContext) {
+		keys, log := startKeyringWithLog(ctx, file)
 
 		signToken(ctx, keys, installation)
 		signToken(ctx, keys, northwind)
 		pepper(ctx, keys)
+		sealed := encrypt(ctx, keys, ada, authenticatorSecret)
+		decrypt(ctx, keys, ada, sealed)
 
 		lines := string(log.Contents())
 		Expect(lines).To(ContainSubstring("keyring file created"), "the test reads the log of the keyring")
 		secrets := secretsIn(file)
 		Expect(secrets).NotTo(BeEmpty())
-		for _, secret := range secrets {
+		for _, secret := range append(secrets, formsOf(authenticatorSecret)...) {
 			Expect(lines).NotTo(ContainSubstring(secret))
 		}
 	})
@@ -246,6 +307,67 @@ func startKeyring(ctx context.Context, file string) (keys keyringv1connect.Keyri
 	Expect(err).NotTo(HaveOccurred())
 	stop = fake.Start(svc)
 	return keyringv1connect.NewKeyringServiceClient(fake.Dial("keyring")), stop
+}
+
+// startKeyringWithLog runs a keyring on the file and returns its log, at
+// every level.
+func startKeyringWithLog(ctx context.Context, file string) (keyringv1connect.KeyringServiceClient, *gbytes.Buffer) {
+	GinkgoHelper()
+	log := gbytes.NewBuffer()
+	fake := runtimetest.NewCore(GinkgoTB())
+	env := fake.RequestPathEnv("keyring")
+	env.Logger = slog.New(slog.NewTextHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	svc, err := keyring.New(ctx, env, keyring.Config{File: file})
+	Expect(err).NotTo(HaveOccurred())
+	fake.Start(svc)
+	return keyringv1connect.NewKeyringServiceClient(fake.Dial("keyring")), log
+}
+
+// keepOnlyThePepper turns the key file into one that the version before
+// wrote: it knew no purpose but the pepper, and signed nothing yet.
+func keepOnlyThePepper(file string) {
+	GinkgoHelper()
+	var stored map[string]json.RawMessage
+	Expect(json.Unmarshal(contentOf(file), &stored)).To(Succeed())
+	var keys []map[string]any
+	Expect(json.Unmarshal(stored["keys"], &keys)).To(Succeed())
+	var kept []map[string]any
+	for _, k := range keys {
+		if k["purpose"] == "pepper" {
+			kept = append(kept, k)
+		}
+	}
+	Expect(kept).To(HaveLen(1))
+	raw, err := json.Marshal(kept)
+	Expect(err).NotTo(HaveOccurred())
+	stored["keys"] = raw
+	content, err := json.Marshal(stored)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(os.WriteFile(file, content, 0o600)).To(Succeed())
+}
+
+func encrypt(ctx context.Context, keys keyringv1connect.KeyringServiceClient, account string, plaintext []byte) *keyringv1.EncryptResponse {
+	GinkgoHelper()
+	sealed, err := keys.Encrypt(ctx, &keyringv1.EncryptRequest{
+		Purpose:   keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR,
+		Context:   account,
+		Plaintext: plaintext,
+	})
+	Expect(err).NotTo(HaveOccurred())
+	Expect(sealed.GetCiphertext()).NotTo(ContainSubstring(string(plaintext)))
+	return sealed
+}
+
+func decrypt(ctx context.Context, keys keyringv1connect.KeyringServiceClient, account string, sealed *keyringv1.EncryptResponse) []byte {
+	GinkgoHelper()
+	opened, err := keys.Decrypt(ctx, &keyringv1.DecryptRequest{
+		Purpose:    keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR,
+		KeyId:      sealed.GetKeyId(),
+		Context:    account,
+		Ciphertext: sealed.GetCiphertext(),
+	})
+	Expect(err).NotTo(HaveOccurred())
+	return opened.GetPlaintext()
 }
 
 func tokenRequest(organisationID string) *keyringv1.SignRequest {
@@ -307,24 +429,47 @@ func verify(key *mldsa.PublicKey, signed *keyringv1.SignResponse) error {
 	return mldsa.Verify(key, encoded, signed.GetSignature(), nil)
 }
 
+type storedKey struct {
+	ID      string `json:"id"`
+	Purpose string `json:"purpose"`
+	Secret  string `json:"secret"`
+}
+
+func keysIn(file string) []storedKey {
+	GinkgoHelper()
+	var stored struct {
+		Keys []storedKey `json:"keys"`
+	}
+	Expect(json.Unmarshal(contentOf(file), &stored)).To(Succeed())
+	return stored.Keys
+}
+
 // secretsIn returns each secret of the key file in the forms a log or an
 // error could show.
 func secretsIn(file string) []string {
 	GinkgoHelper()
-	var stored struct {
-		Keys []struct {
-			Secret string `json:"secret"`
-		} `json:"keys"`
-	}
-	Expect(json.Unmarshal(contentOf(file), &stored)).To(Succeed())
 	var forms []string
-	for _, k := range stored.Keys {
+	for _, k := range keysIn(file) {
 		raw, err := base64.StdEncoding.DecodeString(k.Secret)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(raw).To(HaveLen(32))
-		forms = append(forms, k.Secret, base64.RawURLEncoding.EncodeToString(raw), hex.EncodeToString(raw), fmt.Sprintf("%d", raw))
+		forms = append(forms, k.Secret)
+		forms = append(forms, formsOf(raw)...)
 	}
 	return forms
+}
+
+// formsOf returns the forms in which a log could show raw bytes. base32 is
+// the form in which a person types an authenticator key.
+func formsOf(raw []byte) []string {
+	return []string{
+		string(raw),
+		base64.StdEncoding.EncodeToString(raw),
+		base64.RawURLEncoding.EncodeToString(raw),
+		base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw),
+		hex.EncodeToString(raw),
+		fmt.Sprintf("%d", raw),
+	}
 }
 
 func contentOf(file string) []byte {

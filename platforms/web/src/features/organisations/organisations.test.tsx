@@ -3,6 +3,7 @@ import { Code, ConnectError, createRouterTransport, type Transport } from "@conn
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
+import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import {
   AdministratorState,
   OrganisationErrorReason,
@@ -28,6 +29,8 @@ type StoredOrganisation = {
   administrator: string;
   state: AdministratorState;
   expiresAt: Date;
+  // Only an active administrator has an account.
+  accountId?: string;
 };
 
 const acme: StoredOrganisation = {
@@ -55,9 +58,20 @@ const initech: StoredOrganisation = {
   expiresAt: expiredAt,
 };
 
+// Acme after Ada accepted the invite: she is its active administrator.
+const acmeWithActiveAdministrator: StoredOrganisation = {
+  ...acme,
+  state: AdministratorState.ACTIVE,
+  accountId: "acc_01kcp5w0g0e8r9v2m4t6x8z0f6",
+};
+
 // A link token has 43 characters. The slug inside tells the links of two organisations apart.
 function inviteUrl(slug: string): string {
   return `https://konfidence.example.com/invite#${slug.padEnd(43, "x")}`;
+}
+
+function resetUrl(slug: string): string {
+  return `https://konfidence.example.com/reset#${slug.padEnd(43, "r")}`;
 }
 
 function organisationMessage(organisation: StoredOrganisation) {
@@ -70,7 +84,9 @@ function organisationMessage(organisation: StoredOrganisation) {
       {
         email: organisation.administrator,
         state: organisation.state,
-        inviteExpireTime: timestampFromDate(organisation.expiresAt),
+        ...(organisation.accountId
+          ? { accountId: organisation.accountId }
+          : { inviteExpireTime: timestampFromDate(organisation.expiresAt) }),
       },
     ],
   };
@@ -158,6 +174,27 @@ function installation(stored: StoredOrganisation[], unavailableSlugs: string[] =
         return {
           inviteLink: {
             url: inviteUrl(found.slug),
+            email: found.administrator,
+            expireTime: timestampFromDate(expiresAt),
+          },
+        };
+      },
+    });
+    service(MemberService, {
+      // A superadmin never holds a membership (member spec §4).
+      listMyOrganisations: () => ({ organisations: [] }),
+      // The core creates a reset link only for an active administrator of that organisation.
+      createResetLink: (request) => {
+        const found = organisations.find(
+          (organisation) =>
+            organisation.id === request.organisationId &&
+            organisation.accountId !== undefined &&
+            organisation.accountId === request.accountId,
+        );
+        if (!found) throw notFound();
+        return {
+          link: {
+            url: resetUrl(found.slug),
             email: found.administrator,
             expireTime: timestampFromDate(expiresAt),
           },
@@ -396,5 +433,38 @@ describe("the organisations of an installation", () => {
       "ada@acme.example, invited",
       "17 December 2026",
     ]);
+  });
+
+  it("shows a superadmin who resets an active administrator the reset link once on the page of the organisation", async () => {
+    const transport = installation([acmeWithActiveAdministrator]);
+    const history = open("/admin/organisations/acme", transport);
+    await eventually(() => expect(pageText()).toContain("ada@acme.example, active"));
+    act(() => action("New reset link").click());
+
+    await eventually(() => expect(headings()).toContain("Send this link to ada@acme.example"));
+    expect(mainHeading()).toBe("Acme");
+    expect(pageText()).toContain(resetUrl("acme"));
+    expect(pageText()).toContain("You see this link only now.");
+    expect(history.location.href).toBe("/admin/organisations/acme");
+    act(() => action("Copy link").click());
+    await eventually(() => expect(clipboard).toBe(resetUrl("acme")));
+
+    reload(transport, history);
+
+    await eventually(() => expect(pageText()).toContain("ada@acme.example, active"));
+    expect(headings()).not.toContain("Send this link to ada@acme.example");
+    expect(pageText()).not.toContain(resetUrl("acme"));
+  });
+
+  it("shows a superadmin who opens the address of an organisation a page that does not exist, with the way to the organisations", async () => {
+    const history = open("/acme", installation([acmeWithActiveAdministrator]));
+
+    await eventually(() => expect(pageText()).toContain("This page does not exist"));
+    expect(pageText()).toContain("Or you have no access to it.");
+    expect(document.querySelector('[aria-label="Breadcrumbs"]')).toBeNull();
+    act(() => action("Go to organisations").click());
+
+    await eventually(() => expect(mainHeading()).toBe("Organisations"));
+    expect(history.location.pathname).toBe("/admin/organisations");
   });
 });

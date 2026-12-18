@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { createHmac } from "node:crypto";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -61,10 +62,46 @@ async function plugInDevice(page: Page): Promise<void> {
   });
 }
 
-// The second flow needs the superadmin of the first one.
+// A base32 key without padding, as the authenticator step shows it (issuer spec §5.3).
+function decodeBase32(key: string): Buffer {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+  for (const character of key.toUpperCase()) {
+    const index = alphabet.indexOf(character);
+    if (index < 0) throw new Error(`the key holds a character outside base32: ${character}`);
+    value = (value << 5) | index;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+// The 30-second step of RFC 6238 that holds the current time.
+function currentStep(): number {
+  return Math.floor(Date.now() / 30_000);
+}
+
+// What an authenticator app shows for a step: RFC 6238 with HMAC-SHA-1 and 6 digits
+// (issuer spec §5).
+function oneTimeCode(key: string, step: number): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const mac = createHmac("sha1", decodeBase32(key)).update(counter).digest();
+  const offset = mac[mac.length - 1] & 0x0f;
+  const number = mac.readUInt32BE(offset) & 0x7fffffff;
+  return String(number % 1_000_000).padStart(6, "0");
+}
+
+// The second flow needs the superadmin of the first one, and the invite flow its link.
 test.describe.configure({ mode: "serial" });
 
 let setupLink: string;
+let inviteLinkOfGrace: string;
 
 test.beforeAll(async () => {
   setupLink = await printLink("invite");
@@ -118,6 +155,8 @@ test("a person sets up an installation, creates an organisation, and logs in aga
   const inviteLink = page.getByText(/\/invite#[A-Za-z0-9_-]{43}/);
   await expect(inviteLink).toBeVisible();
   expect(await inviteLink.innerText()).toContain(`${link.origin}/invite#`);
+  inviteLinkOfGrace =
+    (await inviteLink.innerText()).match(/\S*\/invite#[A-Za-z0-9_-]{43}/)?.[0] ?? "";
 
   await chooseInUserMenu(page, "menuitem", "Log out");
   await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
@@ -125,6 +164,63 @@ test("a person sets up an installation, creates an organisation, and logs in aga
   await page.getByRole("button", { name: "Use a passkey" }).click();
   await expect(organisations).toBeVisible();
   await expect(page.getByRole("table").getByText("Acme Bank")).toBeVisible();
+});
+
+test("the invited administrator chooses a password and an authenticator app, lands on the empty Projects page, and logs in again with password and code", async ({
+  page,
+}) => {
+  // A fresh browser: the session of the superadmin stays in the first flow.
+  await page.goto(inviteLinkOfGrace);
+  await expect(page.getByRole("heading", { level: 1, name: "Join Acme Bank" })).toBeVisible();
+  await expect(
+    page.getByText("You become its administrator and log in with grace@acme.example."),
+  ).toBeVisible();
+  await page.getByRole("textbox", { name: "Name" }).fill("Grace Hopper");
+  await page.getByRole("button", { name: "Use a password instead" }).click();
+
+  await expect(page.getByRole("heading", { name: "Choose a password" })).toBeVisible();
+  const password = "compiler cobol nanosecond wire";
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  // The person types the key into the app, so the code comes from the key on the page.
+  await expect(page.getByRole("heading", { name: "Add an authenticator app" })).toBeVisible();
+  await expect(page.getByText("Cannot scan it? Enter this key:")).toBeVisible();
+  const shownKey = await page.getByText(/^[A-Z2-7]{4}(?:[\s-]?[A-Z2-7]{4}){7}$/).innerText();
+  const key = shownKey.replace(/[\s-]/g, "");
+  expect(key).toHaveLength(32);
+  const enrolledStep = currentStep();
+  await page
+    .getByRole("textbox", { name: "Code", exact: true })
+    .fill(oneTimeCode(key, enrolledStep));
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("heading", { name: "Save your recovery codes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy codes" })).toBeVisible();
+  await page.getByRole("button", { name: "I saved the codes" }).click();
+
+  // The person is logged in from the moment the codes show (D-676).
+  const projects = page.getByRole("heading", { level: 1, name: "Projects" });
+  await expect(projects).toBeVisible();
+  await expect(page).toHaveURL("/acme-bank");
+  await expect(page.getByText("No projects yet")).toBeVisible();
+
+  await chooseInUserMenu(page, "menuitem", "Log out");
+  await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+
+  await page.getByRole("textbox", { name: "E-mail address" }).fill("grace@acme.example");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+
+  // Each code works once, so the login takes the next step after the one of the setup.
+  await expect(page.getByRole("heading", { name: "Enter your code" })).toBeVisible();
+  const loginStep = Math.max(enrolledStep + 1, currentStep());
+  await page.getByRole("textbox", { name: "Code", exact: true }).fill(oneTimeCode(key, loginStep));
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+
+  await expect(projects).toBeVisible();
+  await expect(page).toHaveURL("/acme-bank");
 });
 
 test("the only superadmin, who lost the passkey, gets back in with a link from the server", async ({

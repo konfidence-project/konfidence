@@ -3,6 +3,8 @@ package core_test
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/hmac"
 	"crypto/mldsa"
 	"crypto/rand"
@@ -27,17 +29,33 @@ import (
 //
 // It differs on purpose from controlplane/keyring in one way: one fixed key in
 // memory signs for every scope and purpose. The tests of the keyring prove that
-// scopes and purposes share no key.
+// scopes and purposes share no key. The symmetric purposes keep one fixed key
+// each, so a MAC of one purpose never matches one of another.
 
 type testKeyringConfig struct{}
 
 const (
-	testSigningKeyID = "key_01kcnq8h00e4vtx2m9c7r5b3wd"
-	testPepperKeyID  = "key_01kcnq8h00f6ysz4p1d8t7a2xe"
+	testSigningKeyID       = "key_01kcnq8h00e4vtx2m9c7r5b3wd"
+	testPepperKeyID        = "key_01kcnq8h00f6ysz4p1d8t7a2xe"
+	testLoginAddressKeyID  = "key_01kcnq8h00g8zt05q2e9v8b3yf"
+	testRecoveryCodeKeyID  = "key_01kcnq8h00h9a016r3f0w9c4zg"
+	testAuthenticatorKeyID = "key_01kcnq8h00j0b127s4g1x0d50h"
 
-	maxSignPayload = 64 << 10
-	maxHmacData    = 1 << 10
+	maxSignPayload    = 64 << 10
+	maxHmacData       = 1 << 10
+	maxContext        = 256
+	maxPlaintext      = 1 << 10
+	minCiphertext     = 12 + 1 + 16 // nonce, one byte, tag
+	maxCiphertext     = 2 << 10
+	gcmNonceSize      = 12
+	symmetricKeyBytes = 32
 )
+
+// testMACKey is the fixed key and its ID of one purpose of Hmac.
+type testMACKey struct {
+	id     string
+	secret []byte
+}
 
 // keyringScope is the owner and the purpose of a signing key.
 type keyringScope struct {
@@ -88,19 +106,33 @@ func testKeyring(record *keyringRecord) runtime.Component {
 			if err != nil {
 				return nil, err
 			}
+			sealer, err := aes.NewCipher(bytes.Repeat([]byte{11}, symmetricKeyBytes))
+			if err != nil {
+				return nil, err
+			}
+			gcm, err := cipher.NewGCM(sealer)
+			if err != nil {
+				return nil, err
+			}
 			keyringv1connect.RegisterKeyringServiceHandler(env.Internal, &testKeys{
 				record: record,
 				key:    key,
-				pepper: bytes.Repeat([]byte{9}, 32),
+				macKeys: map[keyringv1.KeyPurpose]testMACKey{
+					keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER:        {testPepperKeyID, bytes.Repeat([]byte{9}, symmetricKeyBytes)},
+					keyringv1.KeyPurpose_KEY_PURPOSE_LOGIN_ADDRESS: {testLoginAddressKeyID, bytes.Repeat([]byte{10}, symmetricKeyBytes)},
+					keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE: {testRecoveryCodeKeyID, bytes.Repeat([]byte{12}, symmetricKeyBytes)},
+				},
+				authenticator: gcm,
 			})
 			return runtime.HandlersOnly(), nil
 		})
 }
 
 type testKeys struct {
-	record *keyringRecord
-	key    *mldsa.PrivateKey
-	pepper []byte
+	record        *keyringRecord
+	key           *mldsa.PrivateKey
+	macKeys       map[keyringv1.KeyPurpose]testMACKey
+	authenticator cipher.AEAD
 }
 
 // payloadTypeOf returns the payload type that a purpose signs, or an empty
@@ -139,16 +171,56 @@ func (k *testKeys) Sign(_ context.Context, req *keyringv1.SignRequest) (*keyring
 }
 
 func (k *testKeys) Hmac(_ context.Context, req *keyringv1.HmacRequest) (*keyringv1.HmacResponse, error) {
+	key, served := k.macKeys[req.GetPurpose()]
 	size := len(req.GetData())
-	if req.GetPurpose() != keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER || size < 1 || size > maxHmacData {
+	if !served || size < 1 || size > maxHmacData {
 		return nil, invalidKeyringCall()
 	}
-	if id := req.GetKeyId(); id != "" && id != testPepperKeyID {
-		return nil, apierror.New(connect.CodeNotFound, apiv1alpha1.ApiErrorReason_NOT_FOUND, "no such key")
+	if id := req.GetKeyId(); id != "" && id != key.id {
+		return nil, unknownKeyringKey()
 	}
-	mac := hmac.New(sha256.New, k.pepper)
+	mac := hmac.New(sha256.New, key.secret)
 	mac.Write(req.GetData())
-	return &keyringv1.HmacResponse{Mac: mac.Sum(nil), KeyId: testPepperKeyID}, nil
+	return &keyringv1.HmacResponse{Mac: mac.Sum(nil), KeyId: key.id}, nil
+}
+
+// Encrypt seals with AES-256-GCM and the context as additional data. The
+// ciphertext is the nonce, the sealed bytes, and the tag (keyring spec §6).
+func (k *testKeys) Encrypt(_ context.Context, req *keyringv1.EncryptRequest) (*keyringv1.EncryptResponse, error) {
+	if req.GetPurpose() != keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR ||
+		!sizeWithin(len(req.GetContext()), 1, maxContext) || !sizeWithin(len(req.GetPlaintext()), 1, maxPlaintext) {
+		return nil, invalidKeyringCall()
+	}
+	nonce := make([]byte, gcmNonceSize)
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, err
+	}
+	sealed := k.authenticator.Seal(nonce, nonce, req.GetPlaintext(), []byte(req.GetContext()))
+	return &keyringv1.EncryptResponse{Ciphertext: sealed, KeyId: testAuthenticatorKeyID}, nil
+}
+
+func (k *testKeys) Decrypt(_ context.Context, req *keyringv1.DecryptRequest) (*keyringv1.DecryptResponse, error) {
+	ciphertext := req.GetCiphertext()
+	if req.GetPurpose() != keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR || req.GetKeyId() == "" ||
+		!sizeWithin(len(req.GetContext()), 1, maxContext) || !sizeWithin(len(ciphertext), minCiphertext, maxCiphertext) {
+		return nil, invalidKeyringCall()
+	}
+	if req.GetKeyId() != testAuthenticatorKeyID {
+		return nil, unknownKeyringKey()
+	}
+	plaintext, err := k.authenticator.Open(nil, ciphertext[:gcmNonceSize], ciphertext[gcmNonceSize:], []byte(req.GetContext()))
+	if err != nil {
+		return nil, invalidKeyringCall()
+	}
+	return &keyringv1.DecryptResponse{Plaintext: plaintext}, nil
+}
+
+func sizeWithin(size, minimum, maximum int) bool {
+	return size >= minimum && size <= maximum
+}
+
+func unknownKeyringKey() error {
+	return apierror.New(connect.CodeNotFound, apiv1alpha1.ApiErrorReason_NOT_FOUND, "no such key")
 }
 
 func (k *testKeys) PublicKeys(_ context.Context, req *keyringv1.PublicKeysRequest) (*keyringv1.PublicKeysResponse, error) {

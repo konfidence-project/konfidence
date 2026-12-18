@@ -5,12 +5,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	organisationv1alpha1 "konfidence.cloud/api/konfidence/organisation/v1alpha1"
 	superadminv1alpha1 "konfidence.cloud/api/konfidence/superadmin/v1alpha1"
 	"konfidence.cloud/controlplane/core"
+	"konfidence.cloud/controlplane/core/internal/publicid"
 )
 
 // The organisation of most of these tests.
@@ -18,13 +21,18 @@ const (
 	orgName       = "Acme Robotics"
 	orgSlug       = "acme-robotics"
 	orgAdminEmail = "lin.chen@acme.example"
+	orgAdminName  = "Lin Chen"
+	// orgAdminPassword is the password the first administrator chooses.
+	orgAdminPassword = "correct horse battery staple"
 )
 
 // The outcomes of an organisation call that a client tells apart (organisation spec §6).
 const (
-	orgSlugUnavailable = "already_exists SLUG_UNAVAILABLE"
-	orgInvalidRequest  = "invalid_argument INVALID_REQUEST"
-	orgUnauthenticated = "unauthenticated UNAUTHENTICATED"
+	orgSlugUnavailable     = "already_exists SLUG_UNAVAILABLE"
+	orgInvalidRequest      = "invalid_argument INVALID_REQUEST"
+	orgUnauthenticated     = "unauthenticated UNAUTHENTICATED"
+	orgPermissionDenied    = "permission_denied PERMISSION_DENIED"
+	orgAdministratorActive = "failed_precondition ADMINISTRATOR_ACTIVE"
 )
 
 const orgInviteLifetime = 7 * 24 * time.Hour
@@ -159,6 +167,76 @@ var _ = Describe("the organisations of an installation", func() {
 		}),
 	)
 
+	It("shows an administrator who accepted the invite as active, and gives out no further invite link", func() {
+		created, err := superadmin.orgCreate(orgName, orgSlug, orgAdminEmail)
+		Expect(err).NotTo(HaveOccurred())
+
+		p.newBrowser().joinWithPassword(p.orgInviteToken(created.GetInviteLink()), orgAdminName, orgAdminPassword)
+
+		administrator := orgOnlyAdministrator(superadmin.orgBySlug(orgSlug))
+		Expect(administrator.GetState()).To(Equal(organisationv1alpha1.AdministratorState_ADMINISTRATOR_STATE_ACTIVE))
+		Expect(administrator.GetEmail()).To(Equal(orgAdminEmail))
+		Expect(administrator.GetAccountId()).To(Equal(p.orgMemberID(orgAdminEmail)))
+		Expect(administrator.GetInviteExpireTime()).To(BeNil(), "an active administrator has no invite that runs out")
+
+		_, err = superadmin.organisations().CreateInviteLink(context.Background(),
+			&organisationv1alpha1.CreateInviteLinkRequest{OrganisationId: created.GetOrganisation().GetId()})
+
+		Expect(outcome(err)).To(Equal(orgAdministratorActive))
+		live, _ := p.orgLiveInvites()
+		Expect(live).To(BeEmpty(), "no invite link works for the organisation")
+		Expect(orgOnlyAdministrator(superadmin.orgBySlug(orgSlug)).GetState()).To(
+			Equal(organisationv1alpha1.AdministratorState_ADMINISTRATOR_STATE_ACTIVE))
+	})
+
+	Context("when a member of one organisation calls", func() {
+		var (
+			member *browser
+			other  *organisationv1alpha1.CreateOrganisationResponse
+		)
+
+		BeforeEach(func() {
+			created, err := superadmin.orgCreate(orgName, orgSlug, orgAdminEmail)
+			Expect(err).NotTo(HaveOccurred())
+			member = p.newBrowser()
+			member.joinWithPassword(p.orgInviteToken(created.GetInviteLink()), orgAdminName, orgAdminPassword)
+
+			other, err = superadmin.orgCreate("Umbra Foods", "umbra-foods", "omar.haddad@umbra.example")
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		DescribeTable("refuses the organisations of the installation to a member, and changes nothing",
+			func(ctx SpecContext, call func(ctx context.Context, member *browser, o *organisationv1alpha1.Organisation) error) {
+				Expect(outcome(call(ctx, member, other.GetOrganisation()))).To(Equal(orgPermissionDenied))
+
+				Expect(superadmin.orgList(0, "").GetTotalSize()).To(BeEquivalentTo(2))
+				live, _ := p.orgLiveInvites()
+				Expect(live).To(Equal([][]byte{tokenHash(p.orgInviteToken(other.GetInviteLink()))}),
+					"the invite of the other organisation still works")
+			},
+			Entry("not the list of organisations", func(ctx context.Context, b *browser, _ *organisationv1alpha1.Organisation) error {
+				_, err := b.organisations().ListOrganisations(ctx, &organisationv1alpha1.ListOrganisationsRequest{})
+				return err
+			}),
+			Entry("not another organisation and its administrator", func(ctx context.Context, b *browser, o *organisationv1alpha1.Organisation) error {
+				_, err := b.organisations().GetOrganisationBySlug(ctx, &organisationv1alpha1.GetOrganisationBySlugRequest{Slug: o.GetSlug()})
+				return err
+			}),
+			Entry("not their own organisation and its administrator", func(ctx context.Context, b *browser, _ *organisationv1alpha1.Organisation) error {
+				_, err := b.organisations().GetOrganisationBySlug(ctx, &organisationv1alpha1.GetOrganisationBySlugRequest{Slug: orgSlug})
+				return err
+			}),
+			Entry("not a new organisation", func(_ context.Context, b *browser, _ *organisationv1alpha1.Organisation) error {
+				_, err := b.orgCreate("Nordwind Energy", "nordwind-energy", "lin.chen@acme.example")
+				return err
+			}),
+			Entry("not a new invite link", func(ctx context.Context, b *browser, o *organisationv1alpha1.Organisation) error {
+				_, err := b.organisations().CreateInviteLink(ctx, &organisationv1alpha1.CreateInviteLinkRequest{OrganisationId: o.GetId()})
+				return err
+			}),
+		)
+	})
+
 	It("lets a superadmin page through many organisations, the oldest first and none twice", func() {
 		for _, slug := range []string{"umbra-foods", "acme-robotics", "nordwind-energy"} {
 			_, err := superadmin.orgCreate(orgName, slug, orgAdminEmail)
@@ -245,6 +323,15 @@ func (p *process) orgLiveInvites() (hashes [][]byte, expiresAt []time.Time) {
 	}
 	Expect(rows.Err()).NotTo(HaveOccurred())
 	return hashes, expiresAt
+}
+
+// orgMemberID returns the public ID of the member account that holds the address.
+func (p *process) orgMemberID(email string) string {
+	ctx := context.Background()
+	var id uuid.UUID
+	Expect(p.dbConn(ctx).QueryRow(ctx,
+		`SELECT id FROM account.account WHERE kind = 'member' AND lower(email) = lower($1)`, email).Scan(&id)).To(Succeed())
+	return publicid.Format(publicid.Account, id)
 }
 
 func orgOnlyAdministrator(o *organisationv1alpha1.Organisation) *organisationv1alpha1.Administrator {
