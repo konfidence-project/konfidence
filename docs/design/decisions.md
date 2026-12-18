@@ -7793,3 +7793,132 @@ D-726 applies D-139.
 - Decision: `tools/mailsink` takes mails over SMTP and lists them over HTTP. Go tests and Playwright read mails from it.
 - Rejected: A Mailpit container.
 - Replaces: none
+
+## D-730 wraps every key of the keyring with one key-encryption key
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The keyring holds one key-encryption key (KEK) from a file or a Secret. Every other key lives wrapped in the database.
+  The core passes the wrapped key with each call. The wrapping binds a key to its purpose, scope, and key ID.
+- Rejected: One key file per installation, which allows one keyring process only. A volume that many pods write. Vault as a requirement.
+- Replaces: D-662 in part. Only the KEK stays in a file.
+
+The keyring runs in every core replica (D-227), so one key file limited the core to one replica.
+The core cannot unwrap a key, and it cannot move a key to another organisation (D-079).
+D-730 answers KR-1.
+
+## D-731 backs up an installation as the database plus the KEK
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: An operator backs up the database and the KEK. The start refuses a KEK that does not unwrap the stored keys.
+- Rejected: A backup of every key outside the database.
+- Replaces: none
+
+Losing the KEK loses every key. D-731 answers KR-2.
+
+## D-732 moves the keys of the key file into the database at the first start
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The first start with D-730 wraps every key of `keyring.json` and stores it in the database. It keeps every key ID.
+  The keyring reads the old file for one minor version.
+- Rejected: New keys for every installation, which would end every password and authenticator.
+- Replaces: none
+
+D-732 answers KR-3.
+
+## D-733 rotates the keys of the keyring by purpose
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Token and statement keys rotate every 180 days. Old keys verify until their last token expires.
+  A new pepper hashes new passwords, and a login rehashes an old one. `LOGIN_ADDRESS` and `RECOVERY_CODE` keep their keys in 0.x.
+  An encryption key encrypts new data only. A command and a button of superadmins rotate first, a schedule later.
+- Rejected: One lifetime for every purpose.
+- Replaces: none
+
+D-733 applies D-349 to the keys of the keyring and answers KR-4.
+
+## D-734 computes a MAC with a stored secret inside the keyring
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The keyring call `HmacWithSecret` takes a wrapped secret and data. It returns the MAC, or compares it with a given MAC.
+  The secret never leaves the keyring.
+- Rejected: A forwarded `Decrypt` of the secret to the caller.
+- Replaces: D-711 in part. The notifier gets the signature, not the secret.
+
+It checks webhooks of GitHub (scanner spec §8) and signs outgoing webhooks (notifier spec §7). D-734 answers KR-5.
+
+## D-735 hands a credential to a worker through a key pair per job
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A worker creates a throwaway key pair per job. The keyring encrypts the credential to its public key with HPKE (RFC 9180).
+  The core forwards only ciphertext.
+- Rejected: Plaintext credentials in the memory of the core.
+- Replaces: none
+
+D-735 keeps D-079 in practice and answers KR-6.
+
+## D-736 keeps the KEK local and adds AWS, Google, and Vault later
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The KEK comes from a local file or Secret for now. The first KMS is AWS KMS, then Google Cloud KMS, then Vault.
+- Rejected: A KMS in the first slice of D-730.
+- Replaces: none
+
+D-736 answers KR-7.
+
+## D-737 gives the keyring a scope for projects
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The keyring holds keys of a project, for the issuer of a project. Such a key MAY live in a KMS of the project.
+- Rejected: Project keys outside the keyring.
+- Replaces: none
+
+The slice of project issuers builds it (D-121). D-737 answers KR-8.
+
+## D-738 signs tokens for outside verifiers with ES256
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The purpose `OIDC` signs with ECDSA P-256, and only tokens that systems outside Konfidence verify. Everything inside stays ML-DSA-65.
+- Rejected: ML-DSA-65 for every token, which Kubernetes, Vault, and most CI systems cannot verify today.
+- Replaces: D-359 in part, for tokens that leave Konfidence
+
+D-738 answers KR-9.
+
+## D-739 deletes the keys of an organisation after 14 days
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A deleted organisation stays restorable for 14 days. Afterwards the core deletes its wrapped keys with its data.
+- Rejected: Keys kept until their last signature expires.
+- Replaces: none
+
+Nobody verifies a signature of an organisation that no longer exists. D-739 answers KR-10.
+
+## D-740 logs every change of a key
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The keyring logs a created, rotated, or deleted key at WARN. The audit log takes these lines later (Q-398).
+- Rejected: none discussed
+- Replaces: none
+
+D-740 answers KR-11.
+
+## D-741 builds the envelope of the keyring in a slice of its own
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The slice `keyring-envelope` builds D-730 to D-732 and D-734. Its plan is 07. It merges after P4a.
+- Rejected: The keyring work inside P5b.
+- Replaces: none
+
+Rotation, HPKE, the KMS, project keys, ES256, and deletion follow with the slices that need them.
+D-741 answers KR-12.

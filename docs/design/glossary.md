@@ -118,6 +118,7 @@ Entries before D-099 say "wave" or "stage" for a ring.
 | Notifier | The component that sends webhooks, chat messages, and e-mail. | D-139, D-146, D-191 | D, S |
 | Scanner | The component that reads Git. | D-146, D-191 | D |
 | Keyring | The component that holds the signing keys and the pepper, decrypts credentials, and serves public keys. | D-152, D-191, D-661 | D |
+| Key-encryption key (KEK) | The one key of the keyring outside the database. It wraps every other key. | D-730 | D |
 | Single-binary mode | One process that runs every component, started with `run all`. | D-177, D-183 | D, S |
 | Split mode | A deployment where each process runs some components, and the core runs apart from them. | D-177, D-183 | S |
 | Registry | The list of components that `konfidence run` hands to the runtime. | D-182, D-224 | D, S |
