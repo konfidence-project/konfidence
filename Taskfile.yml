@@ -41,8 +41,6 @@ vars:
     sh: echo "${KONFIDENCE_PUBLIC_PORT:-$(( 10000 + {{.PORT_OFFSET}} ))}"
   BRIDGE_PORT:
     sh: echo "${KONFIDENCE_BRIDGE_PORT:-$(( 11000 + {{.PORT_OFFSET}} ))}"
-  INTERNAL_PORT:
-    sh: echo "${KONFIDENCE_INTERNAL_PORT:-$(( 12000 + {{.PORT_OFFSET}} ))}"
   OPERATIONS_PORT:
     sh: echo "${KONFIDENCE_OPERATIONS_PORT:-$(( 13000 + {{.PORT_OFFSET}} ))}"
   VITE_PORT:
@@ -53,8 +51,6 @@ vars:
     sh: echo "${KONFIDENCE_E2E_PUBLIC_PORT:-$(( 15000 + {{.PORT_OFFSET}} ))}"
   E2E_BRIDGE_PORT:
     sh: echo "${KONFIDENCE_E2E_BRIDGE_PORT:-$(( 16000 + {{.PORT_OFFSET}} ))}"
-  E2E_INTERNAL_PORT:
-    sh: echo "${KONFIDENCE_E2E_INTERNAL_PORT:-$(( 17000 + {{.PORT_OFFSET}} ))}"
   E2E_OPERATIONS_PORT:
     sh: echo "${KONFIDENCE_E2E_OPERATIONS_PORT:-$(( 18000 + {{.PORT_OFFSET}} ))}"
   E2E_POSTGRES_PORT:
@@ -124,7 +120,6 @@ tasks:
       KONFIDENCE_DATABASE_URL: 'postgres://konfidence@127.0.0.1:{{.POSTGRES_PORT}}/konfidence?sslmode=disable'
       KONFIDENCE_PUBLIC_PORT: '{{.PUBLIC_PORT}}'
       KONFIDENCE_BRIDGE_PORT: '{{.BRIDGE_PORT}}'
-      KONFIDENCE_INTERNAL_PORT: '{{.INTERNAL_PORT}}'
       KONFIDENCE_OPERATIONS_PORT: '{{.OPERATIONS_PORT}}'
       KONFIDENCE_VITE_PORT: '{{.VITE_PORT}}'
       # Per checkout, so two checkouts never share keys (TC-41c).
@@ -269,7 +264,6 @@ tasks:
       KONFIDENCE_E2E_PUBLIC_URL: 'http://localhost:{{.E2E_PUBLIC_PORT}}'
       KONFIDENCE_E2E_PUBLIC_PORT: '{{.E2E_PUBLIC_PORT}}'
       KONFIDENCE_E2E_BRIDGE_PORT: '{{.E2E_BRIDGE_PORT}}'
-      KONFIDENCE_E2E_INTERNAL_PORT: '{{.E2E_INTERNAL_PORT}}'
       KONFIDENCE_E2E_OPERATIONS_PORT: '{{.E2E_OPERATIONS_PORT}}'
       KONFIDENCE_DATABASE_URL: 'postgres://konfidence@127.0.0.1:{{.E2E_POSTGRES_PORT}}/konfidence?sslmode=disable'
       KONFIDENCE_KEYRING_FILE: '{{.ROOT_DIR}}/tmp/keyring-e2e.json'
