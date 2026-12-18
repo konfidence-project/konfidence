@@ -9215,3 +9215,27 @@ Jobs spec section 7.1 asks for the check in the transaction that stores the resu
 - Replaces: none
 
 The access spec of P4b allows a handler check only beside a `Member` rule. Its next version adds these three RPCs as a second exception.
+
+## D-848 returns the IDs of enqueued jobs and lets the core read one job
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `broker.Enqueue` returns the IDs of its jobs, in the order of the drafts.
+  `broker.Get` reads one job with every field of jobs spec section 9 except `args` and `lease_token`.
+- Rejected: A test that reads `broker.job` with its own SQL. The query tracer of the database spec forbids it.
+- Replaces: none
+
+The suite of D-840 needs both. `GetJob` of the API for background jobs reuses `Get`.
+
+## D-849 fails a hung handler at its deadline and keeps its slot
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: At the deadline of an attempt, the library reports the fail at once.
+  It does so also when the handler ignores its context.
+  The slot of that handler stays taken until the handler returns.
+  The message writes the timeout in the form of Go, such as "the handler ran past its deadline of 1s".
+- Rejected: Waiting for the handler to return. The sweep would then fail the job with another message.
+- Replaces: none
+
+A hung build therefore never exceeds the capacity of its subscriber.
