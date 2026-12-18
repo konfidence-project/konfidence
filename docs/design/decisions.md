@@ -8692,3 +8692,33 @@ The operator approved this at gate A of P4b on 2026-12-18.
 - Replaces: none
 
 D-812 answers a question of the test agents of P4b. D-812 refines D-784.
+
+## D-813 shows an Administrator every live session of a member
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The member page lists every live session of the person, also the sessions of other organisations.
+- Rejected: Only a count and the last activity, because ending sessions acts on every organisation too (D-781).
+- Replaces: none
+
+D-813 answers a finding of the final review of P4b. D-813 refines D-795.
+
+## D-814 checks the switch and the inviter again when a person accepts an invite
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Accepting an invite to a project grants its role only while the inviter still may grant it.
+- Rejected: A role fixed when the invite was created, because a demoted inviter keeps the power for seven days.
+- Replaces: none
+
+D-814 answers a finding of the final review of P4b. The code follows in a later slice.
+
+## D-815 opens the full screen when no landing project exists
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `/<slug>` without a landing project shows the full screen of D-791. The project switcher chooses among projects.
+- Rejected: A tile page "Select project", because an empty landing already means no readable project.
+- Replaces: none
+
+D-815 answers a finding of the final review of P4b. D-815 refines D-789.
