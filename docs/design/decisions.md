@@ -7509,3 +7509,287 @@ D-688 completes D-652.
   `FindMemberByEmail` ignores letter case, so an invite for `Lin.Chen@…` finds the member `lin.chen@…`.
 - Rejected: A key without spaces, because people type it from the screen. A check of letter case only at the finish.
 - Replaces: none
+
+## D-700 lets the notifier only open connections
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The notifier opens connections to the core, the mail server, and endpoints. It serves nothing, and it reads no table.
+- Rejected: A notifier that the core calls.
+- Replaces: none
+
+P5a checks the caller only on the port of the core, because only calls toward the core exist.
+The notifier spec covers mails, webhooks, and chat, with chat outside version 0.1.0 (D-726).
+
+## D-701 creates an event and its jobs in the transaction of the change
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The transaction of a change writes the event row. It also adds one job per matching endpoint and per recipient.
+- Rejected: A dispatch job that fans out later.
+- Replaces: none
+
+## D-702 gives mails and webhooks a queue each
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The notifier owns the queues `mails` and `webhooks`. Link mails run as Interactive, and everything else as Normal.
+- Rejected: One queue, where a slow endpoint delays an invite.
+- Replaces: none
+
+A webhook starts within the claim recheck of 1 s, which counts as quick (D-264).
+
+## D-703 delivers each webhook at most once
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `DeliverWebhook` has one attempt. A failed delivery stays failed until an administrator presses "Redeliver".
+- Rejected: Retries over several days, as Standard Webhooks and Stripe do. At least once, as first agreed.
+- Replaces: D-242 in part, for `DeliverWebhook`
+
+GitHub does not retry either. At the scale of Konfidence, a storm of retries costs more than a lost delivery.
+D-715 covers the one delivery that blocks a rollout.
+
+## D-704 sends events as CloudEvents
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Events follow CloudEvents 1.0 in structured JSON. A type reads `cloud.konfidence.<noun>.<verb in the past>`, without a version.
+- Rejected: An envelope of our own. A version in the type.
+- Replaces: none
+
+## D-705 puts the public API message into an event
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `data` holds the public API message of the subject at the time of the event, and follows its compatibility rules.
+- Rejected: Events with IDs only, which force the receiver to call back.
+- Replaces: none
+
+The compliance scanner of D-528 needs the image digests from `bundle.done`.
+
+## D-706 ties every event to an organisation
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Every event belongs to one organisation. It may also belong to a project.
+- Rejected: Events of the whole installation.
+- Replaces: none
+
+## D-707 keeps events for 2 days
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The core deletes an event after 2 days.
+- Rejected: none discussed
+- Replaces: none
+
+"Redeliver" works for as long as the log shows the delivery (D-714).
+
+## D-708 fixes the first catalogue of events
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The catalogue in notifier spec §5.1 lists 17 events of projects and 9 of organisations. The slice of each subject builds its event.
+- Rejected: Only the two events of R-040.
+- Replaces: none
+
+D-708 completes R-040.
+
+## D-709 keeps an event for every login
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `member.joined` marks the first login in an organisation, and `member.signed_in` every later one.
+- Rejected: Only the first login, with the rest left to the audit log.
+- Replaces: none
+
+An endpoint gets `member.signed_in` only when it subscribes. The audit log (Q-398) stays open.
+
+## D-710 puts endpoints on the organisation
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: Endpoints and their log belong to the organisation. Only the new permission `webhook.edit` reaches them, and only Administrators hold it.
+- Rejected: Endpoints on the project.
+- Replaces: none
+
+An endpoint picks event types and, optionally, projects.
+Invites, logins, and changed settings happen at the level of the organisation.
+
+## D-711 encrypts webhook secrets per organisation
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The keyring purpose `WEBHOOK_SECRET` encrypts the secret of an endpoint, with one key per organisation. The notifier decrypts it per job.
+- Rejected: A key for the whole installation.
+- Replaces: none
+
+D-711 applies D-079: the core stores the secret and cannot decrypt it.
+
+## D-712 signs webhooks by Standard Webhooks
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A delivery carries `webhook-id`, `webhook-timestamp`, and `webhook-signature` with HMAC-SHA-256, as Standard Webhooks 1.0 defines them.
+- Rejected: Headers of our own. Asymmetric signatures, for now.
+- Replaces: none
+
+A token of the issuer may prove the sender later, per endpoint.
+
+## D-713 waits 10 s for an endpoint
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The notifier waits at most 10 s for an answer. Only `2xx` counts as success, and a redirect counts as failure.
+- Rejected: The 15 s to 30 s that Standard Webhooks suggests.
+- Replaces: none
+
+## D-714 shows deliveries like GitHub does
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The log keeps the headers and bodies of request and response for 2 days. It keeps at most 64 KiB per body.
+- Rejected: Status codes only. Bodies without a limit.
+- Replaces: none
+
+The log hides the header `Authorization`.
+
+## D-715 links a waiting gate to its failed delivery
+
+- Date: 2026-12-18
+- Stage: 7
+- Decision: A gate that waits for an outside system links to the failed delivery of its event.
+- Rejected: Retries for the events that gates depend on.
+- Replaces: none
+
+A lost `bundle.done` otherwise holds a ring forever (D-528).
+
+## D-716 refuses internal addresses for webhooks
+
+- Date: 2026-12-18
+- Stage: 9
+- Decision: The notifier refuses loopback, link-local, and metadata addresses. Private ranges work unless `refusePrivate` is set. It connects only to the address it checked.
+- Rejected: Refusing private ranges by default, because on-premises targets live there.
+- Replaces: none
+
+`allowedCIDRs` opens loopback, but never link-local.
+
+## D-717 configures the mail server in the configuration file
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The section `notifier.mail` names the mail server. A secret comes from the environment or from a file.
+- Rejected: A mail server in the database.
+- Replaces: none
+
+The configuration file is the main way to configure an installation. The UI adds to it, never replaces it.
+
+## D-718 requires neither TLS nor a login from the mail server
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `tls` defaults to `auto`, and the login is optional.
+- Rejected: Required TLS, because many on-premises relays offer neither.
+- Replaces: none
+
+## D-719 mails a token of its own
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A link gets a second token for its mail. The core stores its hash and its ciphertext of the purpose `LINK_MAIL`. The ciphertext goes after the mail.
+- Rejected: The token in the job arguments. One token for the UI and the mail.
+- Replaces: none
+
+The core keeps only hashes of tokens, so the mail needs a stored token of its own.
+Either token ends the link.
+
+## D-720 verifies an address through the mail token only
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A login through the mail token marks the address as verified. The token from the UI verifies nothing.
+- Rejected: Verification through any token, because the creator of the link sees the UI token.
+- Replaces: none
+
+D-720 adds the column that D-674 left out.
+
+## D-721 shows the link even when the mail went out
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The UI shows the link to its creator in every case. With a mail server, it adds "Also sent by e-mail to <address>".
+- Rejected: Hiding the link once the mail went out.
+- Replaces: none
+
+## D-722 lets a superadmin send a test mail
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: "Send test mail" sends a mail to the superadmin and shows the answer of the mail server.
+- Rejected: none discussed
+- Replaces: none
+
+## D-723 sends mails in text and HTML with the logo inside
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: A mail holds a text part and an HTML part with the logo as an inline PNG. It loads nothing remote and tracks nothing.
+- Rejected: Remote images. Templates that an operator changes.
+- Replaces: none
+
+Version 0.1.0 sends English only. The Figma page "Mails" shows each mail.
+
+## D-724 lets each person choose notices in the personal menu
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: A person turns notices on or off per event type, mutes projects, and may turn off every notice. Link mails stay on.
+- Rejected: Notices that a person cannot turn off. Digests.
+- Replaces: none
+
+The core checks the right of the person again before it sends a notice.
+
+## D-725 splits P5 into three slices
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P5a checks the caller on the internal port. P5b builds the jobs broker. P5c sends the link mails.
+- Rejected: One slice, which exceeds the limit of D-565.
+- Replaces: none
+
+P5a comes first, because D-664 leaves a security risk open.
+
+## D-726 leaves chat outside version 0.1.0
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The notifier spec keeps chat as a channel and builds none. A team reaches chat through an endpoint and an adapter of its own.
+- Rejected: Adapters for Slack and Teams now.
+- Replaces: none
+
+D-726 applies D-139.
+
+## D-727 keeps a mail log without content
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The mail log keeps recipient, kind, outcome, and the answer of the mail server for 2 days. Administrators see the mails of their organisation. Superadmins see the mails without one.
+- Rejected: The body in the log, because a link mail carries the token.
+- Replaces: none
+
+## D-728 sets no limit on mails per address
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The notifier sends every mail that the core asks for. After 10 failed attempts, the link shows "not delivered".
+- Rejected: A limit per address and hour.
+- Replaces: none
+
+## D-729 tests mails with a mail sink in Go
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `tools/mailsink` takes mails over SMTP and lists them over HTTP. Go tests and Playwright read mails from it.
+- Rejected: A Mailpit container.
+- Replaces: none
