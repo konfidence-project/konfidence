@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.11.4 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, D-472, and D-583.
+**Version:** 0.11.5 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, D-472, D-583, and D-757.
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -133,7 +133,9 @@ The core shares one database across its packages:
 - Components talk only through the API of the core (D-117), never through imports.
 - The bridge talks to an adapter only through custom resources (D-333).
 - Only `controlplane/core` MAY import a Postgres driver (D-058).
-- A `_test.go` file follows the same rules.
+- A `_test.go` file follows the same rules, with one exception.
+- A `_test.go` file of `cmd/konfidence` MAY import a Postgres driver (D-757).
+  The tests of the binary run every component on one database, and read stored rows.
 
 ## 8. Shared code needs a spec
 
@@ -146,7 +148,7 @@ The core shares one database across its packages:
 | Violation | Fails in |
 | --- | --- |
 | an import against section 7 | golangci-lint import rules of the module |
-| a Postgres driver outside `controlplane/core` | golangci-lint import rules of the module |
+| a Postgres driver outside `controlplane/core` and the tests of `cmd/konfidence` | golangci-lint import rules of the module |
 | a package named after a layer | golangci-lint rule on package names (D-294) |
 | a write to, or a read of an unexported column of, a table of another package | the ownership test of the core (D-308) |
 
