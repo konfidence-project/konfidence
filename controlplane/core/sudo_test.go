@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/descope/virtualwebauthn"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -286,8 +284,8 @@ var _ = Describe("sudo mode of a session", func() {
 		Expect(b.login(passkey)).To(Succeed())
 		p.expireSudo(b)
 		cookie := b.cookie()
-		nameless := issuerv1connect.NewIssuerServiceClient(connect.NewClient(
-			connecthttp.NewTransport(httpClient(), fmt.Sprintf("http://127.0.0.1:%d", p.ports.internal))))
+		// The certificate comes from the trusted CA but names no component (D-806, D-807).
+		nameless := issuerv1connect.NewIssuerServiceClient(p.internalClient())
 
 		// The session and the passkey are real, so only the missing name can refuse the call.
 		_, err := nameless.RenewSudo(context.Background(), &issuerv1.RenewSudoRequest{
