@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799. Also D-831, D-843, D-847, D-854
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -137,6 +137,7 @@ controlplane/core/internal/webui/
 | `core.setup.logLink` | boolean | `false` | `true` logs a setup link at each start while no superadmin exists (D-603). |
 | `core.sudo.length` | duration | `1h` | How long sudo mode lasts after a second factor, from `5m` to `12h` (D-451, D-793). |
 | `core.http.trustedProxies` | list of CIDRs | empty | Hops whose `X-Forwarded-For` entry names the client (login spec §5.2, D-795). |
+| `core.jobs.*` | durations and an integer | jobs spec §11 | The settings of the job broker. A value of zero or less stops the start (D-843). |
 | `publicURL` | URL | empty | Top-level key of the runtime, runtime spec §11.3. Required by the core. |
 
 - The runtime owns `address`, `listen`, and `upstreams`, and strips them before it decodes the section (runtime §11).
@@ -163,7 +164,7 @@ An upgrade then runs `schema migrate` first, and new replicas turn ready once it
 
 - With `core.setup.logLink` on, the core MUST create and log one setup link once the migrations arrive (setup spec §9).
 
-## 9. Ten capabilities serve superadmins and members, and the issuer runs beside them
+## 9. The capabilities of the core serve people and workers, and the issuer runs beside them
 
 ```text
 process: konfidence run all
@@ -193,6 +194,7 @@ process: konfidence run all
 | `request` | none | schema `request`, the stored request IDs (D-797) | [spec](internal/request/SPEC.md) |
 | `listfilter` | none | no table. It parses filter expressions (D-798) | [spec](internal/listfilter/SPEC.md) |
 | `login` | forwards `AuthService`, serves `IssuerService` | no table | [spec](internal/login/SPEC.md) |
+| `broker` | `BackgroundJobService`, and `JobService` on the internal port | schema `broker` | [jobs spec](../../internal/jobs/SPEC.md) |
 
 - Each package of this table MUST implement the services of its row, by the rules of its spec.
 - `binding` and `project` MUST store request IDs only through `request` (D-797).
@@ -262,13 +264,12 @@ The test of the handler call counts no calls. It reads a value that only the han
 | Add a migration | yes | Run `schema migrate` before the new replicas. Old replicas stay ready. |
 | Rename a key | no | Accept both for one release with a warning, then drop the old one. |
 
-## 12. Version 0.7.0 does not cover these cases
+## 12. Version 0.9.0 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
 - The content of `/auth/`, of the OIDC metadata, and of Client ID Metadata Documents. The issuer spec adds them.
 - The MCP server and its protected resource metadata (D-576).
 - Network clients of the core and `CoreEnv.Dial` over the network. They follow with split mode (D-587).
-- The job broker. The jobs spec fixes it.
 - The check of `Konfidence-Client-Version` of public API spec §13.
 - The deletion of a project (D-777).
 - The own Sessions page of a person, the changes of the own login, and leaving an organisation (D-795). They follow in P4c.

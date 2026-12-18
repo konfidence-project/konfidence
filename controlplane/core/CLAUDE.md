@@ -19,6 +19,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `core.sudo.length` sets sudo mode for the installation, from `5m` to `12h`, `1h` by default.
 - `core.http.trustedProxies` lists the CIDRs whose `X-Forwarded-For` entry names the client. Empty trusts nobody.
 - Build and read public IDs only with `internal/publicid`.
+- `broker` owns the schema `broker`, serves `JobService` on the internal port and `BackgroundJobService` on the public port. The jobs spec holds its rules.
 - The issuer and the keyring run in the process of the core. Reach them only through `CoreEnv.Dial`, never inside a transaction.
 - `internal/keyring` owns the table `keyring.key` and fills the wrapped key of every keyring call. Call the keyring only through it.
 - The core calls `Unlock` of the keyring before it turns ready, and refuses keyring calls until then.
