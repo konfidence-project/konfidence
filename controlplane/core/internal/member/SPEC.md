@@ -239,7 +239,6 @@ enum MemberErrorReason {
 - An account that is no member of the organisation MUST answer `not_found` from every call with an `account_id`.
 - `RemoveMember`, `EndMemberSessions`, and `CreateMemberResetLink` MUST refuse the caller themself with `MEMBER_SELF` (D-785, D-805).
 - An invite with the role `administrator` MUST call `access.RequireSudo`, because it grants Administrator (D-781, D-805).
-- `RenewInvite` MUST check the address again. An address that now holds a membership answers `MEMBER_ALREADY_MEMBER` for an organisation invite (D-805).
 - A new membership MUST end every live `member_reset` link of its account, in the same transaction (D-805).
   A person who joins a second organisation after an Administrator made the link is then safe (D-780).
 - A Project owner lists the invites of their project with `project_id`. The switch of D-784 does not limit reading.
