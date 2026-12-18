@@ -8550,6 +8550,177 @@ P4c uses the same sudo mode for the changes of the own login (D-752) and for lea
   The core writes the last activity at most once a minute. The account stores the time of its last login for the member list (D-778).
   The member page shows the live sessions of a member. The own Sessions page stays in P4c.
 - Rejected: The last login and the sessions as empty columns until P4c.
+## D-830 ships the job catalog empty in P5b
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P5b ships `internal/jobs/catalog` without a queue, a kind, or a schedule.
+  `jobstest` declares its own test kinds. Their arguments are well-known wrapper messages, such as `google.protobuf.StringValue`.
+- Rejected: One real schedule now. No component handles a kind before the scanner (M1), and the core owns no queue.
+- Replaces: none
+
+The retention of the job table runs inside the broker and needs no kind.
+
+## D-831 counts a superadmin as holding the right on the whole installation
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A job with an empty scope is visible to every superadmin, and to nobody else.
+  A superadmin sees only such jobs. A member sees only jobs whose stored right they hold on the scope of the job.
+  `BackgroundJobService` carries the access rule `OPEN_AUTHENTICATED`. Its handler filters each job.
+- Rejected: A new permission `installation.operate`. A superadmin holds no binding (D-438), so nobody could hold it.
+- Replaces: none
+
+The handler check needs `access.Allowed` of P4b. The access spec lists `BackgroundJobService` among the RPCs whose handler checks its own permission, once P4b is on `v2`.
+
+## D-832 moves the job metrics to M1
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Two job metrics come with M1: the dead jobs, and the age of the oldest available job.
+  They arrive beside the alert of D-243 and the job screens.
+- Rejected: Both metrics in P5b. Without a kind, they always read zero, and no test row covers them.
+- Replaces: none
+
+The core can export them through `CoreEnv.Meter` today. The runtime serves `/metrics` and pushes OTLP.
+
+## D-833 tests the scope of a lease with the first component service
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P5b builds the lease check of the core.
+  It leaves out the test row "a builder cannot read a release of another organisation".
+  The first component service that reads scoped data adds that row, in M1 or M2.
+- Rejected: A test service that exists only for this row.
+- Replaces: none
+
+A task in the backlog tracks the row.
+
+## D-834 shortens three test rows of the job suite
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The row on database maintenance cuts a proxy in front of Postgres.
+  The cut lasts longer than one lease of 2 s.
+  The rows on schedules use periods of 1 s. The row on a retry without the right uses a Viewer.
+- Rejected: Stopping the shared Postgres of the checkout for 45 s. Periods of 1 min, which stretch a run to minutes.
+- Replaces: none
+
+A Developer holds `release.create` (access spec §6), so a Developer could retry a dead build.
+
+## D-835 answers aborted only for a token that no longer matches
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `Complete` answers `aborted` when the token no longer matches the job.
+  It answers `failed_precondition` when the job holds another outcome under that token.
+- Rejected: `aborted` for both. Jobs spec 0.5.0 said so in section 14, against its own section 8.
+- Replaces: none
+
+## D-836 carries the lease in the header Konfidence-Lease
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Every call of a handler to the core carries the header `Konfidence-Lease` with `<job ID>:<token>`.
+  The jobs library puts the lease into the context of the handler. An interceptor of the runtime client sends it.
+  An interceptor of the broker on the internal port checks the token.
+  It puts the scope of the job into the context.
+- Rejected: A lease field in every request message of every component service.
+- Replaces: none
+
+D-836 fills the gap of D-258, which named no carrier.
+
+## D-837 hands the queues and schedules to the broker and the fake
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The broker and the fake job queue take their queues and schedules as input.
+  Both default to `catalog.Queues()` and `catalog.Schedules()`.
+  Both take the backoff of a failed attempt as an option for tests. Production keeps the backoff of D-247.
+- Rejected: Test queues in the catalog of production.
+- Replaces: none
+
+The catalog is empty in P5b (D-830), so the suite needs queues of its own.
+A row that fails a job 10 times would wait hours with the backoff of D-247.
+
+## D-838 fixes the messages of a missed deadline and of an expired lease
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A handler past its deadline fails with "the handler ran past its deadline of <timeout>".
+  The sweep fails an expired lease with "the lease expired; see the log of <owner>".
+- Rejected: The general text "the handler failed" for both. It hides that the handler hung.
+- Replaces: none
+
+## D-839 checks the minimum period of a schedule in the catalog
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `jobs.Every` panics on a period below 1 s. `catalog.Schedules()` panics on a period below 1 min.
+- Rejected: A floor of 1 min in `jobs.Every`. It forces the suite to run for minutes.
+- Replaces: none
+
+A bad schedule of the catalog still stops the program at start.
+
+## D-840 runs the job suite through one driver
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `jobstest` defines a driver interface. The broker and the fake job queue each implement it.
+  The suite of jobs spec section 15 runs only through that interface.
+- Rejected: Two copies of the table.
+- Replaces: none
+
+## D-841 stops the scope of a job at the project in P5b
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `Enqueue` refuses a draft whose scope names an application, until the core stores applications.
+- Rejected: An application ID that no scope chain resolves.
+- Replaces: none
+
+The scope chain of P4b runs from the project to the organisation.
+
+## D-842 ends waiting claims at the next recheck after a drain starts
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A claim reads `runtime.DrainDeadline` on each claim recheck. Once a drain started, it answers empty.
+  A waiting claim therefore ends at most one recheck, 1 s, after the start.
+  A claim that arrives during the drain answers empty at once.
+- Rejected: A new drain channel in the runtime.
+- Replaces: none
+
+## D-843 names the keys of the jobs section
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The core section holds `jobs.leaseTime`, `jobs.claimWait`, `jobs.claimRecheck`, and `jobs.sweep`.
+  It also holds `jobs.retention.completed`, `jobs.retention.dead`, and `jobs.errorLength`.
+  Every key is optional, with the default of D-253. A value MAY come from the environment through `${NAME}`.
+- Rejected: Environment variables apart from the file. The file stays the one place that configures an installation (D-214).
+- Replaces: none
+
+No job setting is secret, so no key reads a file of its own.
+
+## D-844 builds the API for background jobs after P4b
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P5b builds the broker, the library, the fake, and the suite first.
+  `BackgroundJobService` and its two rows on rights come last, against the permission check of P4b on `v2`.
+- Rejected: A check of its own in the broker, which P4b would replace.
+- Replaces: none
+
+Without P4b on `v2` at that point, the slice stops and asks the operator.
+
+## D-845 ships no job screens in P5b
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P5b ships the API for background jobs, without a screen.
+  The screens of D-243 and D-244 come with M1, from the Figma drafts of the MVP.
+- Rejected: Screens in P5b. No real kind exists before the scanner (M1) and the builder (M2).
 - Replaces: none
 
 The SCIM mark and the SCIM rules of D-778, D-780, and D-785 wait for SCIM (D-395) and single sign-on (D-685).
