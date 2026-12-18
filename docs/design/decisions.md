@@ -9301,3 +9301,276 @@ The final review of jobs-broker found these gaps. The operator accepted the fixe
 - Replaces: none
 
 The final review of jobs-broker found these gaps. The operator accepted the fixes at gate B.
+
+## D-880 keeps one bundle store per installation
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: An installation has one S3 bucket as its bundle store, and the configuration file names it. Every object lies under the prefix of its organisation, which keeps the organisation wall.
+- Rejected: One store per project. It breaks the sharing of blobs across projects (D-149).
+- Replaces: D-148 and D-007, where they name the store of a project
+
+D-880 answers ST-1.
+
+## D-881 names every object by its content digest
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The key of an object is `orgs/<organisation ID>/blobs/sha256/<hex digest>`. The database records which release names which blob.
+- Rejected: Keys by project, application, or release. A shared blob then needs several copies.
+- Replaces: none
+
+The organisation ID is its public ID (public API spec §6).
+D-881 answers ST-2.
+
+## D-882 lets only the core hold the credentials of the store
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The core hands out a presigned PUT link per digest for each upload. It hands out a signed GET link for each download. No other component holds credentials of the store.
+- Rejected: Credentials of the store in the builder, which runs foreign charts.
+- Replaces: none
+
+The core never streams bundle bytes (D-148).
+D-882 answers ST-3.
+
+## D-883 makes the store refuse a body that does not match its digest
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A presigned PUT link signs the header `x-amz-checksum-sha256` with the expected digest. The store refuses a body with another checksum, with a changed header, or without the header.
+- Rejected: A check after the upload alone. A worker could poison a shared blob of its organisation before the check runs.
+- Replaces: none
+
+Tests show the refusal on AWS S3 and on MinIO before the first release.
+D-883 answers ST-4.
+
+## D-884 lets the signer read the store only through signed links
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The signer reads the chart and the source values through signed GET links that `SignerService` returns. It holds no credentials of the store.
+- Rejected: A second set of credentials of the store in the signer.
+- Replaces: none
+
+D-884 answers ST-5.
+
+## D-885 tracks blobs in PostgreSQL with a numeric ID and a collection time
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The table `blob` holds one row per organisation and digest. Each row has a numeric ID, a size, a state, and a collection time. The state is pending, live, or deleting. The table `release_blob` links a release to the numeric IDs of its blobs.
+- Rejected: The digest in every reference row. It needs 5.3 GB instead of 2.9 GB for 31 M references. Partitions or shards below about 300 M references.
+- Replaces: none
+
+A sizing run on PostgreSQL 18.7 modelled 50 organisations with 300 applications each.
+Each application had 12 releases of 171 blobs, and releases shared 75 % of their blobs.
+That gave 9.7 M blobs and 31 M references.
+An existence check of 171 digests took 2.4 ms. An orphan scan of the whole installation took 2.1 s.
+The threshold of 300 M references is an estimate, not a measurement.
+
+A build claims the blobs it reuses until its deadline, so a collection cannot take them.
+`FinishBuild` checks each new blob with a HEAD call, then marks every blob of the release live in one transaction.
+A blob in the state deleting fails the build, and the build retries.
+D-885 answers ST-6.
+
+## D-886 deletes an unused blob in two steps after a grace period
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A daily job collects blobs. A blob goes 7 days after its last kept release dropped it. An upload of an unfinished build goes 24 h after its claim. The job marks a batch as deleting, deletes the objects, and then deletes the rows. A weekly scan finds blobs that no release names and no mark reached.
+- Rejected: Deletion at the moment a release leaves the store. A build that reuses a blob at that moment loses it.
+- Replaces: none
+
+The core runs both jobs, because only the core holds credentials of the store (D-882).
+A crash between the steps leaves rows in the state deleting, and the next run finishes them first.
+D-886 answers ST-7.
+
+## D-887 lets a project set the lifecycle rules of its releases
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The store keeps the newest N releases of each application, 10 by default, from 3 to 50. A maximum age MAY remove older releases, and it is off by default. Every release that a slot names stays, and so does every release that a person keeps by hand. The installation default lives in the configuration file. A project MAY override it on the page Bundle store, which also offers a cleanup with a preview.
+- Rejected: A count that an administrator of the organisation sets (D-360). A read-only page Bundle store.
+- Replaces: D-360, where an administrator of the organisation sets the count
+
+The newest release of an application always stays.
+A removal deletes the bundle of a release. The release stays in the history, and nobody can promote it again.
+D-887 answers ST-8, ST-13, and ST-17.
+
+## D-888 supports AWS S3 and MinIO with two ways to sign in
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The store works with AWS S3 and MinIO. It signs in through the ambient identity of its platform, or with a static key and secret. The configuration names neither product. The web identity of Konfidence follows with its own slice.
+- Rejected: Other S3 implementations as supported targets. They stay best effort.
+- Replaces: none
+
+The ambient mode uses the default credential chain of the SDK, which covers EKS Pod Identity and IRSA.
+MinIO runs in `task dev`, in the e2e tests, and in CI.
+D-888 answers ST-9 and ST-15.
+
+## D-889 uses one endpoint, and a second one only for links
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The store has one `endpoint`. An optional `presignEndpoint` serves the links for landscapes and defaults to `endpoint`.
+- Rejected: Two required endpoints.
+- Replaces: none
+
+The control traffic of the core goes through the SDK to `endpoint`.
+D-889 answers ST-10 and ST-16.
+
+## D-890 leaves the encryption of stored values to the bucket
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Source values lie in the store as plain blobs. The bucket encrypts them at rest. Values are no secret store.
+- Rejected: Encryption of value blobs with a key of the keyring.
+- Replaces: none
+
+D-890 answers ST-11.
+
+## D-891 sets no quota on the store
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The MVP sets no quota. The page Bundle store shows the space that a project uses.
+- Rejected: Quotas per organisation or per project in the MVP.
+- Replaces: none
+
+D-891 answers ST-12.
+
+## D-892 places the store in the capability `blob` of the core
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The package `controlplane/core/internal/blob` implements the store, and its spec lies beside it.
+- Rejected: The package name `store`, which the layout spec bans.
+- Replaces: none
+
+D-892 answers ST-14.
+
+## D-893 builds the signer inside the core first
+
+- Date: 2026-12-18
+- Stage: 9
+- Decision: The first slice runs the signer in the process of the core (D-177). The spec also defines the signer as its own process for split mode.
+- Rejected: The separate process first.
+- Replaces: none
+
+D-893 answers SG-1.
+
+## D-894 gives the signer its own KEK and reads the root from files
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The signer wraps the keys of every keyset with its own KEK. The core stores the wrapped keys and cannot unwrap them. Root keys come from files, such as a mounted Kubernetes Secret. The MVP reads no key from a KMS.
+- Rejected: The KEK of the keyring, which lives in the core and parses outside input (D-079). A KMS for the root in the MVP.
+- Replaces: D-352 for the MVP, where it names a KMS
+
+A KMS follows in the order of D-736.
+D-894 answers SG-2, SG-5, and SG-18.
+
+## D-895 makes `konfidence signer keys init` create the root and the KEK
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The command creates the KEK file of the signer. It also creates the root key file, or N root files with a threshold. It never overwrites a file. Jobs create the keysets of the organisations.
+- Rejected: A command that also creates the keyset of each organisation. It runs before setup, when no organisation exists.
+- Replaces: none
+
+D-895 refines D-198 and answers SG-3 and SG-17.
+
+## D-896 gives each organisation one keyset chain under one root
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: One root signs for the whole installation. Each organisation has its own numbered keyset chain. A keyset holds the intent key, the manifest key, and the log key of its organisation.
+- Rejected: One root per organisation.
+- Replaces: none
+
+D-896 refines D-081 and D-347, and D-899 removes the bundle key.
+D-896 answers SG-4.
+
+## D-897 rotates the keys of a keyset with a daily job
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A daily schedule finds every organisation whose newest keyset reached half-life. A job per organisation then creates new keys and the next keyset.
+- Rejected: Rotation by hand.
+- Replaces: none
+
+D-897 answers SG-6.
+
+## D-898 destroys a private key by deleting its wrapped copy
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: At the end of its lifetime, the core deletes the wrapped private key. The public key stays in the older keysets.
+- Rejected: Expired private keys kept for an audit.
+- Replaces: none
+
+D-898 fills in the destruction of D-349 and answers SG-7.
+
+## D-899 ends signature verification at the bridge
+
+- Date: 2026-12-18
+- Stage: 6
+- Decision: The bridge verifies the release manifest and the digest of every file before it hands anything to the engine. The engine verifies no signature. Konfidence signs no chart with cosign, and the keyset holds no bundle key.
+- Rejected: Verification by Flux with a cosign key that an operator configures (D-110, D-362). A bridge that keeps that key current in Flux.
+- Replaces: D-110, D-361, and D-362. It removes the bundle key from D-079, D-081, D-347, D-349, and D-383.
+
+The engine pulls each chart by digest from the landscape registry, so a changed chart fails the pull.
+Argo CD already worked that way (D-156).
+D-899 answers SG-8, SG-9, SG-10, and SG-16.
+
+## D-900 writes no signature to Rekor
+
+- Date: 2026-12-18
+- Stage: 6
+- Decision: The signer writes no entry to Rekor or to another transparency service of Sigstore.
+- Rejected: Rekor entries for every signature.
+- Replaces: none
+
+D-900 answers SG-11 and SG-18.
+
+## D-901 specifies release signing first and intent signing after the log spec
+
+- Date: 2026-12-18
+- Stage: 9
+- Decision: Version 0.1.0 of the signer spec covers keys, keysets, and release signing. Intent and checkpoint signing follow the spec of the transparency log.
+- Rejected: One spec that waits for the log spec.
+- Replaces: none
+
+D-901 answers SG-12.
+
+## D-902 gives the signer four queues
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The signer owns the queues `sign-release`, `sign-intent`, `sign-checkpoint`, and `keysets`. `SignerService` on the core finishes each job (D-555).
+- Rejected: One queue, where a rotation of many organisations delays every release.
+- Replaces: none
+
+D-902 answers SG-13. The queue `keysets` carries the jobs of D-897 and D-903.
+
+## D-903 creates the first keyset of an organisation by a job
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Creating an organisation enqueues its first keyset job in the same transaction. The daily schedule of D-897 also runs at each start of the core, and it catches organisations without a keyset.
+- Rejected: A keyset that `konfidence signer keys init` creates.
+- Replaces: none
+
+D-903 answers SG-14 and SG-17.
+
+## D-904 lets the signer spec own the vector of the keyset chain
+
+- Date: 2026-12-18
+- Stage: 5
+- Decision: The signer spec owns the golden vector `keyset-chain` (D-464). Its signatures use deterministic ML-DSA.
+- Rejected: Vectors that only the bridge spec owns.
+- Replaces: none
+
+D-904 answers SG-15.
