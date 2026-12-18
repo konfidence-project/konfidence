@@ -21,6 +21,7 @@ import (
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/jobs/v1/jobsv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
+	"konfidence.cloud/api/konfidence/jobs/v1alpha1/jobsv1alpha1connect"
 	"konfidence.cloud/api/konfidence/member/v1alpha1/memberv1alpha1connect"
 	"konfidence.cloud/api/konfidence/organisation/v1alpha1/organisationv1alpha1connect"
 	"konfidence.cloud/api/konfidence/project/v1alpha1/projectv1alpha1connect"
@@ -40,6 +41,7 @@ import (
 	"konfidence.cloud/controlplane/core/internal/setup"
 	"konfidence.cloud/controlplane/core/internal/superadmin"
 	"konfidence.cloud/controlplane/core/internal/validation"
+	"konfidence.cloud/internal/jobs"
 	"konfidence.cloud/internal/runtime"
 )
 
@@ -49,6 +51,9 @@ type options struct {
 	ui            fs.FS            // nil means webui.Files()
 	queryTracer   pgx.QueryTracer  // nil in production
 	now           func() time.Time // nil in production; tests fix the clock of the login attempts
+
+	jobQueues     []jobs.Queue                   // nil means the catalog (D-837); tests bring queues because the catalog ships empty (D-830)
+	brokerCreated func(*broker.Broker, *db.Pool) // nil in production; tests enqueue through the broker of the core
 }
 
 // Component returns the registry entry of the core.
@@ -71,6 +76,7 @@ func publicMethods(
 	bindingSvc accessv1alpha1connect.BindingServiceHandler,
 	projectSvc projectv1alpha1connect.ProjectServiceHandler,
 	settingsSvc organisationv1alpha1connect.OrganisationSettingsServiceHandler,
+	backgroundSvc jobsv1alpha1connect.BackgroundJobServiceHandler,
 ) []connect.Method {
 	var methods []connect.Method
 	methods = append(methods, access.Methods(func(s *connect.Server) { setupv1alpha1connect.RegisterSetupServiceHandler(s, setupSvc) })...)
@@ -85,6 +91,9 @@ func publicMethods(
 	methods = append(methods, access.Methods(func(s *connect.Server) { projectv1alpha1connect.RegisterProjectServiceHandler(s, projectSvc) })...)
 	methods = append(methods, access.Methods(func(s *connect.Server) {
 		organisationv1alpha1connect.RegisterOrganisationSettingsServiceHandler(s, settingsSvc)
+	})...)
+	methods = append(methods, access.Methods(func(s *connect.Server) {
+		jobsv1alpha1connect.RegisterBackgroundJobServiceHandler(s, backgroundSvc)
 	})...)
 	return methods
 }
@@ -115,6 +124,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		accessv1alpha1connect.UnimplementedBindingServiceHandler{},
 		projectv1alpha1connect.UnimplementedProjectServiceHandler{},
 		organisationv1alpha1connect.UnimplementedOrganisationSettingsServiceHandler{},
+		jobsv1alpha1connect.UnimplementedBackgroundJobServiceHandler{},
 	), opts.publicMethods...)); err != nil {
 		return nil, fmt.Errorf("public api: %w", err)
 	}
@@ -145,10 +155,17 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	jobBroker, err := broker.New(pool, env.Logger, cfg.Jobs)
+	var brokerOpts []broker.Option
+	if opts.jobQueues != nil {
+		brokerOpts = append(brokerOpts, broker.WithQueues(opts.jobQueues...))
+	}
+	jobBroker, err := broker.New(pool, env.Logger, cfg.Jobs, brokerOpts...)
 	if err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("create broker: %w", err)
+	}
+	if opts.brokerCreated != nil {
+		opts.brokerCreated(jobBroker, pool)
 	}
 	passkeys := issuerv1connect.NewPasskeyServiceClient(issuer)
 	credentials := issuerv1connect.NewCredentialServiceClient(issuer)
@@ -163,6 +180,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		binding.NewService(pool, env.Logger),
 		project.NewService(pool, env.Logger),
 		organisation.NewSettingsService(pool, env.Logger),
+		jobBroker.BackgroundHandler(),
 	), opts.publicMethods...)
 	versions, err := embeddedVersions()
 	if err != nil {
