@@ -94,7 +94,7 @@ func storedOf(k KeyringKey) *keyringv1.StoredKey {
 }
 
 // readKeys returns the keys of the installation. Keys of organisations stay
-// out: Unlock refuses more than 64 keys (keyring spec §7.1, D-764).
+// out: Unlock refuses more than 64 keys (keyring spec §7.1, D-765).
 func readKeys(ctx context.Context, r db.Reader) ([]KeyringKey, error) {
 	keys, err := New(r).ListInstallationKeys(ctx)
 	if err != nil {
@@ -169,7 +169,7 @@ type PublicKey struct {
 
 // PublicKeys returns the public keys of a scope, oldest first. A scope
 // without a key gives an empty list (keyring spec §7). The core reads them
-// itself and never asks the keyring (D-767).
+// itself and never asks the keyring (D-768).
 func PublicKeys(ctx context.Context, r db.Reader, organisationID uuid.NullUUID) ([]PublicKey, error) {
 	rows, err := New(r).ListPublicKeys(ctx, organisationID)
 	if err != nil {

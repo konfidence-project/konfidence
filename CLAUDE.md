@@ -14,7 +14,7 @@ Read `docs/design/build-plan.md` first.
 
 ## Nothing stays compatible before the first released version
 
-- Break an API, a schema, a file format, or a configuration key without a deprecation (D-772).
+- Break an API, a schema, a file format, or a configuration key without a deprecation (D-773).
 - Remove what nothing uses in the same change. Keep no deprecated method, alias, or fallback.
 - Keep an upgrade path only where a decision names one, such as D-732.
 

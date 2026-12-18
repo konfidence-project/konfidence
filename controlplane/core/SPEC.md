@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-764 to D-766
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767
 **Implementation plan:** `docs/plans/05-member-login.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -182,8 +182,8 @@ process: konfidence run all
 - The registry of `cmd/konfidence` MUST hold `core`, `issuer`, and `keyring` (D-588, D-600, D-661).
 - `controlplane/core/internal/keyring` MUST forward `Sign`, `Hmac`, `Encrypt`, and `Decrypt` ([spec](../keyring/SPEC.md), section 7).
 - The core MUST dial the keyring at start, like the issuer. Without a keyring in the process, the start fails.
-- The core MUST unlock the keyring before it turns ready, as section 7.1 of that spec states (D-764, D-766).
-- `controlplane/core/internal/keyring` MUST own the schema `keyring` with the table `keyring.key` (D-765).
+- The core MUST unlock the keyring before it turns ready, as section 7.1 of that spec states (D-765, D-767).
+- `controlplane/core/internal/keyring` MUST own the schema `keyring` with the table `keyring.key` (D-766).
 - The core MUST reach the issuer only through `CoreEnv.Dial("issuer")`. In P2 the issuer runs in the process of the core (runtime spec §8.1).
 
 ## 10. Conformance is tested through the binary

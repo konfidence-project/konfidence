@@ -68,7 +68,7 @@ func (c *Client) unlock(ctx context.Context, keys []KeyringKey, accountsExist bo
 }
 
 // storeImported stores the keys of the key file in one transaction. When the
-// table refuses one, it stores none and the start goes on with step 5 (D-766).
+// table refuses one, it stores none and the start goes on with step 5 (D-767).
 func (c *Client) storeImported(ctx context.Context, imported []*keyringv1.StoredKey) error {
 	if len(imported) == 0 {
 		return nil

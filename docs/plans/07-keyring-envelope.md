@@ -1,7 +1,7 @@
 # Plan 07: two core replicas use the same keys, and a backup is the database plus one KEK
 
-**Slice:** keyring-envelope · **Branch:** `nirnanaaa/keyring-envelope` (D-771) · **Status:** built
-**Specs:** the five of the table below. **Decisions:** D-730 to D-732, D-734, D-740, D-741, D-763 to D-773
+**Slice:** keyring-envelope · **Branch:** `nirnanaaa/keyring-envelope` (D-772) · **Status:** built
+**Specs:** the five of the table below. **Decisions:** D-730 to D-732, D-734, D-740, D-741, D-764 to D-774
 
 Status values: draft, approved, built, merged.
 
@@ -107,7 +107,7 @@ Two tasks never share a file. K-1 owns the protobuf file and runs `task generate
 - K-2 builds the path of the KEK file, its checks, its creation, and the KEK ID.
 - K-2 also builds the wrapping, and the memory of unwrapped keys.
 - K-3 reduces the package to a reader of the key file, and keeps the key ID. It removes the lock, the writes, and the folder check.
-- K-1 removes `PublicKeys` and its messages, and lets `buf breaking` skip `proto/konfidence/internal` (D-772).
+- K-1 removes `PublicKeys` and its messages, and lets `buf breaking` skip `proto/konfidence/internal` (D-773).
 - K-4 takes the key of each call from the request.
 - K-4 adds `Unlock`, `CreateKey`, and `HmacWithSecret`. It reads the key file only in an `Unlock` without keys.
 - K-5 creates `keyring.key` as keyring spec §7 shows, in migration 00010.
@@ -212,7 +212,7 @@ Step 4 passes this JSON to the workflow verbatim.
       "files": ["cmd/konfidence/go.mod", "cmd/konfidence/go.sum", ".golangci.yml"],
       "dependsOn": [],
       "specs": ["docs/specs/layout/SPEC.md"],
-      "rules": "Layout spec §7 and D-773: let only the `_test.go` files of cmd/konfidence import the Postgres driver, and add the driver to the module. Change no other import rule."
+      "rules": "Layout spec §7 and D-774: let only the `_test.go` files of cmd/konfidence import the Postgres driver, and add the driver to the module. Change no other import rule."
     }
   ]
 }
@@ -220,14 +220,14 @@ Step 4 passes this JSON to the workflow verbatim.
 
 ## The operator decided the open questions at gate A
 
-1. The `_test.go` files of `cmd/konfidence` MAY import a Postgres driver (D-773, layout spec 0.11.5 §7).
+1. The `_test.go` files of `cmd/konfidence` MAY import a Postgres driver (D-774, layout spec 0.11.5 §7).
 2. T-R2 compares the `PEPPER` MAC of both replicas. No Go test can set a password as a member without a passkey ceremony.
-3. `PublicKeys` leaves the protobuf file at once. Nothing stays compatible before the first released version (D-772).
+3. `PublicKeys` leaves the protobuf file at once. Nothing stays compatible before the first released version (D-773).
 4. A Secret of Kubernetes mounts with the mode `0644` by default, which keyring spec §5.2 refuses.
    The slice of the Helm chart sets `defaultMode: 0440`. No issue exists for it yet.
 
 ## The operator accepted the findings of gate B
 
-- The three final reviews found 20 defects. The operator had all of them fixed (D-774).
+- The three final reviews found 20 defects. The operator had all of them fixed (D-775).
 - Three fixes have no test. They are the import that stores all keys or none, and two cleanups around the KEK file.
 - A verifier still trusts the public key of the table. Keyring spec §10 names that case.
