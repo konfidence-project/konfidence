@@ -111,6 +111,7 @@ service KeyringService {
   rpc Encrypt(EncryptRequest) returns (EncryptResponse);
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
   rpc HmacWithSecret(HmacWithSecretRequest) returns (HmacWithSecretResponse);
+  rpc PublicKeys(PublicKeysRequest) returns (PublicKeysResponse) { option deprecated = true; }
 }
 
 message SignRequest {
@@ -138,6 +139,7 @@ message SignResponse { bytes signature = 1; string key_id = 2; }
 - The keyring spec, [`controlplane/keyring/SPEC.md`](../../../controlplane/keyring/SPEC.md), fixes the messages, the keys, and the KEK file.
 - The core MUST store every key wrapped, and pass the wrapped key with each call (D-730, D-753).
 - The core MUST read public keys from its table `keyring.key`. The keyring serves none (D-750).
+- `PublicKeys` MUST stay in the protobuf file for one minor version, as section 10 states. The keyring answers `unimplemented`.
 - The core MUST refuse a request of a component that carries a wrapped key.
 - The keyring MUST NOT return any of its keys unwrapped.
 - The keyring MUST refuse a `Sign` whose payload type does not belong to the purpose.
