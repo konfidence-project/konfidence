@@ -37,9 +37,7 @@ func (p *process) openCoreListeners(core *coreConfig, env CoreEnv) error {
 	}
 
 	var internalTLS *tls.Config
-	if identity.Disabled {
-		p.log.Warn("identity is disabled, internal calls run without tls and without a client certificate")
-	} else {
+	if identity != nil {
 		w, err := p.watchCertificate(identity.Cert, identity.Key)
 		if err != nil {
 			return fmt.Errorf("identity: %w", err)
@@ -53,7 +51,6 @@ func (p *process) openCoreListeners(core *coreConfig, env CoreEnv) error {
 	connecthttp.Mount(bridge, env.Servers.Bridge)
 	internalMux := http.NewServeMux()
 	connecthttp.Mount(internalMux, env.Servers.Internal)
-	internal := nameNetworkCaller(identity.Disabled, internalMux)
 
 	// The origin of publicURL is the only trusted origin (§7, D-645).
 	publicCOP := http.NewCrossOriginProtection()
@@ -64,16 +61,21 @@ func (p *process) openCoreListeners(core *coreConfig, env CoreEnv) error {
 	}
 	public := publicCOP.Handler(env.Public)
 
-	for _, l := range []struct {
+	type listenSpec struct {
 		name    string
 		address string
 		handler http.Handler
 		tls     *tls.Config
-	}{
+	}
+	specs := []listenSpec{
 		{"public", core.Listen.Public.Address, public, publicTLS},
 		{"bridge", core.Listen.Bridge.Address, bridge, bridgeTLS},
-		{"internal", core.Listen.Internal.Address, internal, internalTLS},
-	} {
+	}
+	// Without identity no internal port opens; every internal call stays in the process (§7, D-805).
+	if identity != nil {
+		specs = append(specs, listenSpec{"internal", core.Listen.Internal.Address, nameNetworkCaller(internalMux), internalTLS})
+	}
+	for _, l := range specs {
 		if err := p.serve(l.name, l.address, l.handler, l.tls); err != nil {
 			return err
 		}

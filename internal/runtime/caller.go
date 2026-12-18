@@ -2,16 +2,11 @@ package runtime
 
 import (
 	"context"
-	"net"
 	"net/http"
 	"strings"
 
 	"connectrpc.com/connect/v2"
 )
-
-// componentHeader names the caller of an internal call while identities are
-// off (§10).
-const componentHeader = "Konfidence-Component"
 
 // componentURIPrefix starts the URI SAN that names a component (§10).
 const componentURIPrefix = "spiffe://konfidence/component/"
@@ -37,47 +32,17 @@ func CallAs(name string) connect.ClientInterceptor {
 	}
 }
 
-// sameHostRequest reports whether a request to the internal port can come from
-// a process on this host. Without client certificates, the Host header and the
-// browser headers are the only evidence against a web page that rebinds its
-// DNS name to a loopback address (§10, D-742). A name never counts, because
-// the page controls its resolution.
-func sameHostRequest(r *http.Request) bool {
-	if r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" {
-		return false
-	}
-	host := r.Host
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	} else {
-		host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
-}
-
 // nameNetworkCaller wraps the handler of the internal port. It always replaces
 // the caller of the context, so a value set before the handler never counts.
-// The header counts only with identity: disabled (§10, D-664).
-func nameNetworkCaller(identityDisabled bool, next http.Handler) http.Handler {
+// Only the URI SANs of the peer certificate name a component (§10, D-805).
+func nameNetworkCaller(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if identityDisabled && !sameHostRequest(r) {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
 		var names []string
-		switch {
-		case !identityDisabled:
-			if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
-				for _, u := range r.TLS.PeerCertificates[0].URIs {
-					if name, ok := strings.CutPrefix(u.String(), componentURIPrefix); ok && name != "" {
-						names = append(names, name)
-					}
+		if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
+			for _, u := range r.TLS.PeerCertificates[0].URIs {
+				if name, ok := strings.CutPrefix(u.String(), componentURIPrefix); ok && name != "" {
+					names = append(names, name)
 				}
-			}
-		default:
-			if name := r.Header.Get(componentHeader); name != "" {
-				names = []string{name}
 			}
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), callerKey{}, names)))

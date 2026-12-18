@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/url"
 	"os"
 	"reflect"
@@ -20,8 +19,10 @@ const coreName = "core"
 // processConfig holds the top-level keys and the runtime-owned keys of the core.
 type processConfig struct {
 	// PublicURL is nil while publicURL is empty.
-	PublicURL  *url.URL
-	Identity   identityConfig
+	PublicURL *url.URL
+	// Identity is nil without the identity key. The internal port and every
+	// network hop need it (§7, §10).
+	Identity   *identityConfig
 	Operations operationsConfig
 	Telemetry  telemetryConfig
 	// Core is set when the process runs the core.
@@ -31,10 +32,9 @@ type processConfig struct {
 }
 
 type identityConfig struct {
-	Disabled bool   `yaml:"-"`
-	Cert     string `yaml:"cert"`
-	Key      string `yaml:"key"`
-	CA       string `yaml:"ca"`
+	Cert string `yaml:"cert"`
+	Key  string `yaml:"key"`
+	CA   string `yaml:"ca"`
 }
 
 type operationsConfig struct {
@@ -80,28 +80,11 @@ type upstreamConfig struct {
 	Address string `yaml:"address"`
 }
 
-// disabledKeyword is the scalar that stands in for a mapping of certificate files.
+// disabledKeyword is the scalar that stands in for a mapping of certificate files of a port.
 const disabledKeyword = "disabled"
 
 func isDisabled(n *yaml.Node) bool {
 	return n.Kind == yaml.ScalarNode && n.Value == disabledKeyword
-}
-
-func (c *identityConfig) UnmarshalYAML(n *yaml.Node) error {
-	if isDisabled(n) {
-		*c = identityConfig{Disabled: true}
-		return nil
-	}
-	type plain identityConfig
-	return n.Load((*plain)(c), yaml.WithKnownFields())
-}
-
-func (c identityConfig) MarshalYAML() (any, error) {
-	if c.Disabled {
-		return disabledKeyword, nil
-	}
-	type plain identityConfig
-	return plain(c), nil
 }
 
 func (c *tlsConfig) UnmarshalYAML(n *yaml.Node) error {
@@ -129,7 +112,7 @@ func defaultCoreConfig() coreConfig {
 	return coreConfig{Listen: coreListen{
 		Public:   listenConfig{Address: ":8443"},
 		Bridge:   listenConfig{Address: ":8444"},
-		Internal: internalListen{Address: "127.0.0.1:8445"},
+		Internal: internalListen{Address: ":8445"},
 	}}
 }
 
@@ -205,10 +188,14 @@ func loadConfig(configPath string, names []string, registry []Component) (*loade
 		p.PublicURL = u
 	}
 	if n := fields["identity"]; n != nil {
-		errs = appendErr(errs, decodeNode(n, "identity", &p.Identity))
-	}
-	if !p.Identity.Disabled && (p.Identity.Cert == "" || p.Identity.Key == "" || p.Identity.CA == "") {
-		errs = append(errs, errors.New("identity: set cert, key, and ca, or write \"identity: disabled\""))
+		var id identityConfig
+		if err := decodeNode(n, "identity", &id); err != nil {
+			errs = append(errs, err)
+		} else if id.Cert == "" || id.Key == "" || id.CA == "" {
+			errs = append(errs, errors.New("identity: set cert, key, and ca"))
+		} else {
+			p.Identity = &id
+		}
 	}
 	if n := fields["operations"]; n != nil {
 		errs = appendErr(errs, decodeNode(n, "operations", &p.Operations))
@@ -251,7 +238,11 @@ func loadConfig(configPath string, names []string, registry []Component) (*loade
 		out.sections[name] = value
 	}
 	if p.Core != nil {
-		errs = append(errs, validateCore(p.Core, p.Identity.Disabled)...)
+		// The default address is not evidence: only a key in the file is (D-805).
+		if fields["identity"] == nil && mappingValue(mappingValue(fields[coreName], "listen"), "internal") != nil {
+			errs = append(errs, errors.New("core.listen.internal: set without identity, which the internal port needs; set identity or remove core.listen.internal"))
+		}
+		errs = append(errs, validateCore(p.Core, p.Identity != nil)...)
 	}
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
@@ -283,7 +274,7 @@ func splitCore(section *yaml.Node, p *processConfig) (*yaml.Node, error) {
 }
 
 // validateCore applies the rules of §10 and §8 to the keys the runtime owns.
-func validateCore(c *coreConfig, identityDisabled bool) []error {
+func validateCore(c *coreConfig, hasIdentity bool) []error {
 	var errs []error
 	for _, l := range []struct {
 		path string
@@ -296,11 +287,8 @@ func validateCore(c *coreConfig, identityDisabled bool) []error {
 			errs = append(errs, fmt.Errorf("%s.tls: set cert and key, or write \"tls: disabled\"", l.path))
 		}
 	}
-	if c.Listen.Internal.Address == "" {
+	if hasIdentity && c.Listen.Internal.Address == "" {
 		errs = append(errs, errors.New("core.listen.internal.address: must not be empty"))
-	} else if identityDisabled && !isLoopbackAddress(c.Listen.Internal.Address) {
-		// Without identity there is no client authentication, so the port must not face the network (D-671).
-		errs = append(errs, fmt.Errorf("core.listen.internal.address: %q is not a loopback address, which identity: disabled requires", c.Listen.Internal.Address))
 	}
 	// P1 has no request-path component outside the process of the core (§8).
 	names := make([]string, 0, len(c.Upstreams))
@@ -392,8 +380,8 @@ func checkKnown(n *yaml.Node, t reflect.Type, path string) error {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	// The two types that also take "disabled" still hold known keys as a mapping.
-	ownKeys := t == reflect.TypeFor[tlsConfig]() || t == reflect.TypeFor[identityConfig]()
+	// tlsConfig also takes "disabled" and still holds known keys as a mapping.
+	ownKeys := t == reflect.TypeFor[tlsConfig]()
 	if !ownKeys && reflect.PointerTo(t).Implements(unmarshalerType) {
 		return nil
 	}
@@ -566,17 +554,4 @@ func LoadPublicURL(configPath string) (*url.URL, error) {
 		return nil, errors.Join(errs...)
 	}
 	return decodePublicURL(n)
-}
-
-// isLoopbackAddress reports whether a host:port names 127.0.0.0/8 or ::1.
-// A name is refused, also localhost, because the resolver and the host file
-// decide its address (D-743). An empty host listens on every interface and is
-// refused.
-func isLoopbackAddress(addr string) bool {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }
