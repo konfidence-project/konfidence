@@ -1,9 +1,11 @@
 # Web UI specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687
-**Implementation plan:** `docs/plans/05-member-login.md`
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800
+**Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
-The web UI is the browser client of the control plane. It covers the setup, login, invites, organisations, and the sign-in settings in this version.
+The web UI is the browser client of the control plane.
+This version covers the setup, login, invites, organisations, and the sign-in settings.
+It also covers projects, members, roles, and sudo mode.
 Engineers and AI agents read this spec before they add a route, a feature, a component, or a test.
 The folder `platforms/web` implements it.
 
@@ -25,6 +27,11 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Sign-in settings | The settings page of an organisation for login methods, domains, the identity provider, and sessions. |
 | Qualified administrator | An administrator with a password and a second factor (D-397, D-410). |
 | Translation catalogue | The file that holds every string a person reads (D-407). |
+| Resource segment | The last path segment of a resource page: `<name as slug>-<base32 ID>` (D-638). |
+| Landing project | The project that `GetLandingProject` returns for a person in one organisation (D-789). |
+| Sudo mode | A short time after a proof of the person, in which protected actions run (D-757, D-793). |
+| Inactive element | A control or page that P4b draws, but whose slice comes later (D-800). |
+| Data table | The one table component of People, Members, Invites, and Roles (D-792). |
 
 ## 3. The browser talks only to the API, and the identity service sets the session
 
@@ -117,22 +124,77 @@ localStorage ── /theme.js, before the first paint ──► data-theme on <h
 - The UI MUST load its fonts from its own origin. It MUST work without a request to another host (D-623).
 - The build MUST ship the licence text of each font under `/licenses/`.
 
-## 5b. Two layouts hold every page
+## 5b. Five layouts hold every page
 
 | Layout | Pages | Parts |
 | --- | --- | --- |
 | Entry layout | `/setup`, `/reset`, `/invite`, and the login pages | brand panel with the logo, and the content beside it (D-625) |
-| App shell | every page after login | top bar, navigation, breadcrumbs, content, and user menu (D-626) |
+| Project layout | every page of a project outside its settings | top bar, project sidebar, breadcrumbs, and content (D-790) |
+| Settings layout | the settings of the organisation, of a project, and of the account | top bar, back link, title, sections, and content (D-790) |
+| Full screen | `/<slug>`: "Select project" and the screens of D-791 | top bar and centred content, without a sidebar |
+| Admin shell | every page below `/admin` | top bar, navigation, breadcrumbs, and content (D-626) |
 
 - Every page MUST work from 320 px on, without scrolling sideways.
 - Below 1024 px, the brand panel MUST become a strip with the logo above the content.
-- Below 1024 px, the navigation MUST open from a button in the top bar. Escape MUST close it.
-- The navigation MUST end with the entry "Settings" at its bottom (D-083).
-- A superadmin MUST see the group "Installation" with the entry "Organisations" (D-640).
-- A member MUST see the group "Deliver", with "Projects" until applications exist (D-640).
-- A settings page MUST show its own navigation: a link back, the title "Settings", and its pages.
-- The user menu MUST hold the name of the person, the organisations, the theme, and the logout.
+- Below 1024 px, the sidebar MUST open from a button in the top bar. Escape MUST close it.
 - The shell MUST show only entries that its caller passes. It MUST NOT hold sample data.
+
+The admin shell keeps its navigation:
+
+- A superadmin MUST see the group "Installation" with the entry "Organisations" (D-640).
+- The navigation MUST end with the entry "Settings" at its bottom (D-083).
+
+### 5c. The top bar holds the same controls on every page after login
+
+| Control | Behaviour | Decision |
+| --- | --- | --- |
+| Logo | opens the landing project | D-787 |
+| Project switcher | names the current project, or "No project" | D-788, D-791 |
+| Search | disabled | D-800 |
+| Approvals | disabled | D-800 |
+| Sudo indicator | "Confirmed · 42 min" with "End now", only in sudo mode | D-757 |
+| Avatar | opens the user menu | D-787 |
+
+- The top bar MUST draw every control of this table, also the inactive ones (D-787).
+- The user menu MUST hold the name, the organisations, the theme, "Account settings", and the logout.
+- The user menu MUST hold "Organisation settings" for an Administrator of the organisation (D-787).
+- The user menu MUST be the only place that switches the organisation (D-083, D-787).
+- "Account settings" MUST open `/account/overview` (D-800).
+
+The project switcher opens a menu (D-788):
+
+- The menu MUST hold a search field, the list of readable projects, and "New project" apart below the list.
+- The list MUST call `ListProjects` with pages of 50, and search through the filter `text : "…"`.
+- "New project" MUST show only with `project.create` on the organisation.
+- It MUST open a dialog with name and description. After the create, the Applications page of the new project opens.
+- A page MUST NOT list all projects (D-788).
+
+### 5d. The project sidebar names every part of a project
+
+```text
+Applications
+Fleet       Overview · Landscapes · Landscape groups
+Insights    Metrics · Audit
+──────────
+Project settings                       (pinned to the bottom)
+```
+
+- The sidebar MUST show the entries and sections of this diagram, in this order (D-790).
+- The sidebar MUST NOT hold a Projects entry or Approvals (D-788, D-790).
+- An entry without its slice MUST open an inactive page (section 9i).
+
+### 5e. The settings layout leads back where the person came from
+
+| Settings of | Back link to | Sections |
+| --- | --- | --- |
+| The organisation | the landing project | Access: Members, Roles, Sign-in, Security |
+| A project | the Applications page of the project | General, People, Repositories and credentials, Values, Registries, Bundle store, Workload identity |
+| The account | the organisation that the person came from | Overview |
+
+- A settings page MUST show its back link, the title, and its sections on the left (D-101, D-790).
+- The sections of the project settings follow Figma frame T14, which is provisional. The plan revisits it at gate B.
+- Security of the organisation, and every project section after People, MUST be an inactive page (D-786, D-800).
+- The account settings MUST show only Overview, as an inactive page. P4c adds the sections of D-749.
 
 ## 6. Every path starts with the organisation or with admin
 
@@ -144,22 +206,39 @@ localStorage ── /theme.js, before the first paint ──► data-theme on <h
 | `/invite#<token>` | Joining an organisation | D-568, D-676 |
 | `/login` | Login, e-mail first, for superadmins too | D-386, D-607 |
 | `/<slug>/login` | Login of one organisation | D-388 |
-| `/<slug>` | The projects of the organisation | D-687 |
-| `/<slug>/settings` | The settings of the organisation | D-687 |
-| `/<slug>/…` | Pages of one organisation | D-402 |
+| `/<slug>` | "Select project", or a full screen of D-791 without projects | D-789, D-791 |
+| `/<slug>/projects/<p>` | Leads to `…/applications` | D-790 |
+| `/<slug>/projects/<p>/applications` | "No applications" without a button. The button comes with M1 | D-776, D-786 |
+| `/<slug>/projects/<p>/fleet/overview`, `…/fleet/landscapes`, `…/fleet/landscape-groups` | Inactive pages | D-790, D-800 |
+| `/<slug>/projects/<p>/insights/metrics`, `…/insights/audit` | Inactive pages | D-790, D-800 |
+| `/<slug>/projects/<p>/settings/general` | Name and description of the project | D-777, D-783 |
+| `/<slug>/projects/<p>/settings/people` | The people of the project, and the invite dialog | D-777, D-792 |
+| `/<slug>/projects/<p>/settings/{repositories,values,registries,bundle-store,workload-identity}` | Inactive pages | D-786 |
+| `/<slug>/settings/members` | Members, with the tabs Members and Invites | D-778, D-784 |
+| `/<slug>/settings/members/<m>` | One member | D-778, D-785 |
+| `/<slug>/settings/roles` | The permissions of each role, read-only | D-779 |
 | `/<slug>/settings/sign-in` | Sign-in settings | D-101, D-401 |
-| `/<slug>/<area>/<name>-<id>` | One resource of an organisation, such as a project | D-638 |
+| `/<slug>/settings/security` | Inactive page | D-778, D-800 |
+| `/<slug>/…` | Pages of one organisation | D-402 |
+| `/account/overview` | Inactive page in the settings layout | D-749, D-800 |
 | `/admin/organisations` | Organisations of the installation | D-393 |
 | `/admin/organisations/new` | Form for a new organisation | D-635 |
 | `/admin/organisations/<slug>` | One organisation from the outside | D-393 |
 | `/admin/settings/superadmins` | Superadmins of the installation | D-647 |
 
 - `/admin/settings` MUST lead to `/admin/settings/superadmins`.
+- `/<slug>/settings` MUST lead to `/<slug>/settings/members`. `…/projects/<p>/settings` MUST lead to `…/settings/general`.
+- `/account` MUST lead to `/account/overview`.
+- `<p>` is the resource segment of a project, and `<m>` that of a member.
 - The first path segment of every page without a slug MUST be a reserved slug (organisation spec §5, D-637).
 
-A link to a resource follows these rules from the first resource page on (D-638, D-639):
+A resource segment follows these rules (D-638, D-639):
 
-- The ID at the end of the last segment MUST find the resource. It is the base32 form of the ID without its prefix.
+- The ID at the end of the segment MUST find the resource. It is the base32 form of the ID without its prefix.
+- The name part MUST lowercase the name and turn each run of characters outside `a-z0-9` into one `-`.
+- The name part MUST hold at most 40 characters, and MUST NOT start or end with `-`.
+- A name without any character of `a-z0-9` MUST leave the ID alone as the segment.
+- The name part MUST NOT find anything. Two projects with the same name keep apart through their IDs.
 - A URL with an old name MUST change to the current name, and only after the API answered the read.
 - A resource of another organisation than `<slug>` MUST show the same page as a missing one.
 
@@ -201,7 +280,7 @@ passkey ── autofill on the e-mail field ──► cookie ──► return pa
 - The wait after failed attempts MUST look the same for a known and an unknown address (D-627).
 - A password login MUST ask for the second factor before it creates a session (D-389).
 - After login, the page MUST open the return path only if it is a path on the same origin.
-- Without a return path, a superadmin MUST land on `/admin/organisations`, and a member where `/` leads (D-681).
+- Without a return path, a superadmin MUST land on `/admin/organisations`. A member MUST land as section 9d states (D-681, D-789).
 - `kden login` MUST end on the same login page (D-142, D-408).
 - An answer `unauthenticated` from the API MUST open the login page with the current path as return path.
 - An organisation with single sign-on MUST send a person with a password session to its provider on entry (D-387).
@@ -343,9 +422,9 @@ The link card shows a new link once (D-657):
 
 ```text
 /invite#<token> ── CheckLink of MemberService
-   ├─ no account ── name ─┬─ Create passkey ── BeginPasskey ── FinishPasskey ──► /<slug>
-   │                      └─ Use a password instead ── password ── BeginPassword ── QR code, code ── FinishPassword ── recovery codes ──► /<slug>
-   ├─ account exists ── login on /login ──► Join ── JoinOrganisation ──► /<slug>
+   ├─ no account ── name ─┬─ Create passkey ── BeginPasskey ── FinishPasskey ──► landing
+   │                      └─ Use a password instead ── password ── BeginPassword ── QR code, code ── FinishPassword ── recovery codes ──► landing
+   ├─ account exists ── login on /login ──► Join ── JoinOrganisation ──► landing
    └─ MEMBER_LINK_INVALID ──► invalid link
 /reset#<token>, LINK_KIND_MEMBER_RESET ──► the same steps without a name
 ```
@@ -358,7 +437,8 @@ The link card shows a new link once (D-657):
 - The QR code MUST carry the accessible name `QR code for your authenticator app` (D-689).
 - The browser MUST draw the QR code itself. The key MUST NOT reach another host, the history, storage, or a log.
 - The last step MUST show the 10 recovery codes once, with `Copy codes` and `I saved the codes`.
-- `I saved the codes` MUST open the organisation. The person is logged in from the moment the codes show (D-676).
+- `I saved the codes` MUST open the landing of section 9d. The person is logged in from the moment the codes show (D-676).
+- An invite to a project MUST land in that project, because the invite wrote its binding (D-796).
 - After a reload during the password or the authenticator step, the person MUST open the link again.
 
 | State | When | The page shows |
@@ -377,14 +457,139 @@ The link card shows a new link once (D-657):
 - `Log in to join` MUST end a session of another address first, through `Logout`.
 - A reload during that login MUST lead to the state "Invalid invite", because the token is gone.
 
-## 9d. A member lands in their organisation
+## 9d. A member lands on their last project
+
+```text
+login, finished invite, or choice on / ── GetLandingProject
+   ├─ a project ──► /<slug>/projects/<p>/applications
+   └─ none ──► /<slug>
+                 ├─ readable projects ──► "Select project"
+                 ├─ project.create ──► "Create the first project of <organisation>"
+                 └─ otherwise ──► "Nothing is shared with you yet"
+```
 
 - `/` MUST open the only organisation of a member directly. With several, it MUST list them by name (D-681).
 - A member without an organisation MUST see `You do not belong to an organisation.` and the logout.
-- `/<slug>` MUST show the breadcrumbs `<organisation> / Projects` and the text `No projects yet`. It has no button until P4b (D-687).
-- `/<slug>/settings` MUST show the title `Settings` and the text `No settings yet` (D-687).
+- Opening an organisation from the login, an invite, `/`, or the user menu MUST follow the diagram (D-789).
+- Opening a project other than the landing project MUST call `MarkProjectVisited`.
+- `/<slug>` MUST show "Select project" with one tile per readable project: name and, when present, description (D-776, D-789).
 - Every page below `/<slug>` MUST find the organisation through `ListMyOrganisations`.
-- The user menu MUST list the organisations of the member and switch between them.
+
+Without any readable project, `/<slug>` shows a full screen (D-791):
+
+| Person | The screen shows |
+| --- | --- |
+| holds `project.create` on the organisation | "Create the first project of <organisation>", with a form for name and description |
+| anyone else | the name of the organisation, and below it "Nothing is shared with you yet" |
+
+- A full screen MUST show no sidebar. The project switcher MUST say "No project".
+- A full screen MUST NOT list the Administrators (D-791).
+- After the first create, the Applications page of the new project MUST open.
+
+## 9e. The pages of a project start empty
+
+- `…/applications` MUST show "No applications" in the centre of the canvas, without a button. M1 adds it (D-786).
+- General MUST change the name and the description through `UpdateProject`, with the etag of the read.
+- The name MUST hold 1 to 100 characters, not only spaces. The description MUST hold at most 500.
+- After a rename, the address MUST change to the new resource segment.
+- People MUST list the bindings of the project in the data table, through `ListBindings`.
+- People MUST mark the organisation roles that count on the project as inherited.
+- An inherited role MUST NOT change in the row menu of People. It changes on the member page.
+- A role change MUST go through the row menu, never through a select in the row (D-792).
+- "Invite" on People MUST open the invite dialog of section 9f with the scope of the project.
+
+## 9f. The organisation settings manage members, invites, and roles
+
+The Members page holds two tabs (D-778, D-784):
+
+| Tab | Columns | Search and filter | Row menu |
+| --- | --- | --- | --- |
+| Members | name, address, organisation role, number of projects, last login | `text`, and `role` with `none` | opens the member page |
+| Invites | address, role, scope, inviter, expiry | `text`, and the project | "New link" (`RenewInvite`), "End invite" (`EndInvite`) |
+
+- An expired invite MUST show as expired in its row.
+- A new link MUST show once in the link card of section 9, under the same rules.
+- The Invites tab MUST show the switch "Project owners may add people to their projects" (D-784).
+- The switch MUST be disabled without `organisation.edit` on the organisation.
+- The SCIM mark of D-778 MUST NOT show until SCIM exists (D-795).
+
+The invite dialog asks for an address, a role, and a scope:
+
+- An invite to the organisation MUST offer the role picker of section 9g with the organisation as scope.
+- An invite to a project MUST offer the role picker with that project as scope.
+- A new link MUST show in the link card. An existing member added to a project MUST show in People at once (D-796).
+- `MEMBER_ALREADY_MEMBER` MUST show "Already a member" at the address field (D-782).
+- Every other address MUST get the same text, whether it has an account or not (D-782).
+- `INVITE_NOT_ALLOWED` MUST show that the organisation does not let project owners add people.
+- The e-mail field follows Figma frame P5, which is provisional. The plan revisits it at gate B.
+
+The member page `/<slug>/settings/members/<m>` shows one member (D-778, D-785):
+
+| Part | Content |
+| --- | --- |
+| Roles | the organisation role and every project role, each with a row menu |
+| Sessions | browser and system from the user agent, IP address, login time, and last activity (D-795) |
+| Actions | "Remove", "Create reset link", and "Log out everywhere" |
+
+- "Remove" MUST need sudo mode, and MUST stay disabled for the last Administrator (D-778, D-781).
+- "Create reset link" MUST need sudo mode, and MUST show only while the member is `resettable` (D-780).
+- A member with another membership MUST see the note that a superadmin resets them (D-780).
+- The reset dialog MUST name that the finished reset ends every login of the member, then show the link.
+- "Log out everywhere" MUST NOT need sudo mode (D-781).
+- Granting or removing Administrator MUST need sudo mode. Other role changes MUST NOT (D-781).
+- The own member page MUST offer no remove, no reset, and no logout. It MUST link to `/account/overview` (D-785, D-800).
+
+The Roles page lists the permissions of each built-in role from `ListRoles`, read-only (D-779, D-448).
+
+## 9g. The UI shows only what a person may do
+
+- The shell MUST call `GetMyAccess` for the organisation, and for the project of the page.
+- The UI MUST hide every action whose permission `GetMyAccess` does not return (D-779).
+- "Invite" MUST show only while `can_invite` is true for the scope of the page (D-779, D-784).
+- The header MUST show the role of the person on the current scope (D-779).
+
+The role picker shows all five roles in the order of `ListRoles`:
+
+- A role MUST be disabled when the person lacks one of its permissions on the scope (D-441).
+- Administrator MUST be disabled on a project scope, because it exists only on the organisation.
+- A disabled role MUST name its reason beside it. The picker MUST NOT hide it (D-779).
+
+## 9h. Sudo mode confirms a protected action in place
+
+```text
+action ── call ── SUDO_REQUIRED ──► "Confirm it's you" ── BeginSudo
+                                        ├─ passkey ── navigator.credentials.get() ─┐
+                                        └─ authenticator code ─────────────────────┴─ FinishSudo ──► same call again
+```
+
+- `SUDO_REQUIRED` MUST open the dialog "Confirm it's you" on the same page (D-757).
+- The dialog MUST offer the passkey when `request_options_json` is not empty, and the code when `code_allowed` is true.
+- The dialog MUST NOT accept a password or a recovery code (D-759).
+- After `FinishSudo`, the UI MUST repeat the same call once, and the page MUST keep its input.
+- `SUDO_FAILED` MUST show an error in the dialog. The dialog stays open.
+- Closing the dialog MUST save nothing and keep the input of the page.
+- An action that meets an expired sudo mode MUST ask again and save nothing (D-757).
+- The top bar MUST show "Confirmed · 42 min" while `sudo_expire_time` lies ahead, with the minutes left.
+- "End now" MUST call `EndSudo` and hide the indicator.
+
+## 9i. Inactive elements send no request
+
+- Search and Approvals MUST show as disabled controls in the top bar (D-800).
+- Fleet, Insights, the later project sections, Security, and `/account/overview` MUST open an empty canvas.
+- An inactive page MUST NOT name a later slice (D-800).
+- An inactive page MUST NOT send a request beyond the shell (D-800).
+- The shell MUST send only `ListMyOrganisations`, `GetSession`, `GetMyAccess`, and `ListProjects` for the switcher.
+
+## 9j. Tables, empty states, and forms behave the same everywhere
+
+- People, Members, Invites, and Roles MUST use the data table: header, rows, row menu, and pagination (D-792).
+- A page of the data table MUST show 25 rows and the range, such as "1–25 of 132".
+- "Next" MUST use `next_page_token`. "Previous" MUST use the token that the UI kept for the earlier page.
+- A new search or filter MUST start again at the first page, because a token binds its filter.
+- A page MAY hide columns of the data table.
+- Every empty state MUST sit on the canvas, without a card (D-792).
+- A save that ends in `STALE_ETAG` MUST show the banner "Changed by someone else" with a reload (D-783).
+- The form MUST keep its input while that banner shows.
 
 ## 10. The build runs the compiler, the linter, and the formatter
 
@@ -405,8 +610,8 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | --- | --- |
 | E-mail of a domain with single sign-on | The browser goes to the provider of that organisation. |
 | E-mail of any other address | The password field appears. A known and an unknown address get the same answer. |
-| An invited person chooses a password, adds the authenticator, and saves the codes | The Projects page of the organisation opens. |
-| An invited person creates a passkey | The Projects page of the organisation opens. |
+| An invited person chooses a password, adds the authenticator, and saves the codes | The landing of the organisation opens. |
+| An invited person creates a passkey | The landing of the organisation opens. |
 | A person mistypes the code of the new authenticator | The error shows at the field, and the key stays the same. |
 | A person opens an invite | The address bar shows no token, and the invite still finishes with it. |
 | A person with an account opens an invite | They log in, confirm, and land in the new organisation. |
@@ -414,8 +619,8 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person opens a dead invite | The page says that the link does not work and whom to ask. |
 | A short password | The field names the minimum, and nothing is sent. |
 | A member finishes a reset | The same steps run without a name, and the organisation opens. |
-| A member logs in with password and code | The Projects page opens. |
-| A member logs in with a recovery code | They add a new authenticator and see new codes before the Projects page opens. |
+| A member logs in with password and code | The landing of the organisation opens. |
+| A member logs in with a recovery code | They add a new authenticator and see new codes before the landing opens. |
 | A person waits after failed attempts | The button stays disabled and counts down, then works again. |
 | A login that took too long | The page starts again with the e-mail address and says why. |
 | A person picks a passkey from the autofill | They land as with the button. |
@@ -452,6 +657,22 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A late answer for an old setup link arrives after a person opened a new one | The page keeps the form of the new link. |
 | A person picks a dark theme in the user menu and reloads | The page is dark again, from its first paint. |
 | A person goes back to the theme of the system and reloads | The page follows the system again. |
+| A member logs in after working in a project | The Applications page of that last project opens. |
+| A member without any role opens the organisation | The page shows "Nothing is shared with you yet" and no sidebar. |
+| An Administrator opens an organisation without projects | They create the first project on the full screen, and its Applications page opens. |
+| A person opens a project link with an old name | The address changes to the new name, and only after the read answered. |
+| A person opens a project link of another organisation | The page does not exist, and it names no detail. |
+| A person saves project settings after someone else changed them | "Changed by someone else" shows, and the input stays. |
+| An Administrator removes a member outside sudo mode | "Confirm it's you" opens. After the code, the member is gone without a second click. |
+| A person closes "Confirm it's you" | Nothing changed, and the input stays. |
+| A person opens Fleet, Insights, or a later project section | An empty canvas shows, and no request leaves beyond the shell. |
+| A Project owner opens the role picker | Administrator shows disabled, with its reason. |
+| A Viewer opens People | No action that changes people shows. |
+| A Project owner invites while the organisation switch is off | No "Invite" shows. |
+| An Administrator invites an existing member to a project | The member shows in People at once, and no link shows. |
+| An Administrator invites an address that is a member already | "Already a member" shows at the address field. |
+| A person pages back in a table of 132 members | The first page shows again with "1–25 of 132". |
+| The last Administrator opens their own member page | No remove shows, and the page links to the account settings. |
 
 - Component tests MUST run against an in-memory API, built with `createRouterTransport` of connect-es.
 - The setup flow MUST run in Playwright against the built binary, with a database of its own (D-612).
@@ -459,7 +680,10 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
   set up, create an organisation, see the invite link, log out, and log in with the passkey.
 - The same flow MUST continue with the invite (D-670).
   It opens the link, chooses a password, adds the authenticator, and saves the recovery codes.
-  It then sees the Projects page, logs out, and logs in again with password and code.
+  It then sees the landing of the organisation, logs out, and logs in again with password and code.
+- The same flow MUST continue with projects and roles (D-789, D-796).
+  The Administrator creates a project and invites a Developer to it.
+  The invitee opens the link, joins, and lands on the Applications page of that project.
 - The flow MUST compute each code from the key that the page shows. The login MUST use the code of the next time step, because each code works once.
 - The flows of single sign-on MUST run in Playwright against `task dev`, with a local Ory Hydra as the OIDC provider (D-411).
 - No test covers a vendor identity provider or SAML (D-411).
@@ -475,16 +699,20 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.6.0 does not cover these cases
+## 13. Version 0.7.0 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
-- The content of the Projects page and of the settings of an organisation. P4b and later slices build them (D-670).
 - A check of a new password against common passwords (D-683).
 - The settings page "Second factor". The first action that asks for a second factor brings it.
-- Search, the project switch, the health status, and the approval count of the top bar (D-626).
+- The content of search and approvals in the top bar (D-800).
+- The account settings beyond an empty Overview. P4c builds them (D-749).
+- The removal of a project (D-777).
+- The content of Fleet, Insights, and the project sections after People (D-786, D-790).
+- The SCIM mark, and the SCIM and single sign-on rules of the member page (D-795). They wait for SCIM (D-395).
+- Custom roles, group bindings, and service accounts (D-779).
+- The audit log, also the entry for "Log out everywhere" (D-794).
+- A reset of a member with several memberships in the superadmin console. Gate A decides it.
 - Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
-
-- The screens for rollouts, promotions, and applications (D-134).
+- The screens for applications, releases, rollouts, and promotions (D-134, D-776).
 - The operator UI and the switch to it (D-085, D-086).
-- SCIM (D-395).
 - German and any other language than English (D-407).
