@@ -12,6 +12,12 @@ Read `docs/design/build-plan.md` first.
 - Put the short form of a spec into the `CLAUDE.md` of its directory, and link the spec.
 - Repository-wide specs live in `docs/specs/<topic>/SPEC.md`, such as the toolchain spec.
 
+## Nothing stays compatible before the first released version
+
+- Break an API, a schema, a file format, or a configuration key without a deprecation (D-756).
+- Remove what nothing uses in the same change. Keep no deprecated method, alias, or fallback.
+- Keep an upgrade path only where a decision names one, such as D-732.
+
 ## Every feature slice follows the feature-delivery skill
 
 - Run [`.claude/skills/feature-delivery/`](.claude/skills/feature-delivery/SKILL.md) for every feature slice (D-561).
