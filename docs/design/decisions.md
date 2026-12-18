@@ -8163,7 +8163,7 @@ D-763 refines D-760.
 
 - Date: 2026-12-18
 - Stage: 4
-- Decision: The KEK is 32 random bytes in base64, in the file `keyring.kek.file`. Its ID is `kek_` plus 8 bytes of a SHA-256 over the KEK.
+- Decision: The KEK is 32 random bytes in base64, in the file `keyring.kek.file`. Its ID is `kek_` plus 8 bytes of a SHA-256 over a fixed text and the KEK.
   The keyring creates the file only when the core reports a database without keys.
 - Rejected: A KEK in a configuration value, which would hold the KEK in the configuration struct. A KEK ID stored beside the KEK.
 - Replaces: none
@@ -8188,7 +8188,7 @@ D-747 applies D-731.
 - Decision: `controlplane/core/internal/keyring` owns the table `keyring.key`, with one row per purpose and scope.
   The keyring creates a key through `CreateKey` and returns it wrapped. The core stores it, reads the stored row, and uses only that row.
 - Rejected: A table `keyring_keys` in `public`, which the database spec forbids. A lock around the creation.
-- Replaces: none
+- Replaces: D-663 in part. The core asks for a key, and the keyring keeps none.
 
 Two replicas that create a key at the same time end with the row of one of them.
 
@@ -8207,7 +8207,8 @@ Without the second rule, a replica without the file creates a new pepper, and ev
 
 - Date: 2026-12-18
 - Stage: 4
-- Decision: The table `keyring.key` holds the public key of each signing key. The core reads it there. `KeyringService` loses `PublicKeys`.
+- Decision: The table `keyring.key` holds the public key of each signing key. The core reads it there. The keyring stops serving `PublicKeys`.
+  The method leaves the protobuf file one minor version later, as internal API spec §10 states.
 - Rejected: A call to the keyring for data that the core already stores.
 - Replaces: D-556 in part, for `PublicKeys`
 
