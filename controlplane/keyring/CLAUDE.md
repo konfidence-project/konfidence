@@ -2,14 +2,16 @@
 
 The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 
-- Only the core calls the keyring. The keyring calls nothing.
-- Never return, log, or put into an error a private key, a seed, or a symmetric key.
+- Only the core calls the keyring. The keyring calls nothing, and opens no database connection.
+- Never return or log the KEK, a private key, a seed, a symmetric key, or a decrypted secret. Keep them out of errors.
 - Each purpose and each organisation has its own key. The pepper, the login address key, the recovery code key, and the authenticator key exist once per installation.
-- A new key reaches the disk before the first signature with it.
-- One file holds every key: `keyring.file`, or `konfidence/keyring.json` in the XDG config home.
-- The first start creates the file with the mode `0600`. Never change or replace a file that is broken or open to others.
-- One process owns a key file and locks it. Write through a new file and a rename.
+- One file holds the KEK: `keyring.kek.file`, or `konfidence/keyring.kek` in the XDG config home. Every other key lives wrapped in the table `keyring.key` of the core.
+- The keyring creates the KEK only in `Unlock`, and only for a database without keys. Never replace a KEK file.
+- A KEK file with broken content, or one that others can read, stops the start. Several keyrings may read one KEK file, and none locks it.
+- A wrapped key works only for the purpose, the scope, and the key ID of its wrapping.
+- Every call but `Unlock` and `CreateKey` takes its key from the request. `CreateKey` keeps no state.
+- `Unlock` returns the keys of the key file of version 0.2.0 once. Only read that file.
 - `Sign` covers the DSSE encoding, and only the payload types of its purpose.
-- The start adds missing keys of new purposes to an existing file. A missing pepper stops it.
 - `Encrypt` binds a ciphertext to its context, such as an account ID.
-- Tests set `keyring.file` or `XDG_CONFIG_HOME` to a temporary folder, never the home folder.
+- `HmacWithSecret` decrypts a secret, computes the MAC, and never returns the secret.
+- Tests set `keyring.kek.file`, `keyring.file`, or `XDG_CONFIG_HOME` to a temporary folder, never the home folder.
