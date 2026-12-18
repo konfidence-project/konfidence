@@ -1,7 +1,7 @@
 # Internal API specification
 
-**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-773, D-730, D-734, D-768, D-770, D-771, D-805
-**Implementation plan:** `docs/design/build-plan.md`: phase 5
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-773, D-730, D-734, D-768, D-770, D-771, D-805. Also D-753, D-759, D-793, D-795
+**Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The internal API joins the core and the other components of the control plane on the internal port.
 This spec lists every internal service, who calls it, and the access table that guards it.
@@ -238,6 +238,10 @@ service IssuerService {
   rpc FinishNewAuthenticator(FinishNewAuthenticatorRequest) returns (FinishNewAuthenticatorResponse);
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
   rpc EndSession(EndSessionRequest) returns (EndSessionResponse);
+  rpc BeginSudo(BeginSudoRequest) returns (BeginSudoResponse);
+  rpc FindSudoAuthenticator(FindSudoAuthenticatorRequest) returns (FindSudoAuthenticatorResponse);
+  rpc RenewSudo(RenewSudoRequest) returns (RenewSudoResponse);
+  rpc EndSudo(EndSudoRequest) returns (EndSudoResponse);
 }
 
 message CreateLoginChallengeRequest { bytes ceremony = 1; }
@@ -261,8 +265,15 @@ message CreateSessionRequest {
   uint32 sign_count = 3;
   bool backup_state = 4;
   string replaced_session_id = 5;   // the session of this browser, empty without one
+  Client client = 6;
 }
 message CreateSessionResponse { string set_cookie = 1; }
+
+// Client carries the headers Konfidence-Client-Agent and Konfidence-Client-Address back unchanged.
+message Client {
+  string user_agent = 1;            // up to 512 bytes, empty when the browser sent none
+  string ip_address = 2;            // an IPv4 or IPv6 address, empty when unknown
+}
 
 message StartPasswordLoginRequest { string email = 1; }
 message StartPasswordLoginResponse {
@@ -292,6 +303,7 @@ message FinishCodeLoginRequest {
   int64 step = 2;                   // the time step of the code
   string replaced_session_id = 3;
   Version authenticator = 4;        // as StartCodeLogin returned it
+  Client client = 5;
 }
 
 // Version names one state of a row: its ID and its version column (db spec §7).
@@ -313,6 +325,7 @@ message FinishNewAuthenticatorRequest {
   int64 step = 2;
   repeated RecoveryCodeHash recovery_code_hashes = 3;  // 10
   string replaced_session_id = 4;
+  Client client = 5;
 }
 message FinishNewAuthenticatorResponse { string set_cookie = 1; }
 
@@ -323,11 +336,48 @@ message GetSessionResponse {
   string email = 3;
   google.protobuf.Timestamp expires_at = 4;
   AccountKind account_kind = 5;
+  google.protobuf.Timestamp sudo_until = 6;  // empty without sudo mode
 }
 enum AccountKind { ACCOUNT_KIND_UNSPECIFIED = 0; ACCOUNT_KIND_SUPERADMIN = 1; ACCOUNT_KIND_MEMBER = 2; }
 
 message EndSessionRequest { string session_id = 1; }
 message EndSessionResponse { string set_cookie = 1; }
+
+message BeginSudoRequest { string session_id = 1; }
+message BeginSudoResponse {
+  string account_id = 1;
+  repeated bytes credential_ids = 2; // the passkeys of the account, empty without one
+  bool has_authenticator = 3;        // always false for a superadmin
+}
+
+message FindSudoAuthenticatorRequest { string session_id = 1; }
+message FindSudoAuthenticatorResponse {
+  string account_id = 1;
+  EncryptedSecret secret = 2;
+  string attempt_id = 3;
+  Version authenticator = 4;        // the authenticator row that the secret came from
+}
+
+message RenewSudoRequest {
+  string session_id = 1;
+  oneof proof {
+    PasskeyProof passkey = 2;
+    CodeProof code = 3;
+  }
+}
+message PasskeyProof {
+  bytes credential_id = 1;
+  uint32 sign_count = 2;
+  bool backup_state = 3;
+}
+message CodeProof {
+  int64 step = 1;                   // the time step of the code
+  Version authenticator = 2;        // as FindSudoAuthenticator returned it
+}
+message RenewSudoResponse { string set_cookie = 1; }   // a new session value, same session ID
+
+message EndSudoRequest { string session_id = 1; }
+message EndSudoResponse {}
 ```
 
 | Method | The core does |
@@ -345,6 +395,10 @@ message EndSessionResponse { string set_cookie = 1; }
 | `FinishNewAuthenticator` | replaces the authenticator and the recovery codes, uses the challenge, resets the count, and creates a session, in one transaction |
 | `GetSession` | returns the account behind a live session |
 | `EndSession` | ends the session |
+| `BeginSudo` | returns the passkeys of the account of the session, and whether it has an authenticator |
+| `FindSudoAuthenticator` | adds an attempt for the address hash of the account, and returns the encrypted secret |
+| `RenewSudo` | uses the proof, resets the count for a code, and renews sudo mode with a new session value, in one transaction |
+| `EndSudo` | ends sudo mode, and keeps the session and its value |
 
 - `account_id` MUST carry the form of public API spec §6, such as `acc_01jfz…`. The issuer passes it on unchanged.
 - `challenge_id`, `session_id`, and `replaced_session_id` MUST be plain UUIDs.
@@ -362,12 +416,23 @@ message EndSessionResponse { string set_cookie = 1; }
   A code of a replaced authenticator then opens no session.
 - `UseRecoveryCode` MUST answer `failed_precondition` for a code that does not exist or has been used.
 - `EndSession` MUST succeed for a session that has already ended.
+- `CreateSession`, `FinishCodeLogin`, and `FinishNewAuthenticator` MUST store `client` and start sudo mode (issuer spec §7.1).
+- The core MUST store an `ip_address` that does not parse as unknown.
+- `BeginSudo`, `FindSudoAuthenticator`, `RenewSudo`, and `EndSudo` MUST answer `not_found` for a session that has ended.
+- `FindSudoAuthenticator` MUST answer `not_found` for an account without an authenticator.
+- `FindSudoAuthenticator` MUST answer `resource_exhausted` with the reason `LOGIN_DELAYED` while the address waits.
+- `RenewSudo` MUST answer `failed_precondition` for a passkey of another account.
+- `RenewSudo` MUST answer `failed_precondition` for a used time step, or for an authenticator row that is gone or changed.
+- `EndSudo` MUST succeed for a session without sudo mode.
 - Neither side MUST log a `set_cookie`, a `ceremony`, a `credential_id`, an `email`, a hash, or a secret.
+- Neither side MUST log a `user_agent` or an `ip_address`.
 
 The core forwards each call of `AuthService` after its own chain:
 
 - The core MUST send the ID of the caller's session in the header `Konfidence-Session-Id`, and nothing without a session.
-- The core MUST NOT pass on any other header of the client, so a client never sets that one.
+- The core MUST send the client data in `Konfidence-Client-Agent` and `Konfidence-Client-Address` (login spec §5.2).
+- The core MUST build both headers itself, and leave out `Konfidence-Client-Address` when the address is unknown.
+- The core MUST NOT pass on any other header of the client. A client then sets none of these three.
 - The core MUST pass the response header `Set-Cookie` of the issuer on to the client, and no other header.
 - The core MUST pass an error of the issuer with a reason on to the client. Any other error becomes `internal`.
 
@@ -392,6 +457,7 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | --- | --- |
 | The builder calls `ScannerService` | `permission_denied`, and nothing changes |
 | A caller that names no component calls `CreateSession` on the internal port | `permission_denied`, and no session exists |
+| A caller that names no component calls `RenewSudo` on the internal port | `permission_denied`, and sudo mode does not start |
 | A builder one minor version older finishes a build against a newer core | the release exists, and the job completes |
 
 ## 10. The internal API changes safely in these steps
@@ -403,7 +469,7 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. Before the first released version, remove it at once (D-773). |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
-## 11. Version 0.5.0 does not cover these cases
+## 11. Version 0.7.0 does not cover these cases
 
 - The methods of `PromoterService`, `SignerService`, and `NotifierService`. Their component specs add them.
 - How the keys of the keyring rotate.
