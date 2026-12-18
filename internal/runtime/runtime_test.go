@@ -105,6 +105,7 @@ var _ = Describe("A konfidence process", func() {
 			Entry("when the address names every IPv4 interface", "0.0.0.0"),
 			Entry("when the address names every IPv6 interface", "::"),
 			Entry("when the address names a host on the network", "konfidence.example.com"),
+			Entry("when the address names localhost", "localhost"),
 		)
 	})
 
