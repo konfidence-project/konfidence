@@ -6,7 +6,6 @@ import {
   type Binding,
 } from "kden-api/konfidence/access/v1alpha1/binding_service_pb";
 import { Code } from "@connectrpc/connect";
-import { ProjectService } from "kden-api/konfidence/project/v1alpha1/project_service_pb";
 import { useState } from "react";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
@@ -18,6 +17,7 @@ import { StaleBanner } from "../../ui/StaleBanner";
 import { isStaleEtag } from "../../ui/apiError";
 import { SudoCancelledError, useSudo } from "../../ui/sudo";
 import { pageSize, Table, usePageTokens, useShownIndex } from "../../ui/Table";
+import { useCurrentProject } from "../session/session";
 import { ChangeRoleDialog, InviteDialog, type InviteResult } from "./inviteDialog";
 import {
   buildFilter,
@@ -43,11 +43,8 @@ export function PeoplePage() {
   const projectId = parseResourceSegment(segment, "prj");
   const roles = useRoleOptions(organisation.id);
   const access = useAccess(organisation.id, projectId);
-  const project = useQuery(
-    ProjectService.method.getProject,
-    { projectId: projectId ?? "" },
-    { enabled: projectId !== undefined },
-  );
+  // The project guard of the shell reads the project (web spec §9i).
+  const { project } = useCurrentProject();
   const tokens = usePageTokens();
   const [text, setText] = useState("");
   const [role, setRole] = useState("");
@@ -84,7 +81,7 @@ export function PeoplePage() {
 
   const slug = organisation.slug;
   const base = `/${slug}/projects/${segment}`;
-  const projectName = project.data?.project?.name ?? "";
+  const projectName = project.name;
   const breadcrumbs = [
     { label: organisation.name ?? slug, href: `/${slug}` },
     { label: projectName, href: base },
@@ -93,9 +90,7 @@ export function PeoplePage() {
   ];
 
   const missing =
-    projectId === undefined ||
-    (access.error !== null && access.error.code === Code.NotFound) ||
-    (project.error !== null && project.error.code === Code.NotFound);
+    projectId === undefined || (access.error !== null && access.error.code === Code.NotFound);
   if (missing) {
     return (
       <Page title={t`People`} breadcrumbs={breadcrumbs.slice(0, 1)} section="settings">
@@ -105,7 +100,8 @@ export function PeoplePage() {
   }
 
   const permissions = access.data?.permissions ?? [];
-  const canBind = permissions.includes("role.bind");
+  // With the switch of D-784 off, the core refuses a Project owner every change (binding spec §6.1).
+  const canBind = permissions.includes("role.bind") && (access.data?.canInvite ?? false);
 
   function invited(result: InviteResult) {
     setInviting(false);
