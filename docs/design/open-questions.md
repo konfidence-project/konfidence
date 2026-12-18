@@ -268,3 +268,13 @@ The rows below refer to `docs/design/decisions.md` at commit `56e0c67`.
 
 D-061 brings Flux back.
 D-LAND-03, D-LAND-04, D-XFER-06, and D-PROMO-05 name Flux objects and need a second form for Argo CD.
+
+## The application wizard has no open question
+
+The design owner opened this topic on 2026-12-18.
+D-829 answered Q-547 on the same day, and D-833 answered Q-548.
+
+## The core specs of applications, landscapes, and grants have no open question
+
+The design owner opened this topic on 2026-12-18.
+D-841 to D-846 answered Q-549 to Q-555 on the same day.
