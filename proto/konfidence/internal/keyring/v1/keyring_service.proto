@@ -2,13 +2,17 @@ syntax = "proto3";
 
 package konfidence.internal.keyring.v1;
 
+import "google/protobuf/timestamp.proto";
+
 // KeyringService is served by the keyring and forwarded by the core, never through the public API.
 service KeyringService {
+  rpc Unlock(UnlockRequest) returns (UnlockResponse);
+  rpc CreateKey(CreateKeyRequest) returns (CreateKeyResponse);
   rpc Sign(SignRequest) returns (SignResponse);
   rpc Hmac(HmacRequest) returns (HmacResponse);
   rpc Encrypt(EncryptRequest) returns (EncryptResponse);
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
-  rpc PublicKeys(PublicKeysRequest) returns (PublicKeysResponse);
+  rpc HmacWithSecret(HmacWithSecretRequest) returns (HmacWithSecretResponse);
 }
 
 enum KeyPurpose {
@@ -19,16 +23,62 @@ enum KeyPurpose {
   KEY_PURPOSE_LOGIN_ADDRESS = 4;
   KEY_PURPOSE_RECOVERY_CODE = 5;
   KEY_PURPOSE_AUTHENTICATOR = 6;
+  KEY_PURPOSE_WEBHOOK_SECRET = 7;
+}
+
+message WrappedKey {
+  // key_...
+  string key_id = 1;
+  // kek_...
+  string kek_id = 2;
+  // 60 bytes.
+  bytes wrapped = 3;
+}
+
+// StoredKey is one row of the table keyring.key.
+message StoredKey {
+  WrappedKey key = 1;
+  KeyPurpose purpose = 2;
+  // org_..., empty for the installation.
+  string organisation_id = 3;
+  string algorithm = 4;
+  // ML-DSA-65 only: the encoding of FIPS 204, 1952 bytes.
+  bytes public_key = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message UnlockRequest {
+  // Every stored key of the installation, at most 64.
+  repeated StoredKey keys = 1;
+  // The database holds an account.
+  bool accounts_exist = 2;
+}
+
+message UnlockResponse {
+  string kek_id = 1;
+  // The keys of the key file, only for a request without keys.
+  repeated StoredKey imported = 2;
+}
+
+message CreateKeyRequest {
+  KeyPurpose purpose = 1;
+  // org_..., empty for the installation.
+  string organisation_id = 2;
+}
+
+message CreateKeyResponse {
+  StoredKey key = 1;
 }
 
 message SignRequest {
   // TOKEN or STATEMENT.
   KeyPurpose purpose = 1;
-  // org_…, empty for the installation.
+  // org_..., empty for the installation.
   string organisation_id = 2;
   string payload_type = 3;
   // 1 byte to 64 KiB.
   bytes payload = 4;
+  WrappedKey key = 5;
 }
 
 message SignResponse {
@@ -43,6 +93,7 @@ message HmacRequest {
   string key_id = 2;
   // 1 byte to 1 KiB.
   bytes data = 3;
+  WrappedKey key = 4;
 }
 
 message HmacResponse {
@@ -51,12 +102,15 @@ message HmacResponse {
 }
 
 message EncryptRequest {
-  // AUTHENTICATOR.
+  // AUTHENTICATOR or WEBHOOK_SECRET.
   KeyPurpose purpose = 1;
-  // 1 to 256 bytes, such as acc_….
+  // 1 to 256 bytes, such as acc_...
   string context = 2;
   // 1 byte to 1 KiB.
   bytes plaintext = 3;
+  // org_... for WEBHOOK_SECRET, otherwise empty.
+  string organisation_id = 4;
+  WrappedKey key = 5;
 }
 
 message EncryptResponse {
@@ -67,33 +121,40 @@ message EncryptResponse {
 message DecryptRequest {
   // AUTHENTICATOR.
   KeyPurpose purpose = 1;
-  // Required.
+  // Required for the core.
   string key_id = 2;
   // The context of Encrypt.
   string context = 3;
   // 29 bytes to 2 KiB.
   bytes ciphertext = 4;
+  // Empty.
+  string organisation_id = 5;
+  WrappedKey key = 6;
 }
 
 message DecryptResponse {
   bytes plaintext = 1;
 }
 
-message PublicKeysRequest {
-  // TOKEN or STATEMENT.
+message HmacWithSecretRequest {
+  // WEBHOOK_SECRET.
   KeyPurpose purpose = 1;
-  // org_…, empty for the installation.
+  // org_...
   string organisation_id = 2;
+  WrappedKey key = 3;
+  // The context of Encrypt.
+  string context = 4;
+  // The secret, as Encrypt returned it.
+  bytes ciphertext = 5;
+  // 1 byte to 1 MiB.
+  bytes data = 6;
+  // Empty, or 32 bytes to compare.
+  bytes expected_mac = 7;
 }
 
-message PublicKeysResponse {
-  repeated PublicKey keys = 1;
-}
-
-message PublicKey {
-  string key_id = 1;
-  // "ML-DSA-65".
-  string algorithm = 2;
-  // The encoding of FIPS 204, 1952 bytes.
-  bytes key = 3;
+message HmacWithSecretResponse {
+  // Only without expected_mac.
+  bytes mac = 1;
+  // Only with expected_mac.
+  bool matches = 2;
 }

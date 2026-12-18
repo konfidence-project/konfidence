@@ -1,12 +1,12 @@
-// Package keyring holds the signing keys and the pepper key of an
-// installation, and uses them for the core (keyring spec §3).
+// Package keyring holds the KEK of an installation and uses the wrapped keys
+// that the core passes with each call (keyring spec §3).
 package keyring
 
 import (
 	"context"
-	"fmt"
 
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
+	"konfidence.cloud/controlplane/keyring/internal/kek"
 	"konfidence.cloud/controlplane/keyring/internal/keyfile"
 	"konfidence.cloud/controlplane/keyring/internal/signing"
 	"konfidence.cloud/internal/runtime"
@@ -14,9 +14,18 @@ import (
 
 // Config is the section keyring.
 type Config struct {
-	// File is the key file. Empty means konfidence/keyring.json in the XDG
-	// config home. The default stays empty so `config defaults` prints no
-	// path of the person who runs it.
+	// KEK names the file of the key-encryption key.
+	KEK KEKConfig `yaml:"kek"`
+	// File is the key file of version 0.2.0, which Unlock reads once. Empty
+	// means konfidence/keyring.json in the XDG config home. The default stays
+	// empty so `config defaults` prints no path of the person who runs it.
+	File string `yaml:"file"`
+}
+
+// KEKConfig is the section keyring.kek.
+type KEKConfig struct {
+	// File is the KEK file. Empty means konfidence/keyring.kek in the XDG
+	// config home.
 	File string `yaml:"file"`
 }
 
@@ -25,30 +34,21 @@ func Component() runtime.Component {
 	return runtime.DefineRequestPath("keyring", Config{}, New)
 }
 
-// New opens and locks the key file. The lock lives until Run ends, or until
-// New fails.
+// New reads the KEK file. A missing file is no error: the keyring then starts
+// without a KEK, and Unlock looks again (keyring spec §5.1).
 func New(_ context.Context, env runtime.RequestPathEnv, cfg Config) (runtime.Service, error) {
-	path, err := keyfile.Resolve(cfg.File)
+	kekPath, err := kek.Resolve(cfg.KEK.File)
 	if err != nil {
 		return nil, err
 	}
-	file, err := keyfile.Open(path, env.Logger)
+	keyFilePath, err := keyfile.Resolve(cfg.File)
 	if err != nil {
 		return nil, err
 	}
-	keyringv1connect.RegisterKeyringServiceHandler(env.Internal, signing.New(file))
-	return &service{file: file}, nil
-}
-
-type service struct{ file *keyfile.File }
-
-// Run blocks until ctx ends, then releases the lock.
-func (s *service) Run(ctx context.Context) error {
-	<-ctx.Done()
-	if err := s.file.Close(); err != nil {
-		return fmt.Errorf("keyring: %w", err)
+	svc, err := signing.New(kekPath, keyFilePath, env.Logger)
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	keyringv1connect.RegisterKeyringServiceHandler(env.Internal, svc)
+	return runtime.HandlersOnly(), nil
 }
-
-func (s *service) Ready() error { return nil }

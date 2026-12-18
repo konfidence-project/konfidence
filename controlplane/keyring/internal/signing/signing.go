@@ -9,6 +9,9 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"fmt"
+	"log/slog"
+	"sync"
+	"sync/atomic"
 
 	connect "connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
@@ -17,6 +20,7 @@ import (
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 	keyringv1 "konfidence.cloud/api/konfidence/internalapi/keyring/v1"
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
+	"konfidence.cloud/controlplane/keyring/internal/kek"
 	"konfidence.cloud/controlplane/keyring/internal/keyfile"
 )
 
@@ -30,42 +34,85 @@ const (
 	statementPayloadType = "application/vnd.konfidence.statement.v1+protobuf"
 )
 
-// signing purposes with the payload type that each accepts.
-var signing = map[keyringv1.KeyPurpose]struct{ file, payloadType string }{
-	keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN:     {keyfile.PurposeToken, tokenPayloadType},
-	keyringv1.KeyPurpose_KEY_PURPOSE_STATEMENT: {keyfile.PurposeStatement, statementPayloadType},
+// purposeOf maps a purpose of the API to the text of keyring spec §5.4, which
+// is also line 2 of the additional data of a wrapping.
+var purposeOf = map[keyringv1.KeyPurpose]string{
+	keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN:          keyfile.PurposeToken,
+	keyringv1.KeyPurpose_KEY_PURPOSE_STATEMENT:      keyfile.PurposeStatement,
+	keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER:         keyfile.PurposePepper,
+	keyringv1.KeyPurpose_KEY_PURPOSE_LOGIN_ADDRESS:  keyfile.PurposeLoginAddress,
+	keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE:  keyfile.PurposeRecoveryCode,
+	keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR:  keyfile.PurposeAuthenticator,
+	keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET: purposeWebhookSecret,
 }
 
-var macPurposes = map[keyringv1.KeyPurpose]string{
-	keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER:        keyfile.PurposePepper,
-	keyringv1.KeyPurpose_KEY_PURPOSE_LOGIN_ADDRESS: keyfile.PurposeLoginAddress,
-	keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE: keyfile.PurposeRecoveryCode,
+const purposeWebhookSecret = "webhook-secret"
+
+// algorithmOf is the algorithm of each purpose (keyring spec §4).
+var algorithmOf = map[keyringv1.KeyPurpose]string{
+	keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN:          keyfile.AlgorithmMLDSA65,
+	keyringv1.KeyPurpose_KEY_PURPOSE_STATEMENT:      keyfile.AlgorithmMLDSA65,
+	keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER:         keyfile.AlgorithmHMAC,
+	keyringv1.KeyPurpose_KEY_PURPOSE_LOGIN_ADDRESS:  keyfile.AlgorithmHMAC,
+	keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE:  keyfile.AlgorithmHMAC,
+	keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR:  keyfile.AlgorithmAESGCM,
+	keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET: keyfile.AlgorithmAESGCM,
+}
+
+// payloadTypeOf is the payload type that each signing purpose accepts.
+var payloadTypeOf = map[keyringv1.KeyPurpose]string{
+	keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN:     tokenPayloadType,
+	keyringv1.KeyPurpose_KEY_PURPOSE_STATEMENT: statementPayloadType,
+}
+
+var macPurposes = map[keyringv1.KeyPurpose]bool{
+	keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER:        true,
+	keyringv1.KeyPurpose_KEY_PURPOSE_LOGIN_ADDRESS: true,
+	keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE: true,
 }
 
 // Service implements KeyringService.
 type Service struct {
-	file *keyfile.File
+	kekPath     string
+	keyFilePath string
+	log         *slog.Logger
+
+	// loadMu serialises the look for the KEK file. kek is set once, and never
+	// replaced.
+	loadMu sync.Mutex
+	kek    atomic.Pointer[kek.KEK]
 }
 
 var _ keyringv1connect.KeyringServiceHandler = (*Service)(nil)
 
-// New serves the keys of file.
-func New(file *keyfile.File) *Service { return &Service{file: file} }
+// New reads the KEK file at kekPath when it exists. A missing file leaves the
+// service without a KEK. A file that breaks keyring spec §5.2 is an error.
+func New(kekPath, keyFilePath string, log *slog.Logger) (*Service, error) {
+	s := &Service{kekPath: kekPath, keyFilePath: keyFilePath, log: log}
+	k, err := kek.Load(kekPath)
+	switch {
+	case err == nil:
+		s.kek.Store(k)
+		log.Info("keyring kek opened", "path", kekPath, "kek_id", k.ID())
+	case !isNotExist(err):
+		return nil, err
+	}
+	return s, nil
+}
 
-// Sign signs the DSSE encoding of the payload with the key of the scope. It
-// creates that key at the first call.
+// Sign signs the DSSE encoding of the payload with the key of the request.
 func (s *Service) Sign(_ context.Context, req *keyringv1.SignRequest) (*keyringv1.SignResponse, error) {
-	p, ok := signing[req.GetPurpose()]
-	if !ok || req.GetPayloadType() != p.payloadType ||
+	payloadType, ok := payloadTypeOf[req.GetPurpose()]
+	if !ok || req.GetPayloadType() != payloadType ||
 		len(req.GetPayload()) < 1 || len(req.GetPayload()) > maxPayload ||
 		!validScope(req.GetOrganisationId()) {
 		return nil, invalidRequest()
 	}
-	key, err := s.file.Ensure(p.file, req.GetOrganisationId())
+	seed, err := s.unwrap(req.GetPurpose(), req.GetOrganisationId(), req.GetKey())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "store the key")
+		return nil, err
 	}
-	sk, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), key.Secret())
+	sk, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), seed)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "load the key")
 	}
@@ -73,7 +120,7 @@ func (s *Service) Sign(_ context.Context, req *keyringv1.SignRequest) (*keyringv
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "sign")
 	}
-	return &keyringv1.SignResponse{Signature: signature, KeyId: key.ID}, nil
+	return &keyringv1.SignResponse{Signature: signature, KeyId: req.GetKey().GetKeyId()}, nil
 }
 
 // pae is the pre-authentication encoding of DSSE.
@@ -81,52 +128,45 @@ func pae(payloadType string, payload []byte) []byte {
 	return fmt.Appendf(nil, "DSSEv1 %d %s %d %s", len(payloadType), payloadType, len(payload), payload)
 }
 
-// Hmac applies the key of the purpose to the data.
+// Hmac applies the key of the request to the data.
 func (s *Service) Hmac(_ context.Context, req *keyringv1.HmacRequest) (*keyringv1.HmacResponse, error) {
-	purpose, ok := macPurposes[req.GetPurpose()]
-	if !ok ||
-		len(req.GetData()) < 1 || len(req.GetData()) > maxHmac {
+	if !macPurposes[req.GetPurpose()] ||
+		len(req.GetData()) < 1 || len(req.GetData()) > maxHmac ||
+		(req.GetKeyId() != "" && req.GetKeyId() != req.GetKey().GetKeyId()) {
 		return nil, invalidRequest()
 	}
-	var (
-		key keyfile.Key
-	)
-	if id := req.GetKeyId(); id == "" {
-		key, ok = s.file.Lookup(purpose, "")
-	} else {
-		key, ok = s.file.ByID(purpose, id)
+	secret, err := s.unwrap(req.GetPurpose(), "", req.GetKey())
+	if err != nil {
+		return nil, err
 	}
-	if !ok {
-		return nil, notFound()
-	}
-	mac := hmac.New(sha256.New, key.Secret())
-	mac.Write(req.GetData())
-	return &keyringv1.HmacResponse{Mac: mac.Sum(nil), KeyId: key.ID}, nil
+	return &keyringv1.HmacResponse{Mac: mac(secret, req.GetData()), KeyId: req.GetKey().GetKeyId()}, nil
 }
 
-// PublicKeys lists the verification keys of a scope. It creates none.
-func (s *Service) PublicKeys(_ context.Context, req *keyringv1.PublicKeysRequest) (*keyringv1.PublicKeysResponse, error) {
-	p, ok := signing[req.GetPurpose()]
-	if !ok || !validScope(req.GetOrganisationId()) {
-		return nil, invalidRequest()
-	}
-	res := &keyringv1.PublicKeysResponse{}
-	for _, key := range s.file.Keys(p.file, req.GetOrganisationId()) {
-		sk, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), key.Secret())
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, "load the key")
-		}
-		res.Keys = append(res.Keys, &keyringv1.PublicKey{
-			KeyId:     key.ID,
-			Algorithm: key.Algorithm,
-			Key:       sk.PublicKey().Bytes(),
-		})
-	}
-	return res, nil
+func mac(secret, data []byte) []byte {
+	m := hmac.New(sha256.New, secret)
+	m.Write(data)
+	return m.Sum(nil)
 }
 
 func validScope(organisationID string) bool {
 	return organisationID == "" || keyfile.ValidOrganisationID(organisationID)
+}
+
+// unwrap checks the key of a request, and opens it for the purpose, the scope,
+// and the key ID of the request.
+func (s *Service) unwrap(purpose keyringv1.KeyPurpose, organisationID string, key *keyringv1.WrappedKey) ([]byte, error) {
+	if key.GetKeyId() == "" {
+		return nil, invalidRequest()
+	}
+	k := s.kek.Load()
+	if k == nil {
+		return nil, failedPrecondition("the keyring holds no KEK")
+	}
+	secret, err := k.Unwrap(purposeOf[purpose], organisationID, key.GetKeyId(), key.GetWrapped())
+	if err != nil {
+		return nil, failedPrecondition("the wrapped key does not open for this KEK, purpose, scope, and key ID")
+	}
+	return secret, nil
 }
 
 // invalidRequest names no field and no value, because a payload can hold a
@@ -135,8 +175,9 @@ func invalidRequest() error {
 	return withReason(connect.NewError(connect.CodeInvalidArgument, "the request breaks a rule of the call"), apiv1alpha1.ApiErrorReason_INVALID_REQUEST)
 }
 
-func notFound() error {
-	return withReason(connect.NewError(connect.CodeNotFound, "the key does not exist"), apiv1alpha1.ApiErrorReason_NOT_FOUND)
+// failedPrecondition carries no reason (keyring spec §6.4).
+func failedPrecondition(msg string) error {
+	return connect.NewError(connect.CodeFailedPrecondition, msg)
 }
 
 func withReason(err *connect.Error, reason apiv1alpha1.ApiErrorReason) error {
