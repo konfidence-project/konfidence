@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -285,6 +286,10 @@ type loginAccount struct {
 	secret          *issuerv1.EncryptedSecret
 	lastStep        int64
 	recoveryCodes   []*loginRecoveryCode
+	// The ID and the version column of the password row and of the
+	// authenticator row, which the core hands out and checks (D-744).
+	passwordRow, authenticatorRow         string
+	passwordVersion, authenticatorVersion int64
 }
 
 type loginRecoveryCode struct {
@@ -325,6 +330,9 @@ type loginCore struct {
 	accounts   map[string]*loginAccount
 	attempts   map[string][]loginAttempt
 	logins     map[string]*passwordLogin
+
+	derivations atomic.Int64 // Argon2id derivations of the issuer
+	codeStarted func()       // runs after StartCodeLogin answered, without the lock
 }
 
 // loginTB hands the log of the issuer to the test, besides the output of the
@@ -357,7 +365,7 @@ func startLoginCore(ctx context.Context, now func() time.Time) *loginCore {
 	issuerv1connect.RegisterIssuerServiceHandler(fake.Server(), c)
 	keyringv1connect.RegisterKeyringServiceHandler(fake.Server(), c.keyring)
 
-	svc, err := issuer.NewWithClock(ctx, fake.RequestPathEnv("issuer"), now)
+	svc, err := issuer.NewWithHashCounter(ctx, fake.RequestPathEnv("issuer"), now, func() { c.derivations.Add(1) })
 	Expect(err).NotTo(HaveOccurred())
 	fake.Start(svc)
 	c.client = fake.Dial("issuer")
@@ -409,7 +417,53 @@ func (c *loginCore) storeMember(a *loginAccount) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a.kind = issuerv1.AccountKind_ACCOUNT_KIND_MEMBER
+	a.passwordRow, a.passwordVersion = uuid.New().String(), 1
+	a.authenticatorRow, a.authenticatorVersion = uuid.New().String(), 1
 	c.accounts[a.id] = a
+}
+
+// replacePassword changes the password row of the member as a reset does: the
+// row gets a new version.
+func (c *loginCore) replacePassword(email string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.accountOfLocked(email).passwordVersion++
+}
+
+// removeAccount deletes the member while a login of them is under way.
+func (c *loginCore) removeAccount(email string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.accounts, c.accountOfLocked(email).id)
+}
+
+// replaceAuthenticator stores a new authenticator for the member as a
+// recovery does, and returns the key of its app.
+func (c *loginCore) replaceAuthenticator(ctx context.Context, m loginMember) string {
+	GinkgoHelper()
+	created, err := c.credentials().CreateAuthenticator(ctx, &issuerv1.CreateAuthenticatorRequest{AccountId: m.accountID, Email: m.email})
+	Expect(err).NotTo(HaveOccurred())
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a := c.accountOfLocked(m.email)
+	a.secret = created.GetSecret()
+	a.authenticatorVersion++
+	return created.GetKey()
+}
+
+// afterCodeStarted runs f once the core answered StartCodeLogin, as a change
+// of another login would between the two calls of one.
+func (c *loginCore) afterCodeStarted(f func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.codeStarted = f
+}
+
+// openLogins counts the password logins that wait for their second factor.
+func (c *loginCore) openLogins() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.logins)
 }
 
 // sessionBehind returns the ID of the live session that the cookie opens.
@@ -577,9 +631,11 @@ func (c *loginCore) StartPasswordLogin(_ context.Context, req *issuerv1.StartPas
 	if wait := c.waitLocked(address); wait > 0 {
 		return nil, loginDelayed(wait)
 	}
-	res := &issuerv1.StartPasswordLoginResponse{AttemptId: c.addAttemptLocked(address)}
+	// An unknown address gets the same shape, with an empty version.
+	res := &issuerv1.StartPasswordLoginResponse{AttemptId: c.addAttemptLocked(address), Password: &issuerv1.Version{}}
 	if a := c.accountOfLocked(address); a != nil && a.passwordHash != "" {
 		res.AccountId, res.PasswordHash = a.id, a.passwordHash
+		res.Password = &issuerv1.Version{Id: a.passwordRow, Version: a.passwordVersion}
 	}
 	return res, nil
 }
@@ -590,7 +646,10 @@ func (c *loginCore) AcceptPassword(_ context.Context, req *issuerv1.AcceptPasswo
 	address := loginAddress(req.GetEmail())
 	a := c.accountOfLocked(address)
 	if a == nil || a.id != req.GetAccountId() {
-		return nil, connect.NewError(connect.CodeNotFound, "no such account")
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "address does not name the account")
+	}
+	if v := req.GetPassword(); v.GetId() != a.passwordRow || v.GetVersion() != a.passwordVersion {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the password changed")
 	}
 	c.takeBackLocked(address, req.GetAttemptId())
 	id := uuid.New().String()
@@ -599,22 +658,31 @@ func (c *loginCore) AcceptPassword(_ context.Context, req *issuerv1.AcceptPasswo
 }
 
 func (c *loginCore) StartCodeLogin(_ context.Context, req *issuerv1.StartCodeLoginRequest) (*issuerv1.StartCodeLoginResponse, error) {
+	res, after, err := c.startCodeLogin(req)
+	if after != nil {
+		after()
+	}
+	return res, err
+}
+
+func (c *loginCore) startCodeLogin(req *issuerv1.StartCodeLoginRequest) (*issuerv1.StartCodeLoginResponse, func(), error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	_, a, err := c.loginOfLocked(req.GetChallengeId(), false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	address := loginAddress(a.email)
 	if wait := c.waitLocked(address); wait > 0 {
-		return nil, loginDelayed(wait)
+		return nil, nil, loginDelayed(wait)
 	}
 	return &issuerv1.StartCodeLoginResponse{
-		AccountId: a.id,
-		Email:     a.email,
-		Secret:    a.secret,
-		AttemptId: c.addAttemptLocked(address),
-	}, nil
+		AccountId:     a.id,
+		Email:         a.email,
+		Secret:        a.secret,
+		AttemptId:     c.addAttemptLocked(address),
+		Authenticator: &issuerv1.Version{Id: a.authenticatorRow, Version: a.authenticatorVersion},
+	}, c.codeStarted, nil
 }
 
 func (c *loginCore) FinishCodeLogin(_ context.Context, req *issuerv1.FinishCodeLoginRequest) (*issuerv1.FinishCodeLoginResponse, error) {
@@ -624,10 +692,14 @@ func (c *loginCore) FinishCodeLogin(_ context.Context, req *issuerv1.FinishCodeL
 	if err != nil {
 		return nil, err
 	}
+	if v := req.GetAuthenticator(); v.GetId() != a.authenticatorRow || v.GetVersion() != a.authenticatorVersion {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the authenticator changed")
+	}
 	if req.GetStep() <= a.lastStep {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the time step is used")
 	}
 	a.lastStep = req.GetStep()
+	a.authenticatorVersion++
 	delete(c.logins, req.GetChallengeId())
 	delete(c.attempts, loginAddress(a.email))
 	setCookie, err := c.newSessionLocked(a.id, req.GetReplacedSessionId())
@@ -672,10 +744,12 @@ func (c *loginCore) FinishNewAuthenticator(_ context.Context, req *issuerv1.Fini
 	if err != nil {
 		return nil, err
 	}
+	// The core refuses a time step that the account used, as for a code login.
 	if req.GetStep() <= a.lastStep {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the time step is used")
 	}
 	a.secret, a.lastStep = l.newSecret, req.GetStep()
+	a.authenticatorVersion++
 	a.recoveryCodes = nil
 	for _, h := range req.GetRecoveryCodeHashes() {
 		a.recoveryCodes = append(a.recoveryCodes, &loginRecoveryCode{hash: h})

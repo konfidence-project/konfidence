@@ -1,6 +1,7 @@
 package issuer_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha1"
@@ -13,6 +14,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	issuerv1 "konfidence.cloud/api/konfidence/internalapi/issuer/v1"
+	keyringv1 "konfidence.cloud/api/konfidence/internalapi/keyring/v1"
 )
 
 const (
@@ -49,6 +51,52 @@ var _ = Describe("Choosing a password for a new login", func() {
 		session, err := browser.session(ctx)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(session.GetAccountId()).To(Equal(graceAccountID))
+	})
+})
+
+var _ = Describe("Creating an authenticator for a new login", func() {
+	var core *loginCore
+
+	BeforeEach(func(ctx SpecContext) {
+		clock := &testClock{now: time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)}
+		core = startLoginCore(ctx, clock.Now)
+	})
+
+	It("percent-encodes every byte of the address in the label except the unreserved characters", func(ctx SpecContext) {
+		created, err := core.credentials().CreateAuthenticator(ctx, &issuerv1.CreateAuthenticatorRequest{
+			AccountId: graceAccountID, Email: "jörg.o'brien+lab_x~y-z@example.com",
+		})
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(created.GetOtpauthUri()).To(Equal(
+			"otpauth://totp/Konfidence:j%C3%B6rg.o%27brien%2Blab_x~y-z%40example.com?secret=" + created.GetKey() + "&issuer=Konfidence"))
+	})
+
+	It("hands out the secret only encrypted, and bound to the account", func(ctx SpecContext) {
+		created, err := core.credentials().CreateAuthenticator(ctx, &issuerv1.CreateAuthenticatorRequest{
+			AccountId: graceAccountID, Email: graceEmail,
+		})
+		Expect(err).NotTo(HaveOccurred())
+		raw, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(created.GetKey())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(raw).NotTo(BeEmpty())
+
+		stored := created.GetSecret().GetCiphertext()
+		Expect(stored).NotTo(BeEmpty())
+		Expect(bytes.Contains(stored, raw)).To(BeFalse(), "a database copy holds no secret in the clear")
+		Expect(bytes.Contains(stored, []byte(created.GetKey()))).To(BeFalse())
+
+		opened, err := core.keyring.Decrypt(ctx, &keyringv1.DecryptRequest{
+			Purpose: keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR, KeyId: created.GetSecret().GetKeyId(),
+			Context: graceAccountID, Ciphertext: stored,
+		})
+		Expect(err).NotTo(HaveOccurred(), "the keyring opens it for the account")
+		Expect(opened.GetPlaintext()).To(Equal(raw))
+		_, err = core.keyring.Decrypt(ctx, &keyringv1.DecryptRequest{
+			Purpose: keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR, KeyId: created.GetSecret().GetKeyId(),
+			Context: adaAccountID, Ciphertext: stored,
+		})
+		Expect(err).To(HaveOccurred(), "the keyring opens it for no other account")
 	})
 })
 

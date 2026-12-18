@@ -51,6 +51,10 @@ const (
 	symmetricKeyBytes = 32
 )
 
+// testLoginAddressKey is the fixed key of the login-address MAC, so a test
+// computes the hash that the core must store.
+func testLoginAddressKey() []byte { return bytes.Repeat([]byte{10}, symmetricKeyBytes) }
+
 // testMACKey is the fixed key and its ID of one purpose of Hmac.
 type testMACKey struct {
 	id     string
@@ -119,7 +123,7 @@ func testKeyring(record *keyringRecord) runtime.Component {
 				key:    key,
 				macKeys: map[keyringv1.KeyPurpose]testMACKey{
 					keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER:        {testPepperKeyID, bytes.Repeat([]byte{9}, symmetricKeyBytes)},
-					keyringv1.KeyPurpose_KEY_PURPOSE_LOGIN_ADDRESS: {testLoginAddressKeyID, bytes.Repeat([]byte{10}, symmetricKeyBytes)},
+					keyringv1.KeyPurpose_KEY_PURPOSE_LOGIN_ADDRESS: {testLoginAddressKeyID, testLoginAddressKey()},
 					keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE: {testRecoveryCodeKeyID, bytes.Repeat([]byte{12}, symmetricKeyBytes)},
 				},
 				authenticator: gcm,

@@ -161,13 +161,13 @@ var _ = Describe("Logging in as a member with a password and a one-time code", f
 	}, SpecTimeout(time.Minute))
 
 	It("gives a known and an unknown address with a wrong password the same answer after the same hashing work", func(ctx SpecContext) {
-		before := core.keyring.pepperWork()
+		before, derived := core.keyring.pepperWork(), core.derivations.Load()
 		_, known := browser.loginPassword(ctx, grace.email, wrongPassword)
-		knownWork := core.keyring.pepperWork() - before
+		knownWork, knownDerived := core.keyring.pepperWork()-before, core.derivations.Load()-derived
 
-		before = core.keyring.pepperWork()
+		before, derived = core.keyring.pepperWork(), core.derivations.Load()
 		_, unknown := browser.loginPassword(ctx, "alan.turing@example.com", wrongPassword)
-		unknownWork := core.keyring.pepperWork() - before
+		unknownWork, unknownDerived := core.keyring.pepperWork()-before, core.derivations.Load()-derived
 
 		answer := loginAnswerOf(known)
 		Expect(answer.code).To(Equal(connect.CodeUnauthenticated))
@@ -175,6 +175,88 @@ var _ = Describe("Logging in as a member with a password and a one-time code", f
 		Expect(loginAnswerOf(unknown)).To(Equal(answer))
 		Expect(knownWork).To(BeNumerically(">=", 1), "the password was hashed")
 		Expect(unknownWork).To(Equal(knownWork))
+		Expect(knownDerived).To(BeEquivalentTo(1), "the password cost one Argon2id derivation")
+		Expect(unknownDerived).To(Equal(knownDerived), "an unknown address costs the same Argon2id work")
+	})
+
+	It("answers LOGIN_FAILED and opens no login when a reset replaced the password while the issuer hashed", func(ctx SpecContext) {
+		release := core.keyring.holdPepper()
+		DeferCleanup(release)
+		done := make(chan error, 1)
+		go func() {
+			defer GinkgoRecover()
+			_, err := browser.loginPassword(ctx, grace.email, grace.password)
+			done <- err
+		}()
+		Eventually(core.keyring.waitingHashes).WithTimeout(10 * time.Second).Should(Equal(1))
+
+		core.replacePassword(grace.email)
+		release()
+
+		var err error
+		Eventually(done).WithTimeout(10 * time.Second).Should(Receive(&err))
+		answer := loginAnswerOf(err)
+		Expect(answer.code).To(Equal(connect.CodeUnauthenticated))
+		Expect(answer.reason).To(Equal("LOGIN_FAILED"))
+		Expect(core.openLogins()).To(BeZero())
+		Expect(core.log.lines()).To(ContainElement(SatisfyAll(
+			ContainSubstring(`msg="login failed"`), MatchRegexp(`(^| )cause=password( |$)`))))
+	}, SpecTimeout(time.Minute))
+
+	It("answers LOGIN_FAILED when the account vanished while the issuer hashed", func(ctx SpecContext) {
+		release := core.keyring.holdPepper()
+		DeferCleanup(release)
+		done := make(chan error, 1)
+		go func() {
+			defer GinkgoRecover()
+			_, err := browser.loginPassword(ctx, grace.email, grace.password)
+			done <- err
+		}()
+		Eventually(core.keyring.waitingHashes).WithTimeout(10 * time.Second).Should(Equal(1))
+
+		core.removeAccount(grace.email)
+		release()
+
+		var err error
+		Eventually(done).WithTimeout(10 * time.Second).Should(Receive(&err))
+		answer := loginAnswerOf(err)
+		Expect(answer.code).To(Equal(connect.CodeUnauthenticated))
+		Expect(answer.reason).To(Equal("LOGIN_FAILED"))
+		Expect(core.log.lines()).To(ContainElement(SatisfyAll(
+			ContainSubstring(`msg="login failed"`), MatchRegexp(`(^| )cause=password( |$)`))))
+	}, SpecTimeout(time.Minute))
+
+	It("opens no session for the code of an authenticator that a recovery replaced after the issuer read it", func(ctx SpecContext) {
+		challenge, err := browser.loginPassword(ctx, grace.email, grace.password)
+		Expect(err).NotTo(HaveOccurred())
+		var newKey string
+		core.afterCodeStarted(func() { newKey = core.replaceAuthenticator(ctx, grace) })
+
+		err = browser.verifyCode(ctx, challenge, loginCode(grace.key, clock.Now()))
+
+		Expect(newKey).NotTo(BeEmpty(), "the authenticator changed between the two calls")
+		answer := loginAnswerOf(err)
+		Expect(answer.code).To(Equal(connect.CodeUnauthenticated))
+		Expect(answer.reason).To(Equal("LOGIN_FAILED"))
+		Expect(browser.cookie).To(BeEmpty())
+		Expect(core.liveSessions()).To(BeZero())
+		Expect(core.log.lines()).To(ContainElement(SatisfyAll(
+			ContainSubstring(`msg="login failed"`), MatchRegexp(`(^| )cause=code( |$)`))))
+	})
+
+	It("refuses a wrong code for the new authenticator, sets no cookie, and leaves no session", func(ctx SpecContext) {
+		challenge, err := browser.loginPassword(ctx, grace.email, grace.password)
+		Expect(err).NotTo(HaveOccurred())
+		added, err := browser.useRecoveryCode(ctx, challenge, grace.recoveryCodes[0])
+		Expect(err).NotTo(HaveOccurred())
+
+		err = browser.confirmAuthenticator(ctx, challenge, loginWrongCode(added.GetKey(), clock.Now()))
+
+		answer := loginAnswerOf(err)
+		Expect(answer.code).To(Equal(connect.CodeFailedPrecondition))
+		Expect(answer.reason).To(Equal("NEW_AUTHENTICATOR_CODE_INVALID"))
+		Expect(browser.cookie).To(BeEmpty())
+		Expect(core.liveSessions()).To(BeZero())
 	})
 
 	It("makes the sixth of six wrong passwords wait without hashing, and the account works after the wait", func(ctx SpecContext) {
@@ -271,6 +353,13 @@ func (b *loginBrowser) useRecoveryCode(ctx context.Context, challenge, code stri
 	res, err := b.auth.UseRecoveryCode(ctx, &authv1alpha1.UseRecoveryCodeRequest{ChallengeId: challenge, RecoveryCode: code})
 	b.keepCookie(call)
 	return res, err
+}
+
+func (b *loginBrowser) confirmAuthenticator(ctx context.Context, challenge, code string) error {
+	ctx, call := b.forward(ctx)
+	_, err := b.auth.ConfirmAuthenticator(ctx, &authv1alpha1.ConfirmAuthenticatorRequest{ChallengeId: challenge, Code: code})
+	b.keepCookie(call)
+	return err
 }
 
 // passwordAndCode logs the member in with the password and the code that the

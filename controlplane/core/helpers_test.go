@@ -836,6 +836,7 @@ func (b *browser) passwordLogin(s *savedPassword) error {
 	}
 	finished, err := b.p.loginIssuerCalls().FinishCodeLogin(ctx, &issuerv1.FinishCodeLoginRequest{
 		ChallengeId: challengeID, Step: s.lastStep + 1, ReplacedSessionId: b.loginSessionID(),
+		Authenticator: started.GetAuthenticator(),
 	})
 	if err != nil {
 		return loginIssuerAnswer(err)
@@ -932,6 +933,7 @@ func (b *browser) loginAcceptPassword(s *savedPassword) (challengeID, accountID 
 	}
 	accepted, err := b.p.loginIssuerCalls().AcceptPassword(ctx, &issuerv1.AcceptPasswordRequest{
 		Email: s.email, AccountId: started.GetAccountId(), AttemptId: started.GetAttemptId(),
+		Password: started.GetPassword(),
 	})
 	if err != nil {
 		return "", "", loginIssuerAnswer(err)
