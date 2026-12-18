@@ -19,6 +19,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Until split mode, a request-path component runs only in the process of the core, and `Dial` is in-process.
 - Metrics go through the OpenTelemetry meter in the environment, to `/metrics` and to OTLP.
 - A client of the core resolves `core.address` to every replica and spreads calls round-robin.
+- A client of the core sends the lease of `runtime.WithLease` in the header `Konfidence-Lease`.
 - One failed component stops the process. A drain stops every other component first, then the core, within 30 s.
 - Test only outcomes someone would notice (TC-39), and test components against `runtimetest`.
 - A client from `Dial` refuses a call inside a database transaction of the core (D-300).

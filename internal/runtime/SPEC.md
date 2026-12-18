@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.12.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664, D-805–D-808
+**Version:** 0.13.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664, D-805–D-808, D-836
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -67,6 +67,12 @@ func Run(ctx context.Context, configPath string, names []string, registry []Comp
 
 // DrainDeadline returns the time of the hard exit once the drain has started.
 func DrainDeadline(ctx context.Context) (time.Time, bool)
+
+// WithLease returns a context that carries the lease of one job attempt (D-836).
+func WithLease(ctx context.Context, jobID, token string) context.Context
+
+// Lease returns the lease that a context carries.
+func Lease(ctx context.Context) (jobID, token string, ok bool)
 ```
 
 - The root package of each component MUST export `func Component() runtime.Component`.
@@ -215,6 +221,9 @@ Network clients and `Dial` over the network follow with split mode (D-587).
 - It MUST resolve again every 30 s, and drop an address that refuses connections until the next resolve.
 - `core.address` therefore names a headless service in Kubernetes.
 - Every client of the core MUST send the lease from its context (D-258).
+- It MUST send the lease in the header `Konfidence-Lease`, as `<job ID>:<token>` (D-836).
+- A client MUST send no such header for a context without a lease.
+- A client MUST replace a `Konfidence-Lease` header that the caller set.
 - In single-binary mode the signer runs beside the core (D-177). D-079 and D-127 then do not hold.
 
 ## 10. Internal hops speak TLS with the identity of the pod
@@ -428,7 +437,7 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | Rename a component | no | Register both names for one release, then drop the old one. |
 | Move a request-path component into the core replicas | no | Deploy it beside the core first, then drop its upstream and its own deployment. |
 
-## 18. Version 0.12.0 does not cover these cases
+## 18. Version 0.13.0 does not cover these cases
 
 - Network clients of the core, `Dial` over the network, and request-path components outside the core process. They follow with split mode (D-587).
 
