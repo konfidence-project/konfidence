@@ -3,6 +3,7 @@ syntax = "proto3";
 package konfidence.internal.issuer.v1;
 
 import "google/protobuf/timestamp.proto";
+import "konfidence/internal/issuer/v1/credential_service.proto";
 
 // IssuerService is served by the core for the issuer, never through the public API.
 service IssuerService {
@@ -10,6 +11,13 @@ service IssuerService {
   rpc TakeLoginChallenge(TakeLoginChallengeRequest) returns (TakeLoginChallengeResponse);
   rpc FindPasskey(FindPasskeyRequest) returns (FindPasskeyResponse);
   rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  rpc StartPasswordLogin(StartPasswordLoginRequest) returns (StartPasswordLoginResponse);
+  rpc AcceptPassword(AcceptPasswordRequest) returns (AcceptPasswordResponse);
+  rpc StartCodeLogin(StartCodeLoginRequest) returns (StartCodeLoginResponse);
+  rpc FinishCodeLogin(FinishCodeLoginRequest) returns (FinishCodeLoginResponse);
+  rpc UseRecoveryCode(UseRecoveryCodeRequest) returns (UseRecoveryCodeResponse);
+  rpc FindNewAuthenticator(FindNewAuthenticatorRequest) returns (FindNewAuthenticatorResponse);
+  rpc FinishNewAuthenticator(FinishNewAuthenticatorRequest) returns (FinishNewAuthenticatorResponse);
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
   rpc EndSession(EndSessionRequest) returns (EndSessionResponse);
 }
@@ -61,6 +69,91 @@ message CreateSessionResponse {
   string set_cookie = 1;
 }
 
+message StartPasswordLoginRequest {
+  string email = 1;
+}
+
+message StartPasswordLoginResponse {
+  // acc_…, empty without an account that has a password.
+  string account_id = 1;
+  // Empty without an account that has a password.
+  string password_hash = 2;
+  // A plain UUID.
+  string attempt_id = 3;
+}
+
+message AcceptPasswordRequest {
+  string email = 1;
+  // acc_…
+  string account_id = 2;
+  // A plain UUID.
+  string attempt_id = 3;
+}
+
+message AcceptPasswordResponse {
+  // A plain UUID.
+  string challenge_id = 1;
+}
+
+message StartCodeLoginRequest {
+  string challenge_id = 1;
+}
+
+message StartCodeLoginResponse {
+  // acc_…
+  string account_id = 1;
+  string email = 2;
+  EncryptedSecret secret = 3;
+  // A plain UUID.
+  string attempt_id = 4;
+}
+
+message FinishCodeLoginRequest {
+  string challenge_id = 1;
+  // The time step of the code.
+  int64 step = 2;
+  // The session of this browser as a plain UUID, empty without one.
+  string replaced_session_id = 3;
+}
+
+message FinishCodeLoginResponse {
+  string set_cookie = 1;
+}
+
+message UseRecoveryCodeRequest {
+  string challenge_id = 1;
+  RecoveryCodeHash code = 2;
+  // The authenticator that the person adds next.
+  EncryptedSecret new_secret = 3;
+  // A plain UUID.
+  string attempt_id = 4;
+}
+
+message UseRecoveryCodeResponse {}
+
+message FindNewAuthenticatorRequest {
+  string challenge_id = 1;
+}
+
+message FindNewAuthenticatorResponse {
+  // acc_…
+  string account_id = 1;
+  EncryptedSecret secret = 2;
+}
+
+message FinishNewAuthenticatorRequest {
+  string challenge_id = 1;
+  int64 step = 2;
+  // 10 hashes.
+  repeated RecoveryCodeHash recovery_code_hashes = 3;
+  // The session of this browser as a plain UUID, empty without one.
+  string replaced_session_id = 4;
+}
+
+message FinishNewAuthenticatorResponse {
+  string set_cookie = 1;
+}
+
 message GetSessionRequest {
   // A plain UUID.
   string session_id = 1;
@@ -72,6 +165,13 @@ message GetSessionResponse {
   string name = 2;
   string email = 3;
   google.protobuf.Timestamp expires_at = 4;
+  AccountKind account_kind = 5;
+}
+
+enum AccountKind {
+  ACCOUNT_KIND_UNSPECIFIED = 0;
+  ACCOUNT_KIND_SUPERADMIN = 1;
+  ACCOUNT_KIND_MEMBER = 2;
 }
 
 message EndSessionRequest {

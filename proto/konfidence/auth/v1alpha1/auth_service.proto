@@ -23,6 +23,34 @@ service AuthService {
       body: "*"
     };
   }
+  rpc LoginPassword(LoginPasswordRequest) returns (LoginPasswordResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/session:loginPassword"
+      body: "*"
+    };
+  }
+  rpc VerifyCode(VerifyCodeRequest) returns (VerifyCodeResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/session:verifyCode"
+      body: "*"
+    };
+  }
+  rpc UseRecoveryCode(UseRecoveryCodeRequest) returns (UseRecoveryCodeResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/session:useRecoveryCode"
+      body: "*"
+    };
+  }
+  rpc ConfirmAuthenticator(ConfirmAuthenticatorRequest) returns (ConfirmAuthenticatorResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/session:confirmAuthenticator"
+      body: "*"
+    };
+  }
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
     option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
     option (google.api.http) = {get: "/api/v1alpha1/session"};
@@ -60,6 +88,53 @@ message FinishPasskeyRequest {
 
 message FinishPasskeyResponse {}
 
+message LoginPasswordRequest {
+  string email = 1 [(buf.validate.field).string = {
+    email: true
+    max_len: 254
+  }];
+  string password = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_bytes: 1024
+  }];
+}
+
+message LoginPasswordResponse {
+  // A plain UUID.
+  string challenge_id = 1;
+}
+
+message VerifyCodeRequest {
+  string challenge_id = 1 [(buf.validate.field).string.uuid = true];
+  string code = 2 [(buf.validate.field).string.pattern = "^[0-9]{6}$"];
+}
+
+message VerifyCodeResponse {}
+
+message UseRecoveryCodeRequest {
+  string challenge_id = 1 [(buf.validate.field).string.uuid = true];
+  string recovery_code = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_bytes: 64
+  }];
+}
+
+message UseRecoveryCodeResponse {
+  // The key of the new authenticator in base32.
+  string key = 1;
+  string otpauth_uri = 2;
+}
+
+message ConfirmAuthenticatorRequest {
+  string challenge_id = 1 [(buf.validate.field).string.uuid = true];
+  string code = 2 [(buf.validate.field).string.pattern = "^[0-9]{6}$"];
+}
+
+message ConfirmAuthenticatorResponse {
+  // 10 codes, returned once.
+  repeated string recovery_codes = 1;
+}
+
 message GetSessionRequest {}
 
 message GetSessionResponse {
@@ -78,6 +153,7 @@ message Session {
 enum AccountKind {
   ACCOUNT_KIND_UNSPECIFIED = 0;
   ACCOUNT_KIND_SUPERADMIN = 1;
+  ACCOUNT_KIND_MEMBER = 2;
 }
 
 message LogoutRequest {}
@@ -88,4 +164,12 @@ enum AuthErrorReason {
   AUTH_ERROR_REASON_UNSPECIFIED = 0;
   // buf:lint:ignore ENUM_VALUE_PREFIX
   LOGIN_FAILED = 1;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  LOGIN_DELAYED = 2;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  LOGIN_BUSY = 3;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  LOGIN_EXPIRED = 4;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  NEW_AUTHENTICATOR_CODE_INVALID = 5;
 }

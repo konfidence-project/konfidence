@@ -28,6 +28,16 @@ const (
 	AuthServiceBeginPasskeyProcedure = "/konfidence.auth.v1alpha1.AuthService/BeginPasskey"
 	// AuthServiceFinishPasskeyProcedure is the procedure name of the AuthService's FinishPasskey RPC.
 	AuthServiceFinishPasskeyProcedure = "/konfidence.auth.v1alpha1.AuthService/FinishPasskey"
+	// AuthServiceLoginPasswordProcedure is the procedure name of the AuthService's LoginPassword RPC.
+	AuthServiceLoginPasswordProcedure = "/konfidence.auth.v1alpha1.AuthService/LoginPassword"
+	// AuthServiceVerifyCodeProcedure is the procedure name of the AuthService's VerifyCode RPC.
+	AuthServiceVerifyCodeProcedure = "/konfidence.auth.v1alpha1.AuthService/VerifyCode"
+	// AuthServiceUseRecoveryCodeProcedure is the procedure name of the AuthService's UseRecoveryCode
+	// RPC.
+	AuthServiceUseRecoveryCodeProcedure = "/konfidence.auth.v1alpha1.AuthService/UseRecoveryCode"
+	// AuthServiceConfirmAuthenticatorProcedure is the procedure name of the AuthService's
+	// ConfirmAuthenticator RPC.
+	AuthServiceConfirmAuthenticatorProcedure = "/konfidence.auth.v1alpha1.AuthService/ConfirmAuthenticator"
 	// AuthServiceGetSessionProcedure is the procedure name of the AuthService's GetSession RPC.
 	AuthServiceGetSessionProcedure = "/konfidence.auth.v1alpha1.AuthService/GetSession"
 	// AuthServiceLogoutProcedure is the procedure name of the AuthService's Logout RPC.
@@ -47,6 +57,34 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1alpha1.File_konfidence_auth_v1alpha1_auth_service_proto.Services().ByName("AuthService").Methods().ByName("FinishPasskey"),
 			Procedure:  AuthServiceFinishPasskeyProcedure,
+		}
+	})
+	authServiceLoginPasswordSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_auth_v1alpha1_auth_service_proto.Services().ByName("AuthService").Methods().ByName("LoginPassword"),
+			Procedure:  AuthServiceLoginPasswordProcedure,
+		}
+	})
+	authServiceVerifyCodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_auth_v1alpha1_auth_service_proto.Services().ByName("AuthService").Methods().ByName("VerifyCode"),
+			Procedure:  AuthServiceVerifyCodeProcedure,
+		}
+	})
+	authServiceUseRecoveryCodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_auth_v1alpha1_auth_service_proto.Services().ByName("AuthService").Methods().ByName("UseRecoveryCode"),
+			Procedure:  AuthServiceUseRecoveryCodeProcedure,
+		}
+	})
+	authServiceConfirmAuthenticatorSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_auth_v1alpha1_auth_service_proto.Services().ByName("AuthService").Methods().ByName("ConfirmAuthenticator"),
+			Procedure:  AuthServiceConfirmAuthenticatorProcedure,
 		}
 	})
 	authServiceGetSessionSpec = sync.OnceValue(func() connect.Spec {
@@ -69,6 +107,10 @@ var (
 type AuthServiceClient interface {
 	BeginPasskey(context.Context, *v1alpha1.BeginPasskeyRequest) (*v1alpha1.BeginPasskeyResponse, error)
 	FinishPasskey(context.Context, *v1alpha1.FinishPasskeyRequest) (*v1alpha1.FinishPasskeyResponse, error)
+	LoginPassword(context.Context, *v1alpha1.LoginPasswordRequest) (*v1alpha1.LoginPasswordResponse, error)
+	VerifyCode(context.Context, *v1alpha1.VerifyCodeRequest) (*v1alpha1.VerifyCodeResponse, error)
+	UseRecoveryCode(context.Context, *v1alpha1.UseRecoveryCodeRequest) (*v1alpha1.UseRecoveryCodeResponse, error)
+	ConfirmAuthenticator(context.Context, *v1alpha1.ConfirmAuthenticatorRequest) (*v1alpha1.ConfirmAuthenticatorResponse, error)
 	GetSession(context.Context, *v1alpha1.GetSessionRequest) (*v1alpha1.GetSessionResponse, error)
 	Logout(context.Context, *v1alpha1.LogoutRequest) (*v1alpha1.LogoutResponse, error)
 }
@@ -83,6 +125,10 @@ func NewAuthServiceClient(client *connect.Client) AuthServiceClient {
 type AuthServiceHandler interface {
 	BeginPasskey(context.Context, *v1alpha1.BeginPasskeyRequest) (*v1alpha1.BeginPasskeyResponse, error)
 	FinishPasskey(context.Context, *v1alpha1.FinishPasskeyRequest) (*v1alpha1.FinishPasskeyResponse, error)
+	LoginPassword(context.Context, *v1alpha1.LoginPasswordRequest) (*v1alpha1.LoginPasswordResponse, error)
+	VerifyCode(context.Context, *v1alpha1.VerifyCodeRequest) (*v1alpha1.VerifyCodeResponse, error)
+	UseRecoveryCode(context.Context, *v1alpha1.UseRecoveryCodeRequest) (*v1alpha1.UseRecoveryCodeResponse, error)
+	ConfirmAuthenticator(context.Context, *v1alpha1.ConfirmAuthenticatorRequest) (*v1alpha1.ConfirmAuthenticatorResponse, error)
 	GetSession(context.Context, *v1alpha1.GetSessionRequest) (*v1alpha1.GetSessionResponse, error)
 	Logout(context.Context, *v1alpha1.LogoutRequest) (*v1alpha1.LogoutResponse, error)
 }
@@ -94,6 +140,10 @@ func RegisterAuthServiceHandler(server *connect.Server, svc AuthServiceHandler) 
 	server.Register(
 		connect.Method{Spec: authServiceBeginPasskeySpec(), Handler: adapter.beginPasskey},
 		connect.Method{Spec: authServiceFinishPasskeySpec(), Handler: adapter.finishPasskey},
+		connect.Method{Spec: authServiceLoginPasswordSpec(), Handler: adapter.loginPassword},
+		connect.Method{Spec: authServiceVerifyCodeSpec(), Handler: adapter.verifyCode},
+		connect.Method{Spec: authServiceUseRecoveryCodeSpec(), Handler: adapter.useRecoveryCode},
+		connect.Method{Spec: authServiceConfirmAuthenticatorSpec(), Handler: adapter.confirmAuthenticator},
 		connect.Method{Spec: authServiceGetSessionSpec(), Handler: adapter.getSession},
 		connect.Method{Spec: authServiceLogoutSpec(), Handler: adapter.logout},
 	)
@@ -108,6 +158,22 @@ func (UnimplementedAuthServiceHandler) BeginPasskey(context.Context, *v1alpha1.B
 
 func (UnimplementedAuthServiceHandler) FinishPasskey(context.Context, *v1alpha1.FinishPasskeyRequest) (*v1alpha1.FinishPasskeyResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.auth.v1alpha1.AuthService.FinishPasskey is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) LoginPassword(context.Context, *v1alpha1.LoginPasswordRequest) (*v1alpha1.LoginPasswordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.auth.v1alpha1.AuthService.LoginPassword is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) VerifyCode(context.Context, *v1alpha1.VerifyCodeRequest) (*v1alpha1.VerifyCodeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.auth.v1alpha1.AuthService.VerifyCode is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) UseRecoveryCode(context.Context, *v1alpha1.UseRecoveryCodeRequest) (*v1alpha1.UseRecoveryCodeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.auth.v1alpha1.AuthService.UseRecoveryCode is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) ConfirmAuthenticator(context.Context, *v1alpha1.ConfirmAuthenticatorRequest) (*v1alpha1.ConfirmAuthenticatorResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.auth.v1alpha1.AuthService.ConfirmAuthenticator is not implemented")
 }
 
 func (UnimplementedAuthServiceHandler) GetSession(context.Context, *v1alpha1.GetSessionRequest) (*v1alpha1.GetSessionResponse, error) {
@@ -133,6 +199,38 @@ func (c *authServiceClient) BeginPasskey(ctx context.Context, req *v1alpha1.Begi
 func (c *authServiceClient) FinishPasskey(ctx context.Context, req *v1alpha1.FinishPasskeyRequest) (*v1alpha1.FinishPasskeyResponse, error) {
 	var res v1alpha1.FinishPasskeyResponse
 	if err := c.client.CallUnary(ctx, authServiceFinishPasskeySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) LoginPassword(ctx context.Context, req *v1alpha1.LoginPasswordRequest) (*v1alpha1.LoginPasswordResponse, error) {
+	var res v1alpha1.LoginPasswordResponse
+	if err := c.client.CallUnary(ctx, authServiceLoginPasswordSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) VerifyCode(ctx context.Context, req *v1alpha1.VerifyCodeRequest) (*v1alpha1.VerifyCodeResponse, error) {
+	var res v1alpha1.VerifyCodeResponse
+	if err := c.client.CallUnary(ctx, authServiceVerifyCodeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) UseRecoveryCode(ctx context.Context, req *v1alpha1.UseRecoveryCodeRequest) (*v1alpha1.UseRecoveryCodeResponse, error) {
+	var res v1alpha1.UseRecoveryCodeResponse
+	if err := c.client.CallUnary(ctx, authServiceUseRecoveryCodeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) ConfirmAuthenticator(ctx context.Context, req *v1alpha1.ConfirmAuthenticatorRequest) (*v1alpha1.ConfirmAuthenticatorResponse, error) {
+	var res v1alpha1.ConfirmAuthenticatorResponse
+	if err := c.client.CallUnary(ctx, authServiceConfirmAuthenticatorSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -174,6 +272,54 @@ func (h authServiceHandler) finishPasskey(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.FinishPasskey(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) loginPassword(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.LoginPasswordRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LoginPassword(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) verifyCode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.VerifyCodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.VerifyCode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) useRecoveryCode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.UseRecoveryCodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UseRecoveryCode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) confirmAuthenticator(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.ConfirmAuthenticatorRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ConfirmAuthenticator(ctx, &req)
 	if err != nil {
 		return err
 	}

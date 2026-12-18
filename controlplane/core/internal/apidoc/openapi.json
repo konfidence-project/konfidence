@@ -6,6 +6,284 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/v1alpha1/members:beginPasskey": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "BeginPasskey",
+        "operationId": "konfidence.member.v1alpha1.MemberService.BeginPasskey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.member.v1alpha1.BeginPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.BeginPasskeyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/members:beginPassword": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "BeginPassword",
+        "operationId": "konfidence.member.v1alpha1.MemberService.BeginPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.member.v1alpha1.BeginPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.BeginPasswordResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/members:checkLink": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "CheckLink",
+        "description": "The methods up to FinishPassword are anonymous. The token is the proof.",
+        "operationId": "konfidence.member.v1alpha1.MemberService.CheckLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.member.v1alpha1.CheckLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.CheckLinkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/members:finishPasskey": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "FinishPasskey",
+        "operationId": "konfidence.member.v1alpha1.MemberService.FinishPasskey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.member.v1alpha1.FinishPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.FinishPasskeyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/members:finishPassword": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "FinishPassword",
+        "operationId": "konfidence.member.v1alpha1.MemberService.FinishPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.member.v1alpha1.FinishPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.FinishPasswordResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/members:join": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "JoinOrganisation",
+        "operationId": "konfidence.member.v1alpha1.MemberService.JoinOrganisation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.member.v1alpha1.JoinOrganisationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.JoinOrganisationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/members:myOrganisations": {
+      "get": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "ListMyOrganisations",
+        "operationId": "konfidence.member.v1alpha1.MemberService.ListMyOrganisations",
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.ListMyOrganisationsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/organisations": {
       "get": {
         "tags": [
@@ -90,6 +368,59 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.CreateOrganisationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/members/{accountId}:createResetLink": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "CreateResetLink",
+        "operationId": "konfidence.member.v1alpha1.MemberService.CreateResetLink",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "account_id",
+              "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.CreateResetLinkResponse"
                 }
               }
             }
@@ -256,6 +587,47 @@
         }
       }
     },
+    "/api/v1alpha1/session:confirmAuthenticator": {
+      "post": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "ConfirmAuthenticator",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.ConfirmAuthenticator",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.auth.v1alpha1.ConfirmAuthenticatorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.ConfirmAuthenticatorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/session:finishPasskey": {
       "post": {
         "tags": [
@@ -297,6 +669,47 @@
         }
       }
     },
+    "/api/v1alpha1/session:loginPassword": {
+      "post": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "LoginPassword",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.LoginPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.auth.v1alpha1.LoginPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.LoginPasswordResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/session:logout": {
       "post": {
         "tags": [
@@ -331,6 +744,88 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/konfidence.auth.v1alpha1.LogoutResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/session:useRecoveryCode": {
+      "post": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "UseRecoveryCode",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.UseRecoveryCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.auth.v1alpha1.UseRecoveryCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.UseRecoveryCodeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/session:verifyCode": {
+      "post": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "VerifyCode",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.VerifyCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.auth.v1alpha1.VerifyCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.VerifyCodeResponse"
                 }
               }
             }
@@ -908,7 +1403,8 @@
         "title": "AccountKind",
         "enum": [
           "ACCOUNT_KIND_UNSPECIFIED",
-          "ACCOUNT_KIND_SUPERADMIN"
+          "ACCOUNT_KIND_SUPERADMIN",
+          "ACCOUNT_KIND_MEMBER"
         ]
       },
       "konfidence.auth.v1alpha1.AuthErrorReason": {
@@ -916,7 +1412,11 @@
         "title": "AuthErrorReason",
         "enum": [
           "AUTH_ERROR_REASON_UNSPECIFIED",
-          "LOGIN_FAILED"
+          "LOGIN_FAILED",
+          "LOGIN_DELAYED",
+          "LOGIN_BUSY",
+          "LOGIN_EXPIRED",
+          "NEW_AUTHENTICATOR_CODE_INVALID"
         ]
       },
       "konfidence.auth.v1alpha1.BeginPasskeyRequest": {
@@ -938,6 +1438,38 @@
           }
         },
         "title": "BeginPasskeyResponse",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.ConfirmAuthenticatorRequest": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "title": "challenge_id",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "title": "code",
+            "pattern": "^[0-9]{6}$"
+          }
+        },
+        "title": "ConfirmAuthenticatorRequest",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.ConfirmAuthenticatorResponse": {
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "title": "recovery_codes",
+            "description": "10 codes, returned once."
+          }
+        },
+        "title": "ConfirmAuthenticatorResponse",
         "additionalProperties": false
       },
       "konfidence.auth.v1alpha1.FinishPasskeyRequest": {
@@ -985,6 +1517,37 @@
         "title": "GetSessionResponse",
         "additionalProperties": false
       },
+      "konfidence.auth.v1alpha1.LoginPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "email",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "title": "password",
+            "minLength": 1,
+            "description": "string.max_bytes = 1024\n"
+          }
+        },
+        "title": "LoginPasswordRequest",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.LoginPasswordResponse": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "title": "challenge_id",
+            "description": "A plain UUID."
+          }
+        },
+        "title": "LoginPasswordResponse",
+        "additionalProperties": false
+      },
       "konfidence.auth.v1alpha1.LogoutRequest": {
         "type": "object",
         "title": "LogoutRequest",
@@ -1023,6 +1586,356 @@
         "title": "Session",
         "additionalProperties": false
       },
+      "konfidence.auth.v1alpha1.UseRecoveryCodeRequest": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "title": "challenge_id",
+            "format": "uuid"
+          },
+          "recoveryCode": {
+            "type": "string",
+            "title": "recovery_code",
+            "minLength": 1,
+            "description": "string.max_bytes = 64\n"
+          }
+        },
+        "title": "UseRecoveryCodeRequest",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.UseRecoveryCodeResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "key",
+            "description": "The key of the new authenticator in base32."
+          },
+          "otpauthUri": {
+            "type": "string",
+            "title": "otpauth_uri"
+          }
+        },
+        "title": "UseRecoveryCodeResponse",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.VerifyCodeRequest": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "title": "challenge_id",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "title": "code",
+            "pattern": "^[0-9]{6}$"
+          }
+        },
+        "title": "VerifyCodeRequest",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.VerifyCodeResponse": {
+        "type": "object",
+        "title": "VerifyCodeResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.BeginPasskeyRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "name": {
+            "type": "string",
+            "title": "name",
+            "maxLength": 100,
+            "description": "An invite needs a name that is not only spaces. A reset ignores it."
+          }
+        },
+        "title": "BeginPasskeyRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.BeginPasskeyResponse": {
+        "type": "object",
+        "properties": {
+          "creationOptionsJson": {
+            "type": "string",
+            "title": "creation_options_json",
+            "description": "The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3."
+          }
+        },
+        "title": "BeginPasskeyResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.BeginPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "name": {
+            "type": "string",
+            "title": "name",
+            "maxLength": 100,
+            "description": "An invite needs a name that is not only spaces. A reset ignores it."
+          },
+          "password": {
+            "type": "string",
+            "title": "password",
+            "minLength": 1,
+            "description": "string.max_bytes = 1024\n"
+          }
+        },
+        "title": "BeginPasswordRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.BeginPasswordResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "key",
+            "description": "The secret of the authenticator in base32, 32 characters."
+          },
+          "otpauthUri": {
+            "type": "string",
+            "title": "otpauth_uri"
+          }
+        },
+        "title": "BeginPasswordResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.CheckLinkRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "title": "CheckLinkRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.CheckLinkResponse": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "title": "kind",
+            "$ref": "#/components/schemas/konfidence.member.v1alpha1.LinkKind"
+          },
+          "email": {
+            "type": "string",
+            "title": "email"
+          },
+          "organisationName": {
+            "type": "string",
+            "title": "organisation_name",
+            "description": "Only for an invite."
+          },
+          "accountExists": {
+            "type": "boolean",
+            "title": "account_exists",
+            "description": "Only for an invite: a member holds the address."
+          }
+        },
+        "title": "CheckLinkResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.CreateResetLinkRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "accountId": {
+            "type": "string",
+            "title": "account_id",
+            "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "CreateResetLinkRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.CreateResetLinkResponse": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "title": "link",
+            "$ref": "#/components/schemas/konfidence.member.v1alpha1.ResetLink"
+          }
+        },
+        "title": "CreateResetLinkResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.FinishPasskeyRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "responseJson": {
+            "type": "string",
+            "title": "response_json",
+            "minLength": 1,
+            "description": "RegistrationResponseJSON of WebAuthn Level 3.\nstring.max_bytes = 65536\n"
+          }
+        },
+        "title": "FinishPasskeyRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.FinishPasskeyResponse": {
+        "type": "object",
+        "title": "FinishPasskeyResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.FinishPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "code": {
+            "type": "string",
+            "title": "code",
+            "pattern": "^[0-9]{6}$"
+          }
+        },
+        "title": "FinishPasswordRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.FinishPasswordResponse": {
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "title": "recovery_codes",
+            "description": "10 codes, returned once."
+          }
+        },
+        "title": "FinishPasswordResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.JoinOrganisationRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "token",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "title": "JoinOrganisationRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.JoinOrganisationResponse": {
+        "type": "object",
+        "properties": {
+          "organisation": {
+            "title": "organisation",
+            "$ref": "#/components/schemas/konfidence.member.v1alpha1.MyOrganisation"
+          }
+        },
+        "title": "JoinOrganisationResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.LinkKind": {
+        "type": "string",
+        "title": "LinkKind",
+        "enum": [
+          "LINK_KIND_UNSPECIFIED",
+          "LINK_KIND_INVITE",
+          "LINK_KIND_RESET"
+        ]
+      },
+      "konfidence.member.v1alpha1.ListMyOrganisationsRequest": {
+        "type": "object",
+        "title": "ListMyOrganisationsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.ListMyOrganisationsResponse": {
+        "type": "object",
+        "properties": {
+          "organisations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.member.v1alpha1.MyOrganisation"
+            },
+            "title": "organisations"
+          }
+        },
+        "title": "ListMyOrganisationsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.MemberErrorReason": {
+        "type": "string",
+        "title": "MemberErrorReason",
+        "enum": [
+          "MEMBER_ERROR_REASON_UNSPECIFIED",
+          "MEMBER_LINK_INVALID",
+          "MEMBER_PASSKEY_INVALID",
+          "MEMBER_SETUP_EXPIRED",
+          "AUTHENTICATOR_CODE_INVALID",
+          "MEMBER_ACCOUNT_EXISTS",
+          "MEMBER_ACCOUNT_MISMATCH"
+        ]
+      },
+      "konfidence.member.v1alpha1.MyOrganisation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "org_…"
+          },
+          "name": {
+            "type": "string",
+            "title": "name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "slug"
+          }
+        },
+        "title": "MyOrganisation",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.ResetLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "url",
+            "description": "Holds the token."
+          },
+          "email": {
+            "type": "string",
+            "title": "email"
+          },
+          "expireTime": {
+            "title": "expire_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "ResetLink",
+        "additionalProperties": false
+      },
       "konfidence.organisation.v1alpha1.Administrator": {
         "type": "object",
         "properties": {
@@ -1036,7 +1949,13 @@
           },
           "inviteExpireTime": {
             "title": "invite_expire_time",
+            "description": "Only for an invite.",
             "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "accountId": {
+            "type": "string",
+            "title": "account_id",
+            "description": "acc_…, only for an active administrator."
           }
         },
         "title": "Administrator",
@@ -1048,7 +1967,8 @@
         "enum": [
           "ADMINISTRATOR_STATE_UNSPECIFIED",
           "ADMINISTRATOR_STATE_INVITED",
-          "ADMINISTRATOR_STATE_INVITE_EXPIRED"
+          "ADMINISTRATOR_STATE_INVITE_EXPIRED",
+          "ADMINISTRATOR_STATE_ACTIVE"
         ]
       },
       "konfidence.organisation.v1alpha1.CreateInviteLinkRequest": {
@@ -1238,7 +2158,8 @@
         "title": "OrganisationErrorReason",
         "enum": [
           "ORGANISATION_ERROR_REASON_UNSPECIFIED",
-          "SLUG_UNAVAILABLE"
+          "SLUG_UNAVAILABLE",
+          "ADMINISTRATOR_ACTIVE"
         ]
       },
       "konfidence.setup.v1alpha1.BeginSetupRequest": {
@@ -1429,7 +2350,7 @@
           "email": {
             "type": "string",
             "title": "email",
-            "description": "Only for a reset link."
+            "description": "Only for a reset link, never for a member reset."
           }
         },
         "title": "CheckLinkResponse",
@@ -1527,7 +2448,8 @@
           "LINK_KIND_UNSPECIFIED",
           "LINK_KIND_SETUP",
           "LINK_KIND_SUPERADMIN",
-          "LINK_KIND_RESET"
+          "LINK_KIND_RESET",
+          "LINK_KIND_MEMBER_RESET"
         ]
       },
       "konfidence.superadmin.v1alpha1.ListSuperadminsRequest": {
@@ -1623,6 +2545,10 @@
     {
       "name": "konfidence.auth.v1alpha1.AuthService",
       "description": "AuthService acts on the session of the caller. The core forwards each call to the issuer."
+    },
+    {
+      "name": "konfidence.member.v1alpha1.MemberService",
+      "description": "MemberService lets a person accept an invite or finish a member reset, and lists their organisations."
     },
     {
       "name": "konfidence.organisation.v1alpha1.OrganisationService",

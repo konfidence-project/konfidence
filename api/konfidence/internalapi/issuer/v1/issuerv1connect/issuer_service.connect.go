@@ -35,6 +35,27 @@ const (
 	// IssuerServiceCreateSessionProcedure is the procedure name of the IssuerService's CreateSession
 	// RPC.
 	IssuerServiceCreateSessionProcedure = "/konfidence.internal.issuer.v1.IssuerService/CreateSession"
+	// IssuerServiceStartPasswordLoginProcedure is the procedure name of the IssuerService's
+	// StartPasswordLogin RPC.
+	IssuerServiceStartPasswordLoginProcedure = "/konfidence.internal.issuer.v1.IssuerService/StartPasswordLogin"
+	// IssuerServiceAcceptPasswordProcedure is the procedure name of the IssuerService's AcceptPassword
+	// RPC.
+	IssuerServiceAcceptPasswordProcedure = "/konfidence.internal.issuer.v1.IssuerService/AcceptPassword"
+	// IssuerServiceStartCodeLoginProcedure is the procedure name of the IssuerService's StartCodeLogin
+	// RPC.
+	IssuerServiceStartCodeLoginProcedure = "/konfidence.internal.issuer.v1.IssuerService/StartCodeLogin"
+	// IssuerServiceFinishCodeLoginProcedure is the procedure name of the IssuerService's
+	// FinishCodeLogin RPC.
+	IssuerServiceFinishCodeLoginProcedure = "/konfidence.internal.issuer.v1.IssuerService/FinishCodeLogin"
+	// IssuerServiceUseRecoveryCodeProcedure is the procedure name of the IssuerService's
+	// UseRecoveryCode RPC.
+	IssuerServiceUseRecoveryCodeProcedure = "/konfidence.internal.issuer.v1.IssuerService/UseRecoveryCode"
+	// IssuerServiceFindNewAuthenticatorProcedure is the procedure name of the IssuerService's
+	// FindNewAuthenticator RPC.
+	IssuerServiceFindNewAuthenticatorProcedure = "/konfidence.internal.issuer.v1.IssuerService/FindNewAuthenticator"
+	// IssuerServiceFinishNewAuthenticatorProcedure is the procedure name of the IssuerService's
+	// FinishNewAuthenticator RPC.
+	IssuerServiceFinishNewAuthenticatorProcedure = "/konfidence.internal.issuer.v1.IssuerService/FinishNewAuthenticator"
 	// IssuerServiceGetSessionProcedure is the procedure name of the IssuerService's GetSession RPC.
 	IssuerServiceGetSessionProcedure = "/konfidence.internal.issuer.v1.IssuerService/GetSession"
 	// IssuerServiceEndSessionProcedure is the procedure name of the IssuerService's EndSession RPC.
@@ -70,6 +91,55 @@ var (
 			Procedure:  IssuerServiceCreateSessionProcedure,
 		}
 	})
+	issuerServiceStartPasswordLoginSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("StartPasswordLogin"),
+			Procedure:  IssuerServiceStartPasswordLoginProcedure,
+		}
+	})
+	issuerServiceAcceptPasswordSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("AcceptPassword"),
+			Procedure:  IssuerServiceAcceptPasswordProcedure,
+		}
+	})
+	issuerServiceStartCodeLoginSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("StartCodeLogin"),
+			Procedure:  IssuerServiceStartCodeLoginProcedure,
+		}
+	})
+	issuerServiceFinishCodeLoginSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("FinishCodeLogin"),
+			Procedure:  IssuerServiceFinishCodeLoginProcedure,
+		}
+	})
+	issuerServiceUseRecoveryCodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("UseRecoveryCode"),
+			Procedure:  IssuerServiceUseRecoveryCodeProcedure,
+		}
+	})
+	issuerServiceFindNewAuthenticatorSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("FindNewAuthenticator"),
+			Procedure:  IssuerServiceFindNewAuthenticatorProcedure,
+		}
+	})
+	issuerServiceFinishNewAuthenticatorSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("FinishNewAuthenticator"),
+			Procedure:  IssuerServiceFinishNewAuthenticatorProcedure,
+		}
+	})
 	issuerServiceGetSessionSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -92,6 +162,13 @@ type IssuerServiceClient interface {
 	TakeLoginChallenge(context.Context, *v1.TakeLoginChallengeRequest) (*v1.TakeLoginChallengeResponse, error)
 	FindPasskey(context.Context, *v1.FindPasskeyRequest) (*v1.FindPasskeyResponse, error)
 	CreateSession(context.Context, *v1.CreateSessionRequest) (*v1.CreateSessionResponse, error)
+	StartPasswordLogin(context.Context, *v1.StartPasswordLoginRequest) (*v1.StartPasswordLoginResponse, error)
+	AcceptPassword(context.Context, *v1.AcceptPasswordRequest) (*v1.AcceptPasswordResponse, error)
+	StartCodeLogin(context.Context, *v1.StartCodeLoginRequest) (*v1.StartCodeLoginResponse, error)
+	FinishCodeLogin(context.Context, *v1.FinishCodeLoginRequest) (*v1.FinishCodeLoginResponse, error)
+	UseRecoveryCode(context.Context, *v1.UseRecoveryCodeRequest) (*v1.UseRecoveryCodeResponse, error)
+	FindNewAuthenticator(context.Context, *v1.FindNewAuthenticatorRequest) (*v1.FindNewAuthenticatorResponse, error)
+	FinishNewAuthenticator(context.Context, *v1.FinishNewAuthenticatorRequest) (*v1.FinishNewAuthenticatorResponse, error)
 	GetSession(context.Context, *v1.GetSessionRequest) (*v1.GetSessionResponse, error)
 	EndSession(context.Context, *v1.EndSessionRequest) (*v1.EndSessionResponse, error)
 }
@@ -109,6 +186,13 @@ type IssuerServiceHandler interface {
 	TakeLoginChallenge(context.Context, *v1.TakeLoginChallengeRequest) (*v1.TakeLoginChallengeResponse, error)
 	FindPasskey(context.Context, *v1.FindPasskeyRequest) (*v1.FindPasskeyResponse, error)
 	CreateSession(context.Context, *v1.CreateSessionRequest) (*v1.CreateSessionResponse, error)
+	StartPasswordLogin(context.Context, *v1.StartPasswordLoginRequest) (*v1.StartPasswordLoginResponse, error)
+	AcceptPassword(context.Context, *v1.AcceptPasswordRequest) (*v1.AcceptPasswordResponse, error)
+	StartCodeLogin(context.Context, *v1.StartCodeLoginRequest) (*v1.StartCodeLoginResponse, error)
+	FinishCodeLogin(context.Context, *v1.FinishCodeLoginRequest) (*v1.FinishCodeLoginResponse, error)
+	UseRecoveryCode(context.Context, *v1.UseRecoveryCodeRequest) (*v1.UseRecoveryCodeResponse, error)
+	FindNewAuthenticator(context.Context, *v1.FindNewAuthenticatorRequest) (*v1.FindNewAuthenticatorResponse, error)
+	FinishNewAuthenticator(context.Context, *v1.FinishNewAuthenticatorRequest) (*v1.FinishNewAuthenticatorResponse, error)
 	GetSession(context.Context, *v1.GetSessionRequest) (*v1.GetSessionResponse, error)
 	EndSession(context.Context, *v1.EndSessionRequest) (*v1.EndSessionResponse, error)
 }
@@ -122,6 +206,13 @@ func RegisterIssuerServiceHandler(server *connect.Server, svc IssuerServiceHandl
 		connect.Method{Spec: issuerServiceTakeLoginChallengeSpec(), Handler: adapter.takeLoginChallenge},
 		connect.Method{Spec: issuerServiceFindPasskeySpec(), Handler: adapter.findPasskey},
 		connect.Method{Spec: issuerServiceCreateSessionSpec(), Handler: adapter.createSession},
+		connect.Method{Spec: issuerServiceStartPasswordLoginSpec(), Handler: adapter.startPasswordLogin},
+		connect.Method{Spec: issuerServiceAcceptPasswordSpec(), Handler: adapter.acceptPassword},
+		connect.Method{Spec: issuerServiceStartCodeLoginSpec(), Handler: adapter.startCodeLogin},
+		connect.Method{Spec: issuerServiceFinishCodeLoginSpec(), Handler: adapter.finishCodeLogin},
+		connect.Method{Spec: issuerServiceUseRecoveryCodeSpec(), Handler: adapter.useRecoveryCode},
+		connect.Method{Spec: issuerServiceFindNewAuthenticatorSpec(), Handler: adapter.findNewAuthenticator},
+		connect.Method{Spec: issuerServiceFinishNewAuthenticatorSpec(), Handler: adapter.finishNewAuthenticator},
 		connect.Method{Spec: issuerServiceGetSessionSpec(), Handler: adapter.getSession},
 		connect.Method{Spec: issuerServiceEndSessionSpec(), Handler: adapter.endSession},
 	)
@@ -144,6 +235,34 @@ func (UnimplementedIssuerServiceHandler) FindPasskey(context.Context, *v1.FindPa
 
 func (UnimplementedIssuerServiceHandler) CreateSession(context.Context, *v1.CreateSessionRequest) (*v1.CreateSessionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.CreateSession is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) StartPasswordLogin(context.Context, *v1.StartPasswordLoginRequest) (*v1.StartPasswordLoginResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.StartPasswordLogin is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) AcceptPassword(context.Context, *v1.AcceptPasswordRequest) (*v1.AcceptPasswordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.AcceptPassword is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) StartCodeLogin(context.Context, *v1.StartCodeLoginRequest) (*v1.StartCodeLoginResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.StartCodeLogin is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) FinishCodeLogin(context.Context, *v1.FinishCodeLoginRequest) (*v1.FinishCodeLoginResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.FinishCodeLogin is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) UseRecoveryCode(context.Context, *v1.UseRecoveryCodeRequest) (*v1.UseRecoveryCodeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.UseRecoveryCode is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) FindNewAuthenticator(context.Context, *v1.FindNewAuthenticatorRequest) (*v1.FindNewAuthenticatorResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.FindNewAuthenticator is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) FinishNewAuthenticator(context.Context, *v1.FinishNewAuthenticatorRequest) (*v1.FinishNewAuthenticatorResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.FinishNewAuthenticator is not implemented")
 }
 
 func (UnimplementedIssuerServiceHandler) GetSession(context.Context, *v1.GetSessionRequest) (*v1.GetSessionResponse, error) {
@@ -185,6 +304,62 @@ func (c *issuerServiceClient) FindPasskey(ctx context.Context, req *v1.FindPassk
 func (c *issuerServiceClient) CreateSession(ctx context.Context, req *v1.CreateSessionRequest) (*v1.CreateSessionResponse, error) {
 	var res v1.CreateSessionResponse
 	if err := c.client.CallUnary(ctx, issuerServiceCreateSessionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) StartPasswordLogin(ctx context.Context, req *v1.StartPasswordLoginRequest) (*v1.StartPasswordLoginResponse, error) {
+	var res v1.StartPasswordLoginResponse
+	if err := c.client.CallUnary(ctx, issuerServiceStartPasswordLoginSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) AcceptPassword(ctx context.Context, req *v1.AcceptPasswordRequest) (*v1.AcceptPasswordResponse, error) {
+	var res v1.AcceptPasswordResponse
+	if err := c.client.CallUnary(ctx, issuerServiceAcceptPasswordSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) StartCodeLogin(ctx context.Context, req *v1.StartCodeLoginRequest) (*v1.StartCodeLoginResponse, error) {
+	var res v1.StartCodeLoginResponse
+	if err := c.client.CallUnary(ctx, issuerServiceStartCodeLoginSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) FinishCodeLogin(ctx context.Context, req *v1.FinishCodeLoginRequest) (*v1.FinishCodeLoginResponse, error) {
+	var res v1.FinishCodeLoginResponse
+	if err := c.client.CallUnary(ctx, issuerServiceFinishCodeLoginSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) UseRecoveryCode(ctx context.Context, req *v1.UseRecoveryCodeRequest) (*v1.UseRecoveryCodeResponse, error) {
+	var res v1.UseRecoveryCodeResponse
+	if err := c.client.CallUnary(ctx, issuerServiceUseRecoveryCodeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) FindNewAuthenticator(ctx context.Context, req *v1.FindNewAuthenticatorRequest) (*v1.FindNewAuthenticatorResponse, error) {
+	var res v1.FindNewAuthenticatorResponse
+	if err := c.client.CallUnary(ctx, issuerServiceFindNewAuthenticatorSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) FinishNewAuthenticator(ctx context.Context, req *v1.FinishNewAuthenticatorRequest) (*v1.FinishNewAuthenticatorResponse, error) {
+	var res v1.FinishNewAuthenticatorResponse
+	if err := c.client.CallUnary(ctx, issuerServiceFinishNewAuthenticatorSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -250,6 +425,90 @@ func (h issuerServiceHandler) createSession(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.CreateSession(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) startPasswordLogin(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartPasswordLoginRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartPasswordLogin(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) acceptPassword(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AcceptPasswordRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AcceptPassword(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) startCodeLogin(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartCodeLoginRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartCodeLogin(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) finishCodeLogin(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FinishCodeLoginRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FinishCodeLogin(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) useRecoveryCode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UseRecoveryCodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UseRecoveryCode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) findNewAuthenticator(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FindNewAuthenticatorRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FindNewAuthenticator(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) finishNewAuthenticator(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FinishNewAuthenticatorRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FinishNewAuthenticator(ctx, &req)
 	if err != nil {
 		return err
 	}

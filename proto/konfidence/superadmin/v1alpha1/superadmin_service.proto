@@ -107,7 +107,7 @@ message CheckLinkRequest {
 
 message CheckLinkResponse {
   LinkKind kind = 1;
-  // Only for a reset link.
+  // Only for a reset link, never for a member reset.
   string email = 2;
 }
 
@@ -116,6 +116,7 @@ enum LinkKind {
   LINK_KIND_SETUP = 1;
   LINK_KIND_SUPERADMIN = 2;
   LINK_KIND_RESET = 3;
+  LINK_KIND_MEMBER_RESET = 4;
 }
 
 message BeginSuperadminRequest {

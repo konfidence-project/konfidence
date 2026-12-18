@@ -31,6 +31,7 @@ const (
 	AdministratorState_ADMINISTRATOR_STATE_UNSPECIFIED    AdministratorState = 0
 	AdministratorState_ADMINISTRATOR_STATE_INVITED        AdministratorState = 1
 	AdministratorState_ADMINISTRATOR_STATE_INVITE_EXPIRED AdministratorState = 2
+	AdministratorState_ADMINISTRATOR_STATE_ACTIVE         AdministratorState = 3
 )
 
 // Enum value maps for AdministratorState.
@@ -39,11 +40,13 @@ var (
 		0: "ADMINISTRATOR_STATE_UNSPECIFIED",
 		1: "ADMINISTRATOR_STATE_INVITED",
 		2: "ADMINISTRATOR_STATE_INVITE_EXPIRED",
+		3: "ADMINISTRATOR_STATE_ACTIVE",
 	}
 	AdministratorState_value = map[string]int32{
 		"ADMINISTRATOR_STATE_UNSPECIFIED":    0,
 		"ADMINISTRATOR_STATE_INVITED":        1,
 		"ADMINISTRATOR_STATE_INVITE_EXPIRED": 2,
+		"ADMINISTRATOR_STATE_ACTIVE":         3,
 	}
 )
 
@@ -80,6 +83,8 @@ const (
 	OrganisationErrorReason_ORGANISATION_ERROR_REASON_UNSPECIFIED OrganisationErrorReason = 0
 	// buf:lint:ignore ENUM_VALUE_PREFIX
 	OrganisationErrorReason_SLUG_UNAVAILABLE OrganisationErrorReason = 1
+	// buf:lint:ignore ENUM_VALUE_PREFIX
+	OrganisationErrorReason_ADMINISTRATOR_ACTIVE OrganisationErrorReason = 2
 )
 
 // Enum value maps for OrganisationErrorReason.
@@ -87,10 +92,12 @@ var (
 	OrganisationErrorReason_name = map[int32]string{
 		0: "ORGANISATION_ERROR_REASON_UNSPECIFIED",
 		1: "SLUG_UNAVAILABLE",
+		2: "ADMINISTRATOR_ACTIVE",
 	}
 	OrganisationErrorReason_value = map[string]int32{
 		"ORGANISATION_ERROR_REASON_UNSPECIFIED": 0,
 		"SLUG_UNAVAILABLE":                      1,
+		"ADMINISTRATOR_ACTIVE":                  2,
 	}
 )
 
@@ -199,12 +206,15 @@ func (x *Organisation) GetAdministrators() []*Administrator {
 }
 
 type Administrator struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Email            string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
-	State            AdministratorState     `protobuf:"varint,2,opt,name=state,proto3,enum=konfidence.organisation.v1alpha1.AdministratorState" json:"state,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Email string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
+	State AdministratorState     `protobuf:"varint,2,opt,name=state,proto3,enum=konfidence.organisation.v1alpha1.AdministratorState" json:"state,omitempty"`
+	// Only for an invite.
 	InviteExpireTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=invite_expire_time,json=inviteExpireTime,proto3" json:"invite_expire_time,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// acc_…, only for an active administrator.
+	AccountId     string `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Administrator) Reset() {
@@ -256,6 +266,13 @@ func (x *Administrator) GetInviteExpireTime() *timestamppb.Timestamp {
 		return x.InviteExpireTime
 	}
 	return nil
+}
+
+func (x *Administrator) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
 }
 
 type InviteLink struct {
@@ -730,11 +747,13 @@ const file_konfidence_organisation_v1alpha1_organisation_service_proto_rawDesc =
 	"\x04slug\x18\x03 \x01(\tR\x04slug\x12;\n" +
 	"\vcreate_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12W\n" +
-	"\x0eadministrators\x18\x05 \x03(\v2/.konfidence.organisation.v1alpha1.AdministratorR\x0eadministrators\"\xbb\x01\n" +
+	"\x0eadministrators\x18\x05 \x03(\v2/.konfidence.organisation.v1alpha1.AdministratorR\x0eadministrators\"\xda\x01\n" +
 	"\rAdministrator\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12J\n" +
 	"\x05state\x18\x02 \x01(\x0e24.konfidence.organisation.v1alpha1.AdministratorStateR\x05state\x12H\n" +
-	"\x12invite_expire_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x10inviteExpireTime\"q\n" +
+	"\x12invite_expire_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x10inviteExpireTime\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x04 \x01(\tR\taccountId\"q\n" +
 	"\n" +
 	"InviteLink\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
@@ -768,14 +787,16 @@ const file_konfidence_organisation_v1alpha1_organisation_service_proto_rawDesc =
 	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\"i\n" +
 	"\x18CreateInviteLinkResponse\x12M\n" +
 	"\vinvite_link\x18\x01 \x01(\v2,.konfidence.organisation.v1alpha1.InviteLinkR\n" +
-	"inviteLink*\x82\x01\n" +
+	"inviteLink*\xa2\x01\n" +
 	"\x12AdministratorState\x12#\n" +
 	"\x1fADMINISTRATOR_STATE_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bADMINISTRATOR_STATE_INVITED\x10\x01\x12&\n" +
-	"\"ADMINISTRATOR_STATE_INVITE_EXPIRED\x10\x02*Z\n" +
+	"\"ADMINISTRATOR_STATE_INVITE_EXPIRED\x10\x02\x12\x1e\n" +
+	"\x1aADMINISTRATOR_STATE_ACTIVE\x10\x03*t\n" +
 	"\x17OrganisationErrorReason\x12)\n" +
 	"%ORGANISATION_ERROR_REASON_UNSPECIFIED\x10\x00\x12\x14\n" +
-	"\x10SLUG_UNAVAILABLE\x10\x012\xb9\x06\n" +
+	"\x10SLUG_UNAVAILABLE\x10\x01\x12\x18\n" +
+	"\x14ADMINISTRATOR_ACTIVE\x10\x022\xb9\x06\n" +
 	"\x13OrganisationService\x12\xb7\x01\n" +
 	"\x11ListOrganisations\x12:.konfidence.organisation.v1alpha1.ListOrganisationsRequest\x1a;.konfidence.organisation.v1alpha1.ListOrganisationsResponse\")\xc2\xf3\x18\x02\x10\x03\x82\xd3\xe4\x93\x02\x1d\x12\x1b/api/v1alpha1/organisations\x12\xca\x01\n" +
 	"\x15GetOrganisationBySlug\x12>.konfidence.organisation.v1alpha1.GetOrganisationBySlugRequest\x1a?.konfidence.organisation.v1alpha1.GetOrganisationBySlugResponse\"0\xc2\xf3\x18\x02\x10\x03\x82\xd3\xe4\x93\x02$\x12\"/api/v1alpha1/organisations:bySlug\x12\xbd\x01\n" +

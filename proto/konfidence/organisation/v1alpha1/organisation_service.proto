@@ -45,13 +45,17 @@ message Organisation {
 message Administrator {
   string email = 1;
   AdministratorState state = 2;
+  // Only for an invite.
   google.protobuf.Timestamp invite_expire_time = 3;
+  // acc_…, only for an active administrator.
+  string account_id = 4;
 }
 
 enum AdministratorState {
   ADMINISTRATOR_STATE_UNSPECIFIED = 0;
   ADMINISTRATOR_STATE_INVITED = 1;
   ADMINISTRATOR_STATE_INVITE_EXPIRED = 2;
+  ADMINISTRATOR_STATE_ACTIVE = 3;
 }
 
 message InviteLink {
@@ -118,4 +122,6 @@ enum OrganisationErrorReason {
   ORGANISATION_ERROR_REASON_UNSPECIFIED = 0;
   // buf:lint:ignore ENUM_VALUE_PREFIX
   SLUG_UNAVAILABLE = 1;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  ADMINISTRATOR_ACTIVE = 2;
 }

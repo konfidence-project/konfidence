@@ -28,10 +28,11 @@ const (
 type LinkKind int32
 
 const (
-	LinkKind_LINK_KIND_UNSPECIFIED LinkKind = 0
-	LinkKind_LINK_KIND_SETUP       LinkKind = 1
-	LinkKind_LINK_KIND_SUPERADMIN  LinkKind = 2
-	LinkKind_LINK_KIND_RESET       LinkKind = 3
+	LinkKind_LINK_KIND_UNSPECIFIED  LinkKind = 0
+	LinkKind_LINK_KIND_SETUP        LinkKind = 1
+	LinkKind_LINK_KIND_SUPERADMIN   LinkKind = 2
+	LinkKind_LINK_KIND_RESET        LinkKind = 3
+	LinkKind_LINK_KIND_MEMBER_RESET LinkKind = 4
 )
 
 // Enum value maps for LinkKind.
@@ -41,12 +42,14 @@ var (
 		1: "LINK_KIND_SETUP",
 		2: "LINK_KIND_SUPERADMIN",
 		3: "LINK_KIND_RESET",
+		4: "LINK_KIND_MEMBER_RESET",
 	}
 	LinkKind_value = map[string]int32{
-		"LINK_KIND_UNSPECIFIED": 0,
-		"LINK_KIND_SETUP":       1,
-		"LINK_KIND_SUPERADMIN":  2,
-		"LINK_KIND_RESET":       3,
+		"LINK_KIND_UNSPECIFIED":  0,
+		"LINK_KIND_SETUP":        1,
+		"LINK_KIND_SUPERADMIN":   2,
+		"LINK_KIND_RESET":        3,
+		"LINK_KIND_MEMBER_RESET": 4,
 	}
 )
 
@@ -572,7 +575,7 @@ func (x *CheckLinkRequest) GetToken() string {
 type CheckLinkResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  LinkKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=konfidence.superadmin.v1alpha1.LinkKind" json:"kind,omitempty"`
-	// Only for a reset link.
+	// Only for a reset link, never for a member reset.
 	Email         string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1048,12 +1051,13 @@ const file_konfidence_superadmin_v1alpha1_superadmin_service_proto_rawDesc = "" 
 	"\x12FinishResetRequest\x120\n" +
 	"\x05token\x18\x01 \x01(\tB\x1a\xbaH\x17r\x152\x13^[A-Za-z0-9_-]{43}$R\x05token\x120\n" +
 	"\rresponse_json\x18\x02 \x01(\tB\v\xbaH\br\x06\x10\x01(\x80\x80\x04R\fresponseJson\"\x15\n" +
-	"\x13FinishResetResponse*i\n" +
+	"\x13FinishResetResponse*\x85\x01\n" +
 	"\bLinkKind\x12\x19\n" +
 	"\x15LINK_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fLINK_KIND_SETUP\x10\x01\x12\x18\n" +
 	"\x14LINK_KIND_SUPERADMIN\x10\x02\x12\x13\n" +
-	"\x0fLINK_KIND_RESET\x10\x03*\x8e\x01\n" +
+	"\x0fLINK_KIND_RESET\x10\x03\x12\x1a\n" +
+	"\x16LINK_KIND_MEMBER_RESET\x10\x04*\x8e\x01\n" +
 	"\x15SuperadminErrorReason\x12'\n" +
 	"#SUPERADMIN_ERROR_REASON_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17SUPERADMIN_LINK_INVALID\x10\x01\x12\x1e\n" +

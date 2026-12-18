@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file konfidence/auth/v1alpha1/auth_service.proto.
  */
 export const file_konfidence_auth_v1alpha1_auth_service: GenFile = /*@__PURE__*/
-  fileDesc("Citrb25maWRlbmNlL2F1dGgvdjFhbHBoYTEvYXV0aF9zZXJ2aWNlLnByb3RvEhhrb25maWRlbmNlLmF1dGgudjFhbHBoYTEiFQoTQmVnaW5QYXNza2V5UmVxdWVzdCJKChRCZWdpblBhc3NrZXlSZXNwb25zZRIUCgxjaGFsbGVuZ2VfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkifQoURmluaXNoUGFzc2tleVJlcXVlc3QSHgoMY2hhbGxlbmdlX2lkGAEgASgJQgi6SAVyA7ABARIhCg1jcmVkZW50aWFsX2lkGAIgASgMQgq6SAd6BRABGP8HEiIKDXJlc3BvbnNlX2pzb24YAyABKAlCC7pICHIGEAEogIAEIhcKFUZpbmlzaFBhc3NrZXlSZXNwb25zZSITChFHZXRTZXNzaW9uUmVxdWVzdCJIChJHZXRTZXNzaW9uUmVzcG9uc2USMgoHc2Vzc2lvbhgBIAEoCzIhLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5TZXNzaW9uIqgBCgdTZXNzaW9uEhIKCmFjY291bnRfaWQYASABKAkSOwoMYWNjb3VudF9raW5kGAIgASgOMiUua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkFjY291bnRLaW5kEgwKBG5hbWUYAyABKAkSDQoFZW1haWwYBCABKAkSLwoLZXhwaXJlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIg8KDUxvZ291dFJlcXVlc3QiEAoOTG9nb3V0UmVzcG9uc2UqSAoLQWNjb3VudEtpbmQSHAoYQUNDT1VOVF9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXQUNDT1VOVF9LSU5EX1NVUEVSQURNSU4QASpGCg9BdXRoRXJyb3JSZWFzb24SIQodQVVUSF9FUlJPUl9SRUFTT05fVU5TUEVDSUZJRUQQABIQCgxMT0dJTl9GQUlMRUQQATL3BAoLQXV0aFNlcnZpY2USogEKDEJlZ2luUGFzc2tleRItLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5CZWdpblBhc3NrZXlSZXF1ZXN0Gi4ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkJlZ2luUGFzc2tleVJlc3BvbnNlIjPC8xgCEAGC0+STAic6ASoiIi9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpiZWdpblBhc3NrZXkSpgEKDUZpbmlzaFBhc3NrZXkSLi5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuRmluaXNoUGFzc2tleVJlcXVlc3QaLy5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuRmluaXNoUGFzc2tleVJlc3BvbnNlIjTC8xgCEAGC0+STAig6ASoiIy9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpmaW5pc2hQYXNza2V5EowBCgpHZXRTZXNzaW9uEisua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkdldFNlc3Npb25SZXF1ZXN0Giwua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkdldFNlc3Npb25SZXNwb25zZSIjwvMYAhACgtPkkwIXEhUvYXBpL3YxYWxwaGExL3Nlc3Npb24SigEKBkxvZ291dBInLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5Mb2dvdXRSZXF1ZXN0Gigua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkxvZ291dFJlc3BvbnNlIi3C8xgCEAKC0+STAiE6ASoiHC9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpsb2dvdXRC7gEKHGNvbS5rb25maWRlbmNlLmF1dGgudjFhbHBoYTFCEEF1dGhTZXJ2aWNlUHJvdG9QAVo6a29uZmlkZW5jZS5jbG91ZC9hcGkva29uZmlkZW5jZS9hdXRoL3YxYWxwaGExO2F1dGh2MWFscGhhMaICA0tBWKoCGEtvbmZpZGVuY2UuQXV0aC5WMWFscGhhMcoCGEtvbmZpZGVuY2VcQXV0aFxWMWFscGhhMeICJEtvbmZpZGVuY2VcQXV0aFxWMWFscGhhMVxHUEJNZXRhZGF0YeoCGktvbmZpZGVuY2U6OkF1dGg6OlYxYWxwaGExYgZwcm90bzM", [file_buf_validate_validate, file_google_api_annotations, file_google_protobuf_timestamp, file_konfidence_access_v1alpha1_access]);
+  fileDesc("Citrb25maWRlbmNlL2F1dGgvdjFhbHBoYTEvYXV0aF9zZXJ2aWNlLnByb3RvEhhrb25maWRlbmNlLmF1dGgudjFhbHBoYTEiFQoTQmVnaW5QYXNza2V5UmVxdWVzdCJKChRCZWdpblBhc3NrZXlSZXNwb25zZRIUCgxjaGFsbGVuZ2VfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkifQoURmluaXNoUGFzc2tleVJlcXVlc3QSHgoMY2hhbGxlbmdlX2lkGAEgASgJQgi6SAVyA7ABARIhCg1jcmVkZW50aWFsX2lkGAIgASgMQgq6SAd6BRABGP8HEiIKDXJlc3BvbnNlX2pzb24YAyABKAlCC7pICHIGEAEogIAEIhcKFUZpbmlzaFBhc3NrZXlSZXNwb25zZSJPChRMb2dpblBhc3N3b3JkUmVxdWVzdBIZCgVlbWFpbBgBIAEoCUIKukgHcgUY/gFgARIcCghwYXNzd29yZBgCIAEoCUIKukgHcgUQASiACCItChVMb2dpblBhc3N3b3JkUmVzcG9uc2USFAoMY2hhbGxlbmdlX2lkGAEgASgJIlQKEVZlcmlmeUNvZGVSZXF1ZXN0Eh4KDGNoYWxsZW5nZV9pZBgBIAEoCUIIukgFcgOwAQESHwoEY29kZRgCIAEoCUIRukgOcgwyCl5bMC05XXs2fSQiFAoSVmVyaWZ5Q29kZVJlc3BvbnNlIloKFlVzZVJlY292ZXJ5Q29kZVJlcXVlc3QSHgoMY2hhbGxlbmdlX2lkGAEgASgJQgi6SAVyA7ABARIgCg1yZWNvdmVyeV9jb2RlGAIgASgJQgm6SAZyBBABKEAiOwoXVXNlUmVjb3ZlcnlDb2RlUmVzcG9uc2USCwoDa2V5GAEgASgJEhMKC290cGF1dGhfdXJpGAIgASgJIl4KG0NvbmZpcm1BdXRoZW50aWNhdG9yUmVxdWVzdBIeCgxjaGFsbGVuZ2VfaWQYASABKAlCCLpIBXIDsAEBEh8KBGNvZGUYAiABKAlCEbpIDnIMMgpeWzAtOV17Nn0kIjYKHENvbmZpcm1BdXRoZW50aWNhdG9yUmVzcG9uc2USFgoOcmVjb3ZlcnlfY29kZXMYASADKAkiEwoRR2V0U2Vzc2lvblJlcXVlc3QiSAoSR2V0U2Vzc2lvblJlc3BvbnNlEjIKB3Nlc3Npb24YASABKAsyIS5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuU2Vzc2lvbiKoAQoHU2Vzc2lvbhISCgphY2NvdW50X2lkGAEgASgJEjsKDGFjY291bnRfa2luZBgCIAEoDjIlLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5BY2NvdW50S2luZBIMCgRuYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEi8KC2V4cGlyZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIPCg1Mb2dvdXRSZXF1ZXN0IhAKDkxvZ291dFJlc3BvbnNlKmEKC0FjY291bnRLaW5kEhwKGEFDQ09VTlRfS0lORF9VTlNQRUNJRklFRBAAEhsKF0FDQ09VTlRfS0lORF9TVVBFUkFETUlOEAESFwoTQUNDT1VOVF9LSU5EX01FTUJFUhACKqABCg9BdXRoRXJyb3JSZWFzb24SIQodQVVUSF9FUlJPUl9SRUFTT05fVU5TUEVDSUZJRUQQABIQCgxMT0dJTl9GQUlMRUQQARIRCg1MT0dJTl9ERUxBWUVEEAISDgoKTE9HSU5fQlVTWRADEhEKDUxPR0lOX0VYUElSRUQQBBIiCh5ORVdfQVVUSEVOVElDQVRPUl9DT0RFX0lOVkFMSUQQBTKzCgoLQXV0aFNlcnZpY2USogEKDEJlZ2luUGFzc2tleRItLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5CZWdpblBhc3NrZXlSZXF1ZXN0Gi4ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkJlZ2luUGFzc2tleVJlc3BvbnNlIjPC8xgCEAGC0+STAic6ASoiIi9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpiZWdpblBhc3NrZXkSpgEKDUZpbmlzaFBhc3NrZXkSLi5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuRmluaXNoUGFzc2tleVJlcXVlc3QaLy5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuRmluaXNoUGFzc2tleVJlc3BvbnNlIjTC8xgCEAGC0+STAig6ASoiIy9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpmaW5pc2hQYXNza2V5EqYBCg1Mb2dpblBhc3N3b3JkEi4ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkxvZ2luUGFzc3dvcmRSZXF1ZXN0Gi8ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkxvZ2luUGFzc3dvcmRSZXNwb25zZSI0wvMYAhABgtPkkwIoOgEqIiMvYXBpL3YxYWxwaGExL3Nlc3Npb246bG9naW5QYXNzd29yZBKaAQoKVmVyaWZ5Q29kZRIrLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5WZXJpZnlDb2RlUmVxdWVzdBosLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5WZXJpZnlDb2RlUmVzcG9uc2UiMcLzGAIQAYLT5JMCJToBKiIgL2FwaS92MWFscGhhMS9zZXNzaW9uOnZlcmlmeUNvZGUSrgEKD1VzZVJlY292ZXJ5Q29kZRIwLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5Vc2VSZWNvdmVyeUNvZGVSZXF1ZXN0GjEua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLlVzZVJlY292ZXJ5Q29kZVJlc3BvbnNlIjbC8xgCEAGC0+STAio6ASoiJS9hcGkvdjFhbHBoYTEvc2Vzc2lvbjp1c2VSZWNvdmVyeUNvZGUSwgEKFENvbmZpcm1BdXRoZW50aWNhdG9yEjUua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkNvbmZpcm1BdXRoZW50aWNhdG9yUmVxdWVzdBo2LmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5Db25maXJtQXV0aGVudGljYXRvclJlc3BvbnNlIjvC8xgCEAGC0+STAi86ASoiKi9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpjb25maXJtQXV0aGVudGljYXRvchKMAQoKR2V0U2Vzc2lvbhIrLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5HZXRTZXNzaW9uUmVxdWVzdBosLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5HZXRTZXNzaW9uUmVzcG9uc2UiI8LzGAIQAoLT5JMCFxIVL2FwaS92MWFscGhhMS9zZXNzaW9uEooBCgZMb2dvdXQSJy5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuTG9nb3V0UmVxdWVzdBooLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5Mb2dvdXRSZXNwb25zZSItwvMYAhACgtPkkwIhOgEqIhwvYXBpL3YxYWxwaGExL3Nlc3Npb246bG9nb3V0Qu4BChxjb20ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExQhBBdXRoU2VydmljZVByb3RvUAFaOmtvbmZpZGVuY2UuY2xvdWQvYXBpL2tvbmZpZGVuY2UvYXV0aC92MWFscGhhMTthdXRodjFhbHBoYTGiAgNLQViqAhhLb25maWRlbmNlLkF1dGguVjFhbHBoYTHKAhhLb25maWRlbmNlXEF1dGhcVjFhbHBoYTHiAiRLb25maWRlbmNlXEF1dGhcVjFhbHBoYTFcR1BCTWV0YWRhdGHqAhpLb25maWRlbmNlOjpBdXRoOjpWMWFscGhhMWIGcHJvdG8z", [file_buf_validate_validate, file_google_api_annotations, file_google_protobuf_timestamp, file_konfidence_access_v1alpha1_access]);
 
 /**
  * @generated from message konfidence.auth.v1alpha1.BeginPasskeyRequest
@@ -99,6 +99,169 @@ export const FinishPasskeyResponseSchema: GenMessage<FinishPasskeyResponse> = /*
   messageDesc(file_konfidence_auth_v1alpha1_auth_service, 3);
 
 /**
+ * @generated from message konfidence.auth.v1alpha1.LoginPasswordRequest
+ */
+export type LoginPasswordRequest = Message<"konfidence.auth.v1alpha1.LoginPasswordRequest"> & {
+  /**
+   * @generated from field: string email = 1;
+   */
+  email: string;
+
+  /**
+   * @generated from field: string password = 2;
+   */
+  password: string;
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.LoginPasswordRequest.
+ * Use `create(LoginPasswordRequestSchema)` to create a new message.
+ */
+export const LoginPasswordRequestSchema: GenMessage<LoginPasswordRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 4);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.LoginPasswordResponse
+ */
+export type LoginPasswordResponse = Message<"konfidence.auth.v1alpha1.LoginPasswordResponse"> & {
+  /**
+   * A plain UUID.
+   *
+   * @generated from field: string challenge_id = 1;
+   */
+  challengeId: string;
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.LoginPasswordResponse.
+ * Use `create(LoginPasswordResponseSchema)` to create a new message.
+ */
+export const LoginPasswordResponseSchema: GenMessage<LoginPasswordResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 5);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.VerifyCodeRequest
+ */
+export type VerifyCodeRequest = Message<"konfidence.auth.v1alpha1.VerifyCodeRequest"> & {
+  /**
+   * @generated from field: string challenge_id = 1;
+   */
+  challengeId: string;
+
+  /**
+   * @generated from field: string code = 2;
+   */
+  code: string;
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.VerifyCodeRequest.
+ * Use `create(VerifyCodeRequestSchema)` to create a new message.
+ */
+export const VerifyCodeRequestSchema: GenMessage<VerifyCodeRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 6);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.VerifyCodeResponse
+ */
+export type VerifyCodeResponse = Message<"konfidence.auth.v1alpha1.VerifyCodeResponse"> & {
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.VerifyCodeResponse.
+ * Use `create(VerifyCodeResponseSchema)` to create a new message.
+ */
+export const VerifyCodeResponseSchema: GenMessage<VerifyCodeResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 7);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.UseRecoveryCodeRequest
+ */
+export type UseRecoveryCodeRequest = Message<"konfidence.auth.v1alpha1.UseRecoveryCodeRequest"> & {
+  /**
+   * @generated from field: string challenge_id = 1;
+   */
+  challengeId: string;
+
+  /**
+   * @generated from field: string recovery_code = 2;
+   */
+  recoveryCode: string;
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.UseRecoveryCodeRequest.
+ * Use `create(UseRecoveryCodeRequestSchema)` to create a new message.
+ */
+export const UseRecoveryCodeRequestSchema: GenMessage<UseRecoveryCodeRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 8);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.UseRecoveryCodeResponse
+ */
+export type UseRecoveryCodeResponse = Message<"konfidence.auth.v1alpha1.UseRecoveryCodeResponse"> & {
+  /**
+   * The key of the new authenticator in base32.
+   *
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * @generated from field: string otpauth_uri = 2;
+   */
+  otpauthUri: string;
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.UseRecoveryCodeResponse.
+ * Use `create(UseRecoveryCodeResponseSchema)` to create a new message.
+ */
+export const UseRecoveryCodeResponseSchema: GenMessage<UseRecoveryCodeResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 9);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.ConfirmAuthenticatorRequest
+ */
+export type ConfirmAuthenticatorRequest = Message<"konfidence.auth.v1alpha1.ConfirmAuthenticatorRequest"> & {
+  /**
+   * @generated from field: string challenge_id = 1;
+   */
+  challengeId: string;
+
+  /**
+   * @generated from field: string code = 2;
+   */
+  code: string;
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.ConfirmAuthenticatorRequest.
+ * Use `create(ConfirmAuthenticatorRequestSchema)` to create a new message.
+ */
+export const ConfirmAuthenticatorRequestSchema: GenMessage<ConfirmAuthenticatorRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 10);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.ConfirmAuthenticatorResponse
+ */
+export type ConfirmAuthenticatorResponse = Message<"konfidence.auth.v1alpha1.ConfirmAuthenticatorResponse"> & {
+  /**
+   * 10 codes, returned once.
+   *
+   * @generated from field: repeated string recovery_codes = 1;
+   */
+  recoveryCodes: string[];
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.ConfirmAuthenticatorResponse.
+ * Use `create(ConfirmAuthenticatorResponseSchema)` to create a new message.
+ */
+export const ConfirmAuthenticatorResponseSchema: GenMessage<ConfirmAuthenticatorResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 11);
+
+/**
  * @generated from message konfidence.auth.v1alpha1.GetSessionRequest
  */
 export type GetSessionRequest = Message<"konfidence.auth.v1alpha1.GetSessionRequest"> & {
@@ -109,7 +272,7 @@ export type GetSessionRequest = Message<"konfidence.auth.v1alpha1.GetSessionRequ
  * Use `create(GetSessionRequestSchema)` to create a new message.
  */
 export const GetSessionRequestSchema: GenMessage<GetSessionRequest> = /*@__PURE__*/
-  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 4);
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 12);
 
 /**
  * @generated from message konfidence.auth.v1alpha1.GetSessionResponse
@@ -126,7 +289,7 @@ export type GetSessionResponse = Message<"konfidence.auth.v1alpha1.GetSessionRes
  * Use `create(GetSessionResponseSchema)` to create a new message.
  */
 export const GetSessionResponseSchema: GenMessage<GetSessionResponse> = /*@__PURE__*/
-  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 5);
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 13);
 
 /**
  * @generated from message konfidence.auth.v1alpha1.Session
@@ -165,7 +328,7 @@ export type Session = Message<"konfidence.auth.v1alpha1.Session"> & {
  * Use `create(SessionSchema)` to create a new message.
  */
 export const SessionSchema: GenMessage<Session> = /*@__PURE__*/
-  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 6);
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 14);
 
 /**
  * @generated from message konfidence.auth.v1alpha1.LogoutRequest
@@ -178,7 +341,7 @@ export type LogoutRequest = Message<"konfidence.auth.v1alpha1.LogoutRequest"> & 
  * Use `create(LogoutRequestSchema)` to create a new message.
  */
 export const LogoutRequestSchema: GenMessage<LogoutRequest> = /*@__PURE__*/
-  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 7);
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 15);
 
 /**
  * @generated from message konfidence.auth.v1alpha1.LogoutResponse
@@ -191,7 +354,7 @@ export type LogoutResponse = Message<"konfidence.auth.v1alpha1.LogoutResponse"> 
  * Use `create(LogoutResponseSchema)` to create a new message.
  */
 export const LogoutResponseSchema: GenMessage<LogoutResponse> = /*@__PURE__*/
-  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 8);
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 16);
 
 /**
  * @generated from enum konfidence.auth.v1alpha1.AccountKind
@@ -206,6 +369,11 @@ export enum AccountKind {
    * @generated from enum value: ACCOUNT_KIND_SUPERADMIN = 1;
    */
   SUPERADMIN = 1,
+
+  /**
+   * @generated from enum value: ACCOUNT_KIND_MEMBER = 2;
+   */
+  MEMBER = 2,
 }
 
 /**
@@ -229,6 +397,34 @@ export enum AuthErrorReason {
    * @generated from enum value: LOGIN_FAILED = 1;
    */
   LOGIN_FAILED = 1,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: LOGIN_DELAYED = 2;
+   */
+  LOGIN_DELAYED = 2,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: LOGIN_BUSY = 3;
+   */
+  LOGIN_BUSY = 3,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: LOGIN_EXPIRED = 4;
+   */
+  LOGIN_EXPIRED = 4,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: NEW_AUTHENTICATOR_CODE_INVALID = 5;
+   */
+  NEW_AUTHENTICATOR_CODE_INVALID = 5,
 }
 
 /**
@@ -258,6 +454,38 @@ export const AuthService: GenService<{
     methodKind: "unary";
     input: typeof FinishPasskeyRequestSchema;
     output: typeof FinishPasskeyResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.auth.v1alpha1.AuthService.LoginPassword
+   */
+  loginPassword: {
+    methodKind: "unary";
+    input: typeof LoginPasswordRequestSchema;
+    output: typeof LoginPasswordResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.auth.v1alpha1.AuthService.VerifyCode
+   */
+  verifyCode: {
+    methodKind: "unary";
+    input: typeof VerifyCodeRequestSchema;
+    output: typeof VerifyCodeResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.auth.v1alpha1.AuthService.UseRecoveryCode
+   */
+  useRecoveryCode: {
+    methodKind: "unary";
+    input: typeof UseRecoveryCodeRequestSchema;
+    output: typeof UseRecoveryCodeResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.auth.v1alpha1.AuthService.ConfirmAuthenticator
+   */
+  confirmAuthenticator: {
+    methodKind: "unary";
+    input: typeof ConfirmAuthenticatorRequestSchema;
+    output: typeof ConfirmAuthenticatorResponseSchema;
   },
   /**
    * @generated from rpc konfidence.auth.v1alpha1.AuthService.GetSession

@@ -1,0 +1,186 @@
+syntax = "proto3";
+
+package konfidence.member.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// MemberService lets a person accept an invite or finish a member reset, and lists their organisations.
+service MemberService {
+  // The methods up to FinishPassword are anonymous. The token is the proof.
+  rpc CheckLink(CheckLinkRequest) returns (CheckLinkResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/members:checkLink"
+      body: "*"
+    };
+  }
+  rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/members:beginPasskey"
+      body: "*"
+    };
+  }
+  rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/members:finishPasskey"
+      body: "*"
+    };
+  }
+  rpc BeginPassword(BeginPasswordRequest) returns (BeginPasswordResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/members:beginPassword"
+      body: "*"
+    };
+  }
+  rpc FinishPassword(FinishPasswordRequest) returns (FinishPasswordResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_ANONYMOUS;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/members:finishPassword"
+      body: "*"
+    };
+  }
+  rpc JoinOrganisation(JoinOrganisationRequest) returns (JoinOrganisationResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/members:join"
+      body: "*"
+    };
+  }
+  rpc ListMyOrganisations(ListMyOrganisationsRequest) returns (ListMyOrganisationsResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {get: "/api/v1alpha1/members:myOrganisations"};
+  }
+  rpc CreateResetLink(CreateResetLinkRequest) returns (CreateResetLinkResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/members/{account_id}:createResetLink"
+      body: "*"
+    };
+  }
+}
+
+message CheckLinkRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+}
+
+message CheckLinkResponse {
+  LinkKind kind = 1;
+  string email = 2;
+  // Only for an invite.
+  string organisation_name = 3;
+  // Only for an invite: a member holds the address.
+  bool account_exists = 4;
+}
+
+enum LinkKind {
+  LINK_KIND_UNSPECIFIED = 0;
+  LINK_KIND_INVITE = 1;
+  LINK_KIND_RESET = 2;
+}
+
+message BeginPasskeyRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  // An invite needs a name that is not only spaces. A reset ignores it.
+  string name = 2 [(buf.validate.field).string.max_len = 100];
+}
+
+message BeginPasskeyResponse {
+  // The member publicKey of PublicKeyCredentialCreationOptionsJSON, WebAuthn Level 3.
+  string creation_options_json = 1;
+}
+
+message FinishPasskeyRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  // RegistrationResponseJSON of WebAuthn Level 3.
+  string response_json = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_bytes: 65536
+  }];
+}
+
+message FinishPasskeyResponse {}
+
+message BeginPasswordRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  // An invite needs a name that is not only spaces. A reset ignores it.
+  string name = 2 [(buf.validate.field).string.max_len = 100];
+  string password = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_bytes: 1024
+  }];
+}
+
+message BeginPasswordResponse {
+  // The secret of the authenticator in base32, 32 characters.
+  string key = 1;
+  string otpauth_uri = 2;
+}
+
+message FinishPasswordRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+  string code = 2 [(buf.validate.field).string.pattern = "^[0-9]{6}$"];
+}
+
+message FinishPasswordResponse {
+  // 10 codes, returned once.
+  repeated string recovery_codes = 1;
+}
+
+message JoinOrganisationRequest {
+  string token = 1 [(buf.validate.field).string.pattern = "^[A-Za-z0-9_-]{43}$"];
+}
+
+message JoinOrganisationResponse {
+  MyOrganisation organisation = 1;
+}
+
+message MyOrganisation {
+  // org_…
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+}
+
+message ListMyOrganisationsRequest {}
+
+message ListMyOrganisationsResponse {
+  repeated MyOrganisation organisations = 1;
+}
+
+message CreateResetLinkRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string account_id = 2 [(buf.validate.field).string.pattern = "^acc_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message CreateResetLinkResponse {
+  ResetLink link = 1;
+}
+
+message ResetLink {
+  // Holds the token.
+  string url = 1;
+  string email = 2;
+  google.protobuf.Timestamp expire_time = 3;
+}
+
+enum MemberErrorReason {
+  MEMBER_ERROR_REASON_UNSPECIFIED = 0;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  MEMBER_LINK_INVALID = 1;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  MEMBER_PASSKEY_INVALID = 2;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  MEMBER_SETUP_EXPIRED = 3;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  AUTHENTICATOR_CODE_INVALID = 4;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  MEMBER_ACCOUNT_EXISTS = 5;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  MEMBER_ACCOUNT_MISMATCH = 6;
+}

@@ -6,6 +6,8 @@ package konfidence.internal.keyring.v1;
 service KeyringService {
   rpc Sign(SignRequest) returns (SignResponse);
   rpc Hmac(HmacRequest) returns (HmacResponse);
+  rpc Encrypt(EncryptRequest) returns (EncryptResponse);
+  rpc Decrypt(DecryptRequest) returns (DecryptResponse);
   rpc PublicKeys(PublicKeysRequest) returns (PublicKeysResponse);
 }
 
@@ -14,6 +16,9 @@ enum KeyPurpose {
   KEY_PURPOSE_TOKEN = 1;
   KEY_PURPOSE_STATEMENT = 2;
   KEY_PURPOSE_PEPPER = 3;
+  KEY_PURPOSE_LOGIN_ADDRESS = 4;
+  KEY_PURPOSE_RECOVERY_CODE = 5;
+  KEY_PURPOSE_AUTHENTICATOR = 6;
 }
 
 message SignRequest {
@@ -32,7 +37,7 @@ message SignResponse {
 }
 
 message HmacRequest {
-  // PEPPER.
+  // PEPPER, LOGIN_ADDRESS, or RECOVERY_CODE.
   KeyPurpose purpose = 1;
   // Empty for the current key.
   string key_id = 2;
@@ -43,6 +48,35 @@ message HmacRequest {
 message HmacResponse {
   bytes mac = 1;
   string key_id = 2;
+}
+
+message EncryptRequest {
+  // AUTHENTICATOR.
+  KeyPurpose purpose = 1;
+  // 1 to 256 bytes, such as acc_….
+  string context = 2;
+  // 1 byte to 1 KiB.
+  bytes plaintext = 3;
+}
+
+message EncryptResponse {
+  bytes ciphertext = 1;
+  string key_id = 2;
+}
+
+message DecryptRequest {
+  // AUTHENTICATOR.
+  KeyPurpose purpose = 1;
+  // Required.
+  string key_id = 2;
+  // The context of Encrypt.
+  string context = 3;
+  // 29 bytes to 2 KiB.
+  bytes ciphertext = 4;
+}
+
+message DecryptResponse {
+  bytes plaintext = 1;
 }
 
 message PublicKeysRequest {
