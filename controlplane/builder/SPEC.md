@@ -1,6 +1,6 @@
 # Builder specification
 
-**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The builder turns the commits of one build into a bundle: one chart and its images, each pinned by digest.
@@ -38,7 +38,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
  6  pin every image
  7  report the pins ──► core computes the release hash
         known hash: the build ends and points to that release
- 8  upload chart and images ──► store
+ 8  claim blobs, upload the missing ones ──► bundle store
         core commits the result and the signing job ──► signer ──► release exists
 ```
 
@@ -62,6 +62,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 service BuilderService {
   rpc GetBuild(GetBuildRequest) returns (GetBuildResponse);       // commits, sources, values, credentials
   rpc ResolveBuild(ResolveBuildRequest) returns (ResolveBuildResponse); // pins in, hash or known release out
+  rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse); // blobs in, upload links out
   rpc FinishBuild(FinishBuildRequest) returns (FinishBuildResponse);    // digests in, job done, signing job out
 }
 ```
@@ -169,14 +170,16 @@ The release hash is the SHA-256 over one canonical list:
 
 ## 10. The signer ends the build
 
-- The worker MUST upload the chart and the images to the store of the project (D-148). It skips a blob that the organisation already has (D-149).
+- The worker MUST upload the chart and every blob of each image to the bundle store (blob spec §7).
+- `PrepareUpload` MUST return a link only for blobs that the organisation lacks. The worker skips the rest (D-149).
 - It MUST store the source values as a blob too. The core merges them with the values of Konfidence for each landscape (D-144).
-- `FinishBuild` MUST store the digests, complete the job `BuildRelease`, and enqueue the signing job in one transaction (D-555).
+- `FinishBuild` MUST confirm the uploads as blob spec §8 states.
+- It MUST store the digests, complete the job `BuildRelease`, and enqueue the signing job in one transaction (D-555).
 - The ack that the jobs library sends after `FinishBuild` MUST succeed without a change (jobs spec).
 - The signer MUST read the chart and the release manifest from the store and recompute their digests (D-527).
 - It MUST check that both belong to this build: organisation, application, release number, and hash.
-- The signer signs the chart with the bundle key and the manifest with the manifest key (D-361, D-383).
-- The release exists once the core has stored both signatures. Only then MUST the core send "bundle done" (D-528).
+- The signer signs the release manifest with the manifest key (D-383). No key signs the chart itself (D-899).
+- The release exists once the core has stored the signature of the manifest. Only then MUST the core send "bundle done" (D-528).
 
 ## 11. A values rollout asks the builder about images
 
@@ -246,10 +249,10 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 | accept one more OCM input type | yes | Add it to section 5 with a test. |
 | tighten the seccomp filter | yes | Run the sandbox tests on every supported kernel. |
 
-## 16. Version 0.1.0 does not cover these cases
+## 16. Version 0.2.0 does not cover these cases
 
 - The check of OCM component signatures (D-498).
 - References between OCM components (D-499).
 - Whether an older build that finishes last starts an automatic promotion. The promoter spec decides that.
 - A pod per build, or a limit of memory per build through cgroups.
-- The format of chart and image blobs in the store.
+- The format of chart and image blobs in the bundle store.
