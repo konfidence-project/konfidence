@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.12.2 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624. And D-746.
+**Version:** 0.12.2 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624. And D-747 and D-756.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -118,7 +118,7 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-41: `task dev` MUST start Postgres, then the control plane and the bridge under Air, and the UI under Vite.
 - TC-41a: The control plane under `task dev` MUST run `konfidence run all --config konfidence.dev.yaml` (D-586).
 - TC-41b: Task MUST derive the public, bridge, internal, operations, and Vite ports from the checkout, as for Postgres.
-- TC-41c: `konfidence.dev.yaml` MUST set `keyring.kek.file` to `tmp/keyring.kek` of the checkout (D-746).
+- TC-41c: `konfidence.dev.yaml` MUST set `keyring.kek.file` to `tmp/keyring.kek` of the checkout (D-747).
   Two checkouts then never share a KEK. It MUST keep `keyring.file` at `tmp/keyring.json` for one minor version (D-732).
 - TC-41d: `task web:e2e` MUST start without a KEK file, and use a path of its own under `tmp/`.
 - TC-42: The bridge under `task dev` MUST run the fake engine adapter (D-160).
@@ -152,6 +152,7 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-61a: `buf.gen.yaml` MUST also generate the OpenAPI description that the core serves (D-544, D-590).
 - TC-62: Every code generator MUST run locally at a pinned version. No build runs a remote plugin.
 - TC-63: `task lint` MUST run `buf breaking` against the base ref (D-128).
+- TC-63a: `buf.yaml` MUST skip `proto/konfidence/internal` in `breaking` until the first released version (D-756).
 - TC-64: connect-go v2 MUST serve every API. The public, the bridge, and the internal API each listen on a port of their own (D-170, D-172).
 - TC-65: The repository MUST commit generated code.
 - TC-65a: `task generate` MUST run sqlc for `controlplane/core/sqlc.yaml` (D-316).
