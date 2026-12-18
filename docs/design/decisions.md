@@ -8159,3 +8159,93 @@ D-762 refines D-755.
 
 A person who did not ask for the change then learns of it at once.
 D-763 refines D-760.
+## D-746 reads the KEK from one file and names it by a hash
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The KEK is 32 random bytes in base64, in the file `keyring.kek.file`. Its ID is `kek_` plus 8 bytes of a SHA-256 over the KEK.
+  The keyring creates the file only when the core reports a database without keys.
+- Rejected: A KEK in a configuration value, which would hold the KEK in the configuration struct. A KEK ID stored beside the KEK.
+- Replaces: none
+
+A Kubernetes Secret mounts as a file. D-746 applies D-730.
+
+## D-747 checks the KEK against the keys of the installation at each start
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: At its start, the core sends every stored key of the installation to the keyring, which unwraps each. One failure stops the start.
+  A key of an organisation fails at its first use instead.
+- Rejected: A check of every stored key, which grows the start with the number of organisations.
+- Replaces: none
+
+D-747 applies D-731.
+
+## D-748 stores the wrapped keys in the table keyring.key
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `controlplane/core/internal/keyring` owns the table `keyring.key`, with one row per purpose and scope.
+  The keyring creates a key through `CreateKey` and returns it wrapped. The core stores it, reads the stored row, and uses only that row.
+- Rejected: A table `keyring_keys` in `public`, which the database spec forbids. A lock around the creation.
+- Replaces: none
+
+Two replicas that create a key at the same time end with the row of one of them.
+
+## D-749 imports the key file without a lock and refuses to replace a pepper
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The keyring returns every key of the key file wrapped. The core stores them in one transaction and skips keys that exist.
+  The start fails when the database holds no key, an account exists, and the keyring finds no key file.
+- Rejected: An advisory lock, which needs a transaction around the call of the keyring (D-300).
+- Replaces: none
+
+Without the second rule, a replica without the file creates a new pepper, and every stored password stops working. D-749 applies D-732.
+
+## D-750 removes PublicKeys from the keyring
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The table `keyring.key` holds the public key of each signing key. The core reads it there. `KeyringService` loses `PublicKeys`.
+- Rejected: A call to the keyring for data that the core already stores.
+- Replaces: D-556 in part, for `PublicKeys`
+
+## D-751 lets the core log a created key
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The core logs `keyring key created` at WARN after it stored the key. The keyring logs only the created KEK.
+- Rejected: A line of the keyring at creation. It also names a key that lost against another replica.
+- Replaces: D-740 in part, for the component that logs a created key
+
+## D-752 adds the purpose WEBHOOK_SECRET with HmacWithSecret
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The slice `keyring-envelope` adds the purpose `WEBHOOK_SECRET` to the keyring, with one key per organisation.
+  `HmacWithSecret` takes at most 1 MiB of data. The access table allows the call to nobody until its first caller arrives.
+- Rejected: `HmacWithSecret` without a purpose that encrypts its secret, which no test could call.
+- Replaces: none
+
+D-752 applies D-711 and D-734.
+
+## D-753 passes the wrapped key in the messages of each call
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Each request of `KeyringService` gains the field `key`. The core fills it, and refuses a request of a component that carries one.
+  The keyring keeps at most 1024 unwrapped keys in memory.
+- Rejected: A second service between the core and the keyring.
+- Replaces: none
+
+The change breaks the calls between the core and the keyring. Both run in one process until split mode exists (runtime spec §8.1).
+
+## D-754 commits the spec changes of keyring-envelope on its branch
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The spec changes and decisions of the slice `keyring-envelope` go to its branch, each as a commit of its own.
+  The slice works in a worktree on the branch `nirnanaaa/keyring-envelope`.
+- Rejected: Commits on `v2`, which the session of P4a changes at the same time.
+- Replaces: D-563 in part, for this slice only
