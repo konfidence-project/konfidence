@@ -73,7 +73,8 @@ type storedKey struct {
 	Secret       string    `json:"secret"`
 }
 
-// Resolve returns the path of the key file for the setting keyring.file.
+// Resolve returns the path of the key file for the setting keyring.file. It
+// returns an empty path when the default folder cannot be resolved.
 func Resolve(configured string) (string, error) {
 	if configured != "" {
 		if !filepath.IsAbs(configured) {
@@ -85,7 +86,9 @@ func Resolve(configured string) (string, error) {
 	if base == "" || !filepath.IsAbs(base) {
 		home := os.Getenv("HOME")
 		if home == "" {
-			return "", errors.New("keyring.file is empty, and neither XDG_CONFIG_HOME nor HOME is set")
+			// No default folder means no key file; the caller treats "" as
+			// missing so a keyring with a KEK file still starts (spec §5).
+			return "", nil
 		}
 		base = filepath.Join(home, ".config")
 	}
@@ -110,6 +113,7 @@ func Read(path string) ([]Key, error) {
 		return nil, fail("unsupported version %d", stored.Version)
 	}
 	seen := map[string]bool{}
+	scopes := map[string]bool{}
 	keys := make([]Key, 0, len(stored.Keys))
 	hasPepper := false
 	for i, s := range stored.Keys {
@@ -121,6 +125,12 @@ func Read(path string) ([]Key, error) {
 			return nil, fail("key %d: duplicate id", i)
 		}
 		seen[k.ID] = true
+		// A NUL cannot occur in either part, so the pair is unambiguous.
+		scope := k.Purpose + "\x00" + k.Organisation
+		if scopes[scope] {
+			return nil, fail("key %d: a second key for the purpose %s and the same scope", i, k.Purpose)
+		}
+		scopes[scope] = true
 		hasPepper = hasPepper || k.Purpose == PurposePepper
 		keys = append(keys, k)
 	}

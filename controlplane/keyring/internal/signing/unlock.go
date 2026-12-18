@@ -1,6 +1,7 @@
 package signing
 
 import (
+	"bytes"
 	"context"
 	"crypto/mldsa"
 	"crypto/rand"
@@ -94,7 +95,7 @@ func (s *Service) Unlock(_ context.Context, req *keyringv1.UnlockRequest) (*keyr
 
 func (s *Service) unlockStored(keys []*keyringv1.StoredKey) (*keyringv1.UnlockResponse, error) {
 	for _, key := range keys {
-		if _, ok := purposeOf[key.GetPurpose()]; !ok || key.GetKey().GetKeyId() == "" || !validScope(key.GetOrganisationId()) {
+		if _, ok := purposeOf[key.GetPurpose()]; !ok || !keyfile.ValidKeyID(key.GetKey().GetKeyId()) || !kek.ValidID(key.GetKey().GetKekId()) || !validScope(key.GetOrganisationId()) {
 			return nil, invalidRequest()
 		}
 	}
@@ -104,17 +105,39 @@ func (s *Service) unlockStored(keys []*keyringv1.StoredKey) (*keyringv1.UnlockRe
 	}
 	for _, key := range keys {
 		w := key.GetKey()
-		if _, err := k.Unwrap(purposeOf[key.GetPurpose()], key.GetOrganisationId(), w.GetKeyId(), w.GetWrapped()); err != nil {
+		secretOf, err := k.Unwrap(purposeOf[key.GetPurpose()], key.GetOrganisationId(), w.GetKeyId(), w.GetWrapped())
+		if err != nil {
 			return nil, failedPrecondition(fmt.Sprintf(
 				"key %s does not open: it was wrapped by KEK %s, and this keyring holds KEK %s", w.GetKeyId(), w.GetKekId(), k.ID()))
+		}
+		if key.GetAlgorithm() == keyfile.AlgorithmMLDSA65 {
+			if err := checkPublicKey(key, secretOf); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return &keyringv1.UnlockResponse{KekId: k.ID()}, nil
 }
 
+// checkPublicKey refuses a stored key whose public key was swapped, because
+// Verify would then trust a key the secret does not belong to.
+func checkPublicKey(key *keyringv1.StoredKey, secret []byte) error {
+	sk, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), secret)
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, "load the key")
+	}
+	if !bytes.Equal(sk.PublicKey().Bytes(), key.GetPublicKey()) {
+		return failedPrecondition(fmt.Sprintf("key %s: the stored public key is not the public key of the key", key.GetKey().GetKeyId()))
+	}
+	return nil
+}
+
 // readKeyFile returns the keys of the key file, or nil when the file does not
 // exist.
 func (s *Service) readKeyFile() ([]keyfile.Key, error) {
+	if s.keyFilePath == "" {
+		return nil, nil
+	}
 	if _, err := os.Stat(s.keyFilePath); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

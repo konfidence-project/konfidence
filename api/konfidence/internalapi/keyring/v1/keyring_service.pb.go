@@ -448,8 +448,10 @@ type SignRequest struct {
 	OrganisationId string `protobuf:"bytes,2,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
 	PayloadType    string `protobuf:"bytes,3,opt,name=payload_type,json=payloadType,proto3" json:"payload_type,omitempty"`
 	// 1 byte to 64 KiB.
-	Payload       []byte      `protobuf:"bytes,4,opt,name=payload,proto3" json:"payload,omitempty"`
-	Key           *WrappedKey `protobuf:"bytes,5,opt,name=key,proto3" json:"key,omitempty"`
+	Payload []byte      `protobuf:"bytes,4,opt,name=payload,proto3" json:"payload,omitempty"`
+	Key     *WrappedKey `protobuf:"bytes,5,opt,name=key,proto3" json:"key,omitempty"`
+	// The stored public key of the key.
+	PublicKey     []byte `protobuf:"bytes,6,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -515,6 +517,13 @@ func (x *SignRequest) GetPayload() []byte {
 func (x *SignRequest) GetKey() *WrappedKey {
 	if x != nil {
 		return x.Key
+	}
+	return nil
+}
+
+func (x *SignRequest) GetPublicKey() []byte {
+	if x != nil {
+		return x.PublicKey
 	}
 	return nil
 }
@@ -971,9 +980,7 @@ type HmacWithSecretRequest struct {
 	// The secret, as Encrypt returned it.
 	Ciphertext []byte `protobuf:"bytes,5,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"`
 	// 1 byte to 1 MiB.
-	Data []byte `protobuf:"bytes,6,opt,name=data,proto3" json:"data,omitempty"`
-	// Empty, or 32 bytes to compare.
-	ExpectedMac   []byte `protobuf:"bytes,7,opt,name=expected_mac,json=expectedMac,proto3" json:"expected_mac,omitempty"`
+	Data          []byte `protobuf:"bytes,6,opt,name=data,proto3" json:"data,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1050,19 +1057,9 @@ func (x *HmacWithSecretRequest) GetData() []byte {
 	return nil
 }
 
-func (x *HmacWithSecretRequest) GetExpectedMac() []byte {
-	if x != nil {
-		return x.ExpectedMac
-	}
-	return nil
-}
-
 type HmacWithSecretResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Only without expected_mac.
-	Mac []byte `protobuf:"bytes,1,opt,name=mac,proto3" json:"mac,omitempty"`
-	// Only with expected_mac.
-	Matches       bool `protobuf:"varint,2,opt,name=matches,proto3" json:"matches,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Mac           []byte                 `protobuf:"bytes,1,opt,name=mac,proto3" json:"mac,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1104,7 +1101,142 @@ func (x *HmacWithSecretResponse) GetMac() []byte {
 	return nil
 }
 
-func (x *HmacWithSecretResponse) GetMatches() bool {
+type VerifyWithSecretRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// WEBHOOK_SECRET.
+	Purpose KeyPurpose `protobuf:"varint,1,opt,name=purpose,proto3,enum=konfidence.internal.keyring.v1.KeyPurpose" json:"purpose,omitempty"`
+	// org_...
+	OrganisationId string      `protobuf:"bytes,2,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	Key            *WrappedKey `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	// The context of Encrypt.
+	Context string `protobuf:"bytes,4,opt,name=context,proto3" json:"context,omitempty"`
+	// The secret, as Encrypt returned it.
+	Ciphertext []byte `protobuf:"bytes,5,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"`
+	// 1 byte to 1 MiB.
+	Data []byte `protobuf:"bytes,6,opt,name=data,proto3" json:"data,omitempty"`
+	// 32 bytes.
+	ExpectedMac   []byte `protobuf:"bytes,7,opt,name=expected_mac,json=expectedMac,proto3" json:"expected_mac,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyWithSecretRequest) Reset() {
+	*x = VerifyWithSecretRequest{}
+	mi := &file_konfidence_internal_keyring_v1_keyring_service_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyWithSecretRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyWithSecretRequest) ProtoMessage() {}
+
+func (x *VerifyWithSecretRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_internal_keyring_v1_keyring_service_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyWithSecretRequest.ProtoReflect.Descriptor instead.
+func (*VerifyWithSecretRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_internal_keyring_v1_keyring_service_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *VerifyWithSecretRequest) GetPurpose() KeyPurpose {
+	if x != nil {
+		return x.Purpose
+	}
+	return KeyPurpose_KEY_PURPOSE_UNSPECIFIED
+}
+
+func (x *VerifyWithSecretRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *VerifyWithSecretRequest) GetKey() *WrappedKey {
+	if x != nil {
+		return x.Key
+	}
+	return nil
+}
+
+func (x *VerifyWithSecretRequest) GetContext() string {
+	if x != nil {
+		return x.Context
+	}
+	return ""
+}
+
+func (x *VerifyWithSecretRequest) GetCiphertext() []byte {
+	if x != nil {
+		return x.Ciphertext
+	}
+	return nil
+}
+
+func (x *VerifyWithSecretRequest) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *VerifyWithSecretRequest) GetExpectedMac() []byte {
+	if x != nil {
+		return x.ExpectedMac
+	}
+	return nil
+}
+
+type VerifyWithSecretResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Matches       bool                   `protobuf:"varint,1,opt,name=matches,proto3" json:"matches,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyWithSecretResponse) Reset() {
+	*x = VerifyWithSecretResponse{}
+	mi := &file_konfidence_internal_keyring_v1_keyring_service_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyWithSecretResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyWithSecretResponse) ProtoMessage() {}
+
+func (x *VerifyWithSecretResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_internal_keyring_v1_keyring_service_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyWithSecretResponse.ProtoReflect.Descriptor instead.
+func (*VerifyWithSecretResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_internal_keyring_v1_keyring_service_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *VerifyWithSecretResponse) GetMatches() bool {
 	if x != nil {
 		return x.Matches
 	}
@@ -1140,13 +1272,15 @@ const file_konfidence_internal_keyring_v1_keyring_service_proto_rawDesc = "" +
 	"\apurpose\x18\x01 \x01(\x0e2*.konfidence.internal.keyring.v1.KeyPurposeR\apurpose\x12'\n" +
 	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\"P\n" +
 	"\x11CreateKeyResponse\x12;\n" +
-	"\x03key\x18\x01 \x01(\v2).konfidence.internal.keyring.v1.StoredKeyR\x03key\"\xf7\x01\n" +
+	"\x03key\x18\x01 \x01(\v2).konfidence.internal.keyring.v1.StoredKeyR\x03key\"\x96\x02\n" +
 	"\vSignRequest\x12D\n" +
 	"\apurpose\x18\x01 \x01(\x0e2*.konfidence.internal.keyring.v1.KeyPurposeR\apurpose\x12'\n" +
 	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12!\n" +
 	"\fpayload_type\x18\x03 \x01(\tR\vpayloadType\x12\x18\n" +
 	"\apayload\x18\x04 \x01(\fR\apayload\x12<\n" +
-	"\x03key\x18\x05 \x01(\v2*.konfidence.internal.keyring.v1.WrappedKeyR\x03key\"C\n" +
+	"\x03key\x18\x05 \x01(\v2*.konfidence.internal.keyring.v1.WrappedKeyR\x03key\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\x06 \x01(\fR\tpublicKey\"C\n" +
 	"\fSignResponse\x12\x1c\n" +
 	"\tsignature\x18\x01 \x01(\fR\tsignature\x12\x15\n" +
 	"\x06key_id\x18\x02 \x01(\tR\x05keyId\"\xbc\x01\n" +
@@ -1179,7 +1313,7 @@ const file_konfidence_internal_keyring_v1_keyring_service_proto_rawDesc = "" +
 	"\x0forganisation_id\x18\x05 \x01(\tR\x0eorganisationId\x12<\n" +
 	"\x03key\x18\x06 \x01(\v2*.konfidence.internal.keyring.v1.WrappedKeyR\x03key\"/\n" +
 	"\x0fDecryptResponse\x12\x1c\n" +
-	"\tplaintext\x18\x01 \x01(\fR\tplaintext\"\xb5\x02\n" +
+	"\tplaintext\x18\x01 \x01(\fR\tplaintext\"\x92\x02\n" +
 	"\x15HmacWithSecretRequest\x12D\n" +
 	"\apurpose\x18\x01 \x01(\x0e2*.konfidence.internal.keyring.v1.KeyPurposeR\apurpose\x12'\n" +
 	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12<\n" +
@@ -1188,11 +1322,21 @@ const file_konfidence_internal_keyring_v1_keyring_service_proto_rawDesc = "" +
 	"\n" +
 	"ciphertext\x18\x05 \x01(\fR\n" +
 	"ciphertext\x12\x12\n" +
-	"\x04data\x18\x06 \x01(\fR\x04data\x12!\n" +
-	"\fexpected_mac\x18\a \x01(\fR\vexpectedMac\"D\n" +
+	"\x04data\x18\x06 \x01(\fR\x04data\"*\n" +
 	"\x16HmacWithSecretResponse\x12\x10\n" +
-	"\x03mac\x18\x01 \x01(\fR\x03mac\x12\x18\n" +
-	"\amatches\x18\x02 \x01(\bR\amatches*\xf0\x01\n" +
+	"\x03mac\x18\x01 \x01(\fR\x03mac\"\xb7\x02\n" +
+	"\x17VerifyWithSecretRequest\x12D\n" +
+	"\apurpose\x18\x01 \x01(\x0e2*.konfidence.internal.keyring.v1.KeyPurposeR\apurpose\x12'\n" +
+	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12<\n" +
+	"\x03key\x18\x03 \x01(\v2*.konfidence.internal.keyring.v1.WrappedKeyR\x03key\x12\x18\n" +
+	"\acontext\x18\x04 \x01(\tR\acontext\x12\x1e\n" +
+	"\n" +
+	"ciphertext\x18\x05 \x01(\fR\n" +
+	"ciphertext\x12\x12\n" +
+	"\x04data\x18\x06 \x01(\fR\x04data\x12!\n" +
+	"\fexpected_mac\x18\a \x01(\fR\vexpectedMac\"4\n" +
+	"\x18VerifyWithSecretResponse\x12\x18\n" +
+	"\amatches\x18\x01 \x01(\bR\amatches*\xf0\x01\n" +
 	"\n" +
 	"KeyPurpose\x12\x1b\n" +
 	"\x17KEY_PURPOSE_UNSPECIFIED\x10\x00\x12\x15\n" +
@@ -1202,7 +1346,7 @@ const file_konfidence_internal_keyring_v1_keyring_service_proto_rawDesc = "" +
 	"\x19KEY_PURPOSE_LOGIN_ADDRESS\x10\x04\x12\x1d\n" +
 	"\x19KEY_PURPOSE_RECOVERY_CODE\x10\x05\x12\x1d\n" +
 	"\x19KEY_PURPOSE_AUTHENTICATOR\x10\x06\x12\x1e\n" +
-	"\x1aKEY_PURPOSE_WEBHOOK_SECRET\x10\a2\x8a\x06\n" +
+	"\x1aKEY_PURPOSE_WEBHOOK_SECRET\x10\a2\x92\a\n" +
 	"\x0eKeyringService\x12g\n" +
 	"\x06Unlock\x12-.konfidence.internal.keyring.v1.UnlockRequest\x1a..konfidence.internal.keyring.v1.UnlockResponse\x12p\n" +
 	"\tCreateKey\x120.konfidence.internal.keyring.v1.CreateKeyRequest\x1a1.konfidence.internal.keyring.v1.CreateKeyResponse\x12a\n" +
@@ -1210,7 +1354,8 @@ const file_konfidence_internal_keyring_v1_keyring_service_proto_rawDesc = "" +
 	"\x04Hmac\x12+.konfidence.internal.keyring.v1.HmacRequest\x1a,.konfidence.internal.keyring.v1.HmacResponse\x12j\n" +
 	"\aEncrypt\x12..konfidence.internal.keyring.v1.EncryptRequest\x1a/.konfidence.internal.keyring.v1.EncryptResponse\x12j\n" +
 	"\aDecrypt\x12..konfidence.internal.keyring.v1.DecryptRequest\x1a/.konfidence.internal.keyring.v1.DecryptResponse\x12\x7f\n" +
-	"\x0eHmacWithSecret\x125.konfidence.internal.keyring.v1.HmacWithSecretRequest\x1a6.konfidence.internal.keyring.v1.HmacWithSecretResponseB\x96\x02\n" +
+	"\x0eHmacWithSecret\x125.konfidence.internal.keyring.v1.HmacWithSecretRequest\x1a6.konfidence.internal.keyring.v1.HmacWithSecretResponse\x12\x85\x01\n" +
+	"\x10VerifyWithSecret\x127.konfidence.internal.keyring.v1.VerifyWithSecretRequest\x1a8.konfidence.internal.keyring.v1.VerifyWithSecretResponseB\x96\x02\n" +
 	"\"com.konfidence.internal.keyring.v1B\x13KeyringServiceProtoP\x01Z@konfidence.cloud/api/konfidence/internalapi/keyring/v1;keyringv1\xa2\x02\x03KIK\xaa\x02\x1eKonfidence.Internal.Keyring.V1\xca\x02\x1eKonfidence\\Internal\\Keyring\\V1\xe2\x02*Konfidence\\Internal\\Keyring\\V1\\GPBMetadata\xea\x02!Konfidence::Internal::Keyring::V1b\x06proto3"
 
 var (
@@ -1226,31 +1371,33 @@ func file_konfidence_internal_keyring_v1_keyring_service_proto_rawDescGZIP() []b
 }
 
 var file_konfidence_internal_keyring_v1_keyring_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_konfidence_internal_keyring_v1_keyring_service_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_konfidence_internal_keyring_v1_keyring_service_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_konfidence_internal_keyring_v1_keyring_service_proto_goTypes = []any{
-	(KeyPurpose)(0),                // 0: konfidence.internal.keyring.v1.KeyPurpose
-	(*WrappedKey)(nil),             // 1: konfidence.internal.keyring.v1.WrappedKey
-	(*StoredKey)(nil),              // 2: konfidence.internal.keyring.v1.StoredKey
-	(*UnlockRequest)(nil),          // 3: konfidence.internal.keyring.v1.UnlockRequest
-	(*UnlockResponse)(nil),         // 4: konfidence.internal.keyring.v1.UnlockResponse
-	(*CreateKeyRequest)(nil),       // 5: konfidence.internal.keyring.v1.CreateKeyRequest
-	(*CreateKeyResponse)(nil),      // 6: konfidence.internal.keyring.v1.CreateKeyResponse
-	(*SignRequest)(nil),            // 7: konfidence.internal.keyring.v1.SignRequest
-	(*SignResponse)(nil),           // 8: konfidence.internal.keyring.v1.SignResponse
-	(*HmacRequest)(nil),            // 9: konfidence.internal.keyring.v1.HmacRequest
-	(*HmacResponse)(nil),           // 10: konfidence.internal.keyring.v1.HmacResponse
-	(*EncryptRequest)(nil),         // 11: konfidence.internal.keyring.v1.EncryptRequest
-	(*EncryptResponse)(nil),        // 12: konfidence.internal.keyring.v1.EncryptResponse
-	(*DecryptRequest)(nil),         // 13: konfidence.internal.keyring.v1.DecryptRequest
-	(*DecryptResponse)(nil),        // 14: konfidence.internal.keyring.v1.DecryptResponse
-	(*HmacWithSecretRequest)(nil),  // 15: konfidence.internal.keyring.v1.HmacWithSecretRequest
-	(*HmacWithSecretResponse)(nil), // 16: konfidence.internal.keyring.v1.HmacWithSecretResponse
-	(*timestamppb.Timestamp)(nil),  // 17: google.protobuf.Timestamp
+	(KeyPurpose)(0),                  // 0: konfidence.internal.keyring.v1.KeyPurpose
+	(*WrappedKey)(nil),               // 1: konfidence.internal.keyring.v1.WrappedKey
+	(*StoredKey)(nil),                // 2: konfidence.internal.keyring.v1.StoredKey
+	(*UnlockRequest)(nil),            // 3: konfidence.internal.keyring.v1.UnlockRequest
+	(*UnlockResponse)(nil),           // 4: konfidence.internal.keyring.v1.UnlockResponse
+	(*CreateKeyRequest)(nil),         // 5: konfidence.internal.keyring.v1.CreateKeyRequest
+	(*CreateKeyResponse)(nil),        // 6: konfidence.internal.keyring.v1.CreateKeyResponse
+	(*SignRequest)(nil),              // 7: konfidence.internal.keyring.v1.SignRequest
+	(*SignResponse)(nil),             // 8: konfidence.internal.keyring.v1.SignResponse
+	(*HmacRequest)(nil),              // 9: konfidence.internal.keyring.v1.HmacRequest
+	(*HmacResponse)(nil),             // 10: konfidence.internal.keyring.v1.HmacResponse
+	(*EncryptRequest)(nil),           // 11: konfidence.internal.keyring.v1.EncryptRequest
+	(*EncryptResponse)(nil),          // 12: konfidence.internal.keyring.v1.EncryptResponse
+	(*DecryptRequest)(nil),           // 13: konfidence.internal.keyring.v1.DecryptRequest
+	(*DecryptResponse)(nil),          // 14: konfidence.internal.keyring.v1.DecryptResponse
+	(*HmacWithSecretRequest)(nil),    // 15: konfidence.internal.keyring.v1.HmacWithSecretRequest
+	(*HmacWithSecretResponse)(nil),   // 16: konfidence.internal.keyring.v1.HmacWithSecretResponse
+	(*VerifyWithSecretRequest)(nil),  // 17: konfidence.internal.keyring.v1.VerifyWithSecretRequest
+	(*VerifyWithSecretResponse)(nil), // 18: konfidence.internal.keyring.v1.VerifyWithSecretResponse
+	(*timestamppb.Timestamp)(nil),    // 19: google.protobuf.Timestamp
 }
 var file_konfidence_internal_keyring_v1_keyring_service_proto_depIdxs = []int32{
 	1,  // 0: konfidence.internal.keyring.v1.StoredKey.key:type_name -> konfidence.internal.keyring.v1.WrappedKey
 	0,  // 1: konfidence.internal.keyring.v1.StoredKey.purpose:type_name -> konfidence.internal.keyring.v1.KeyPurpose
-	17, // 2: konfidence.internal.keyring.v1.StoredKey.created_at:type_name -> google.protobuf.Timestamp
+	19, // 2: konfidence.internal.keyring.v1.StoredKey.created_at:type_name -> google.protobuf.Timestamp
 	2,  // 3: konfidence.internal.keyring.v1.UnlockRequest.keys:type_name -> konfidence.internal.keyring.v1.StoredKey
 	2,  // 4: konfidence.internal.keyring.v1.UnlockResponse.imported:type_name -> konfidence.internal.keyring.v1.StoredKey
 	0,  // 5: konfidence.internal.keyring.v1.CreateKeyRequest.purpose:type_name -> konfidence.internal.keyring.v1.KeyPurpose
@@ -1265,25 +1412,29 @@ var file_konfidence_internal_keyring_v1_keyring_service_proto_depIdxs = []int32{
 	1,  // 14: konfidence.internal.keyring.v1.DecryptRequest.key:type_name -> konfidence.internal.keyring.v1.WrappedKey
 	0,  // 15: konfidence.internal.keyring.v1.HmacWithSecretRequest.purpose:type_name -> konfidence.internal.keyring.v1.KeyPurpose
 	1,  // 16: konfidence.internal.keyring.v1.HmacWithSecretRequest.key:type_name -> konfidence.internal.keyring.v1.WrappedKey
-	3,  // 17: konfidence.internal.keyring.v1.KeyringService.Unlock:input_type -> konfidence.internal.keyring.v1.UnlockRequest
-	5,  // 18: konfidence.internal.keyring.v1.KeyringService.CreateKey:input_type -> konfidence.internal.keyring.v1.CreateKeyRequest
-	7,  // 19: konfidence.internal.keyring.v1.KeyringService.Sign:input_type -> konfidence.internal.keyring.v1.SignRequest
-	9,  // 20: konfidence.internal.keyring.v1.KeyringService.Hmac:input_type -> konfidence.internal.keyring.v1.HmacRequest
-	11, // 21: konfidence.internal.keyring.v1.KeyringService.Encrypt:input_type -> konfidence.internal.keyring.v1.EncryptRequest
-	13, // 22: konfidence.internal.keyring.v1.KeyringService.Decrypt:input_type -> konfidence.internal.keyring.v1.DecryptRequest
-	15, // 23: konfidence.internal.keyring.v1.KeyringService.HmacWithSecret:input_type -> konfidence.internal.keyring.v1.HmacWithSecretRequest
-	4,  // 24: konfidence.internal.keyring.v1.KeyringService.Unlock:output_type -> konfidence.internal.keyring.v1.UnlockResponse
-	6,  // 25: konfidence.internal.keyring.v1.KeyringService.CreateKey:output_type -> konfidence.internal.keyring.v1.CreateKeyResponse
-	8,  // 26: konfidence.internal.keyring.v1.KeyringService.Sign:output_type -> konfidence.internal.keyring.v1.SignResponse
-	10, // 27: konfidence.internal.keyring.v1.KeyringService.Hmac:output_type -> konfidence.internal.keyring.v1.HmacResponse
-	12, // 28: konfidence.internal.keyring.v1.KeyringService.Encrypt:output_type -> konfidence.internal.keyring.v1.EncryptResponse
-	14, // 29: konfidence.internal.keyring.v1.KeyringService.Decrypt:output_type -> konfidence.internal.keyring.v1.DecryptResponse
-	16, // 30: konfidence.internal.keyring.v1.KeyringService.HmacWithSecret:output_type -> konfidence.internal.keyring.v1.HmacWithSecretResponse
-	24, // [24:31] is the sub-list for method output_type
-	17, // [17:24] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	0,  // 17: konfidence.internal.keyring.v1.VerifyWithSecretRequest.purpose:type_name -> konfidence.internal.keyring.v1.KeyPurpose
+	1,  // 18: konfidence.internal.keyring.v1.VerifyWithSecretRequest.key:type_name -> konfidence.internal.keyring.v1.WrappedKey
+	3,  // 19: konfidence.internal.keyring.v1.KeyringService.Unlock:input_type -> konfidence.internal.keyring.v1.UnlockRequest
+	5,  // 20: konfidence.internal.keyring.v1.KeyringService.CreateKey:input_type -> konfidence.internal.keyring.v1.CreateKeyRequest
+	7,  // 21: konfidence.internal.keyring.v1.KeyringService.Sign:input_type -> konfidence.internal.keyring.v1.SignRequest
+	9,  // 22: konfidence.internal.keyring.v1.KeyringService.Hmac:input_type -> konfidence.internal.keyring.v1.HmacRequest
+	11, // 23: konfidence.internal.keyring.v1.KeyringService.Encrypt:input_type -> konfidence.internal.keyring.v1.EncryptRequest
+	13, // 24: konfidence.internal.keyring.v1.KeyringService.Decrypt:input_type -> konfidence.internal.keyring.v1.DecryptRequest
+	15, // 25: konfidence.internal.keyring.v1.KeyringService.HmacWithSecret:input_type -> konfidence.internal.keyring.v1.HmacWithSecretRequest
+	17, // 26: konfidence.internal.keyring.v1.KeyringService.VerifyWithSecret:input_type -> konfidence.internal.keyring.v1.VerifyWithSecretRequest
+	4,  // 27: konfidence.internal.keyring.v1.KeyringService.Unlock:output_type -> konfidence.internal.keyring.v1.UnlockResponse
+	6,  // 28: konfidence.internal.keyring.v1.KeyringService.CreateKey:output_type -> konfidence.internal.keyring.v1.CreateKeyResponse
+	8,  // 29: konfidence.internal.keyring.v1.KeyringService.Sign:output_type -> konfidence.internal.keyring.v1.SignResponse
+	10, // 30: konfidence.internal.keyring.v1.KeyringService.Hmac:output_type -> konfidence.internal.keyring.v1.HmacResponse
+	12, // 31: konfidence.internal.keyring.v1.KeyringService.Encrypt:output_type -> konfidence.internal.keyring.v1.EncryptResponse
+	14, // 32: konfidence.internal.keyring.v1.KeyringService.Decrypt:output_type -> konfidence.internal.keyring.v1.DecryptResponse
+	16, // 33: konfidence.internal.keyring.v1.KeyringService.HmacWithSecret:output_type -> konfidence.internal.keyring.v1.HmacWithSecretResponse
+	18, // 34: konfidence.internal.keyring.v1.KeyringService.VerifyWithSecret:output_type -> konfidence.internal.keyring.v1.VerifyWithSecretResponse
+	27, // [27:35] is the sub-list for method output_type
+	19, // [19:27] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_konfidence_internal_keyring_v1_keyring_service_proto_init() }
@@ -1297,7 +1448,7 @@ func file_konfidence_internal_keyring_v1_keyring_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_konfidence_internal_keyring_v1_keyring_service_proto_rawDesc), len(file_konfidence_internal_keyring_v1_keyring_service_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   16,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

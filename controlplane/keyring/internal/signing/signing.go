@@ -3,6 +3,7 @@
 package signing
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/mldsa"
@@ -89,6 +90,9 @@ var _ keyringv1connect.KeyringServiceHandler = (*Service)(nil)
 // service without a KEK. A file that breaks keyring spec §5.2 is an error.
 func New(kekPath, keyFilePath string, log *slog.Logger) (*Service, error) {
 	s := &Service{kekPath: kekPath, keyFilePath: keyFilePath, log: log}
+	if err := kek.RemoveLeftovers(kekPath); err != nil {
+		return nil, err
+	}
 	k, err := kek.Load(kekPath)
 	switch {
 	case err == nil:
@@ -115,6 +119,9 @@ func (s *Service) Sign(_ context.Context, req *keyringv1.SignRequest) (*keyringv
 	sk, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), seed)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "load the key")
+	}
+	if !bytes.Equal(sk.PublicKey().Bytes(), req.GetPublicKey()) {
+		return nil, failedPrecondition("the public key of the request is not the public key of the key")
 	}
 	signature, err := sk.Sign(rand.Reader, pae(req.GetPayloadType(), req.GetPayload()), &mldsa.Options{})
 	if err != nil {

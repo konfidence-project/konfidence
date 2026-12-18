@@ -175,8 +175,10 @@ func Create(path string) (k *KEK, created bool, err error) {
 		return nil, false, fmt.Errorf("kek file %s: link: %w", path, unwrapPath(err))
 	}
 	if err = syncDir(dir); err != nil {
-		// The name exists, so the file is not ours to remove anymore: another
-		// keyring may already read it. Report the failure and keep it.
+		// Without a durable name, a crash could drop the file after the
+		// caller stored keys wrapped by it. This call created the name, so it
+		// removes only that.
+		_ = os.Remove(path)
 		return nil, false, fmt.Errorf("kek file %s: sync folder: %w", path, unwrapPath(err))
 	}
 	k, err = newKEK(raw)
@@ -184,6 +186,40 @@ func Create(path string) (k *KEK, created bool, err error) {
 		return nil, false, fmt.Errorf("kek file %s: %w", path, err)
 	}
 	return k, true, nil
+}
+
+// RemoveLeftovers deletes the temporary files that an earlier Create left in
+// the folder of the KEK file after a crash.
+func RemoveLeftovers(path string) error {
+	matches, err := filepath.Glob(filepath.Join(filepath.Dir(path), globEscape(filepath.Base(path))+".tmp-*"))
+	if err != nil {
+		return fmt.Errorf("kek file %s: find leftover files: %w", path, err)
+	}
+	for _, m := range matches {
+		if err := os.Remove(m); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("kek file %s: remove leftover file: %w", path, unwrapPath(err))
+		}
+	}
+	return nil
+}
+
+func globEscape(s string) string {
+	return strings.NewReplacer(`\`, `\\`, "*", `\*`, "?", `\?`, "[", `\[`).Replace(s)
+}
+
+// ValidID reports whether id has the form kek_ plus 16 lowercase hex digits.
+func ValidID(id string) bool {
+	hexPart, ok := strings.CutPrefix(id, "kek_")
+	if !ok || len(hexPart) != 16 {
+		return false
+	}
+	for i := 0; i < len(hexPart); i++ {
+		c := hexPart[i]
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 func syncDir(dir string) error {

@@ -13,6 +13,7 @@ service KeyringService {
   rpc Encrypt(EncryptRequest) returns (EncryptResponse);
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
   rpc HmacWithSecret(HmacWithSecretRequest) returns (HmacWithSecretResponse);
+  rpc VerifyWithSecret(VerifyWithSecretRequest) returns (VerifyWithSecretResponse);
 }
 
 enum KeyPurpose {
@@ -79,6 +80,8 @@ message SignRequest {
   // 1 byte to 64 KiB.
   bytes payload = 4;
   WrappedKey key = 5;
+  // The stored public key of the key.
+  bytes public_key = 6;
 }
 
 message SignResponse {
@@ -148,13 +151,28 @@ message HmacWithSecretRequest {
   bytes ciphertext = 5;
   // 1 byte to 1 MiB.
   bytes data = 6;
-  // Empty, or 32 bytes to compare.
-  bytes expected_mac = 7;
 }
 
 message HmacWithSecretResponse {
-  // Only without expected_mac.
   bytes mac = 1;
-  // Only with expected_mac.
-  bool matches = 2;
+}
+
+message VerifyWithSecretRequest {
+  // WEBHOOK_SECRET.
+  KeyPurpose purpose = 1;
+  // org_...
+  string organisation_id = 2;
+  WrappedKey key = 3;
+  // The context of Encrypt.
+  string context = 4;
+  // The secret, as Encrypt returned it.
+  bytes ciphertext = 5;
+  // 1 byte to 1 MiB.
+  bytes data = 6;
+  // 32 bytes.
+  bytes expected_mac = 7;
+}
+
+message VerifyWithSecretResponse {
+  bool matches = 1;
 }

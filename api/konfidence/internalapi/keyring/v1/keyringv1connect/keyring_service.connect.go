@@ -39,6 +39,9 @@ const (
 	// KeyringServiceHmacWithSecretProcedure is the procedure name of the KeyringService's
 	// HmacWithSecret RPC.
 	KeyringServiceHmacWithSecretProcedure = "/konfidence.internal.keyring.v1.KeyringService/HmacWithSecret"
+	// KeyringServiceVerifyWithSecretProcedure is the procedure name of the KeyringService's
+	// VerifyWithSecret RPC.
+	KeyringServiceVerifyWithSecretProcedure = "/konfidence.internal.keyring.v1.KeyringService/VerifyWithSecret"
 )
 
 var (
@@ -91,6 +94,13 @@ var (
 			Procedure:  KeyringServiceHmacWithSecretProcedure,
 		}
 	})
+	keyringServiceVerifyWithSecretSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_keyring_v1_keyring_service_proto.Services().ByName("KeyringService").Methods().ByName("VerifyWithSecret"),
+			Procedure:  KeyringServiceVerifyWithSecretProcedure,
+		}
+	})
 )
 
 // KeyringServiceClient is a client for the konfidence.internal.keyring.v1.KeyringService service.
@@ -102,6 +112,7 @@ type KeyringServiceClient interface {
 	Encrypt(context.Context, *v1.EncryptRequest) (*v1.EncryptResponse, error)
 	Decrypt(context.Context, *v1.DecryptRequest) (*v1.DecryptResponse, error)
 	HmacWithSecret(context.Context, *v1.HmacWithSecretRequest) (*v1.HmacWithSecretResponse, error)
+	VerifyWithSecret(context.Context, *v1.VerifyWithSecretRequest) (*v1.VerifyWithSecretResponse, error)
 }
 
 // NewKeyringServiceClient constructs a client for the konfidence.internal.keyring.v1.KeyringService
@@ -120,6 +131,7 @@ type KeyringServiceHandler interface {
 	Encrypt(context.Context, *v1.EncryptRequest) (*v1.EncryptResponse, error)
 	Decrypt(context.Context, *v1.DecryptRequest) (*v1.DecryptResponse, error)
 	HmacWithSecret(context.Context, *v1.HmacWithSecretRequest) (*v1.HmacWithSecretResponse, error)
+	VerifyWithSecret(context.Context, *v1.VerifyWithSecretRequest) (*v1.VerifyWithSecretResponse, error)
 }
 
 // RegisterKeyringServiceHandler registers svc as the konfidence.internal.keyring.v1.KeyringService
@@ -134,6 +146,7 @@ func RegisterKeyringServiceHandler(server *connect.Server, svc KeyringServiceHan
 		connect.Method{Spec: keyringServiceEncryptSpec(), Handler: adapter.encrypt},
 		connect.Method{Spec: keyringServiceDecryptSpec(), Handler: adapter.decrypt},
 		connect.Method{Spec: keyringServiceHmacWithSecretSpec(), Handler: adapter.hmacWithSecret},
+		connect.Method{Spec: keyringServiceVerifyWithSecretSpec(), Handler: adapter.verifyWithSecret},
 	)
 }
 
@@ -166,6 +179,10 @@ func (UnimplementedKeyringServiceHandler) Decrypt(context.Context, *v1.DecryptRe
 
 func (UnimplementedKeyringServiceHandler) HmacWithSecret(context.Context, *v1.HmacWithSecretRequest) (*v1.HmacWithSecretResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.keyring.v1.KeyringService.HmacWithSecret is not implemented")
+}
+
+func (UnimplementedKeyringServiceHandler) VerifyWithSecret(context.Context, *v1.VerifyWithSecretRequest) (*v1.VerifyWithSecretResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.keyring.v1.KeyringService.VerifyWithSecret is not implemented")
 }
 
 type keyringServiceClient struct {
@@ -223,6 +240,14 @@ func (c *keyringServiceClient) Decrypt(ctx context.Context, req *v1.DecryptReque
 func (c *keyringServiceClient) HmacWithSecret(ctx context.Context, req *v1.HmacWithSecretRequest) (*v1.HmacWithSecretResponse, error) {
 	var res v1.HmacWithSecretResponse
 	if err := c.client.CallUnary(ctx, keyringServiceHmacWithSecretSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *keyringServiceClient) VerifyWithSecret(ctx context.Context, req *v1.VerifyWithSecretRequest) (*v1.VerifyWithSecretResponse, error) {
+	var res v1.VerifyWithSecretResponse
+	if err := c.client.CallUnary(ctx, keyringServiceVerifyWithSecretSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -308,6 +333,18 @@ func (h keyringServiceHandler) hmacWithSecret(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.HmacWithSecret(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h keyringServiceHandler) verifyWithSecret(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.VerifyWithSecretRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.VerifyWithSecret(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -87,5 +87,8 @@ func isCrockford(c byte) bool {
 	return false
 }
 
+// ValidKeyID reports whether id has the form key_ plus 26 characters.
+func ValidKeyID(id string) bool { return validID(keyPrefix, id) }
+
 // ValidOrganisationID reports whether id has the form org_ plus 26 characters.
 func ValidOrganisationID(id string) bool { return validID(organisationPrefix, id) }

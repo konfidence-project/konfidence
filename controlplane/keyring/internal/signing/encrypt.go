@@ -93,28 +93,42 @@ func (s *Service) Decrypt(_ context.Context, req *keyringv1.DecryptRequest) (*ke
 // HmacWithSecret computes a MAC with a secret that Encrypt sealed, and keeps
 // the secret inside the keyring.
 func (s *Service) HmacWithSecret(_ context.Context, req *keyringv1.HmacWithSecretRequest) (*keyringv1.HmacWithSecretResponse, error) {
-	if req.GetPurpose() != keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET ||
-		!validEncryptScope(req.GetPurpose(), req.GetOrganisationId()) ||
-		len(req.GetData()) < 1 || len(req.GetData()) > maxHmacSecret ||
-		(len(req.GetExpectedMac()) != 0 && len(req.GetExpectedMac()) != macSize) {
+	secret, err := s.openSecret(req.GetPurpose(), req.GetOrganisationId(), req.GetKey(), req.GetContext(), req.GetCiphertext(), req.GetData())
+	if err != nil {
+		return nil, err
+	}
+	return &keyringv1.HmacWithSecretResponse{Mac: mac(secret, req.GetData())}, nil
+}
+
+// VerifyWithSecret compares a MAC in constant time and returns only the
+// verdict, so a caller cannot read the MAC of data it chose.
+func (s *Service) VerifyWithSecret(_ context.Context, req *keyringv1.VerifyWithSecretRequest) (*keyringv1.VerifyWithSecretResponse, error) {
+	if len(req.GetExpectedMac()) != macSize {
 		return nil, invalidRequest()
 	}
-	if err := checkSealed(req.GetContext(), req.GetCiphertext()); err != nil {
-		return nil, err
-	}
-	key, err := s.unwrap(req.GetPurpose(), req.GetOrganisationId(), req.GetKey())
+	secret, err := s.openSecret(req.GetPurpose(), req.GetOrganisationId(), req.GetKey(), req.GetContext(), req.GetCiphertext(), req.GetData())
 	if err != nil {
 		return nil, err
 	}
-	secret, err := open(key, req.GetContext(), req.GetCiphertext())
+	return &keyringv1.VerifyWithSecretResponse{Matches: hmac.Equal(mac(secret, req.GetData()), req.GetExpectedMac())}, nil
+}
+
+// openSecret checks a request of the webhook secret calls and decrypts the
+// secret.
+func (s *Service) openSecret(purpose keyringv1.KeyPurpose, organisationID string, wrapped *keyringv1.WrappedKey, context string, ciphertext, data []byte) ([]byte, error) {
+	if purpose != keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET ||
+		!validEncryptScope(purpose, organisationID) ||
+		len(data) < 1 || len(data) > maxHmacSecret {
+		return nil, invalidRequest()
+	}
+	if err := checkSealed(context, ciphertext); err != nil {
+		return nil, err
+	}
+	key, err := s.unwrap(purpose, organisationID, wrapped)
 	if err != nil {
 		return nil, err
 	}
-	sum := mac(secret, req.GetData())
-	if len(req.GetExpectedMac()) == 0 {
-		return &keyringv1.HmacWithSecretResponse{Mac: sum}, nil
-	}
-	return &keyringv1.HmacWithSecretResponse{Matches: hmac.Equal(sum, req.GetExpectedMac())}, nil
+	return open(key, context, ciphertext)
 }
 
 func checkSealed(context string, ciphertext []byte) error {
