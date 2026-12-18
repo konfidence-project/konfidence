@@ -203,6 +203,7 @@ func RequireSudo(ctx context.Context) error
 | `rollout.edit` | org | own | own | no | no |
 
 "org" means a binding on the organisation. "own" means the scope of the binding and everything below it.
+"own" on the organisation grants nothing on the organisation itself, only on its projects.
 
 - The built-in roles MUST hold the permissions of this table (D-448).
 - The roles and their permissions MUST live in the code of this package. The database holds only the name of a role (D-678).
