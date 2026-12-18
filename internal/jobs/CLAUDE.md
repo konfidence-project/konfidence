@@ -16,4 +16,6 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The broker shares each priority round-robin across organisations. Only Interactive jobs send a notification.
 - Only the broker in `controlplane/core` touches the job table. It takes its queues and schedules at construction, by default from the catalog.
 - A job with an empty scope is visible only to a superadmin. Scopes stop at the project until the core stores applications.
+- A lease works only for the component that owns its queue, and only until its deadline. The broker refuses another outcome under the same token.
+- The public API names a job `job_…` and hides every job of an application.
 - `jobstest` runs one outcome table against the broker and the fake job queue. Add no tests beside it.
