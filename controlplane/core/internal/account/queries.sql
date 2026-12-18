@@ -115,6 +115,9 @@ SELECT pg_advisory_xact_lock(hashtextextended('konfidence.account.setup', 0));
 -- name: SuperadminExists :one
 SELECT EXISTS (SELECT 1 FROM account.account WHERE kind = 'superadmin');
 
+-- name: AccountExists :one
+SELECT EXISTS (SELECT 1 FROM account.account);
+
 -- name: CreateAccount :one
 INSERT INTO account.account (kind, name, email, user_handle)
 VALUES (@kind, @name, @email, @user_handle)

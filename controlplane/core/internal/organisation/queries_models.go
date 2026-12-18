@@ -293,6 +293,19 @@ type BindingBinding struct {
 	Role           BindingRole
 }
 
+type KeyringKey struct {
+	ID             uuid.UUID
+	KeyID          string
+	Purpose        string
+	OrganisationID uuid.NullUUID
+	Algorithm      string
+	KekID          string
+	WrappedKey     []byte
+	PublicKey      []byte
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
 type OrganisationOrganisation struct {
 	ID        uuid.UUID
 	CreatedAt pgtype.Timestamptz

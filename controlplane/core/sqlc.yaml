@@ -60,3 +60,23 @@ sql:
             go_type:
               import: github.com/google/uuid
               type: NullUUID
+  - engine: postgresql
+    schema: migrations
+    queries: internal/keyring/queries.sql
+    gen:
+      go:
+        package: keyring
+        out: internal/keyring
+        sql_package: pgx/v5
+        output_db_file_name: queries_db.go
+        output_models_file_name: queries_models.go
+        emit_methods_with_db_argument: false
+        emit_interface: false
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: github.com/google/uuid
+              type: NullUUID

@@ -14,10 +14,10 @@ import (
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 	issuerv1 "konfidence.cloud/api/konfidence/internalapi/issuer/v1"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
-	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
 	"konfidence.cloud/controlplane/core/internal/account"
 	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/controlplane/core/internal/db"
+	"konfidence.cloud/controlplane/core/internal/keyring"
 	"konfidence.cloud/controlplane/core/internal/publicid"
 )
 
@@ -25,7 +25,7 @@ import (
 // caller registers it behind HideCauses and access.Internal.
 type IssuerService struct {
 	pool      *db.Pool
-	keyring   keyringv1connect.KeyringServiceClient
+	keyring   *keyring.Client
 	publicURL *url.URL
 	log       *slog.Logger
 	now       func() time.Time // nil in production: the attempt queries use the database clock
@@ -34,7 +34,7 @@ type IssuerService struct {
 var _ issuerv1connect.IssuerServiceHandler = (*IssuerService)(nil)
 
 // NewIssuerService returns the service.
-func NewIssuerService(pool *db.Pool, keyring keyringv1connect.KeyringServiceClient, publicURL *url.URL, log *slog.Logger, now func() time.Time) *IssuerService {
+func NewIssuerService(pool *db.Pool, keyring *keyring.Client, publicURL *url.URL, log *slog.Logger, now func() time.Time) *IssuerService {
 	return &IssuerService{pool: pool, keyring: keyring, publicURL: publicURL, log: log, now: now}
 }
 

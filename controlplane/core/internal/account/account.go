@@ -111,6 +111,16 @@ func SuperadminExists(ctx context.Context, r db.Reader) (bool, error) {
 	return ok, nil
 }
 
+// AccountExists answers whether the installation holds any account. The start
+// of the keyring needs it to tell a fresh installation from a lost one.
+func AccountExists(ctx context.Context, r db.Reader) (bool, error) {
+	ok, err := New(r).AccountExists(ctx)
+	if err != nil {
+		return false, fmt.Errorf("account: check accounts: %w", err)
+	}
+	return ok, nil
+}
+
 // CreateSuperadmin inserts the account and its first passkey in the
 // transaction of the caller. It does not verify the address (D-607).
 func CreateSuperadmin(ctx context.Context, tx db.Tx, s NewSuperadmin) (uuid.UUID, error) {

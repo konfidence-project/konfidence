@@ -23,6 +23,7 @@ import (
 	"konfidence.cloud/api/konfidence/setup/v1alpha1/setupv1alpha1connect"
 	"konfidence.cloud/api/konfidence/superadmin/v1alpha1/superadminv1alpha1connect"
 	"konfidence.cloud/controlplane/core/internal/access"
+	"konfidence.cloud/controlplane/core/internal/account"
 	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/keyring"
@@ -113,7 +114,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	}
 	passkeys := issuerv1connect.NewPasskeyServiceClient(issuer)
 	credentials := issuerv1connect.NewCredentialServiceClient(issuer)
-	keyringClient := keyringv1connect.NewKeyringServiceClient(keyringConn)
+	keyringClient := keyring.NewClient(pool, keyringv1connect.NewKeyringServiceClient(keyringConn), env.Logger)
 	methods := append(publicMethods(
 		setup.New(pool, passkeys, env.PublicURL, env.Logger),
 		superadmin.New(pool, passkeys, env.PublicURL, env.Logger),
@@ -143,7 +144,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	// each method checks the component against the access table.
 	for _, m := range internalMethods(
 		login.NewIssuerService(pool, keyringClient, env.PublicURL, env.Logger, opts.now),
-		keyring.NewForwarder(pool, keyringClient),
+		keyring.NewForwarder(pool, keyringv1connect.NewKeyringServiceClient(keyringConn), env.Logger),
 	) {
 		m.Handler = hideCauses(access.Internal(m.Handler))
 		env.Servers.Internal.Register(m)
@@ -153,7 +154,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		return nil, err
 	}
 
-	svc := &service{pool: pool, ready: &readiness{pool: pool, log: env.Logger, wanted: versions}, log: env.Logger}
+	svc := &service{pool: pool, keyring: keyringClient, ready: &readiness{pool: pool, log: env.Logger, wanted: versions}, log: env.Logger}
 	if cfg.Setup.LogLink {
 		svc.publicURL = env.PublicURL
 	}
@@ -162,7 +163,8 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 
 // service closes the pool once the process drains.
 type service struct {
-	pool  *db.Pool
+	pool    *db.Pool
+	keyring *keyring.Client
 	ready *readiness
 	log   *slog.Logger
 	// publicURL is set only while core.setup.logLink is on.
@@ -170,6 +172,13 @@ type service struct {
 }
 
 func (s *service) Run(ctx context.Context) error {
+	// The start steps need every migration, and the core turns ready only
+	// after them (core spec §9, keyring spec §7.1). A failed step stops the
+	// process, and its error names the reason of the keyring.
+	if err := s.startKeyring(ctx); err != nil {
+		s.pool.Close()
+		return err
+	}
 	if s.publicURL != nil {
 		s.logSetupLink(ctx)
 	}
@@ -179,3 +188,24 @@ func (s *service) Run(ctx context.Context) error {
 }
 
 func (s *service) Ready() error { return s.ready.Ready() }
+
+// startKeyring waits for the migrations, then runs the start steps once.
+func (s *service) startKeyring(ctx context.Context) error {
+	for s.ready.migrated() != nil {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(readyPoll):
+		}
+	}
+	exist, err := account.AccountExists(ctx, s.pool)
+	if err != nil {
+		return err
+	}
+	if err := s.keyring.Start(ctx, exist); err != nil {
+		s.log.Error("start keyring", "error", err)
+		return err
+	}
+	s.ready.started.Store(true)
+	return nil
+}

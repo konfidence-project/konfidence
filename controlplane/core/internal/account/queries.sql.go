@@ -12,6 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const accountExists = `-- name: AccountExists :one
+SELECT EXISTS (SELECT 1 FROM account.account)
+`
+
+func (q *Queries) AccountExists(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, accountExists)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const addAttempt = `-- name: AddAttempt :one
 INSERT INTO account.login_attempt (address_hash, attempts, last_attempt_id, wait_until, expires_at)
 VALUES ($1, 1, $2, coalesce($3::timestamptz, now()), coalesce($3::timestamptz, now()) + interval '24 hours')

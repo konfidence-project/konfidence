@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"konfidence.cloud/controlplane/core/internal/db"
@@ -45,6 +47,8 @@ type readiness struct {
 	pool   *db.Pool
 	log    *slog.Logger
 	wanted []int64
+	// started turns true once the start steps of the keyring have passed.
+	started atomic.Bool
 
 	mu         sync.Mutex
 	lastLogged time.Time
@@ -52,6 +56,17 @@ type readiness struct {
 }
 
 func (r *readiness) Ready() error {
+	if err := r.migrated(); err != nil {
+		return err
+	}
+	if !r.started.Load() {
+		return errors.New("keyring not started")
+	}
+	return nil
+}
+
+// migrated checks the database alone, without the keyring.
+func (r *readiness) migrated() error {
 	ctx, cancel := context.WithTimeout(context.Background(), pingTimeout)
 	defer cancel()
 
