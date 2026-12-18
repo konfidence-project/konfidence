@@ -97,16 +97,20 @@ func (c config) Validate() error {
 		}
 	}
 	// A zero or negative value stops the start, so a typo never disables a loop.
-	for key, d := range map[string]time.Duration{
-		"leaseTime":           c.Jobs.LeaseTime,
-		"claimWait":           c.Jobs.ClaimWait,
-		"claimRecheck":        c.Jobs.ClaimRecheck,
-		"sweep":               c.Jobs.Sweep,
-		"retention.completed": c.Jobs.Retention.Completed,
-		"retention.dead":      c.Jobs.Retention.Dead,
+	// A slice, not a map, keeps the errors in the order of the file.
+	for _, k := range []struct {
+		key string
+		d   time.Duration
+	}{
+		{"leaseTime", c.Jobs.LeaseTime},
+		{"claimWait", c.Jobs.ClaimWait},
+		{"claimRecheck", c.Jobs.ClaimRecheck},
+		{"sweep", c.Jobs.Sweep},
+		{"retention.completed", c.Jobs.Retention.Completed},
+		{"retention.dead", c.Jobs.Retention.Dead},
 	} {
-		if d <= 0 {
-			errs = append(errs, fmt.Errorf("core.jobs.%s: must be greater than zero", key))
+		if k.d <= 0 {
+			errs = append(errs, fmt.Errorf("core.jobs.%s: must be greater than zero", k.key))
 		}
 	}
 	if c.Jobs.ErrorLength <= 0 {
