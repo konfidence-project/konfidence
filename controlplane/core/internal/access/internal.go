@@ -9,6 +9,7 @@ import (
 
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 	issuerv1connect "konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
+	jobsv1connect "konfidence.cloud/api/konfidence/internalapi/jobs/v1/jobsv1connect"
 	keyringv1connect "konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
 	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/internal/runtime"
@@ -44,6 +45,21 @@ var table = map[string]map[string]bool{
 		keyringv1connect.KeyringServiceEncryptProcedure,
 		keyringv1connect.KeyringServiceDecryptProcedure,
 	),
+	"builder":  jobProcedures(),
+	"scanner":  jobProcedures(),
+	"promoter": jobProcedures(),
+	"signer":   jobProcedures(),
+	"notifier": jobProcedures(),
+}
+
+// jobProcedures lists what every worker may call on the core (internal API
+// spec §5).
+func jobProcedures() map[string]bool {
+	return set(
+		jobsv1connect.JobServiceClaimProcedure,
+		jobsv1connect.JobServiceHeartbeatProcedure,
+		jobsv1connect.JobServiceCompleteProcedure,
+	)
 }
 
 func set(procedures ...string) map[string]bool {

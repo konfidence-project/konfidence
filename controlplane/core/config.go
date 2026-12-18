@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"net/url"
 	"time"
+
+	"konfidence.cloud/controlplane/core/internal/broker"
 )
 
 // Bounds of core.sudo.length. The upper end is the life of a session (D-391).
@@ -16,9 +18,10 @@ const (
 	defaultSudoLength = time.Hour
 )
 
-// defaultConfig holds the values of the keys that have a default (core spec §7).
+// defaultConfig holds the values of the keys that have a default (core spec §7,
+// jobs spec §11).
 func defaultConfig() config {
-	return config{Sudo: sudoConfig{Length: defaultSudoLength}}
+	return config{Sudo: sudoConfig{Length: defaultSudoLength}, Jobs: broker.DefaultConfig()}
 }
 
 // config is the core section of the configuration file, without the keys that
@@ -29,6 +32,7 @@ type config struct {
 	Setup    setupConfig    `yaml:"setup"`
 	Sudo     sudoConfig     `yaml:"sudo"`
 	HTTP     httpConfig     `yaml:"http"`
+	Jobs     broker.Config  `yaml:"jobs"` // jobs spec §11, D-843
 }
 
 type sudoConfig struct {
@@ -91,6 +95,22 @@ func (c config) Validate() error {
 				errs = append(errs, fmt.Errorf("core.http.trustedProxies[%d]: %q is no CIDR such as 10.0.0.0/8", i, s))
 			}
 		}
+	}
+	// A zero or negative value stops the start, so a typo never disables a loop.
+	for key, d := range map[string]time.Duration{
+		"leaseTime":           c.Jobs.LeaseTime,
+		"claimWait":           c.Jobs.ClaimWait,
+		"claimRecheck":        c.Jobs.ClaimRecheck,
+		"sweep":               c.Jobs.Sweep,
+		"retention.completed": c.Jobs.Retention.Completed,
+		"retention.dead":      c.Jobs.Retention.Dead,
+	} {
+		if d <= 0 {
+			errs = append(errs, fmt.Errorf("core.jobs.%s: must be greater than zero", key))
+		}
+	}
+	if c.Jobs.ErrorLength <= 0 {
+		errs = append(errs, errors.New("core.jobs.errorLength: must be greater than zero"))
 	}
 	return errors.Join(errs...)
 }

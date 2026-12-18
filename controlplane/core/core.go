@@ -19,6 +19,7 @@ import (
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
+	"konfidence.cloud/api/konfidence/internalapi/jobs/v1/jobsv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
 	"konfidence.cloud/api/konfidence/member/v1alpha1/memberv1alpha1connect"
 	"konfidence.cloud/api/konfidence/organisation/v1alpha1/organisationv1alpha1connect"
@@ -29,6 +30,7 @@ import (
 	"konfidence.cloud/controlplane/core/internal/account"
 	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/controlplane/core/internal/binding"
+	"konfidence.cloud/controlplane/core/internal/broker"
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/keyring"
 	"konfidence.cloud/controlplane/core/internal/login"
@@ -88,10 +90,15 @@ func publicMethods(
 }
 
 // internalMethods lists the methods of the internal services, unwrapped.
-func internalMethods(issuerSvc issuerv1connect.IssuerServiceHandler, keyringSvc keyringv1connect.KeyringServiceHandler) []connect.Method {
+func internalMethods(
+	issuerSvc issuerv1connect.IssuerServiceHandler,
+	keyringSvc keyringv1connect.KeyringServiceHandler,
+	jobsSvc jobsv1connect.JobServiceHandler,
+) []connect.Method {
 	var methods []connect.Method
 	methods = append(methods, access.Methods(func(s *connect.Server) { issuerv1connect.RegisterIssuerServiceHandler(s, issuerSvc) })...)
 	methods = append(methods, access.Methods(func(s *connect.Server) { keyringv1connect.RegisterKeyringServiceHandler(s, keyringSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { jobsv1connect.RegisterJobServiceHandler(s, jobsSvc) })...)
 	return methods
 }
 
@@ -114,6 +121,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	if err := access.CheckInternal(internalMethods(
 		issuerv1connect.UnimplementedIssuerServiceHandler{},
 		keyringv1connect.UnimplementedKeyringServiceHandler{},
+		jobsv1connect.UnimplementedJobServiceHandler{},
 	)); err != nil {
 		return nil, fmt.Errorf("internal api: %w", err)
 	}
@@ -136,6 +144,11 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	pool, err := db.Open(ctx, db.Config{URL: cfg.Database.URL, MaxConns: cfg.Database.MaxConns, Tracer: opts.queryTracer})
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
+	}
+	jobBroker, err := broker.New(pool, env.Logger, cfg.Jobs)
+	if err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("create broker: %w", err)
 	}
 	passkeys := issuerv1connect.NewPasskeyServiceClient(issuer)
 	credentials := issuerv1connect.NewCredentialServiceClient(issuer)
@@ -175,8 +188,11 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	for _, m := range internalMethods(
 		login.NewIssuerService(pool, keyringClient, env.PublicURL, cfg.Sudo.Length, env.Logger, opts.now),
 		keyring.NewForwarder(pool, keyringClient),
+		jobBroker.Handler(),
 	) {
-		m.Handler = hideCauses(access.Internal(m.Handler))
+		// The access check runs first, so a caller without the right learns
+		// nothing about a lease.
+		m.Handler = hideCauses(access.Internal(jobBroker.Lease(m.Handler)))
 		env.Servers.Internal.Register(m)
 	}
 	if err := mountRoutes(env, cfg, opts); err != nil {
@@ -184,7 +200,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		return nil, err
 	}
 
-	svc := &service{pool: pool, keyring: keyringClient, ready: &readiness{pool: pool, log: env.Logger, wanted: versions}, log: env.Logger}
+	svc := &service{pool: pool, broker: jobBroker, keyring: keyringClient, ready: &readiness{pool: pool, log: env.Logger, wanted: versions}, log: env.Logger}
 	if cfg.Setup.LogLink {
 		svc.publicURL = env.PublicURL
 	}
@@ -233,6 +249,7 @@ func newDirectory(pool *db.Pool) access.Directory {
 type service struct {
 	pool    *db.Pool
 	keyring *keyring.Client
+	broker  *broker.Broker
 	ready   *readiness
 	log     *slog.Logger
 	// publicURL is set only while core.setup.logLink is on.
@@ -247,12 +264,16 @@ func (s *service) Run(ctx context.Context) error {
 		s.pool.Close()
 		return err
 	}
+	// The broker needs the schema, so it starts after the migrations.
+	brokerDone := make(chan error, 1)
+	go func() { brokerDone <- s.broker.Run(ctx) }()
 	if s.publicURL != nil {
 		s.logSetupLink(ctx)
 	}
 	<-ctx.Done()
+	err := <-brokerDone
 	s.pool.Close()
-	return nil
+	return err
 }
 
 func (s *service) Ready() error { return s.ready.Ready() }
