@@ -8661,3 +8661,13 @@ D-804 refines D-760 and answers R3-4.
 
 The own member page links to the account settings instead (D-785). Leaving an organisation is P4c (D-755).
 D-805 refines D-778, D-780, D-781, and D-796.
+
+## D-806 ends P4b with a fast-forward of the local v2
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P4b runs on the branch of its worktree and ends with a fast-forward of the local `v2`. It opens no pull request. A push waits for the word of the operator.
+- Rejected: The branch `feat/projects-and-roles` and a pull request of D-561 for this slice.
+- Replaces: D-561 in part, for P4b
+
+The operator chose this on 2026-12-18.
