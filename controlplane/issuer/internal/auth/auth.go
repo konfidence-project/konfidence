@@ -33,6 +33,10 @@ const (
 	// sessionHeader names the session of the caller. The core sets it and
 	// nothing else does (internal API spec §7b).
 	sessionHeader = "Konfidence-Session-Id"
+	// The core sets both headers from the request of the browser (issuer
+	// spec §7.2).
+	clientAgentHeader   = "Konfidence-Client-Agent"
+	clientAddressHeader = "Konfidence-Client-Address"
 )
 
 // Service implements AuthService.
@@ -110,7 +114,7 @@ func (s *Service) FinishPasskey(ctx context.Context, req *authv1alpha1.FinishPas
 	}
 	owner := holder{
 		handle: found.GetUserHandle(),
-		credential: webauthn.Credential{
+		credentials: []webauthn.Credential{{
 			ID:        req.GetCredentialId(),
 			PublicKey: found.GetPublicKey(),
 			Flags: webauthn.CredentialFlags{
@@ -120,7 +124,7 @@ func (s *Service) FinishPasskey(ctx context.Context, req *authv1alpha1.FinishPas
 				BackupState:    found.GetBackupState(),
 			},
 			Authenticator: webauthn.Authenticator{SignCount: found.GetSignCount()},
-		},
+		}},
 	}
 	_, credential, err := s.webauthn.ValidatePasskeyLogin(func(_, userHandle []byte) (webauthn.User, error) {
 		if !bytes.Equal(userHandle, owner.handle) {
@@ -141,6 +145,7 @@ func (s *Service) FinishPasskey(ctx context.Context, req *authv1alpha1.FinishPas
 		SignCount:         credential.Authenticator.SignCount,
 		BackupState:       credential.Flags.BackupState,
 		ReplacedSessionId: callerSession(ctx),
+		Client:            callerClient(ctx),
 	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "create session")
@@ -162,13 +167,18 @@ func (s *Service) GetSession(ctx context.Context, _ *authv1alpha1.GetSessionRequ
 		}
 		return nil, connect.NewError(connect.CodeInternal, "read session")
 	}
-	return &authv1alpha1.GetSessionResponse{Session: &authv1alpha1.Session{
-		AccountId:   res.GetAccountId(),
-		AccountKind: kindOf(res.GetAccountKind()),
-		Name:        res.GetName(),
-		Email:       res.GetEmail(),
-		ExpireTime:  res.GetExpiresAt(),
-	}}, nil
+	return &authv1alpha1.GetSessionResponse{Session: sessionOf(res)}, nil
+}
+
+func sessionOf(res *issuerv1.GetSessionResponse) *authv1alpha1.Session {
+	return &authv1alpha1.Session{
+		AccountId:      res.GetAccountId(),
+		AccountKind:    kindOf(res.GetAccountKind()),
+		Name:           res.GetName(),
+		Email:          res.GetEmail(),
+		ExpireTime:     res.GetExpiresAt(),
+		SudoExpireTime: res.GetSudoUntil(),
+	}
 }
 
 // Logout ends the session of the caller and clears the cookie.
@@ -222,6 +232,17 @@ func callerSession(ctx context.Context) string {
 	return info.RequestHeader().Get(sessionHeader)
 }
 
+// callerClient passes the client data of the core back unchanged and reads no
+// other header (issuer spec §7.2).
+func callerClient(ctx context.Context) *issuerv1.Client {
+	info, ok := connect.CallInfoForServerContext(ctx)
+	if !ok {
+		return &issuerv1.Client{}
+	}
+	h := info.RequestHeader()
+	return &issuerv1.Client{UserAgent: h.Get(clientAgentHeader), IpAddress: h.Get(clientAddressHeader)}
+}
+
 // setCookie passes the cookie of the core on unchanged (issuer spec §7).
 func setCookie(ctx context.Context, value string) {
 	if info, ok := connect.CallInfoForServerContext(ctx); ok && value != "" {
@@ -231,13 +252,13 @@ func setCookie(ctx context.Context, value string) {
 
 // holder is the superadmin behind a passkey, as go-webauthn sees it.
 type holder struct {
-	handle     []byte
-	credential webauthn.Credential
+	handle      []byte
+	credentials []webauthn.Credential
 }
 
 func (h holder) WebAuthnID() []byte          { return h.handle }
 func (h holder) WebAuthnName() string        { return "" }
 func (h holder) WebAuthnDisplayName() string { return "" }
 func (h holder) WebAuthnCredentials() []webauthn.Credential {
-	return []webauthn.Credential{h.credential}
+	return h.credentials
 }

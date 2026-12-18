@@ -80,6 +80,7 @@ func (s *Service) VerifyCode(ctx context.Context, req *authv1alpha1.VerifyCodeRe
 		Step:              step,
 		ReplacedSessionId: callerSession(ctx),
 		Authenticator:     started.GetAuthenticator(),
+		Client:            callerClient(ctx),
 	})
 	if err != nil {
 		// The core refuses a step that the account already used, and a code
@@ -152,6 +153,7 @@ func (s *Service) ConfirmAuthenticator(ctx context.Context, req *authv1alpha1.Co
 		Step:               step,
 		RecoveryCodeHashes: hashes,
 		ReplacedSessionId:  callerSession(ctx),
+		Client:             callerClient(ctx),
 	})
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
