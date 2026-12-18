@@ -9273,3 +9273,30 @@ The broker holds one `LISTEN jobs` connection per replica (jobs spec section 9).
 - Replaces: none
 
 D-852 makes D-270 hold across claim rounds and across replicas. A fresh review answered the question during the build of jobs-broker.
+
+## D-853 binds a lease to its token, its deadline, and the owner of its queue
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The lease interceptor answers `aborted` only when the token differs from the token of the job.
+  `Finish` and `Complete` judge the state, so a retried finishing method succeeds after a lost answer.
+  A call with a lease, other than `JobService`, answers `aborted` once the deadline of the job has passed.
+  A lease, `Heartbeat`, and `Complete` answer `permission_denied` to a component that does not own the queue of the job.
+  The broker stores the outcome of each token, so another outcome under the same token answers `failed_precondition`.
+- Rejected: `aborted` for every job that is not leased. A lost answer of a finishing method then fails a stored result.
+- Replaces: none
+
+The final review of jobs-broker found these gaps. The operator accepted the fixes at gate B.
+
+## D-854 shows a job under a public ID and hides jobs of an application
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The public API names a job by a public ID with the prefix `job`.
+  A job with an application stays hidden from everyone until the core stores applications.
+  `ListJobs` checks rights only on the scopes of organisations that the caller belongs to.
+  The core stores the message of a fail or a give-up as the component sends it, and trusts the component to keep it public.
+- Rejected: A check of every scope of the installation on each `ListJobs`. Its cost then grows with every tenant.
+- Replaces: none
+
+The final review of jobs-broker found these gaps. The operator accepted the fixes at gate B.
