@@ -8042,7 +8042,7 @@ A password change offers "Log out everywhere else", off by default.
 
 - Date: 2026-12-18
 - Stage: 2
-- Decision: The session list shows browser, system, IP address at login, login time, expiry, and last activity. A person ends one session, or every other session, without sudo mode.
+- Decision: The session list shows browser, system, IP address at login, login time, and last activity. A person ends one session, or every other session, without sudo mode.
 - Rejected: A location from a GeoIP database. A write of the last activity on every request.
 - Replaces: login spec §9 in part, for "a page that lists or ends the other sessions"
 
