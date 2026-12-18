@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820
+**Version:** 0.8.1 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-842
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The web UI is the browser client of the control plane.
@@ -578,7 +578,7 @@ It MUST follow Figma frame P13 `213:877`: one row per group, one column per role
 | Role grants | `role.bind`, `role.edit` |
 | Service accounts | `serviceaccount.edit` |
 | New projects | `project.create` |
-| Landscape groups and enrolments | `landscapegroup.edit`, `landscape.enrol` |
+| Landscape groups and landscapes | `landscapegroup.edit`, `landscape.manage` |
 | Signing keys | `key.edit` |
 | Override a failed gate | `gate.override` |
 | Webhooks | `webhook.edit` |
