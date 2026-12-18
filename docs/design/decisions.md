@@ -8671,3 +8671,14 @@ D-805 refines D-778, D-780, D-781, and D-796.
 - Replaces: D-561 in part, for P4b
 
 The operator chose this on 2026-12-18.
+
+## D-807 lets a superadmin reset a member by address
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The organisation page of a superadmin offers "Reset a member" with an address field. The reset of D-780 then reaches a member of several organisations.
+- Rejected: A reset of such a member through the API only. A member list for superadmins, because they see organisations from the outside (D-393).
+- Replaces: none
+
+An address without a membership in that organisation answers like a missing member.
+The operator approved this at gate A of P4b on 2026-12-18.
