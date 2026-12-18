@@ -16,11 +16,16 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `PasskeyService` creates registration options and verifies the response, and keeps no state. The core stores the ceremony and the passkey.
 - Passkey logins go through `BeginPasskey` and `FinishPasskey`. The core keeps the challenge, and each response gets one attempt. Every refusal answers `LOGIN_FAILED`.
 - The core creates sessions and builds the cookie. Pass its `Set-Cookie` on unchanged.
-- Never log a name, an address, a cookie, a credential ID, a password, a code, a key, or WebAuthn JSON.
+- Never log a name, an address, a user agent, or an IP address.
+- Never log a cookie, a credential ID, a password, a code, a key, or WebAuthn JSON.
 - The relying party ID and the only origin come from `publicURL`. Registrations require a discoverable credential and user verification, and no attestation.
 - A superadmin logs in on `/login` with a passkey, gets no recovery codes, and resets a lost passkey through a link.
 - Accept only single sign-on logins that the issuer started. Link accounts by issuer and subject.
-- A session is an opaque cookie whose hash the core stores. Sudo mode lasts one hour after a second factor.
+- A session is an opaque cookie whose hash the core stores. It records the user agent and IP address that the core sends.
+- A login starts sudo mode for `core.sudo.length`, 1 h by default. `FinishSudo` renews it with a passkey or an authenticator code. It accepts no password and no recovery code.
+- Every login and every entry into sudo mode yields a new session value. A wrong sudo proof answers `SUDO_FAILED` and changes nothing.
+- An invite carries a role and a scope. A new one ends the earlier invite of the same organisation, address, and scope.
+- An Administrator resets only a member of their organisation alone. A superadmin resets any member. Both need sudo mode.
 - Links, recovery codes, refresh tokens, and nonces work once. Only accounts with a password get recovery codes.
 - Every token is a signed envelope with ML-DSA-65. Access tokens live one hour.
 - Test outcomes a person notices, as section 16 lists. OIDC runs against Hydra. SAML has no automated test.
