@@ -1,7 +1,7 @@
 # Plan 09: the core hands out jobs, and a core deploy never restarts one
 
 **Slice:** jobs-broker (P5b) · **Branch:** `nirnanaaa/job-broker-setup` · **Status:** approved
-**Specs:** the six of the table below. **Decisions:** D-238 to D-274, D-555, D-725, D-830 to D-847
+**Specs:** the six of the table below. **Decisions:** D-238 to D-274, D-555, D-725, D-830 to D-851
 
 Status values: draft, approved, built, merged.
 
@@ -84,17 +84,20 @@ Two tasks never share a file. K-1 owns the protobuf files of part A and runs `ta
 | --- | --- | --- | --- |
 | K-1 | `proto/konfidence/internal/jobs/v1/job_service.proto`, `api/konfidence/internalapi/jobs/v1/**`, `internal/go.mod`, `internal/go.sum` | none | jobs §4, §8 |
 | K-2 | `internal/jobs/kind.go`, `internal/jobs/draft.go`, `internal/jobs/schedule.go`, `internal/jobs/errors.go` | none | jobs §5, §6, §6.1, §7 (`GiveUp`, `Public`) |
-| K-3 | `internal/runtime/lease.go`, `internal/runtime/run.go` | none | runtime §4, §9 (D-836) |
+| K-3 | `internal/runtime/lease.go`, `internal/runtime/run.go`, `internal/runtime/drain.go` | none | runtime §4, §9 (D-836, D-851) |
+| K-10 | `controlplane/core/internal/db/listen.go`, `controlplane/core/internal/db/dbtest/tracer.go` | none | database §4, §12 (D-850) |
 | K-4 | `internal/jobs/catalog/catalog.go` | K-2 | jobs §5, §6.1 (D-830, D-839) |
 | K-5 | `internal/jobs/subscribe.go`, `internal/jobs/service.go`, `internal/jobs/lease.go` | K-1, K-2, K-3 | jobs §7, §7.1, §7.2, §8, §13, §14 |
 | K-6 | `internal/runtime/runtimetest/runtimetest.go`, `internal/runtime/runtimetest/jobs.go` | K-1, K-2, K-3, K-4 | runtimetest §4 to §6. jobs §8, §10 |
 | K-7 | `controlplane/core/migrations/00011_broker_create_tables.sql`, `controlplane/core/sqlc.yaml`, `controlplane/core/internal/broker/queries.sql`, `queries.sql.go`, `queries_db.go`, `queries_models.go` of that package | K-1 | jobs §9. Database spec §7, §9, §10 |
-| K-8 | `controlplane/core/internal/broker/broker.go`, `enqueue.go`, `claim.go`, `service.go`, `sweep.go`, `schedule.go`, `retention.go`, `lease.go`, `finish.go`, `retry.go`, `config.go` of that package | K-1, K-2, K-4, K-7 | jobs §6, §6.1, §7.1, §8 to §11, §13, §14 (D-846) |
+| K-8 | `controlplane/core/internal/broker/broker.go`, `enqueue.go`, `claim.go`, `service.go`, `sweep.go`, `schedule.go`, `retention.go`, `lease.go`, `finish.go`, `retry.go`, `config.go` of that package | K-1, K-2, K-4, K-7, K-10 | jobs §6, §6.1, §7.1, §8 to §11, §13, §14 (D-846) |
 | K-9 | `controlplane/core/core.go`, `controlplane/core/config.go`, `controlplane/core/internal/access/internal.go` | K-8 | jobs §8, §11, §13. internal-api §5 |
 
 - K-1 writes `JobService` as jobs §8 shows, and lets `internal/go.mod` require `konfidence.cloud/api`.
 - K-2 builds the immutable builders, their panics, `Record()` with its checks, `Every` with its floor of 1 s, `GiveUp`, and `Public`.
 - K-3 adds `WithLease` and `Lease`, and a client interceptor on `Env.Core` that sets or removes `Konfidence-Lease`.
+  It adds `WithDrain`, which runtimetest uses on `stop` (D-851).
+- K-10 adds `Pool.Listen` and `Listener`, and lets the tracer allow `LISTEN` of a lowercase channel (D-850).
 - K-4 returns no queue and no schedule. `Schedules()` panics on a shared kind and on a period below 1 min.
 - K-5 builds `Subscribe` with the checks of §7, and claims per queue with the backoff of §7.
   It heartbeats, and sets the deadlines of §7.1.
@@ -222,10 +225,17 @@ Step 4 passes this JSON to the workflow verbatim, for part A.
     },
     {
       "id": "K-3",
-      "files": ["internal/runtime/lease.go", "internal/runtime/run.go"],
+      "files": ["internal/runtime/lease.go", "internal/runtime/run.go", "internal/runtime/drain.go"],
       "dependsOn": [],
       "specs": ["internal/runtime/SPEC.md"],
-      "rules": "Runtime spec §4 and §9 (D-836): WithLease and Lease, and a client interceptor on every Env.Core that sets Konfidence-Lease to `<job ID>:<token>` from the context, replaces a header that the caller set, and sends none without a lease. Export the interceptor so runtimetest applies the same one."
+      "rules": "Runtime spec §4 and §9 (D-836, D-851): WithDrain, which returns a context and a function that starts its drain with a deadline, so DrainDeadline of that context returns it. WithLease and Lease, and a client interceptor on every Env.Core that sets Konfidence-Lease to `<job ID>:<token>` from the context, replaces a header that the caller set, and sends none without a lease. Export the interceptor so runtimetest applies the same one."
+    },
+    {
+      "id": "K-10",
+      "files": ["controlplane/core/internal/db/listen.go", "controlplane/core/internal/db/dbtest/tracer.go"],
+      "dependsOn": [],
+      "specs": ["controlplane/core/internal/db/SPEC.md"],
+      "rules": "Database spec §4 and §12 (D-850): Pool.Listen(ctx, channel) holds one pooled connection until Close and runs LISTEN <channel> on it, refusing a channel that is not one or more lowercase letters. Listener.Wait(ctx) returns the payload of the next notification or an error when the connection breaks. The tracer of dbtest allows LISTEN of a channel of lowercase letters."
     },
     {
       "id": "K-4",
@@ -246,21 +256,21 @@ Step 4 passes this JSON to the workflow verbatim, for part A.
       "files": ["internal/runtime/runtimetest/runtimetest.go", "internal/runtime/runtimetest/jobs.go"],
       "dependsOn": ["K-1", "K-2", "K-3", "K-4"],
       "specs": ["internal/runtime/runtimetest/SPEC.md", "internal/jobs/SPEC.md"],
-      "rules": "Runtimetest spec §4 to §6: the options of §5 with their defaults and WithQueues, Jobs with Enqueue, Get, and Retry, and the fake JobService on Server(). The fake follows jobs §8 and §10 in memory, in the order of the broker, refuses a queue that the caller does not own and an unknown queue, runs no schedule, checks no scope or right, and uses real time. Env.Core applies the lease interceptor of the runtime. stop sets the drain deadline."
+      "rules": "Runtimetest spec §4 to §6 and D-851: Start gives each service a context of runtime.WithDrain, and stop starts its drain. the options of §5 with their defaults and WithQueues, Jobs with Enqueue, Get, and Retry, and the fake JobService on Server(). The fake follows jobs §8 and §10 in memory, in the order of the broker, refuses a queue that the caller does not own and an unknown queue, runs no schedule, checks no scope or right, and uses real time. Env.Core applies the lease interceptor of the runtime. stop sets the drain deadline."
     },
     {
       "id": "K-7",
       "files": ["controlplane/core/migrations/00011_broker_create_tables.sql", "controlplane/core/sqlc.yaml", "controlplane/core/internal/broker/queries.sql", "controlplane/core/internal/broker/queries.sql.go", "controlplane/core/internal/broker/queries_db.go", "controlplane/core/internal/broker/queries_models.go"],
       "dependsOn": ["K-1"],
       "specs": ["internal/jobs/SPEC.md", "controlplane/core/internal/db/SPEC.md"],
-      "rules": "Jobs spec §9 and database spec §7, §9, §10: create the schema broker and the table broker.job with the columns and the five indexes of §9, including updated_at and version, in migration 00011. Name the schema in every query, and set updated_at and version in every update. Write the queries for enqueue, the claim round of §9 with SKIP LOCKED, heartbeat, ack, fail, give up, release, finish, retry of a dead job, the sweep of §10, the schedule insert with ON CONFLICT DO NOTHING and the skip rule of §6.1, and retention. Add the package to sqlc.yaml and run `mise exec -- task generate`."
+      "rules": "Jobs spec §9 and database spec §7, §9, §10: create the schema broker and the table broker.job with the columns and the five indexes of §9, including updated_at and version, in migration 00011. Name the schema in every query, and set updated_at and version in every update. Write the queries for enqueue, the claim round of §9 with SKIP LOCKED, heartbeat, ack, fail, give up, release, finish, retry of a dead job, pg_notify('jobs', queue) as a query, the sweep of §10, the schedule insert with ON CONFLICT DO NOTHING and the skip rule of §6.1, and retention. Add the package to sqlc.yaml and run `mise exec -- task generate`."
     },
     {
       "id": "K-8",
       "files": ["controlplane/core/internal/broker/broker.go", "controlplane/core/internal/broker/enqueue.go", "controlplane/core/internal/broker/claim.go", "controlplane/core/internal/broker/service.go", "controlplane/core/internal/broker/sweep.go", "controlplane/core/internal/broker/schedule.go", "controlplane/core/internal/broker/retention.go", "controlplane/core/internal/broker/lease.go", "controlplane/core/internal/broker/finish.go", "controlplane/core/internal/broker/retry.go", "controlplane/core/internal/broker/config.go"],
-      "dependsOn": ["K-1", "K-2", "K-4", "K-7"],
+      "dependsOn": ["K-1", "K-2", "K-4", "K-7", "K-10"],
       "specs": ["internal/jobs/SPEC.md", "controlplane/core/internal/db/SPEC.md", "internal/runtime/SPEC.md"],
-      "rules": "Jobs spec §6, §6.1, §7.1, §8 to §11, §13, and §14: New with options for queues, schedules, and backoff (D-837), defaulting to the catalog and to attempt⁴ s with 10 % jitter. Enqueue in the caller's transaction, with pg_notify only for Interactive. One LISTEN jobs connection, claim rounds per queue as §9 states, the owner check through runtime.CallerComponents, the sweep with the wait of D-271 and the message of D-838, schedules from the clock of the database, and retention. A lease interceptor that checks Konfidence-Lease, answers aborted for a stale token, and puts the scope of the job into the context. Complete as §8 and §14 state, with D-835. Finish(ctx, tx) for finishing methods as §7.1 states (D-846). Retry(ctx, tx, id) for a dead job as §10 states, keeping errors, failed_precondition for any other state. Claims answer empty during a drain (D-842). Config holds the settings of §11 with the defaults of D-253."
+      "rules": "Jobs spec §6, §6.1, §7.1, §8 to §11, §13, and §14: New with options for queues, schedules, and backoff (D-837), defaulting to the catalog and to attempt⁴ s with 10 % jitter. Enqueue in the caller's transaction, with pg_notify only for Interactive. One LISTEN jobs connection through db.Pool.Listen (D-850), claim rounds per queue as §9 states, the owner check through runtime.CallerComponents, the sweep with the wait of D-271 and the message of D-838, schedules from the clock of the database, and retention. A lease interceptor that checks Konfidence-Lease, answers aborted for a stale token, and puts the scope of the job into the context. Complete as §8 and §14 state, with D-835. Finish(ctx, tx) for finishing methods as §7.1 states (D-846). Retry(ctx, tx, id) for a dead job as §10 states, keeping errors, failed_precondition for any other state. Claims answer empty during a drain (D-842). Config holds the settings of §11 with the defaults of D-253."
     },
     {
       "id": "K-9",
