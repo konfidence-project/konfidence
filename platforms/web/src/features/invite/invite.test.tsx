@@ -499,6 +499,33 @@ describe("the invite page", () => {
     await expectProjectsOf(history, acme);
   });
 
+  it("sends a person whose session ended while the invite was open to the login, which returns to the invite", async () => {
+    const ada = adaOfGlobex();
+    const { installation, transport } = inviteInstallation({
+      liveToken: token,
+      accounts: [ada],
+      session: ada,
+    });
+    const history = open(`/invite#${token}`, transport);
+    await eventually(() => expect(pageText()).toContain("You join as ada@acme.example."));
+
+    installation.session = undefined;
+    act(() => button("Join").click());
+
+    await eventually(() => expect(mainHeading()).toBe("Log in"));
+    expect(pageText()).not.toContain("Something went wrong. Try again.");
+    expect(history.location.pathname).toBe("/login");
+    expect(new URLSearchParams(history.location.search).get("return")).toBe("/invite");
+    await eventually(() => button("Use a passkey"));
+    act(() => button("Use a passkey").click());
+
+    await eventually(() => expect(mainHeading()).toBe("Join Acme"));
+    await eventually(() => button("Join"));
+    act(() => button("Join").click());
+
+    await expectProjectsOf(history, acme);
+  });
+
   it("warns a logged-in superadmin who opens an invite that joining ends that session", async () => {
     const { transport } = inviteInstallation({ liveToken: token, session: superadmin });
     open(`/invite#${token}`, transport);

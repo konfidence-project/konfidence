@@ -345,7 +345,13 @@ const fiveMinutes = 5 * 60 * 1000;
 // What the core knows about the address beside the account: how long it waits after failed
 // attempts, counted from the next password, and whether a password login ran out before its
 // second factor.
-type Core = { waitMs: number; loginTookTooLong: boolean };
+type Core = {
+  waitMs: number;
+  loginTookTooLong: boolean;
+  secondFactorWaitMs?: number;
+  // How many of the first BeginPasskey calls fail, as a network failure does.
+  beginPasskeyFailures?: number;
+};
 
 function loginDelayed(waitMs: number): ConnectError {
   return new ConnectError("LOGIN_DELAYED", Code.ResourceExhausted, undefined, [
@@ -361,7 +367,16 @@ function memberInstallation(browser: Browser, core: Core): Transport {
   const passwordLogins = new Map<string, PasswordLogin>();
   const ceremonies = new Map<string, { challenge: string; issuedAt: number }>();
   let issued = 0;
+  let beginPasskeyFailed = 0;
   let waitsUntil: number | undefined;
+  let secondFactorWaitsUntil: number | undefined;
+
+  // The wait after a failed second factor starts with the first attempt and holds for both kinds.
+  function requireNoSecondFactorWait(): void {
+    const now = Date.now();
+    secondFactorWaitsUntil ??= now + (core.secondFactorWaitMs ?? 0);
+    if (secondFactorWaitsUntil > now) throw loginDelayed(secondFactorWaitsUntil - now);
+  }
 
   return createRouterTransport(({ service }) => {
     service(SetupService, {
@@ -387,6 +402,10 @@ function memberInstallation(browser: Browser, core: Core): Transport {
         return {};
       },
       beginPasskey: () => {
+        if (beginPasskeyFailed < (core.beginPasskeyFailures ?? 0)) {
+          beginPasskeyFailed += 1;
+          throw new ConnectError("unavailable", Code.Unavailable);
+        }
         issued += 1;
         const challengeId = `5f0c2b1e-8d3a-4c57-9e21-${String(issued).padStart(12, "0")}`;
         const challenge = `challenge-${issued}`;
@@ -423,6 +442,7 @@ function memberInstallation(browser: Browser, core: Core): Transport {
         return { challengeId };
       },
       verifyCode: (request) => {
+        requireNoSecondFactorWait();
         const login = passwordLogins.get(request.challengeId);
         if (core.loginTookTooLong || login?.step !== "second factor") {
           throw apiError(Code.FailedPrecondition, "LOGIN_EXPIRED");
@@ -433,6 +453,7 @@ function memberInstallation(browser: Browser, core: Core): Transport {
         return {};
       },
       useRecoveryCode: (request) => {
+        requireNoSecondFactorWait();
         const login = passwordLogins.get(request.challengeId);
         if (core.loginTookTooLong || login?.step !== "second factor") {
           throw apiError(Code.FailedPrecondition, "LOGIN_EXPIRED");
@@ -666,6 +687,7 @@ describe("the login of a member", () => {
   });
 
   it("keeps the button disabled while it counts down the wait, and logs in after it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const browser: Browser = { hasSession: false };
     const core: Core = { waitMs: 3000, loginTookTooLong: false };
     open("/login", memberInstallation(browser, core));
@@ -677,16 +699,66 @@ describe("the login of a member", () => {
       expect(pageText()).toContain("Too many attempts. Try again in 3 seconds."),
     );
     expect(isDisabled(button("Log in"))).toBe(true);
-    await eventually(
-      () => expect(pageText()).toContain("Too many attempts. Try again in 2 seconds."),
-      2000,
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    await eventually(() =>
+      expect(pageText()).toContain("Too many attempts. Try again in 2 seconds."),
     );
     expect(isDisabled(button("Log in"))).toBe(true);
 
-    await eventually(() => expect(isDisabled(button("Log in"))).toBe(false), 4000);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+    await eventually(() => expect(isDisabled(button("Log in"))).toBe(false));
     await enterPassword(grace.password);
     await eventually(() => expect(mainHeading()).toBe("Enter your code"));
-  }, 10_000);
+  });
+
+  it.each([
+    { step: "code", field: "Code", value: grace.code, next: "Projects" },
+    {
+      step: "recovery code",
+      field: "Recovery code",
+      value: grace.recoveryCode,
+      next: "Add an authenticator app",
+    },
+  ])(
+    "keeps the button disabled while it counts down the wait after a $step, and accepts the $step after it",
+    async ({ step, field, value, next }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const browser: Browser = { hasSession: false };
+      const core: Core = { waitMs: 0, loginTookTooLong: false, secondFactorWaitMs: 3000 };
+      open("/login", memberInstallation(browser, core));
+      await reachCodeStep();
+      if (step === "recovery code") {
+        act(() => button("Use a recovery code").click());
+        await eventually(() => expect(mainHeading()).toBe("Enter a recovery code"));
+      }
+
+      await enterCode(field, value);
+
+      await eventually(() =>
+        expect(pageText()).toContain("Too many attempts. Try again in 3 seconds."),
+      );
+      expect(pageText()).not.toContain("Login failed. Try again.");
+      expect(isDisabled(button("Log in"))).toBe(true);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      await eventually(() =>
+        expect(pageText()).toContain("Too many attempts. Try again in 2 seconds."),
+      );
+      expect(isDisabled(button("Log in"))).toBe(true);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2500);
+      });
+      await eventually(() => expect(isDisabled(button("Log in"))).toBe(false));
+      await enterCode(field, value);
+      await eventually(() => expect(mainHeading()).toBe(next));
+    },
+  );
 
   it("starts again at the e-mail step and says why when the login took too long", async () => {
     const browser: Browser = { hasSession: false };
@@ -776,6 +848,31 @@ describe("the login of a member", () => {
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(6 * 60 * 1000);
+    });
+    await eventually(() => expect(autofill.isWaiting()).toBe(true));
+    act(() => autofill.pick());
+
+    await expectProjectsOfAcme(history);
+  });
+
+  it("offers the passkey from the autofill again after the first request failed", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const browser: Browser = { hasSession: false };
+    const history = open(
+      "/login",
+      memberInstallation(browser, {
+        waitMs: 0,
+        loginTookTooLong: false,
+        beginPasskeyFailures: 1,
+      }),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(autofill.isWaiting()).toBe(false);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4 * 60 * 1000);
     });
     await eventually(() => expect(autofill.isWaiting()).toBe(true));
     act(() => autofill.pick());
