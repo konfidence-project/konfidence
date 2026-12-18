@@ -8412,3 +8412,63 @@ D-785 refines D-778.
 - Replaces: D-776 in part, for the button in P4b
 
 D-786 refines D-777.
+
+## D-787 fills the top bar in P4b and keeps the organisation switch in the user menu
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The top bar holds the logo, the project switcher, and the search.
+  It also holds the state of the control plane, the approvals, and the avatar.
+  P4b draws all of them, even those that do nothing yet. The user menu switches the organisation.
+  It also holds "Organisation settings" for Administrators.
+- Rejected: An organisation part in the project switcher. A top bar that grows with each slice.
+- Replaces: none
+
+## D-788 picks a project from a menu with a search and a separate "New project"
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The project switcher opens a menu with a search field and the list of projects. "New project" sits apart below the list.
+  No page lists all projects.
+- Rejected: A page "All projects". A projects entry in the sidebar.
+- Replaces: D-776 in part, for the project list as a page
+
+## D-789 lands on the last project and offers a project choice at the organisation address
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A login lands on the Applications page of the last project of the person in that organisation.
+  Without a last project, it lands on the first project by name. The address `/<slug>` shows the screen "Select project".
+  That screen shows the projects as separate tiles, not as a settings list.
+- Rejected: The last organisation as the context of an address (D-639 stays).
+- Replaces: none
+
+## D-790 gives a project four entries and pins its settings to the bottom
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The sidebar of a project holds Applications, Fleet, Insights, and Approvals. "Project settings" sits at its bottom.
+  An entry without its slice shows an empty page, as in D-786.
+  Settings of the organisation, the project, and the account keep the settings layout with a back link.
+- Rejected: A sidebar with Projects only.
+- Replaces: none
+
+## D-791 shows a full screen when a person has no project
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: Without any project, an Administrator sees no sidebar, and the switcher says "No project".
+  The canvas centres "Create the first project of Northwind Telecom" with a form for name and description.
+  A member without any role sees a full screen "Nothing is shared with you yet". It names the Administrators with their addresses.
+- Rejected: An empty page inside the normal layout.
+- Replaces: none
+
+## D-792 reuses one table and puts empty states on the canvas
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: People, Members, Invites, and Roles use one table with header, rows, a row menu, and pagination. A page MAY hide columns.
+  A page shows 25 rows with "1–25 of 132" and buttons for the previous and the next page. Roles change through the row menu.
+  Every empty state sits on the canvas, without a card.
+- Rejected: Inline role selects in the table. Empty states in a card.
+- Replaces: none
