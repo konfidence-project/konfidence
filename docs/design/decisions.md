@@ -8760,3 +8760,13 @@ D-818 refines D-787 and D-800.
 - Replaces: none
 
 D-819 follows frame P2a and refines D-788.
+
+## D-820 shows the Roles page as the permission matrix of frame P13
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The Roles page is a table with one row per permission group and one column per built-in role. A cell reads "Organisation", "Own projects", or "—". The UI computes the cells from `ListRoles` and a fixed map from group to permissions.
+- Rejected: One row per role with the raw permission names, which a person cannot read.
+- Replaces: none
+
+D-820 follows frame P13 `213:877` and refines D-779.

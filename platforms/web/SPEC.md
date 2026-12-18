@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-819
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The web UI is the browser client of the control plane.
@@ -568,7 +568,27 @@ The member page `/<slug>/settings/members/<m>` shows one member (D-778, D-785):
 - Granting or removing Administrator MUST need sudo mode. Other role changes MUST NOT (D-781).
 - The own member page MUST offer no remove, no reset, and no logout. It MUST link to `/account/overview` (D-785, D-800).
 
-The Roles page lists the permissions of each built-in role from `ListRoles`, read-only (D-779, D-448).
+The Roles page shows the permissions of each built-in role from `ListRoles`, read-only (D-779, D-448).
+It MUST follow Figma frame P13 `213:877`: one row per group, one column per role (D-820).
+
+| Group | Permissions of access spec §5 |
+| --- | --- |
+| Organisation settings and sign-in | `organisation.edit` |
+| Members and invites | `organisation.read` |
+| Role grants | `role.bind`, `role.edit` |
+| Service accounts | `serviceaccount.edit` |
+| New projects | `project.create` |
+| Landscape groups and enrolments | `landscapegroup.edit`, `landscape.enrol` |
+| Signing keys | `key.edit` |
+| Override a failed gate | `gate.override` |
+| Webhooks | `webhook.edit` |
+| Project settings and landscape grants | `project.edit`, `grant.request` |
+| Rollout rules | `rollout.edit` |
+| Applications, values, releases, and promotions | `application.edit`, `values.edit`, `release.create`, `promotion.start`, `promotion.pause`, `promotion.cancel` |
+| Read everything | `project.read`, `application.read`, `landscape.read` |
+
+- A cell MUST read "Organisation" when an organisation-only role holds a permission of the group.
+- A cell MUST read "Own projects" when another role holds one. Otherwise it MUST read "—".
 
 ## 9g. The UI shows only what a person may do
 
