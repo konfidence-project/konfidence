@@ -8461,8 +8461,9 @@ D-786 refines D-777.
 - Stage: 2
 - Decision: Without any project, an Administrator sees no sidebar, and the switcher says "No project".
   The canvas centres "Create the first project of Northwind Telecom" with a form for name and description.
-  A member without any role sees a full screen "Nothing is shared with you yet". It names the Administrators with their addresses.
-- Rejected: An empty page inside the normal layout.
+  A member without any role sees "Nothing is shared with you yet" in the centre of the page.
+  The name of the organisation sits above it.
+- Rejected: An empty page inside the normal layout. A list of the Administrators. A brand panel beside the text.
 - Replaces: none
 
 ## D-792 reuses one table and puts empty states on the canvas
