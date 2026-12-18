@@ -46,6 +46,26 @@ const (
 	// MemberServiceCreateResetLinkProcedure is the procedure name of the MemberService's
 	// CreateResetLink RPC.
 	MemberServiceCreateResetLinkProcedure = "/konfidence.member.v1alpha1.MemberService/CreateResetLink"
+	// MemberServiceListMembersProcedure is the procedure name of the MemberService's ListMembers RPC.
+	MemberServiceListMembersProcedure = "/konfidence.member.v1alpha1.MemberService/ListMembers"
+	// MemberServiceGetMemberProcedure is the procedure name of the MemberService's GetMember RPC.
+	MemberServiceGetMemberProcedure = "/konfidence.member.v1alpha1.MemberService/GetMember"
+	// MemberServiceRemoveMemberProcedure is the procedure name of the MemberService's RemoveMember RPC.
+	MemberServiceRemoveMemberProcedure = "/konfidence.member.v1alpha1.MemberService/RemoveMember"
+	// MemberServiceEndMemberSessionsProcedure is the procedure name of the MemberService's
+	// EndMemberSessions RPC.
+	MemberServiceEndMemberSessionsProcedure = "/konfidence.member.v1alpha1.MemberService/EndMemberSessions"
+	// MemberServiceCreateMemberResetLinkProcedure is the procedure name of the MemberService's
+	// CreateMemberResetLink RPC.
+	MemberServiceCreateMemberResetLinkProcedure = "/konfidence.member.v1alpha1.MemberService/CreateMemberResetLink"
+	// MemberServiceCreateInviteProcedure is the procedure name of the MemberService's CreateInvite RPC.
+	MemberServiceCreateInviteProcedure = "/konfidence.member.v1alpha1.MemberService/CreateInvite"
+	// MemberServiceListInvitesProcedure is the procedure name of the MemberService's ListInvites RPC.
+	MemberServiceListInvitesProcedure = "/konfidence.member.v1alpha1.MemberService/ListInvites"
+	// MemberServiceRenewInviteProcedure is the procedure name of the MemberService's RenewInvite RPC.
+	MemberServiceRenewInviteProcedure = "/konfidence.member.v1alpha1.MemberService/RenewInvite"
+	// MemberServiceEndInviteProcedure is the procedure name of the MemberService's EndInvite RPC.
+	MemberServiceEndInviteProcedure = "/konfidence.member.v1alpha1.MemberService/EndInvite"
 )
 
 var (
@@ -105,6 +125,69 @@ var (
 			Procedure:  MemberServiceCreateResetLinkProcedure,
 		}
 	})
+	memberServiceListMembersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_member_v1alpha1_member_service_proto.Services().ByName("MemberService").Methods().ByName("ListMembers"),
+			Procedure:  MemberServiceListMembersProcedure,
+		}
+	})
+	memberServiceGetMemberSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_member_v1alpha1_member_service_proto.Services().ByName("MemberService").Methods().ByName("GetMember"),
+			Procedure:  MemberServiceGetMemberProcedure,
+		}
+	})
+	memberServiceRemoveMemberSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_member_v1alpha1_member_service_proto.Services().ByName("MemberService").Methods().ByName("RemoveMember"),
+			Procedure:  MemberServiceRemoveMemberProcedure,
+		}
+	})
+	memberServiceEndMemberSessionsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_member_v1alpha1_member_service_proto.Services().ByName("MemberService").Methods().ByName("EndMemberSessions"),
+			Procedure:  MemberServiceEndMemberSessionsProcedure,
+		}
+	})
+	memberServiceCreateMemberResetLinkSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_member_v1alpha1_member_service_proto.Services().ByName("MemberService").Methods().ByName("CreateMemberResetLink"),
+			Procedure:  MemberServiceCreateMemberResetLinkProcedure,
+		}
+	})
+	memberServiceCreateInviteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_member_v1alpha1_member_service_proto.Services().ByName("MemberService").Methods().ByName("CreateInvite"),
+			Procedure:  MemberServiceCreateInviteProcedure,
+		}
+	})
+	memberServiceListInvitesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_member_v1alpha1_member_service_proto.Services().ByName("MemberService").Methods().ByName("ListInvites"),
+			Procedure:  MemberServiceListInvitesProcedure,
+		}
+	})
+	memberServiceRenewInviteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_member_v1alpha1_member_service_proto.Services().ByName("MemberService").Methods().ByName("RenewInvite"),
+			Procedure:  MemberServiceRenewInviteProcedure,
+		}
+	})
+	memberServiceEndInviteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_member_v1alpha1_member_service_proto.Services().ByName("MemberService").Methods().ByName("EndInvite"),
+			Procedure:  MemberServiceEndInviteProcedure,
+		}
+	})
 )
 
 // MemberServiceClient is a client for the konfidence.member.v1alpha1.MemberService service.
@@ -117,7 +200,19 @@ type MemberServiceClient interface {
 	FinishPassword(context.Context, *v1alpha1.FinishPasswordRequest) (*v1alpha1.FinishPasswordResponse, error)
 	JoinOrganisation(context.Context, *v1alpha1.JoinOrganisationRequest) (*v1alpha1.JoinOrganisationResponse, error)
 	ListMyOrganisations(context.Context, *v1alpha1.ListMyOrganisationsRequest) (*v1alpha1.ListMyOrganisationsResponse, error)
+	// OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).
 	CreateResetLink(context.Context, *v1alpha1.CreateResetLinkRequest) (*v1alpha1.CreateResetLinkResponse, error)
+	// The methods below are the management calls of an organisation (member spec §4a).
+	ListMembers(context.Context, *v1alpha1.ListMembersRequest) (*v1alpha1.ListMembersResponse, error)
+	GetMember(context.Context, *v1alpha1.GetMemberRequest) (*v1alpha1.GetMemberResponse, error)
+	RemoveMember(context.Context, *v1alpha1.RemoveMemberRequest) (*v1alpha1.RemoveMemberResponse, error)
+	EndMemberSessions(context.Context, *v1alpha1.EndMemberSessionsRequest) (*v1alpha1.EndMemberSessionsResponse, error)
+	CreateMemberResetLink(context.Context, *v1alpha1.CreateMemberResetLinkRequest) (*v1alpha1.CreateMemberResetLinkResponse, error)
+	// The invite calls check role.bind on the scope in the handler.
+	CreateInvite(context.Context, *v1alpha1.CreateInviteRequest) (*v1alpha1.CreateInviteResponse, error)
+	ListInvites(context.Context, *v1alpha1.ListInvitesRequest) (*v1alpha1.ListInvitesResponse, error)
+	RenewInvite(context.Context, *v1alpha1.RenewInviteRequest) (*v1alpha1.RenewInviteResponse, error)
+	EndInvite(context.Context, *v1alpha1.EndInviteRequest) (*v1alpha1.EndInviteResponse, error)
 }
 
 // NewMemberServiceClient constructs a client for the konfidence.member.v1alpha1.MemberService
@@ -137,7 +232,19 @@ type MemberServiceHandler interface {
 	FinishPassword(context.Context, *v1alpha1.FinishPasswordRequest) (*v1alpha1.FinishPasswordResponse, error)
 	JoinOrganisation(context.Context, *v1alpha1.JoinOrganisationRequest) (*v1alpha1.JoinOrganisationResponse, error)
 	ListMyOrganisations(context.Context, *v1alpha1.ListMyOrganisationsRequest) (*v1alpha1.ListMyOrganisationsResponse, error)
+	// OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).
 	CreateResetLink(context.Context, *v1alpha1.CreateResetLinkRequest) (*v1alpha1.CreateResetLinkResponse, error)
+	// The methods below are the management calls of an organisation (member spec §4a).
+	ListMembers(context.Context, *v1alpha1.ListMembersRequest) (*v1alpha1.ListMembersResponse, error)
+	GetMember(context.Context, *v1alpha1.GetMemberRequest) (*v1alpha1.GetMemberResponse, error)
+	RemoveMember(context.Context, *v1alpha1.RemoveMemberRequest) (*v1alpha1.RemoveMemberResponse, error)
+	EndMemberSessions(context.Context, *v1alpha1.EndMemberSessionsRequest) (*v1alpha1.EndMemberSessionsResponse, error)
+	CreateMemberResetLink(context.Context, *v1alpha1.CreateMemberResetLinkRequest) (*v1alpha1.CreateMemberResetLinkResponse, error)
+	// The invite calls check role.bind on the scope in the handler.
+	CreateInvite(context.Context, *v1alpha1.CreateInviteRequest) (*v1alpha1.CreateInviteResponse, error)
+	ListInvites(context.Context, *v1alpha1.ListInvitesRequest) (*v1alpha1.ListInvitesResponse, error)
+	RenewInvite(context.Context, *v1alpha1.RenewInviteRequest) (*v1alpha1.RenewInviteResponse, error)
+	EndInvite(context.Context, *v1alpha1.EndInviteRequest) (*v1alpha1.EndInviteResponse, error)
 }
 
 // RegisterMemberServiceHandler registers svc as the konfidence.member.v1alpha1.MemberService
@@ -153,6 +260,15 @@ func RegisterMemberServiceHandler(server *connect.Server, svc MemberServiceHandl
 		connect.Method{Spec: memberServiceJoinOrganisationSpec(), Handler: adapter.joinOrganisation},
 		connect.Method{Spec: memberServiceListMyOrganisationsSpec(), Handler: adapter.listMyOrganisations},
 		connect.Method{Spec: memberServiceCreateResetLinkSpec(), Handler: adapter.createResetLink},
+		connect.Method{Spec: memberServiceListMembersSpec(), Handler: adapter.listMembers},
+		connect.Method{Spec: memberServiceGetMemberSpec(), Handler: adapter.getMember},
+		connect.Method{Spec: memberServiceRemoveMemberSpec(), Handler: adapter.removeMember},
+		connect.Method{Spec: memberServiceEndMemberSessionsSpec(), Handler: adapter.endMemberSessions},
+		connect.Method{Spec: memberServiceCreateMemberResetLinkSpec(), Handler: adapter.createMemberResetLink},
+		connect.Method{Spec: memberServiceCreateInviteSpec(), Handler: adapter.createInvite},
+		connect.Method{Spec: memberServiceListInvitesSpec(), Handler: adapter.listInvites},
+		connect.Method{Spec: memberServiceRenewInviteSpec(), Handler: adapter.renewInvite},
+		connect.Method{Spec: memberServiceEndInviteSpec(), Handler: adapter.endInvite},
 	)
 }
 
@@ -189,6 +305,42 @@ func (UnimplementedMemberServiceHandler) ListMyOrganisations(context.Context, *v
 
 func (UnimplementedMemberServiceHandler) CreateResetLink(context.Context, *v1alpha1.CreateResetLinkRequest) (*v1alpha1.CreateResetLinkResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.member.v1alpha1.MemberService.CreateResetLink is not implemented")
+}
+
+func (UnimplementedMemberServiceHandler) ListMembers(context.Context, *v1alpha1.ListMembersRequest) (*v1alpha1.ListMembersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.member.v1alpha1.MemberService.ListMembers is not implemented")
+}
+
+func (UnimplementedMemberServiceHandler) GetMember(context.Context, *v1alpha1.GetMemberRequest) (*v1alpha1.GetMemberResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.member.v1alpha1.MemberService.GetMember is not implemented")
+}
+
+func (UnimplementedMemberServiceHandler) RemoveMember(context.Context, *v1alpha1.RemoveMemberRequest) (*v1alpha1.RemoveMemberResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.member.v1alpha1.MemberService.RemoveMember is not implemented")
+}
+
+func (UnimplementedMemberServiceHandler) EndMemberSessions(context.Context, *v1alpha1.EndMemberSessionsRequest) (*v1alpha1.EndMemberSessionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.member.v1alpha1.MemberService.EndMemberSessions is not implemented")
+}
+
+func (UnimplementedMemberServiceHandler) CreateMemberResetLink(context.Context, *v1alpha1.CreateMemberResetLinkRequest) (*v1alpha1.CreateMemberResetLinkResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.member.v1alpha1.MemberService.CreateMemberResetLink is not implemented")
+}
+
+func (UnimplementedMemberServiceHandler) CreateInvite(context.Context, *v1alpha1.CreateInviteRequest) (*v1alpha1.CreateInviteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.member.v1alpha1.MemberService.CreateInvite is not implemented")
+}
+
+func (UnimplementedMemberServiceHandler) ListInvites(context.Context, *v1alpha1.ListInvitesRequest) (*v1alpha1.ListInvitesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.member.v1alpha1.MemberService.ListInvites is not implemented")
+}
+
+func (UnimplementedMemberServiceHandler) RenewInvite(context.Context, *v1alpha1.RenewInviteRequest) (*v1alpha1.RenewInviteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.member.v1alpha1.MemberService.RenewInvite is not implemented")
+}
+
+func (UnimplementedMemberServiceHandler) EndInvite(context.Context, *v1alpha1.EndInviteRequest) (*v1alpha1.EndInviteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.member.v1alpha1.MemberService.EndInvite is not implemented")
 }
 
 type memberServiceClient struct {
@@ -254,6 +406,78 @@ func (c *memberServiceClient) ListMyOrganisations(ctx context.Context, req *v1al
 func (c *memberServiceClient) CreateResetLink(ctx context.Context, req *v1alpha1.CreateResetLinkRequest) (*v1alpha1.CreateResetLinkResponse, error) {
 	var res v1alpha1.CreateResetLinkResponse
 	if err := c.client.CallUnary(ctx, memberServiceCreateResetLinkSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *memberServiceClient) ListMembers(ctx context.Context, req *v1alpha1.ListMembersRequest) (*v1alpha1.ListMembersResponse, error) {
+	var res v1alpha1.ListMembersResponse
+	if err := c.client.CallUnary(ctx, memberServiceListMembersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *memberServiceClient) GetMember(ctx context.Context, req *v1alpha1.GetMemberRequest) (*v1alpha1.GetMemberResponse, error) {
+	var res v1alpha1.GetMemberResponse
+	if err := c.client.CallUnary(ctx, memberServiceGetMemberSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *memberServiceClient) RemoveMember(ctx context.Context, req *v1alpha1.RemoveMemberRequest) (*v1alpha1.RemoveMemberResponse, error) {
+	var res v1alpha1.RemoveMemberResponse
+	if err := c.client.CallUnary(ctx, memberServiceRemoveMemberSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *memberServiceClient) EndMemberSessions(ctx context.Context, req *v1alpha1.EndMemberSessionsRequest) (*v1alpha1.EndMemberSessionsResponse, error) {
+	var res v1alpha1.EndMemberSessionsResponse
+	if err := c.client.CallUnary(ctx, memberServiceEndMemberSessionsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *memberServiceClient) CreateMemberResetLink(ctx context.Context, req *v1alpha1.CreateMemberResetLinkRequest) (*v1alpha1.CreateMemberResetLinkResponse, error) {
+	var res v1alpha1.CreateMemberResetLinkResponse
+	if err := c.client.CallUnary(ctx, memberServiceCreateMemberResetLinkSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *memberServiceClient) CreateInvite(ctx context.Context, req *v1alpha1.CreateInviteRequest) (*v1alpha1.CreateInviteResponse, error) {
+	var res v1alpha1.CreateInviteResponse
+	if err := c.client.CallUnary(ctx, memberServiceCreateInviteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *memberServiceClient) ListInvites(ctx context.Context, req *v1alpha1.ListInvitesRequest) (*v1alpha1.ListInvitesResponse, error) {
+	var res v1alpha1.ListInvitesResponse
+	if err := c.client.CallUnary(ctx, memberServiceListInvitesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *memberServiceClient) RenewInvite(ctx context.Context, req *v1alpha1.RenewInviteRequest) (*v1alpha1.RenewInviteResponse, error) {
+	var res v1alpha1.RenewInviteResponse
+	if err := c.client.CallUnary(ctx, memberServiceRenewInviteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *memberServiceClient) EndInvite(ctx context.Context, req *v1alpha1.EndInviteRequest) (*v1alpha1.EndInviteResponse, error) {
+	var res v1alpha1.EndInviteResponse
+	if err := c.client.CallUnary(ctx, memberServiceEndInviteSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -351,6 +575,114 @@ func (h memberServiceHandler) createResetLink(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.CreateResetLink(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h memberServiceHandler) listMembers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.ListMembersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListMembers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h memberServiceHandler) getMember(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.GetMemberRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetMember(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h memberServiceHandler) removeMember(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.RemoveMemberRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveMember(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h memberServiceHandler) endMemberSessions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.EndMemberSessionsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EndMemberSessions(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h memberServiceHandler) createMemberResetLink(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.CreateMemberResetLinkRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateMemberResetLink(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h memberServiceHandler) createInvite(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.CreateInviteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateInvite(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h memberServiceHandler) listInvites(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.ListInvitesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListInvites(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h memberServiceHandler) renewInvite(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.RenewInviteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RenewInvite(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h memberServiceHandler) endInvite(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.EndInviteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EndInvite(ctx, &req)
 	if err != nil {
 		return err
 	}

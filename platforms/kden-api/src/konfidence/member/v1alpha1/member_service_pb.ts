@@ -9,13 +9,17 @@ import { file_google_api_annotations } from "../../../google/api/annotations_pb"
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_konfidence_access_v1alpha1_access } from "../../access/v1alpha1/access_pb";
+import type { Binding } from "../../access/v1alpha1/binding_service_pb";
+import { file_konfidence_access_v1alpha1_binding_service } from "../../access/v1alpha1/binding_service_pb";
+import type { Role } from "../../access/v1alpha1/role_service_pb";
+import { file_konfidence_access_v1alpha1_role_service } from "../../access/v1alpha1/role_service_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file konfidence/member/v1alpha1/member_service.proto.
  */
 export const file_konfidence_member_v1alpha1_member_service: GenFile = /*@__PURE__*/
-  fileDesc("Ci9rb25maWRlbmNlL21lbWJlci92MWFscGhhMS9tZW1iZXJfc2VydmljZS5wcm90bxIaa29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEiPQoQQ2hlY2tMaW5rUmVxdWVzdBIpCgV0b2tlbhgBIAEoCUIaukgXchUyE15bQS1aYS16MC05Xy1dezQzfSQiiQEKEUNoZWNrTGlua1Jlc3BvbnNlEjIKBGtpbmQYASABKA4yJC5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5MaW5rS2luZBINCgVlbWFpbBgCIAEoCRIZChFvcmdhbmlzYXRpb25fbmFtZRgDIAEoCRIWCg5hY2NvdW50X2V4aXN0cxgEIAEoCCJXChNCZWdpblBhc3NrZXlSZXF1ZXN0EikKBXRva2VuGAEgASgJQhq6SBdyFTITXltBLVphLXowLTlfLV17NDN9JBIVCgRuYW1lGAIgASgJQge6SARyAhhkIjUKFEJlZ2luUGFzc2tleVJlc3BvbnNlEh0KFWNyZWF0aW9uX29wdGlvbnNfanNvbhgBIAEoCSJlChRGaW5pc2hQYXNza2V5UmVxdWVzdBIpCgV0b2tlbhgBIAEoCUIaukgXchUyE15bQS1aYS16MC05Xy1dezQzfSQSIgoNcmVzcG9uc2VfanNvbhgCIAEoCUILukgIcgYQASiAgAQiFwoVRmluaXNoUGFzc2tleVJlc3BvbnNlInYKFEJlZ2luUGFzc3dvcmRSZXF1ZXN0EikKBXRva2VuGAEgASgJQhq6SBdyFTITXltBLVphLXowLTlfLV17NDN9JBIVCgRuYW1lGAIgASgJQge6SARyAhhkEhwKCHBhc3N3b3JkGAMgASgJQgq6SAdyBRABKIAIIjkKFUJlZ2luUGFzc3dvcmRSZXNwb25zZRILCgNrZXkYASABKAkSEwoLb3RwYXV0aF91cmkYAiABKAkiYwoVRmluaXNoUGFzc3dvcmRSZXF1ZXN0EikKBXRva2VuGAEgASgJQhq6SBdyFTITXltBLVphLXowLTlfLV17NDN9JBIfCgRjb2RlGAIgASgJQhG6SA5yDDIKXlswLTldezZ9JCIwChZGaW5pc2hQYXNzd29yZFJlc3BvbnNlEhYKDnJlY292ZXJ5X2NvZGVzGAEgAygJIkQKF0pvaW5PcmdhbmlzYXRpb25SZXF1ZXN0EikKBXRva2VuGAEgASgJQhq6SBdyFTITXltBLVphLXowLTlfLV17NDN9JCJcChhKb2luT3JnYW5pc2F0aW9uUmVzcG9uc2USQAoMb3JnYW5pc2F0aW9uGAEgASgLMioua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuTXlPcmdhbmlzYXRpb24iOAoOTXlPcmdhbmlzYXRpb24SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRzbHVnGAMgASgJIhwKGkxpc3RNeU9yZ2FuaXNhdGlvbnNSZXF1ZXN0ImAKG0xpc3RNeU9yZ2FuaXNhdGlvbnNSZXNwb25zZRJBCg1vcmdhbmlzYXRpb25zGAEgAygLMioua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuTXlPcmdhbmlzYXRpb24ijwEKFkNyZWF0ZVJlc2V0TGlua1JlcXVlc3QSPAoPb3JnYW5pc2F0aW9uX2lkGAEgASgJQiO6SCByHjIcXm9yZ19bMC05YS1oamttbnAtdHYtel17MjZ9JBI3CgphY2NvdW50X2lkGAIgASgJQiO6SCByHjIcXmFjY19bMC05YS1oamttbnAtdHYtel17MjZ9JCJOChdDcmVhdGVSZXNldExpbmtSZXNwb25zZRIzCgRsaW5rGAEgASgLMiUua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuUmVzZXRMaW5rIlgKCVJlc2V0TGluaxILCgN1cmwYASABKAkSDQoFZW1haWwYAiABKAkSLwoLZXhwaXJlX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wKlAKCExpbmtLaW5kEhkKFUxJTktfS0lORF9VTlNQRUNJRklFRBAAEhQKEExJTktfS0lORF9JTlZJVEUQARITCg9MSU5LX0tJTkRfUkVTRVQQAirfAQoRTWVtYmVyRXJyb3JSZWFzb24SIwofTUVNQkVSX0VSUk9SX1JFQVNPTl9VTlNQRUNJRklFRBAAEhcKE01FTUJFUl9MSU5LX0lOVkFMSUQQARIaChZNRU1CRVJfUEFTU0tFWV9JTlZBTElEEAISGAoUTUVNQkVSX1NFVFVQX0VYUElSRUQQAxIeChpBVVRIRU5USUNBVE9SX0NPREVfSU5WQUxJRBAEEhkKFU1FTUJFUl9BQ0NPVU5UX0VYSVNUUxAFEhsKF01FTUJFUl9BQ0NPVU5UX01JU01BVENIEAYyrQsKDU1lbWJlclNlcnZpY2USmgEKCUNoZWNrTGluaxIsLmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkNoZWNrTGlua1JlcXVlc3QaLS5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5DaGVja0xpbmtSZXNwb25zZSIwwvMYAhABgtPkkwIkOgEqIh8vYXBpL3YxYWxwaGExL21lbWJlcnM6Y2hlY2tMaW5rEqYBCgxCZWdpblBhc3NrZXkSLy5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5CZWdpblBhc3NrZXlSZXF1ZXN0GjAua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuQmVnaW5QYXNza2V5UmVzcG9uc2UiM8LzGAIQAYLT5JMCJzoBKiIiL2FwaS92MWFscGhhMS9tZW1iZXJzOmJlZ2luUGFzc2tleRKqAQoNRmluaXNoUGFzc2tleRIwLmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkZpbmlzaFBhc3NrZXlSZXF1ZXN0GjEua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuRmluaXNoUGFzc2tleVJlc3BvbnNlIjTC8xgCEAGC0+STAig6ASoiIy9hcGkvdjFhbHBoYTEvbWVtYmVyczpmaW5pc2hQYXNza2V5EqoBCg1CZWdpblBhc3N3b3JkEjAua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuQmVnaW5QYXNzd29yZFJlcXVlc3QaMS5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5CZWdpblBhc3N3b3JkUmVzcG9uc2UiNMLzGAIQAYLT5JMCKDoBKiIjL2FwaS92MWFscGhhMS9tZW1iZXJzOmJlZ2luUGFzc3dvcmQSrgEKDkZpbmlzaFBhc3N3b3JkEjEua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuRmluaXNoUGFzc3dvcmRSZXF1ZXN0GjIua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuRmluaXNoUGFzc3dvcmRSZXNwb25zZSI1wvMYAhABgtPkkwIpOgEqIiQvYXBpL3YxYWxwaGExL21lbWJlcnM6ZmluaXNoUGFzc3dvcmQSqgEKEEpvaW5PcmdhbmlzYXRpb24SMy5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5Kb2luT3JnYW5pc2F0aW9uUmVxdWVzdBo0LmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkpvaW5PcmdhbmlzYXRpb25SZXNwb25zZSIrwvMYAhACgtPkkwIfOgEqIhovYXBpL3YxYWxwaGExL21lbWJlcnM6am9pbhK7AQoTTGlzdE15T3JnYW5pc2F0aW9ucxI2LmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkxpc3RNeU9yZ2FuaXNhdGlvbnNSZXF1ZXN0Gjcua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuTGlzdE15T3JnYW5pc2F0aW9uc1Jlc3BvbnNlIjPC8xgCEAKC0+STAicSJS9hcGkvdjFhbHBoYTEvbWVtYmVyczpteU9yZ2FuaXNhdGlvbnMS3wEKD0NyZWF0ZVJlc2V0TGluaxIyLmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkNyZWF0ZVJlc2V0TGlua1JlcXVlc3QaMy5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5DcmVhdGVSZXNldExpbmtSZXNwb25zZSJjwvMYAhADgtPkkwJXOgEqIlIvYXBpL3YxYWxwaGExL29yZ2FuaXNhdGlvbnMve29yZ2FuaXNhdGlvbl9pZH0vbWVtYmVycy97YWNjb3VudF9pZH06Y3JlYXRlUmVzZXRMaW5rQv4BCh5jb20ua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTFCEk1lbWJlclNlcnZpY2VQcm90b1ABWj5rb25maWRlbmNlLmNsb3VkL2FwaS9rb25maWRlbmNlL21lbWJlci92MWFscGhhMTttZW1iZXJ2MWFscGhhMaICA0tNWKoCGktvbmZpZGVuY2UuTWVtYmVyLlYxYWxwaGExygIaS29uZmlkZW5jZVxNZW1iZXJcVjFhbHBoYTHiAiZLb25maWRlbmNlXE1lbWJlclxWMWFscGhhMVxHUEJNZXRhZGF0YeoCHEtvbmZpZGVuY2U6Ok1lbWJlcjo6VjFhbHBoYTFiBnByb3RvMw", [file_buf_validate_validate, file_google_api_annotations, file_google_protobuf_timestamp, file_konfidence_access_v1alpha1_access]);
+  fileDesc("Ci9rb25maWRlbmNlL21lbWJlci92MWFscGhhMS9tZW1iZXJfc2VydmljZS5wcm90bxIaa29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEiPQoQQ2hlY2tMaW5rUmVxdWVzdBIpCgV0b2tlbhgBIAEoCUIaukgXchUyE15bQS1aYS16MC05Xy1dezQzfSQiiQEKEUNoZWNrTGlua1Jlc3BvbnNlEjIKBGtpbmQYASABKA4yJC5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5MaW5rS2luZBINCgVlbWFpbBgCIAEoCRIZChFvcmdhbmlzYXRpb25fbmFtZRgDIAEoCRIWCg5hY2NvdW50X2V4aXN0cxgEIAEoCCJXChNCZWdpblBhc3NrZXlSZXF1ZXN0EikKBXRva2VuGAEgASgJQhq6SBdyFTITXltBLVphLXowLTlfLV17NDN9JBIVCgRuYW1lGAIgASgJQge6SARyAhhkIjUKFEJlZ2luUGFzc2tleVJlc3BvbnNlEh0KFWNyZWF0aW9uX29wdGlvbnNfanNvbhgBIAEoCSJlChRGaW5pc2hQYXNza2V5UmVxdWVzdBIpCgV0b2tlbhgBIAEoCUIaukgXchUyE15bQS1aYS16MC05Xy1dezQzfSQSIgoNcmVzcG9uc2VfanNvbhgCIAEoCUILukgIcgYQASiAgAQiFwoVRmluaXNoUGFzc2tleVJlc3BvbnNlInYKFEJlZ2luUGFzc3dvcmRSZXF1ZXN0EikKBXRva2VuGAEgASgJQhq6SBdyFTITXltBLVphLXowLTlfLV17NDN9JBIVCgRuYW1lGAIgASgJQge6SARyAhhkEhwKCHBhc3N3b3JkGAMgASgJQgq6SAdyBRABKIAIIjkKFUJlZ2luUGFzc3dvcmRSZXNwb25zZRILCgNrZXkYASABKAkSEwoLb3RwYXV0aF91cmkYAiABKAkiYwoVRmluaXNoUGFzc3dvcmRSZXF1ZXN0EikKBXRva2VuGAEgASgJQhq6SBdyFTITXltBLVphLXowLTlfLV17NDN9JBIfCgRjb2RlGAIgASgJQhG6SA5yDDIKXlswLTldezZ9JCIwChZGaW5pc2hQYXNzd29yZFJlc3BvbnNlEhYKDnJlY292ZXJ5X2NvZGVzGAEgAygJIkQKF0pvaW5PcmdhbmlzYXRpb25SZXF1ZXN0EikKBXRva2VuGAEgASgJQhq6SBdyFTITXltBLVphLXowLTlfLV17NDN9JCJcChhKb2luT3JnYW5pc2F0aW9uUmVzcG9uc2USQAoMb3JnYW5pc2F0aW9uGAEgASgLMioua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuTXlPcmdhbmlzYXRpb24iOAoOTXlPcmdhbmlzYXRpb24SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRzbHVnGAMgASgJIhwKGkxpc3RNeU9yZ2FuaXNhdGlvbnNSZXF1ZXN0ImAKG0xpc3RNeU9yZ2FuaXNhdGlvbnNSZXNwb25zZRJBCg1vcmdhbmlzYXRpb25zGAEgAygLMioua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuTXlPcmdhbmlzYXRpb24ivwEKFkNyZWF0ZVJlc2V0TGlua1JlcXVlc3QSPAoPb3JnYW5pc2F0aW9uX2lkGAEgASgJQiO6SCByHjIcXm9yZ19bMC05YS1oamttbnAtdHYtel17MjZ9JBI5CgphY2NvdW50X2lkGAIgASgJQiO6SCByHjIcXmFjY19bMC05YS1oamttbnAtdHYtel17MjZ9JEgAEhsKBWVtYWlsGAMgASgJQgq6SAdyBRj+AWABSABCDwoGbWVtYmVyEgW6SAIIASJOChdDcmVhdGVSZXNldExpbmtSZXNwb25zZRIzCgRsaW5rGAEgASgLMiUua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuUmVzZXRMaW5rIlgKCVJlc2V0TGluaxILCgN1cmwYASABKAkSDQoFZW1haWwYAiABKAkSLwoLZXhwaXJlX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIsIBCgZNZW1iZXISEgoKYWNjb3VudF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEjsKEW9yZ2FuaXNhdGlvbl9yb2xlGAQgASgOMiAua29uZmlkZW5jZS5hY2Nlc3MudjFhbHBoYTEuUm9sZRIVCg1wcm9qZWN0X2NvdW50GAUgASgFEjMKD2xhc3RfbG9naW5fdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAinQEKDU1lbWJlclNlc3Npb24SEgoKdXNlcl9hZ2VudBgBIAEoCRISCgppcF9hZGRyZXNzGAIgASgJEi4KCmxvZ2luX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjQKEGxhc3RfYWN0aXZlX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIqYBChJMaXN0TWVtYmVyc1JlcXVlc3QSPAoPb3JnYW5pc2F0aW9uX2lkGAEgASgJQiO6SCByHjIcXm9yZ19bMC05YS1oamttbnAtdHYtel17MjZ9JBIYCgZmaWx0ZXIYAiABKAlCCLpIBXIDKIAEEhoKCXBhZ2Vfc2l6ZRgDIAEoBUIHukgEGgIoABIcCgpwYWdlX3Rva2VuGAQgASgJQgi6SAVyAxiACCJ3ChNMaXN0TWVtYmVyc1Jlc3BvbnNlEjMKB21lbWJlcnMYASADKAsyIi5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5NZW1iZXISFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEhIKCnRvdGFsX3NpemUYAyABKAUiiQEKEEdldE1lbWJlclJlcXVlc3QSPAoPb3JnYW5pc2F0aW9uX2lkGAEgASgJQiO6SCByHjIcXm9yZ19bMC05YS1oamttbnAtdHYtel17MjZ9JBI3CgphY2NvdW50X2lkGAIgASgJQiO6SCByHjIcXmFjY19bMC05YS1oamttbnAtdHYtel17MjZ9JCLPAQoRR2V0TWVtYmVyUmVzcG9uc2USMgoGbWVtYmVyGAEgASgLMiIua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuTWVtYmVyEjUKCGJpbmRpbmdzGAIgAygLMiMua29uZmlkZW5jZS5hY2Nlc3MudjFhbHBoYTEuQmluZGluZxI7CghzZXNzaW9ucxgDIAMoCzIpLmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLk1lbWJlclNlc3Npb24SEgoKcmVzZXR0YWJsZRgEIAEoCCKMAQoTUmVtb3ZlTWVtYmVyUmVxdWVzdBI8Cg9vcmdhbmlzYXRpb25faWQYASABKAlCI7pIIHIeMhxeb3JnX1swLTlhLWhqa21ucC10di16XXsyNn0kEjcKCmFjY291bnRfaWQYAiABKAlCI7pIIHIeMhxeYWNjX1swLTlhLWhqa21ucC10di16XXsyNn0kIhYKFFJlbW92ZU1lbWJlclJlc3BvbnNlIpEBChhFbmRNZW1iZXJTZXNzaW9uc1JlcXVlc3QSPAoPb3JnYW5pc2F0aW9uX2lkGAEgASgJQiO6SCByHjIcXm9yZ19bMC05YS1oamttbnAtdHYtel17MjZ9JBI3CgphY2NvdW50X2lkGAIgASgJQiO6SCByHjIcXmFjY19bMC05YS1oamttbnAtdHYtel17MjZ9JCIbChlFbmRNZW1iZXJTZXNzaW9uc1Jlc3BvbnNlIpUBChxDcmVhdGVNZW1iZXJSZXNldExpbmtSZXF1ZXN0EjwKD29yZ2FuaXNhdGlvbl9pZBgBIAEoCUIjukggch4yHF5vcmdfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQSNwoKYWNjb3VudF9pZBgCIAEoCUIjukggch4yHF5hY2NfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQiVAodQ3JlYXRlTWVtYmVyUmVzZXRMaW5rUmVzcG9uc2USMwoEbGluaxgBIAEoCzIlLmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLlJlc2V0TGluayLoAQoTQ3JlYXRlSW52aXRlUmVxdWVzdBI8Cg9vcmdhbmlzYXRpb25faWQYASABKAlCI7pIIHIeMhxeb3JnX1swLTlhLWhqa21ucC10di16XXsyNn0kEhsKBWVtYWlsGAIgASgJQgy6SAlyBxADGP4BYAESOgoEcm9sZRgDIAEoDjIgLmtvbmZpZGVuY2UuYWNjZXNzLnYxYWxwaGExLlJvbGVCCrpIB4IBBBABIAASOgoKcHJvamVjdF9pZBgEIAEoCUImukgjciEyH14ocHJqX1swLTlhLWhqa21ucC10di16XXsyNn0pPyQilwEKFENyZWF0ZUludml0ZVJlc3BvbnNlEj0KC2ludml0ZV9saW5rGAEgASgLMiYua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuSW52aXRlTGlua0gAEjYKB2JpbmRpbmcYAiABKAsyIy5rb25maWRlbmNlLmFjY2Vzcy52MWFscGhhMS5CaW5kaW5nSABCCAoGcmVzdWx0IlkKCkludml0ZUxpbmsSCwoDdXJsGAEgASgJEg0KBWVtYWlsGAIgASgJEi8KC2V4cGlyZV90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLVAQoGSW52aXRlEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEi4KBHJvbGUYAyABKA4yIC5rb25maWRlbmNlLmFjY2Vzcy52MWFscGhhMS5Sb2xlEhIKCnByb2plY3RfaWQYBCABKAkSFAoMcHJvamVjdF9uYW1lGAUgASgJEhQKDGludml0ZXJfbmFtZRgGIAEoCRIvCgtleHBpcmVfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHZXhwaXJlZBgIIAEoCCLiAQoSTGlzdEludml0ZXNSZXF1ZXN0EjwKD29yZ2FuaXNhdGlvbl9pZBgBIAEoCUIjukggch4yHF5vcmdfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQSGAoGZmlsdGVyGAIgASgJQgi6SAVyAyiABBIaCglwYWdlX3NpemUYAyABKAVCB7pIBBoCKAASHAoKcGFnZV90b2tlbhgEIAEoCUIIukgFcgMYgAgSOgoKcHJvamVjdF9pZBgFIAEoCUImukgjciEyH14ocHJqX1swLTlhLWhqa21ucC10di16XXsyNn0pPyQidwoTTGlzdEludml0ZXNSZXNwb25zZRIzCgdpbnZpdGVzGAEgAygLMiIua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuSW52aXRlEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRISCgp0b3RhbF9zaXplGAMgASgFIooBChJSZW5ld0ludml0ZVJlcXVlc3QSPAoPb3JnYW5pc2F0aW9uX2lkGAEgASgJQiO6SCByHjIcXm9yZ19bMC05YS1oamttbnAtdHYtel17MjZ9JBI2CglpbnZpdGVfaWQYAiABKAlCI7pIIHIeMhxeaW52X1swLTlhLWhqa21ucC10di16XXsyNn0kIlIKE1JlbmV3SW52aXRlUmVzcG9uc2USOwoLaW52aXRlX2xpbmsYASABKAsyJi5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5JbnZpdGVMaW5rIogBChBFbmRJbnZpdGVSZXF1ZXN0EjwKD29yZ2FuaXNhdGlvbl9pZBgBIAEoCUIjukggch4yHF5vcmdfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQSNgoJaW52aXRlX2lkGAIgASgJQiO6SCByHjIcXmludl9bMC05YS1oamttbnAtdHYtel17MjZ9JCITChFFbmRJbnZpdGVSZXNwb25zZSpQCghMaW5rS2luZBIZChVMSU5LX0tJTkRfVU5TUEVDSUZJRUQQABIUChBMSU5LX0tJTkRfSU5WSVRFEAESEwoPTElOS19LSU5EX1JFU0VUEAIqxQIKEU1lbWJlckVycm9yUmVhc29uEiMKH01FTUJFUl9FUlJPUl9SRUFTT05fVU5TUEVDSUZJRUQQABIXChNNRU1CRVJfTElOS19JTlZBTElEEAESGgoWTUVNQkVSX1BBU1NLRVlfSU5WQUxJRBACEhgKFE1FTUJFUl9TRVRVUF9FWFBJUkVEEAMSHgoaQVVUSEVOVElDQVRPUl9DT0RFX0lOVkFMSUQQBBIZChVNRU1CRVJfQUNDT1VOVF9FWElTVFMQBRIbChdNRU1CRVJfQUNDT1VOVF9NSVNNQVRDSBAGEhkKFU1FTUJFUl9BTFJFQURZX01FTUJFUhAHEg8KC01FTUJFUl9TRUxGEAgSIAocTUVNQkVSX1NFVkVSQUxfT1JHQU5JU0FUSU9OUxAJEhYKEklOVklURV9OT1RfQUxMT1dFRBAKMv0bCg1NZW1iZXJTZXJ2aWNlEpoBCglDaGVja0xpbmsSLC5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5DaGVja0xpbmtSZXF1ZXN0Gi0ua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuQ2hlY2tMaW5rUmVzcG9uc2UiMMLzGAIQAYLT5JMCJDoBKiIfL2FwaS92MWFscGhhMS9tZW1iZXJzOmNoZWNrTGluaxKmAQoMQmVnaW5QYXNza2V5Ei8ua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuQmVnaW5QYXNza2V5UmVxdWVzdBowLmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkJlZ2luUGFzc2tleVJlc3BvbnNlIjPC8xgCEAGC0+STAic6ASoiIi9hcGkvdjFhbHBoYTEvbWVtYmVyczpiZWdpblBhc3NrZXkSqgEKDUZpbmlzaFBhc3NrZXkSMC5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5GaW5pc2hQYXNza2V5UmVxdWVzdBoxLmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkZpbmlzaFBhc3NrZXlSZXNwb25zZSI0wvMYAhABgtPkkwIoOgEqIiMvYXBpL3YxYWxwaGExL21lbWJlcnM6ZmluaXNoUGFzc2tleRKqAQoNQmVnaW5QYXNzd29yZBIwLmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkJlZ2luUGFzc3dvcmRSZXF1ZXN0GjEua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuQmVnaW5QYXNzd29yZFJlc3BvbnNlIjTC8xgCEAGC0+STAig6ASoiIy9hcGkvdjFhbHBoYTEvbWVtYmVyczpiZWdpblBhc3N3b3JkEq4BCg5GaW5pc2hQYXNzd29yZBIxLmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkZpbmlzaFBhc3N3b3JkUmVxdWVzdBoyLmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkZpbmlzaFBhc3N3b3JkUmVzcG9uc2UiNcLzGAIQAYLT5JMCKToBKiIkL2FwaS92MWFscGhhMS9tZW1iZXJzOmZpbmlzaFBhc3N3b3JkEqoBChBKb2luT3JnYW5pc2F0aW9uEjMua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuSm9pbk9yZ2FuaXNhdGlvblJlcXVlc3QaNC5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5Kb2luT3JnYW5pc2F0aW9uUmVzcG9uc2UiK8LzGAIQAoLT5JMCHzoBKiIaL2FwaS92MWFscGhhMS9tZW1iZXJzOmpvaW4SuwEKE0xpc3RNeU9yZ2FuaXNhdGlvbnMSNi5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5MaXN0TXlPcmdhbmlzYXRpb25zUmVxdWVzdBo3LmtvbmZpZGVuY2UubWVtYmVyLnYxYWxwaGExLkxpc3RNeU9yZ2FuaXNhdGlvbnNSZXNwb25zZSIzwvMYAhACgtPkkwInEiUvYXBpL3YxYWxwaGExL21lbWJlcnM6bXlPcmdhbmlzYXRpb25zEq0CCg9DcmVhdGVSZXNldExpbmsSMi5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5DcmVhdGVSZXNldExpbmtSZXF1ZXN0GjMua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuQ3JlYXRlUmVzZXRMaW5rUmVzcG9uc2UisAHC8xgCEAOC0+STAqMBOgEqWko6ASoiRS9hcGkvdjFhbHBoYTEvb3JnYW5pc2F0aW9ucy97b3JnYW5pc2F0aW9uX2lkfS9tZW1iZXJzOmNyZWF0ZVJlc2V0TGluayJSL2FwaS92MWFscGhhMS9vcmdhbmlzYXRpb25zL3tvcmdhbmlzYXRpb25faWR9L21lbWJlcnMve2FjY291bnRfaWR9OmNyZWF0ZVJlc2V0TGluaxLXAQoLTGlzdE1lbWJlcnMSLi5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5MaXN0TWVtYmVyc1JlcXVlc3QaLy5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5MaXN0TWVtYmVyc1Jlc3BvbnNlImfC8xgmCiQKEW9yZ2FuaXNhdGlvbi5yZWFkEg9vcmdhbmlzYXRpb25faWSC0+STAjcSNS9hcGkvdjFhbHBoYTEvb3JnYW5pc2F0aW9ucy97b3JnYW5pc2F0aW9uX2lkfS9tZW1iZXJzEt4BCglHZXRNZW1iZXISLC5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5HZXRNZW1iZXJSZXF1ZXN0Gi0ua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuR2V0TWVtYmVyUmVzcG9uc2UidMLzGCYKJAoRb3JnYW5pc2F0aW9uLnJlYWQSD29yZ2FuaXNhdGlvbl9pZILT5JMCRBJCL2FwaS92MWFscGhhMS9vcmdhbmlzYXRpb25zL3tvcmdhbmlzYXRpb25faWR9L21lbWJlcnMve2FjY291bnRfaWR9EukBCgxSZW1vdmVNZW1iZXISLy5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5SZW1vdmVNZW1iZXJSZXF1ZXN0GjAua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuUmVtb3ZlTWVtYmVyUmVzcG9uc2UidsLzGB4KHAoJcm9sZS5iaW5kEg9vcmdhbmlzYXRpb25faWSC0+STAk46ASoiSS9hcGkvdjFhbHBoYTEvb3JnYW5pc2F0aW9ucy97b3JnYW5pc2F0aW9uX2lkfS9tZW1iZXJzL3thY2NvdW50X2lkfTpyZW1vdmUS/QEKEUVuZE1lbWJlclNlc3Npb25zEjQua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuRW5kTWVtYmVyU2Vzc2lvbnNSZXF1ZXN0GjUua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuRW5kTWVtYmVyU2Vzc2lvbnNSZXNwb25zZSJ7wvMYHgocCglyb2xlLmJpbmQSD29yZ2FuaXNhdGlvbl9pZILT5JMCUzoBKiJOL2FwaS92MWFscGhhMS9vcmdhbmlzYXRpb25zL3tvcmdhbmlzYXRpb25faWR9L21lbWJlcnMve2FjY291bnRfaWR9OmVuZFNlc3Npb25zEpQCChVDcmVhdGVNZW1iZXJSZXNldExpbmsSOC5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5DcmVhdGVNZW1iZXJSZXNldExpbmtSZXF1ZXN0Gjkua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuQ3JlYXRlTWVtYmVyUmVzZXRMaW5rUmVzcG9uc2UihQHC8xgeChwKCXJvbGUuYmluZBIPb3JnYW5pc2F0aW9uX2lkgtPkkwJdOgEqIlgvYXBpL3YxYWxwaGExL29yZ2FuaXNhdGlvbnMve29yZ2FuaXNhdGlvbl9pZH0vbWVtYmVycy97YWNjb3VudF9pZH06Y3JlYXRlTWVtYmVyUmVzZXRMaW5rEsoBCgxDcmVhdGVJbnZpdGUSLy5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5DcmVhdGVJbnZpdGVSZXF1ZXN0GjAua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuQ3JlYXRlSW52aXRlUmVzcG9uc2UiV8LzGBMaEQoPb3JnYW5pc2F0aW9uX2lkgtPkkwI6OgEqIjUvYXBpL3YxYWxwaGExL29yZ2FuaXNhdGlvbnMve29yZ2FuaXNhdGlvbl9pZH0vaW52aXRlcxLEAQoLTGlzdEludml0ZXMSLi5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5MaXN0SW52aXRlc1JlcXVlc3QaLy5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5MaXN0SW52aXRlc1Jlc3BvbnNlIlTC8xgTGhEKD29yZ2FuaXNhdGlvbl9pZILT5JMCNxI1L2FwaS92MWFscGhhMS9vcmdhbmlzYXRpb25zL3tvcmdhbmlzYXRpb25faWR9L2ludml0ZXMS2QEKC1JlbmV3SW52aXRlEi4ua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuUmVuZXdJbnZpdGVSZXF1ZXN0Gi8ua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuUmVuZXdJbnZpdGVSZXNwb25zZSJpwvMYExoRCg9vcmdhbmlzYXRpb25faWSC0+STAkw6ASoiRy9hcGkvdjFhbHBoYTEvb3JnYW5pc2F0aW9ucy97b3JnYW5pc2F0aW9uX2lkfS9pbnZpdGVzL3tpbnZpdGVfaWR9OnJlbmV3EtEBCglFbmRJbnZpdGUSLC5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMS5FbmRJbnZpdGVSZXF1ZXN0Gi0ua29uZmlkZW5jZS5tZW1iZXIudjFhbHBoYTEuRW5kSW52aXRlUmVzcG9uc2UiZ8LzGBMaEQoPb3JnYW5pc2F0aW9uX2lkgtPkkwJKOgEqIkUvYXBpL3YxYWxwaGExL29yZ2FuaXNhdGlvbnMve29yZ2FuaXNhdGlvbl9pZH0vaW52aXRlcy97aW52aXRlX2lkfTplbmRC/gEKHmNvbS5rb25maWRlbmNlLm1lbWJlci52MWFscGhhMUISTWVtYmVyU2VydmljZVByb3RvUAFaPmtvbmZpZGVuY2UuY2xvdWQvYXBpL2tvbmZpZGVuY2UvbWVtYmVyL3YxYWxwaGExO21lbWJlcnYxYWxwaGExogIDS01YqgIaS29uZmlkZW5jZS5NZW1iZXIuVjFhbHBoYTHKAhpLb25maWRlbmNlXE1lbWJlclxWMWFscGhhMeICJktvbmZpZGVuY2VcTWVtYmVyXFYxYWxwaGExXEdQQk1ldGFkYXRh6gIcS29uZmlkZW5jZTo6TWVtYmVyOjpWMWFscGhhMWIGcHJvdG8z", [file_buf_validate_validate, file_google_api_annotations, file_google_protobuf_timestamp, file_konfidence_access_v1alpha1_access, file_konfidence_access_v1alpha1_binding_service, file_konfidence_access_v1alpha1_role_service]);
 
 /**
  * @generated from message konfidence.member.v1alpha1.CheckLinkRequest
@@ -347,9 +351,25 @@ export type CreateResetLinkRequest = Message<"konfidence.member.v1alpha1.CreateR
   organisationId: string;
 
   /**
-   * @generated from field: string account_id = 2;
+   * @generated from oneof konfidence.member.v1alpha1.CreateResetLinkRequest.member
    */
-  accountId: string;
+  member: {
+    /**
+     * acc_…, from the list of administrators.
+     *
+     * @generated from field: string account_id = 2;
+     */
+    value: string;
+    case: "accountId";
+  } | {
+    /**
+     * Any member, by the address that the person tells the superadmin.
+     *
+     * @generated from field: string email = 3;
+     */
+    value: string;
+    case: "email";
+  } | { case: undefined; value?: undefined };
 };
 
 /**
@@ -404,6 +424,618 @@ export type ResetLink = Message<"konfidence.member.v1alpha1.ResetLink"> & {
  */
 export const ResetLinkSchema: GenMessage<ResetLink> = /*@__PURE__*/
   messageDesc(file_konfidence_member_v1alpha1_member_service, 17);
+
+/**
+ * Member is a person who belongs to an organisation. Role comes from konfidence.access.v1alpha1.
+ *
+ * @generated from message konfidence.member.v1alpha1.Member
+ */
+export type Member = Message<"konfidence.member.v1alpha1.Member"> & {
+  /**
+   * acc_…
+   *
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string email = 3;
+   */
+  email: string;
+
+  /**
+   * ROLE_UNSPECIFIED without one.
+   *
+   * @generated from field: konfidence.access.v1alpha1.Role organisation_role = 4;
+   */
+  organisationRole: Role;
+
+  /**
+   * @generated from field: int32 project_count = 5;
+   */
+  projectCount: number;
+
+  /**
+   * Empty before the first login.
+   *
+   * @generated from field: google.protobuf.Timestamp last_login_time = 6;
+   */
+  lastLoginTime?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.Member.
+ * Use `create(MemberSchema)` to create a new message.
+ */
+export const MemberSchema: GenMessage<Member> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 18);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.MemberSession
+ */
+export type MemberSession = Message<"konfidence.member.v1alpha1.MemberSession"> & {
+  /**
+   * Raw; the UI derives browser and system.
+   *
+   * @generated from field: string user_agent = 1;
+   */
+  userAgent: string;
+
+  /**
+   * Empty when unknown.
+   *
+   * @generated from field: string ip_address = 2;
+   */
+  ipAddress: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp login_time = 3;
+   */
+  loginTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp last_active_time = 4;
+   */
+  lastActiveTime?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.MemberSession.
+ * Use `create(MemberSessionSchema)` to create a new message.
+ */
+export const MemberSessionSchema: GenMessage<MemberSession> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 19);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.ListMembersRequest
+ */
+export type ListMembersRequest = Message<"konfidence.member.v1alpha1.ListMembersRequest"> & {
+  /**
+   * @generated from field: string organisation_id = 1;
+   */
+  organisationId: string;
+
+  /**
+   * Fields: text with ":" on the name or the address, role with "=".
+   *
+   * @generated from field: string filter = 2;
+   */
+  filter: string;
+
+  /**
+   * @generated from field: int32 page_size = 3;
+   */
+  pageSize: number;
+
+  /**
+   * @generated from field: string page_token = 4;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.ListMembersRequest.
+ * Use `create(ListMembersRequestSchema)` to create a new message.
+ */
+export const ListMembersRequestSchema: GenMessage<ListMembersRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 20);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.ListMembersResponse
+ */
+export type ListMembersResponse = Message<"konfidence.member.v1alpha1.ListMembersResponse"> & {
+  /**
+   * @generated from field: repeated konfidence.member.v1alpha1.Member members = 1;
+   */
+  members: Member[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+
+  /**
+   * @generated from field: int32 total_size = 3;
+   */
+  totalSize: number;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.ListMembersResponse.
+ * Use `create(ListMembersResponseSchema)` to create a new message.
+ */
+export const ListMembersResponseSchema: GenMessage<ListMembersResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 21);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.GetMemberRequest
+ */
+export type GetMemberRequest = Message<"konfidence.member.v1alpha1.GetMemberRequest"> & {
+  /**
+   * @generated from field: string organisation_id = 1;
+   */
+  organisationId: string;
+
+  /**
+   * @generated from field: string account_id = 2;
+   */
+  accountId: string;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.GetMemberRequest.
+ * Use `create(GetMemberRequestSchema)` to create a new message.
+ */
+export const GetMemberRequestSchema: GenMessage<GetMemberRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 22);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.GetMemberResponse
+ */
+export type GetMemberResponse = Message<"konfidence.member.v1alpha1.GetMemberResponse"> & {
+  /**
+   * @generated from field: konfidence.member.v1alpha1.Member member = 1;
+   */
+  member?: Member | undefined;
+
+  /**
+   * Every binding in this organisation.
+   *
+   * @generated from field: repeated konfidence.access.v1alpha1.Binding bindings = 2;
+   */
+  bindings: Binding[];
+
+  /**
+   * Live, newest activity first.
+   *
+   * @generated from field: repeated konfidence.member.v1alpha1.MemberSession sessions = 3;
+   */
+  sessions: MemberSession[];
+
+  /**
+   * False with another membership (D-780).
+   *
+   * @generated from field: bool resettable = 4;
+   */
+  resettable: boolean;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.GetMemberResponse.
+ * Use `create(GetMemberResponseSchema)` to create a new message.
+ */
+export const GetMemberResponseSchema: GenMessage<GetMemberResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 23);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.RemoveMemberRequest
+ */
+export type RemoveMemberRequest = Message<"konfidence.member.v1alpha1.RemoveMemberRequest"> & {
+  /**
+   * @generated from field: string organisation_id = 1;
+   */
+  organisationId: string;
+
+  /**
+   * @generated from field: string account_id = 2;
+   */
+  accountId: string;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.RemoveMemberRequest.
+ * Use `create(RemoveMemberRequestSchema)` to create a new message.
+ */
+export const RemoveMemberRequestSchema: GenMessage<RemoveMemberRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 24);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.RemoveMemberResponse
+ */
+export type RemoveMemberResponse = Message<"konfidence.member.v1alpha1.RemoveMemberResponse"> & {
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.RemoveMemberResponse.
+ * Use `create(RemoveMemberResponseSchema)` to create a new message.
+ */
+export const RemoveMemberResponseSchema: GenMessage<RemoveMemberResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 25);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.EndMemberSessionsRequest
+ */
+export type EndMemberSessionsRequest = Message<"konfidence.member.v1alpha1.EndMemberSessionsRequest"> & {
+  /**
+   * @generated from field: string organisation_id = 1;
+   */
+  organisationId: string;
+
+  /**
+   * @generated from field: string account_id = 2;
+   */
+  accountId: string;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.EndMemberSessionsRequest.
+ * Use `create(EndMemberSessionsRequestSchema)` to create a new message.
+ */
+export const EndMemberSessionsRequestSchema: GenMessage<EndMemberSessionsRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 26);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.EndMemberSessionsResponse
+ */
+export type EndMemberSessionsResponse = Message<"konfidence.member.v1alpha1.EndMemberSessionsResponse"> & {
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.EndMemberSessionsResponse.
+ * Use `create(EndMemberSessionsResponseSchema)` to create a new message.
+ */
+export const EndMemberSessionsResponseSchema: GenMessage<EndMemberSessionsResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 27);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.CreateMemberResetLinkRequest
+ */
+export type CreateMemberResetLinkRequest = Message<"konfidence.member.v1alpha1.CreateMemberResetLinkRequest"> & {
+  /**
+   * @generated from field: string organisation_id = 1;
+   */
+  organisationId: string;
+
+  /**
+   * @generated from field: string account_id = 2;
+   */
+  accountId: string;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.CreateMemberResetLinkRequest.
+ * Use `create(CreateMemberResetLinkRequestSchema)` to create a new message.
+ */
+export const CreateMemberResetLinkRequestSchema: GenMessage<CreateMemberResetLinkRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 28);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.CreateMemberResetLinkResponse
+ */
+export type CreateMemberResetLinkResponse = Message<"konfidence.member.v1alpha1.CreateMemberResetLinkResponse"> & {
+  /**
+   * @generated from field: konfidence.member.v1alpha1.ResetLink link = 1;
+   */
+  link?: ResetLink | undefined;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.CreateMemberResetLinkResponse.
+ * Use `create(CreateMemberResetLinkResponseSchema)` to create a new message.
+ */
+export const CreateMemberResetLinkResponseSchema: GenMessage<CreateMemberResetLinkResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 29);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.CreateInviteRequest
+ */
+export type CreateInviteRequest = Message<"konfidence.member.v1alpha1.CreateInviteRequest"> & {
+  /**
+   * @generated from field: string organisation_id = 1;
+   */
+  organisationId: string;
+
+  /**
+   * @generated from field: string email = 2;
+   */
+  email: string;
+
+  /**
+   * @generated from field: konfidence.access.v1alpha1.Role role = 3;
+   */
+  role: Role;
+
+  /**
+   * Empty for the organisation.
+   *
+   * @generated from field: string project_id = 4;
+   */
+  projectId: string;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.CreateInviteRequest.
+ * Use `create(CreateInviteRequestSchema)` to create a new message.
+ */
+export const CreateInviteRequestSchema: GenMessage<CreateInviteRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 30);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.CreateInviteResponse
+ */
+export type CreateInviteResponse = Message<"konfidence.member.v1alpha1.CreateInviteResponse"> & {
+  /**
+   * @generated from oneof konfidence.member.v1alpha1.CreateInviteResponse.result
+   */
+  result: {
+    /**
+     * A new invite.
+     *
+     * @generated from field: konfidence.member.v1alpha1.InviteLink invite_link = 1;
+     */
+    value: InviteLink;
+    case: "inviteLink";
+  } | {
+    /**
+     * A member of the organisation, bound to the project at once.
+     *
+     * @generated from field: konfidence.access.v1alpha1.Binding binding = 2;
+     */
+    value: Binding;
+    case: "binding";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.CreateInviteResponse.
+ * Use `create(CreateInviteResponseSchema)` to create a new message.
+ */
+export const CreateInviteResponseSchema: GenMessage<CreateInviteResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 31);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.InviteLink
+ */
+export type InviteLink = Message<"konfidence.member.v1alpha1.InviteLink"> & {
+  /**
+   * Holds the token.
+   *
+   * @generated from field: string url = 1;
+   */
+  url: string;
+
+  /**
+   * @generated from field: string email = 2;
+   */
+  email: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expire_time = 3;
+   */
+  expireTime?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.InviteLink.
+ * Use `create(InviteLinkSchema)` to create a new message.
+ */
+export const InviteLinkSchema: GenMessage<InviteLink> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 32);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.Invite
+ */
+export type Invite = Message<"konfidence.member.v1alpha1.Invite"> & {
+  /**
+   * inv_…
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string email = 2;
+   */
+  email: string;
+
+  /**
+   * @generated from field: konfidence.access.v1alpha1.Role role = 3;
+   */
+  role: Role;
+
+  /**
+   * Empty for the organisation.
+   *
+   * @generated from field: string project_id = 4;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string project_name = 5;
+   */
+  projectName: string;
+
+  /**
+   * Empty for an invite of a superadmin.
+   *
+   * @generated from field: string inviter_name = 6;
+   */
+  inviterName: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expire_time = 7;
+   */
+  expireTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool expired = 8;
+   */
+  expired: boolean;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.Invite.
+ * Use `create(InviteSchema)` to create a new message.
+ */
+export const InviteSchema: GenMessage<Invite> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 33);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.ListInvitesRequest
+ */
+export type ListInvitesRequest = Message<"konfidence.member.v1alpha1.ListInvitesRequest"> & {
+  /**
+   * @generated from field: string organisation_id = 1;
+   */
+  organisationId: string;
+
+  /**
+   * Fields: text with ":" on the address, role with "=".
+   *
+   * @generated from field: string filter = 2;
+   */
+  filter: string;
+
+  /**
+   * @generated from field: int32 page_size = 3;
+   */
+  pageSize: number;
+
+  /**
+   * @generated from field: string page_token = 4;
+   */
+  pageToken: string;
+
+  /**
+   * Optional: only the invites of this project.
+   *
+   * @generated from field: string project_id = 5;
+   */
+  projectId: string;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.ListInvitesRequest.
+ * Use `create(ListInvitesRequestSchema)` to create a new message.
+ */
+export const ListInvitesRequestSchema: GenMessage<ListInvitesRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 34);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.ListInvitesResponse
+ */
+export type ListInvitesResponse = Message<"konfidence.member.v1alpha1.ListInvitesResponse"> & {
+  /**
+   * @generated from field: repeated konfidence.member.v1alpha1.Invite invites = 1;
+   */
+  invites: Invite[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+
+  /**
+   * @generated from field: int32 total_size = 3;
+   */
+  totalSize: number;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.ListInvitesResponse.
+ * Use `create(ListInvitesResponseSchema)` to create a new message.
+ */
+export const ListInvitesResponseSchema: GenMessage<ListInvitesResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 35);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.RenewInviteRequest
+ */
+export type RenewInviteRequest = Message<"konfidence.member.v1alpha1.RenewInviteRequest"> & {
+  /**
+   * @generated from field: string organisation_id = 1;
+   */
+  organisationId: string;
+
+  /**
+   * @generated from field: string invite_id = 2;
+   */
+  inviteId: string;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.RenewInviteRequest.
+ * Use `create(RenewInviteRequestSchema)` to create a new message.
+ */
+export const RenewInviteRequestSchema: GenMessage<RenewInviteRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 36);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.RenewInviteResponse
+ */
+export type RenewInviteResponse = Message<"konfidence.member.v1alpha1.RenewInviteResponse"> & {
+  /**
+   * @generated from field: konfidence.member.v1alpha1.InviteLink invite_link = 1;
+   */
+  inviteLink?: InviteLink | undefined;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.RenewInviteResponse.
+ * Use `create(RenewInviteResponseSchema)` to create a new message.
+ */
+export const RenewInviteResponseSchema: GenMessage<RenewInviteResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 37);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.EndInviteRequest
+ */
+export type EndInviteRequest = Message<"konfidence.member.v1alpha1.EndInviteRequest"> & {
+  /**
+   * @generated from field: string organisation_id = 1;
+   */
+  organisationId: string;
+
+  /**
+   * @generated from field: string invite_id = 2;
+   */
+  inviteId: string;
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.EndInviteRequest.
+ * Use `create(EndInviteRequestSchema)` to create a new message.
+ */
+export const EndInviteRequestSchema: GenMessage<EndInviteRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 38);
+
+/**
+ * @generated from message konfidence.member.v1alpha1.EndInviteResponse
+ */
+export type EndInviteResponse = Message<"konfidence.member.v1alpha1.EndInviteResponse"> & {
+};
+
+/**
+ * Describes the message konfidence.member.v1alpha1.EndInviteResponse.
+ * Use `create(EndInviteResponseSchema)` to create a new message.
+ */
+export const EndInviteResponseSchema: GenMessage<EndInviteResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_member_v1alpha1_member_service, 39);
 
 /**
  * @generated from enum konfidence.member.v1alpha1.LinkKind
@@ -481,6 +1113,34 @@ export enum MemberErrorReason {
    * @generated from enum value: MEMBER_ACCOUNT_MISMATCH = 6;
    */
   MEMBER_ACCOUNT_MISMATCH = 6,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: MEMBER_ALREADY_MEMBER = 7;
+   */
+  MEMBER_ALREADY_MEMBER = 7,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: MEMBER_SELF = 8;
+   */
+  MEMBER_SELF = 8,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: MEMBER_SEVERAL_ORGANISATIONS = 9;
+   */
+  MEMBER_SEVERAL_ORGANISATIONS = 9,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: INVITE_NOT_ALLOWED = 10;
+   */
+  INVITE_NOT_ALLOWED = 10,
 }
 
 /**
@@ -554,12 +1214,90 @@ export const MemberService: GenService<{
     output: typeof ListMyOrganisationsResponseSchema;
   },
   /**
+   * OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).
+   *
    * @generated from rpc konfidence.member.v1alpha1.MemberService.CreateResetLink
    */
   createResetLink: {
     methodKind: "unary";
     input: typeof CreateResetLinkRequestSchema;
     output: typeof CreateResetLinkResponseSchema;
+  },
+  /**
+   * The methods below are the management calls of an organisation (member spec §4a).
+   *
+   * @generated from rpc konfidence.member.v1alpha1.MemberService.ListMembers
+   */
+  listMembers: {
+    methodKind: "unary";
+    input: typeof ListMembersRequestSchema;
+    output: typeof ListMembersResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.member.v1alpha1.MemberService.GetMember
+   */
+  getMember: {
+    methodKind: "unary";
+    input: typeof GetMemberRequestSchema;
+    output: typeof GetMemberResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.member.v1alpha1.MemberService.RemoveMember
+   */
+  removeMember: {
+    methodKind: "unary";
+    input: typeof RemoveMemberRequestSchema;
+    output: typeof RemoveMemberResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.member.v1alpha1.MemberService.EndMemberSessions
+   */
+  endMemberSessions: {
+    methodKind: "unary";
+    input: typeof EndMemberSessionsRequestSchema;
+    output: typeof EndMemberSessionsResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.member.v1alpha1.MemberService.CreateMemberResetLink
+   */
+  createMemberResetLink: {
+    methodKind: "unary";
+    input: typeof CreateMemberResetLinkRequestSchema;
+    output: typeof CreateMemberResetLinkResponseSchema;
+  },
+  /**
+   * The invite calls check role.bind on the scope in the handler.
+   *
+   * @generated from rpc konfidence.member.v1alpha1.MemberService.CreateInvite
+   */
+  createInvite: {
+    methodKind: "unary";
+    input: typeof CreateInviteRequestSchema;
+    output: typeof CreateInviteResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.member.v1alpha1.MemberService.ListInvites
+   */
+  listInvites: {
+    methodKind: "unary";
+    input: typeof ListInvitesRequestSchema;
+    output: typeof ListInvitesResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.member.v1alpha1.MemberService.RenewInvite
+   */
+  renewInvite: {
+    methodKind: "unary";
+    input: typeof RenewInviteRequestSchema;
+    output: typeof RenewInviteResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.member.v1alpha1.MemberService.EndInvite
+   */
+  endInvite: {
+    methodKind: "unary";
+    input: typeof EndInviteRequestSchema;
+    output: typeof EndInviteResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_konfidence_member_v1alpha1_member_service, 0);

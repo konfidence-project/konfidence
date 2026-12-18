@@ -60,6 +60,15 @@ const (
 	IssuerServiceGetSessionProcedure = "/konfidence.internal.issuer.v1.IssuerService/GetSession"
 	// IssuerServiceEndSessionProcedure is the procedure name of the IssuerService's EndSession RPC.
 	IssuerServiceEndSessionProcedure = "/konfidence.internal.issuer.v1.IssuerService/EndSession"
+	// IssuerServiceBeginSudoProcedure is the procedure name of the IssuerService's BeginSudo RPC.
+	IssuerServiceBeginSudoProcedure = "/konfidence.internal.issuer.v1.IssuerService/BeginSudo"
+	// IssuerServiceFindSudoAuthenticatorProcedure is the procedure name of the IssuerService's
+	// FindSudoAuthenticator RPC.
+	IssuerServiceFindSudoAuthenticatorProcedure = "/konfidence.internal.issuer.v1.IssuerService/FindSudoAuthenticator"
+	// IssuerServiceRenewSudoProcedure is the procedure name of the IssuerService's RenewSudo RPC.
+	IssuerServiceRenewSudoProcedure = "/konfidence.internal.issuer.v1.IssuerService/RenewSudo"
+	// IssuerServiceEndSudoProcedure is the procedure name of the IssuerService's EndSudo RPC.
+	IssuerServiceEndSudoProcedure = "/konfidence.internal.issuer.v1.IssuerService/EndSudo"
 )
 
 var (
@@ -154,6 +163,34 @@ var (
 			Procedure:  IssuerServiceEndSessionProcedure,
 		}
 	})
+	issuerServiceBeginSudoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("BeginSudo"),
+			Procedure:  IssuerServiceBeginSudoProcedure,
+		}
+	})
+	issuerServiceFindSudoAuthenticatorSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("FindSudoAuthenticator"),
+			Procedure:  IssuerServiceFindSudoAuthenticatorProcedure,
+		}
+	})
+	issuerServiceRenewSudoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("RenewSudo"),
+			Procedure:  IssuerServiceRenewSudoProcedure,
+		}
+	})
+	issuerServiceEndSudoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_issuer_v1_issuer_service_proto.Services().ByName("IssuerService").Methods().ByName("EndSudo"),
+			Procedure:  IssuerServiceEndSudoProcedure,
+		}
+	})
 )
 
 // IssuerServiceClient is a client for the konfidence.internal.issuer.v1.IssuerService service.
@@ -171,6 +208,10 @@ type IssuerServiceClient interface {
 	FinishNewAuthenticator(context.Context, *v1.FinishNewAuthenticatorRequest) (*v1.FinishNewAuthenticatorResponse, error)
 	GetSession(context.Context, *v1.GetSessionRequest) (*v1.GetSessionResponse, error)
 	EndSession(context.Context, *v1.EndSessionRequest) (*v1.EndSessionResponse, error)
+	BeginSudo(context.Context, *v1.BeginSudoRequest) (*v1.BeginSudoResponse, error)
+	FindSudoAuthenticator(context.Context, *v1.FindSudoAuthenticatorRequest) (*v1.FindSudoAuthenticatorResponse, error)
+	RenewSudo(context.Context, *v1.RenewSudoRequest) (*v1.RenewSudoResponse, error)
+	EndSudo(context.Context, *v1.EndSudoRequest) (*v1.EndSudoResponse, error)
 }
 
 // NewIssuerServiceClient constructs a client for the konfidence.internal.issuer.v1.IssuerService
@@ -195,6 +236,10 @@ type IssuerServiceHandler interface {
 	FinishNewAuthenticator(context.Context, *v1.FinishNewAuthenticatorRequest) (*v1.FinishNewAuthenticatorResponse, error)
 	GetSession(context.Context, *v1.GetSessionRequest) (*v1.GetSessionResponse, error)
 	EndSession(context.Context, *v1.EndSessionRequest) (*v1.EndSessionResponse, error)
+	BeginSudo(context.Context, *v1.BeginSudoRequest) (*v1.BeginSudoResponse, error)
+	FindSudoAuthenticator(context.Context, *v1.FindSudoAuthenticatorRequest) (*v1.FindSudoAuthenticatorResponse, error)
+	RenewSudo(context.Context, *v1.RenewSudoRequest) (*v1.RenewSudoResponse, error)
+	EndSudo(context.Context, *v1.EndSudoRequest) (*v1.EndSudoResponse, error)
 }
 
 // RegisterIssuerServiceHandler registers svc as the konfidence.internal.issuer.v1.IssuerService
@@ -215,6 +260,10 @@ func RegisterIssuerServiceHandler(server *connect.Server, svc IssuerServiceHandl
 		connect.Method{Spec: issuerServiceFinishNewAuthenticatorSpec(), Handler: adapter.finishNewAuthenticator},
 		connect.Method{Spec: issuerServiceGetSessionSpec(), Handler: adapter.getSession},
 		connect.Method{Spec: issuerServiceEndSessionSpec(), Handler: adapter.endSession},
+		connect.Method{Spec: issuerServiceBeginSudoSpec(), Handler: adapter.beginSudo},
+		connect.Method{Spec: issuerServiceFindSudoAuthenticatorSpec(), Handler: adapter.findSudoAuthenticator},
+		connect.Method{Spec: issuerServiceRenewSudoSpec(), Handler: adapter.renewSudo},
+		connect.Method{Spec: issuerServiceEndSudoSpec(), Handler: adapter.endSudo},
 	)
 }
 
@@ -271,6 +320,22 @@ func (UnimplementedIssuerServiceHandler) GetSession(context.Context, *v1.GetSess
 
 func (UnimplementedIssuerServiceHandler) EndSession(context.Context, *v1.EndSessionRequest) (*v1.EndSessionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.EndSession is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) BeginSudo(context.Context, *v1.BeginSudoRequest) (*v1.BeginSudoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.BeginSudo is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) FindSudoAuthenticator(context.Context, *v1.FindSudoAuthenticatorRequest) (*v1.FindSudoAuthenticatorResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.FindSudoAuthenticator is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) RenewSudo(context.Context, *v1.RenewSudoRequest) (*v1.RenewSudoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.RenewSudo is not implemented")
+}
+
+func (UnimplementedIssuerServiceHandler) EndSudo(context.Context, *v1.EndSudoRequest) (*v1.EndSudoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.issuer.v1.IssuerService.EndSudo is not implemented")
 }
 
 type issuerServiceClient struct {
@@ -376,6 +441,38 @@ func (c *issuerServiceClient) GetSession(ctx context.Context, req *v1.GetSession
 func (c *issuerServiceClient) EndSession(ctx context.Context, req *v1.EndSessionRequest) (*v1.EndSessionResponse, error) {
 	var res v1.EndSessionResponse
 	if err := c.client.CallUnary(ctx, issuerServiceEndSessionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) BeginSudo(ctx context.Context, req *v1.BeginSudoRequest) (*v1.BeginSudoResponse, error) {
+	var res v1.BeginSudoResponse
+	if err := c.client.CallUnary(ctx, issuerServiceBeginSudoSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) FindSudoAuthenticator(ctx context.Context, req *v1.FindSudoAuthenticatorRequest) (*v1.FindSudoAuthenticatorResponse, error) {
+	var res v1.FindSudoAuthenticatorResponse
+	if err := c.client.CallUnary(ctx, issuerServiceFindSudoAuthenticatorSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) RenewSudo(ctx context.Context, req *v1.RenewSudoRequest) (*v1.RenewSudoResponse, error) {
+	var res v1.RenewSudoResponse
+	if err := c.client.CallUnary(ctx, issuerServiceRenewSudoSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *issuerServiceClient) EndSudo(ctx context.Context, req *v1.EndSudoRequest) (*v1.EndSudoResponse, error) {
+	var res v1.EndSudoResponse
+	if err := c.client.CallUnary(ctx, issuerServiceEndSudoSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -533,6 +630,54 @@ func (h issuerServiceHandler) endSession(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.EndSession(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) beginSudo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BeginSudoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BeginSudo(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) findSudoAuthenticator(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FindSudoAuthenticatorRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FindSudoAuthenticator(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) renewSudo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RenewSudoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RenewSudo(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h issuerServiceHandler) endSudo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EndSudoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EndSudo(ctx, &req)
 	if err != nil {
 		return err
 	}

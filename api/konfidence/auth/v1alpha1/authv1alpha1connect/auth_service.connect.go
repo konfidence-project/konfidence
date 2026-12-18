@@ -40,6 +40,12 @@ const (
 	AuthServiceConfirmAuthenticatorProcedure = "/konfidence.auth.v1alpha1.AuthService/ConfirmAuthenticator"
 	// AuthServiceGetSessionProcedure is the procedure name of the AuthService's GetSession RPC.
 	AuthServiceGetSessionProcedure = "/konfidence.auth.v1alpha1.AuthService/GetSession"
+	// AuthServiceBeginSudoProcedure is the procedure name of the AuthService's BeginSudo RPC.
+	AuthServiceBeginSudoProcedure = "/konfidence.auth.v1alpha1.AuthService/BeginSudo"
+	// AuthServiceFinishSudoProcedure is the procedure name of the AuthService's FinishSudo RPC.
+	AuthServiceFinishSudoProcedure = "/konfidence.auth.v1alpha1.AuthService/FinishSudo"
+	// AuthServiceEndSudoProcedure is the procedure name of the AuthService's EndSudo RPC.
+	AuthServiceEndSudoProcedure = "/konfidence.auth.v1alpha1.AuthService/EndSudo"
 	// AuthServiceLogoutProcedure is the procedure name of the AuthService's Logout RPC.
 	AuthServiceLogoutProcedure = "/konfidence.auth.v1alpha1.AuthService/Logout"
 )
@@ -94,6 +100,27 @@ var (
 			Procedure:  AuthServiceGetSessionProcedure,
 		}
 	})
+	authServiceBeginSudoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_auth_v1alpha1_auth_service_proto.Services().ByName("AuthService").Methods().ByName("BeginSudo"),
+			Procedure:  AuthServiceBeginSudoProcedure,
+		}
+	})
+	authServiceFinishSudoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_auth_v1alpha1_auth_service_proto.Services().ByName("AuthService").Methods().ByName("FinishSudo"),
+			Procedure:  AuthServiceFinishSudoProcedure,
+		}
+	})
+	authServiceEndSudoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_auth_v1alpha1_auth_service_proto.Services().ByName("AuthService").Methods().ByName("EndSudo"),
+			Procedure:  AuthServiceEndSudoProcedure,
+		}
+	})
 	authServiceLogoutSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -112,6 +139,9 @@ type AuthServiceClient interface {
 	UseRecoveryCode(context.Context, *v1alpha1.UseRecoveryCodeRequest) (*v1alpha1.UseRecoveryCodeResponse, error)
 	ConfirmAuthenticator(context.Context, *v1alpha1.ConfirmAuthenticatorRequest) (*v1alpha1.ConfirmAuthenticatorResponse, error)
 	GetSession(context.Context, *v1alpha1.GetSessionRequest) (*v1alpha1.GetSessionResponse, error)
+	BeginSudo(context.Context, *v1alpha1.BeginSudoRequest) (*v1alpha1.BeginSudoResponse, error)
+	FinishSudo(context.Context, *v1alpha1.FinishSudoRequest) (*v1alpha1.FinishSudoResponse, error)
+	EndSudo(context.Context, *v1alpha1.EndSudoRequest) (*v1alpha1.EndSudoResponse, error)
 	Logout(context.Context, *v1alpha1.LogoutRequest) (*v1alpha1.LogoutResponse, error)
 }
 
@@ -130,6 +160,9 @@ type AuthServiceHandler interface {
 	UseRecoveryCode(context.Context, *v1alpha1.UseRecoveryCodeRequest) (*v1alpha1.UseRecoveryCodeResponse, error)
 	ConfirmAuthenticator(context.Context, *v1alpha1.ConfirmAuthenticatorRequest) (*v1alpha1.ConfirmAuthenticatorResponse, error)
 	GetSession(context.Context, *v1alpha1.GetSessionRequest) (*v1alpha1.GetSessionResponse, error)
+	BeginSudo(context.Context, *v1alpha1.BeginSudoRequest) (*v1alpha1.BeginSudoResponse, error)
+	FinishSudo(context.Context, *v1alpha1.FinishSudoRequest) (*v1alpha1.FinishSudoResponse, error)
+	EndSudo(context.Context, *v1alpha1.EndSudoRequest) (*v1alpha1.EndSudoResponse, error)
 	Logout(context.Context, *v1alpha1.LogoutRequest) (*v1alpha1.LogoutResponse, error)
 }
 
@@ -145,6 +178,9 @@ func RegisterAuthServiceHandler(server *connect.Server, svc AuthServiceHandler) 
 		connect.Method{Spec: authServiceUseRecoveryCodeSpec(), Handler: adapter.useRecoveryCode},
 		connect.Method{Spec: authServiceConfirmAuthenticatorSpec(), Handler: adapter.confirmAuthenticator},
 		connect.Method{Spec: authServiceGetSessionSpec(), Handler: adapter.getSession},
+		connect.Method{Spec: authServiceBeginSudoSpec(), Handler: adapter.beginSudo},
+		connect.Method{Spec: authServiceFinishSudoSpec(), Handler: adapter.finishSudo},
+		connect.Method{Spec: authServiceEndSudoSpec(), Handler: adapter.endSudo},
 		connect.Method{Spec: authServiceLogoutSpec(), Handler: adapter.logout},
 	)
 }
@@ -178,6 +214,18 @@ func (UnimplementedAuthServiceHandler) ConfirmAuthenticator(context.Context, *v1
 
 func (UnimplementedAuthServiceHandler) GetSession(context.Context, *v1alpha1.GetSessionRequest) (*v1alpha1.GetSessionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.auth.v1alpha1.AuthService.GetSession is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) BeginSudo(context.Context, *v1alpha1.BeginSudoRequest) (*v1alpha1.BeginSudoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.auth.v1alpha1.AuthService.BeginSudo is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) FinishSudo(context.Context, *v1alpha1.FinishSudoRequest) (*v1alpha1.FinishSudoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.auth.v1alpha1.AuthService.FinishSudo is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) EndSudo(context.Context, *v1alpha1.EndSudoRequest) (*v1alpha1.EndSudoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.auth.v1alpha1.AuthService.EndSudo is not implemented")
 }
 
 func (UnimplementedAuthServiceHandler) Logout(context.Context, *v1alpha1.LogoutRequest) (*v1alpha1.LogoutResponse, error) {
@@ -239,6 +287,30 @@ func (c *authServiceClient) ConfirmAuthenticator(ctx context.Context, req *v1alp
 func (c *authServiceClient) GetSession(ctx context.Context, req *v1alpha1.GetSessionRequest) (*v1alpha1.GetSessionResponse, error) {
 	var res v1alpha1.GetSessionResponse
 	if err := c.client.CallUnary(ctx, authServiceGetSessionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) BeginSudo(ctx context.Context, req *v1alpha1.BeginSudoRequest) (*v1alpha1.BeginSudoResponse, error) {
+	var res v1alpha1.BeginSudoResponse
+	if err := c.client.CallUnary(ctx, authServiceBeginSudoSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) FinishSudo(ctx context.Context, req *v1alpha1.FinishSudoRequest) (*v1alpha1.FinishSudoResponse, error) {
+	var res v1alpha1.FinishSudoResponse
+	if err := c.client.CallUnary(ctx, authServiceFinishSudoSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) EndSudo(ctx context.Context, req *v1alpha1.EndSudoRequest) (*v1alpha1.EndSudoResponse, error) {
+	var res v1alpha1.EndSudoResponse
+	if err := c.client.CallUnary(ctx, authServiceEndSudoSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -332,6 +404,42 @@ func (h authServiceHandler) getSession(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.GetSession(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) beginSudo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.BeginSudoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BeginSudo(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) finishSudo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.FinishSudoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FinishSudo(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) endSudo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.EndSudoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EndSudo(ctx, &req)
 	if err != nil {
 		return err
 	}

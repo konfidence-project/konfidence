@@ -12,7 +12,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
-	_ "konfidence.cloud/api/konfidence/access/v1alpha1"
+	v1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -90,18 +90,30 @@ const (
 	MemberErrorReason_MEMBER_ACCOUNT_EXISTS MemberErrorReason = 5
 	// buf:lint:ignore ENUM_VALUE_PREFIX
 	MemberErrorReason_MEMBER_ACCOUNT_MISMATCH MemberErrorReason = 6
+	// buf:lint:ignore ENUM_VALUE_PREFIX
+	MemberErrorReason_MEMBER_ALREADY_MEMBER MemberErrorReason = 7
+	// buf:lint:ignore ENUM_VALUE_PREFIX
+	MemberErrorReason_MEMBER_SELF MemberErrorReason = 8
+	// buf:lint:ignore ENUM_VALUE_PREFIX
+	MemberErrorReason_MEMBER_SEVERAL_ORGANISATIONS MemberErrorReason = 9
+	// buf:lint:ignore ENUM_VALUE_PREFIX
+	MemberErrorReason_INVITE_NOT_ALLOWED MemberErrorReason = 10
 )
 
 // Enum value maps for MemberErrorReason.
 var (
 	MemberErrorReason_name = map[int32]string{
-		0: "MEMBER_ERROR_REASON_UNSPECIFIED",
-		1: "MEMBER_LINK_INVALID",
-		2: "MEMBER_PASSKEY_INVALID",
-		3: "MEMBER_SETUP_EXPIRED",
-		4: "AUTHENTICATOR_CODE_INVALID",
-		5: "MEMBER_ACCOUNT_EXISTS",
-		6: "MEMBER_ACCOUNT_MISMATCH",
+		0:  "MEMBER_ERROR_REASON_UNSPECIFIED",
+		1:  "MEMBER_LINK_INVALID",
+		2:  "MEMBER_PASSKEY_INVALID",
+		3:  "MEMBER_SETUP_EXPIRED",
+		4:  "AUTHENTICATOR_CODE_INVALID",
+		5:  "MEMBER_ACCOUNT_EXISTS",
+		6:  "MEMBER_ACCOUNT_MISMATCH",
+		7:  "MEMBER_ALREADY_MEMBER",
+		8:  "MEMBER_SELF",
+		9:  "MEMBER_SEVERAL_ORGANISATIONS",
+		10: "INVITE_NOT_ALLOWED",
 	}
 	MemberErrorReason_value = map[string]int32{
 		"MEMBER_ERROR_REASON_UNSPECIFIED": 0,
@@ -111,6 +123,10 @@ var (
 		"AUTHENTICATOR_CODE_INVALID":      4,
 		"MEMBER_ACCOUNT_EXISTS":           5,
 		"MEMBER_ACCOUNT_MISMATCH":         6,
+		"MEMBER_ALREADY_MEMBER":           7,
+		"MEMBER_SELF":                     8,
+		"MEMBER_SEVERAL_ORGANISATIONS":    9,
+		"INVITE_NOT_ALLOWED":              10,
 	}
 )
 
@@ -885,9 +901,13 @@ func (x *ListMyOrganisationsResponse) GetOrganisations() []*MyOrganisation {
 type CreateResetLinkRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
-	AccountId      string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Types that are valid to be assigned to Member:
+	//
+	//	*CreateResetLinkRequest_AccountId
+	//	*CreateResetLinkRequest_Email
+	Member        isCreateResetLinkRequest_Member `protobuf_oneof:"member"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateResetLinkRequest) Reset() {
@@ -927,12 +947,48 @@ func (x *CreateResetLinkRequest) GetOrganisationId() string {
 	return ""
 }
 
+func (x *CreateResetLinkRequest) GetMember() isCreateResetLinkRequest_Member {
+	if x != nil {
+		return x.Member
+	}
+	return nil
+}
+
 func (x *CreateResetLinkRequest) GetAccountId() string {
 	if x != nil {
-		return x.AccountId
+		if x, ok := x.Member.(*CreateResetLinkRequest_AccountId); ok {
+			return x.AccountId
+		}
 	}
 	return ""
 }
+
+func (x *CreateResetLinkRequest) GetEmail() string {
+	if x != nil {
+		if x, ok := x.Member.(*CreateResetLinkRequest_Email); ok {
+			return x.Email
+		}
+	}
+	return ""
+}
+
+type isCreateResetLinkRequest_Member interface {
+	isCreateResetLinkRequest_Member()
+}
+
+type CreateResetLinkRequest_AccountId struct {
+	// acc_…, from the list of administrators.
+	AccountId string `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3,oneof"`
+}
+
+type CreateResetLinkRequest_Email struct {
+	// Any member, by the address that the person tells the superadmin.
+	Email string `protobuf:"bytes,3,opt,name=email,proto3,oneof"`
+}
+
+func (*CreateResetLinkRequest_AccountId) isCreateResetLinkRequest_Member() {}
+
+func (*CreateResetLinkRequest_Email) isCreateResetLinkRequest_Member() {}
 
 type CreateResetLinkResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1039,11 +1095,1332 @@ func (x *ResetLink) GetExpireTime() *timestamppb.Timestamp {
 	return nil
 }
 
+// Member is a person who belongs to an organisation. Role comes from konfidence.access.v1alpha1.
+type Member struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// acc_…
+	AccountId string `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Name      string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Email     string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	// ROLE_UNSPECIFIED without one.
+	OrganisationRole v1alpha1.Role `protobuf:"varint,4,opt,name=organisation_role,json=organisationRole,proto3,enum=konfidence.access.v1alpha1.Role" json:"organisation_role,omitempty"`
+	ProjectCount     int32         `protobuf:"varint,5,opt,name=project_count,json=projectCount,proto3" json:"project_count,omitempty"`
+	// Empty before the first login.
+	LastLoginTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_login_time,json=lastLoginTime,proto3" json:"last_login_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Member) Reset() {
+	*x = Member{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Member) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Member) ProtoMessage() {}
+
+func (x *Member) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Member.ProtoReflect.Descriptor instead.
+func (*Member) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *Member) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *Member) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Member) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *Member) GetOrganisationRole() v1alpha1.Role {
+	if x != nil {
+		return x.OrganisationRole
+	}
+	return v1alpha1.Role(0)
+}
+
+func (x *Member) GetProjectCount() int32 {
+	if x != nil {
+		return x.ProjectCount
+	}
+	return 0
+}
+
+func (x *Member) GetLastLoginTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastLoginTime
+	}
+	return nil
+}
+
+type MemberSession struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Raw; the UI derives browser and system.
+	UserAgent string `protobuf:"bytes,1,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
+	// Empty when unknown.
+	IpAddress      string                 `protobuf:"bytes,2,opt,name=ip_address,json=ipAddress,proto3" json:"ip_address,omitempty"`
+	LoginTime      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=login_time,json=loginTime,proto3" json:"login_time,omitempty"`
+	LastActiveTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_active_time,json=lastActiveTime,proto3" json:"last_active_time,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *MemberSession) Reset() {
+	*x = MemberSession{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MemberSession) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MemberSession) ProtoMessage() {}
+
+func (x *MemberSession) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MemberSession.ProtoReflect.Descriptor instead.
+func (*MemberSession) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *MemberSession) GetUserAgent() string {
+	if x != nil {
+		return x.UserAgent
+	}
+	return ""
+}
+
+func (x *MemberSession) GetIpAddress() string {
+	if x != nil {
+		return x.IpAddress
+	}
+	return ""
+}
+
+func (x *MemberSession) GetLoginTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LoginTime
+	}
+	return nil
+}
+
+func (x *MemberSession) GetLastActiveTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastActiveTime
+	}
+	return nil
+}
+
+type ListMembersRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	// Fields: text with ":" on the name or the address, role with "=".
+	Filter        string `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"`
+	PageSize      int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMembersRequest) Reset() {
+	*x = ListMembersRequest{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMembersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMembersRequest) ProtoMessage() {}
+
+func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMembersRequest.ProtoReflect.Descriptor instead.
+func (*ListMembersRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListMembersRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *ListMembersRequest) GetFilter() string {
+	if x != nil {
+		return x.Filter
+	}
+	return ""
+}
+
+func (x *ListMembersRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListMembersRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListMembersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Members       []*Member              `protobuf:"bytes,1,rep,name=members,proto3" json:"members,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	TotalSize     int32                  `protobuf:"varint,3,opt,name=total_size,json=totalSize,proto3" json:"total_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMembersResponse) Reset() {
+	*x = ListMembersResponse{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMembersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMembersResponse) ProtoMessage() {}
+
+func (x *ListMembersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMembersResponse.ProtoReflect.Descriptor instead.
+func (*ListMembersResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListMembersResponse) GetMembers() []*Member {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+func (x *ListMembersResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+func (x *ListMembersResponse) GetTotalSize() int32 {
+	if x != nil {
+		return x.TotalSize
+	}
+	return 0
+}
+
+type GetMemberRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	AccountId      string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetMemberRequest) Reset() {
+	*x = GetMemberRequest{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMemberRequest) ProtoMessage() {}
+
+func (x *GetMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMemberRequest.ProtoReflect.Descriptor instead.
+func (*GetMemberRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *GetMemberRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *GetMemberRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type GetMemberResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Member *Member                `protobuf:"bytes,1,opt,name=member,proto3" json:"member,omitempty"`
+	// Every binding in this organisation.
+	Bindings []*v1alpha1.Binding `protobuf:"bytes,2,rep,name=bindings,proto3" json:"bindings,omitempty"`
+	// Live, newest activity first.
+	Sessions []*MemberSession `protobuf:"bytes,3,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	// False with another membership (D-780).
+	Resettable    bool `protobuf:"varint,4,opt,name=resettable,proto3" json:"resettable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMemberResponse) Reset() {
+	*x = GetMemberResponse{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMemberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMemberResponse) ProtoMessage() {}
+
+func (x *GetMemberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMemberResponse.ProtoReflect.Descriptor instead.
+func (*GetMemberResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *GetMemberResponse) GetMember() *Member {
+	if x != nil {
+		return x.Member
+	}
+	return nil
+}
+
+func (x *GetMemberResponse) GetBindings() []*v1alpha1.Binding {
+	if x != nil {
+		return x.Bindings
+	}
+	return nil
+}
+
+func (x *GetMemberResponse) GetSessions() []*MemberSession {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
+func (x *GetMemberResponse) GetResettable() bool {
+	if x != nil {
+		return x.Resettable
+	}
+	return false
+}
+
+type RemoveMemberRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	AccountId      string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RemoveMemberRequest) Reset() {
+	*x = RemoveMemberRequest{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveMemberRequest) ProtoMessage() {}
+
+func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveMemberRequest.ProtoReflect.Descriptor instead.
+func (*RemoveMemberRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *RemoveMemberRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *RemoveMemberRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type RemoveMemberResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveMemberResponse) Reset() {
+	*x = RemoveMemberResponse{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveMemberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveMemberResponse) ProtoMessage() {}
+
+func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveMemberResponse.ProtoReflect.Descriptor instead.
+func (*RemoveMemberResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{25}
+}
+
+type EndMemberSessionsRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	AccountId      string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *EndMemberSessionsRequest) Reset() {
+	*x = EndMemberSessionsRequest{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndMemberSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndMemberSessionsRequest) ProtoMessage() {}
+
+func (x *EndMemberSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndMemberSessionsRequest.ProtoReflect.Descriptor instead.
+func (*EndMemberSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *EndMemberSessionsRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *EndMemberSessionsRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type EndMemberSessionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndMemberSessionsResponse) Reset() {
+	*x = EndMemberSessionsResponse{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndMemberSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndMemberSessionsResponse) ProtoMessage() {}
+
+func (x *EndMemberSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndMemberSessionsResponse.ProtoReflect.Descriptor instead.
+func (*EndMemberSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{27}
+}
+
+type CreateMemberResetLinkRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	AccountId      string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreateMemberResetLinkRequest) Reset() {
+	*x = CreateMemberResetLinkRequest{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateMemberResetLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateMemberResetLinkRequest) ProtoMessage() {}
+
+func (x *CreateMemberResetLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateMemberResetLinkRequest.ProtoReflect.Descriptor instead.
+func (*CreateMemberResetLinkRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *CreateMemberResetLinkRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *CreateMemberResetLinkRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type CreateMemberResetLinkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Link          *ResetLink             `protobuf:"bytes,1,opt,name=link,proto3" json:"link,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateMemberResetLinkResponse) Reset() {
+	*x = CreateMemberResetLinkResponse{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateMemberResetLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateMemberResetLinkResponse) ProtoMessage() {}
+
+func (x *CreateMemberResetLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateMemberResetLinkResponse.ProtoReflect.Descriptor instead.
+func (*CreateMemberResetLinkResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *CreateMemberResetLinkResponse) GetLink() *ResetLink {
+	if x != nil {
+		return x.Link
+	}
+	return nil
+}
+
+type CreateInviteRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	Email          string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	Role           v1alpha1.Role          `protobuf:"varint,3,opt,name=role,proto3,enum=konfidence.access.v1alpha1.Role" json:"role,omitempty"`
+	// Empty for the organisation.
+	ProjectId     string `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateInviteRequest) Reset() {
+	*x = CreateInviteRequest{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateInviteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateInviteRequest) ProtoMessage() {}
+
+func (x *CreateInviteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateInviteRequest.ProtoReflect.Descriptor instead.
+func (*CreateInviteRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *CreateInviteRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *CreateInviteRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *CreateInviteRequest) GetRole() v1alpha1.Role {
+	if x != nil {
+		return x.Role
+	}
+	return v1alpha1.Role(0)
+}
+
+func (x *CreateInviteRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+type CreateInviteResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Result:
+	//
+	//	*CreateInviteResponse_InviteLink
+	//	*CreateInviteResponse_Binding
+	Result        isCreateInviteResponse_Result `protobuf_oneof:"result"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateInviteResponse) Reset() {
+	*x = CreateInviteResponse{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateInviteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateInviteResponse) ProtoMessage() {}
+
+func (x *CreateInviteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateInviteResponse.ProtoReflect.Descriptor instead.
+func (*CreateInviteResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *CreateInviteResponse) GetResult() isCreateInviteResponse_Result {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+func (x *CreateInviteResponse) GetInviteLink() *InviteLink {
+	if x != nil {
+		if x, ok := x.Result.(*CreateInviteResponse_InviteLink); ok {
+			return x.InviteLink
+		}
+	}
+	return nil
+}
+
+func (x *CreateInviteResponse) GetBinding() *v1alpha1.Binding {
+	if x != nil {
+		if x, ok := x.Result.(*CreateInviteResponse_Binding); ok {
+			return x.Binding
+		}
+	}
+	return nil
+}
+
+type isCreateInviteResponse_Result interface {
+	isCreateInviteResponse_Result()
+}
+
+type CreateInviteResponse_InviteLink struct {
+	// A new invite.
+	InviteLink *InviteLink `protobuf:"bytes,1,opt,name=invite_link,json=inviteLink,proto3,oneof"`
+}
+
+type CreateInviteResponse_Binding struct {
+	// A member of the organisation, bound to the project at once.
+	Binding *v1alpha1.Binding `protobuf:"bytes,2,opt,name=binding,proto3,oneof"`
+}
+
+func (*CreateInviteResponse_InviteLink) isCreateInviteResponse_Result() {}
+
+func (*CreateInviteResponse_Binding) isCreateInviteResponse_Result() {}
+
+type InviteLink struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Holds the token.
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	ExpireTime    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InviteLink) Reset() {
+	*x = InviteLink{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InviteLink) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InviteLink) ProtoMessage() {}
+
+func (x *InviteLink) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InviteLink.ProtoReflect.Descriptor instead.
+func (*InviteLink) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *InviteLink) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *InviteLink) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *InviteLink) GetExpireTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpireTime
+	}
+	return nil
+}
+
+type Invite struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// inv_…
+	Id    string        `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Email string        `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	Role  v1alpha1.Role `protobuf:"varint,3,opt,name=role,proto3,enum=konfidence.access.v1alpha1.Role" json:"role,omitempty"`
+	// Empty for the organisation.
+	ProjectId   string `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	ProjectName string `protobuf:"bytes,5,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	// Empty for an invite of a superadmin.
+	InviterName   string                 `protobuf:"bytes,6,opt,name=inviter_name,json=inviterName,proto3" json:"inviter_name,omitempty"`
+	ExpireTime    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
+	Expired       bool                   `protobuf:"varint,8,opt,name=expired,proto3" json:"expired,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Invite) Reset() {
+	*x = Invite{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Invite) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Invite) ProtoMessage() {}
+
+func (x *Invite) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Invite.ProtoReflect.Descriptor instead.
+func (*Invite) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *Invite) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Invite) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *Invite) GetRole() v1alpha1.Role {
+	if x != nil {
+		return x.Role
+	}
+	return v1alpha1.Role(0)
+}
+
+func (x *Invite) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *Invite) GetProjectName() string {
+	if x != nil {
+		return x.ProjectName
+	}
+	return ""
+}
+
+func (x *Invite) GetInviterName() string {
+	if x != nil {
+		return x.InviterName
+	}
+	return ""
+}
+
+func (x *Invite) GetExpireTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpireTime
+	}
+	return nil
+}
+
+func (x *Invite) GetExpired() bool {
+	if x != nil {
+		return x.Expired
+	}
+	return false
+}
+
+type ListInvitesRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	// Fields: text with ":" on the address, role with "=".
+	Filter    string `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"`
+	PageSize  int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Optional: only the invites of this project.
+	ProjectId     string `protobuf:"bytes,5,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInvitesRequest) Reset() {
+	*x = ListInvitesRequest{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInvitesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInvitesRequest) ProtoMessage() {}
+
+func (x *ListInvitesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInvitesRequest.ProtoReflect.Descriptor instead.
+func (*ListInvitesRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ListInvitesRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *ListInvitesRequest) GetFilter() string {
+	if x != nil {
+		return x.Filter
+	}
+	return ""
+}
+
+func (x *ListInvitesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListInvitesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListInvitesRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+type ListInvitesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invites       []*Invite              `protobuf:"bytes,1,rep,name=invites,proto3" json:"invites,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	TotalSize     int32                  `protobuf:"varint,3,opt,name=total_size,json=totalSize,proto3" json:"total_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInvitesResponse) Reset() {
+	*x = ListInvitesResponse{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInvitesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInvitesResponse) ProtoMessage() {}
+
+func (x *ListInvitesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInvitesResponse.ProtoReflect.Descriptor instead.
+func (*ListInvitesResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ListInvitesResponse) GetInvites() []*Invite {
+	if x != nil {
+		return x.Invites
+	}
+	return nil
+}
+
+func (x *ListInvitesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+func (x *ListInvitesResponse) GetTotalSize() int32 {
+	if x != nil {
+		return x.TotalSize
+	}
+	return 0
+}
+
+type RenewInviteRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	InviteId       string                 `protobuf:"bytes,2,opt,name=invite_id,json=inviteId,proto3" json:"invite_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RenewInviteRequest) Reset() {
+	*x = RenewInviteRequest{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenewInviteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenewInviteRequest) ProtoMessage() {}
+
+func (x *RenewInviteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenewInviteRequest.ProtoReflect.Descriptor instead.
+func (*RenewInviteRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *RenewInviteRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *RenewInviteRequest) GetInviteId() string {
+	if x != nil {
+		return x.InviteId
+	}
+	return ""
+}
+
+type RenewInviteResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	InviteLink    *InviteLink            `protobuf:"bytes,1,opt,name=invite_link,json=inviteLink,proto3" json:"invite_link,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenewInviteResponse) Reset() {
+	*x = RenewInviteResponse{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenewInviteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenewInviteResponse) ProtoMessage() {}
+
+func (x *RenewInviteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenewInviteResponse.ProtoReflect.Descriptor instead.
+func (*RenewInviteResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *RenewInviteResponse) GetInviteLink() *InviteLink {
+	if x != nil {
+		return x.InviteLink
+	}
+	return nil
+}
+
+type EndInviteRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	InviteId       string                 `protobuf:"bytes,2,opt,name=invite_id,json=inviteId,proto3" json:"invite_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *EndInviteRequest) Reset() {
+	*x = EndInviteRequest{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndInviteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndInviteRequest) ProtoMessage() {}
+
+func (x *EndInviteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndInviteRequest.ProtoReflect.Descriptor instead.
+func (*EndInviteRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *EndInviteRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *EndInviteRequest) GetInviteId() string {
+	if x != nil {
+		return x.InviteId
+	}
+	return ""
+}
+
+type EndInviteResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndInviteResponse) Reset() {
+	*x = EndInviteResponse{}
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndInviteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndInviteResponse) ProtoMessage() {}
+
+func (x *EndInviteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_member_v1alpha1_member_service_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndInviteResponse.ProtoReflect.Descriptor instead.
+func (*EndInviteResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP(), []int{39}
+}
+
 var File_konfidence_member_v1alpha1_member_service_proto protoreflect.FileDescriptor
 
 const file_konfidence_member_v1alpha1_member_service_proto_rawDesc = "" +
 	"\n" +
-	"/konfidence/member/v1alpha1/member_service.proto\x12\x1akonfidence.member.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"D\n" +
+	"/konfidence/member/v1alpha1/member_service.proto\x12\x1akonfidence.member.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\x1a0konfidence/access/v1alpha1/binding_service.proto\x1a-konfidence/access/v1alpha1/role_service.proto\"D\n" +
 	"\x10CheckLinkRequest\x120\n" +
 	"\x05token\x18\x01 \x01(\tB\x1a\xbaH\x17r\x152\x13^[A-Za-z0-9_-]{43}$R\x05token\"\xb7\x01\n" +
 	"\x11CheckLinkResponse\x128\n" +
@@ -1085,22 +2462,131 @@ const file_konfidence_member_v1alpha1_member_service_proto_rawDesc = "" +
 	"\x04slug\x18\x03 \x01(\tR\x04slug\"\x1c\n" +
 	"\x1aListMyOrganisationsRequest\"o\n" +
 	"\x1bListMyOrganisationsResponse\x12P\n" +
-	"\rorganisations\x18\x01 \x03(\v2*.konfidence.member.v1alpha1.MyOrganisationR\rorganisations\"\xaa\x01\n" +
+	"\rorganisations\x18\x01 \x03(\v2*.konfidence.member.v1alpha1.MyOrganisationR\rorganisations\"\xe1\x01\n" +
 	"\x16CreateResetLinkRequest\x12L\n" +
-	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12D\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^acc_[0-9a-hjkmnp-tv-z]{26}$R\taccountId\"T\n" +
+	"account_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^acc_[0-9a-hjkmnp-tv-z]{26}$H\x00R\taccountId\x12\"\n" +
+	"\x05email\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x18\xfe\x01`\x01H\x00R\x05emailB\x0f\n" +
+	"\x06member\x12\x05\xbaH\x02\b\x01\"T\n" +
 	"\x17CreateResetLinkResponse\x129\n" +
 	"\x04link\x18\x01 \x01(\v2%.konfidence.member.v1alpha1.ResetLinkR\x04link\"p\n" +
 	"\tResetLink\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12;\n" +
 	"\vexpire_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"expireTime*P\n" +
+	"expireTime\"\x89\x02\n" +
+	"\x06Member\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\x12M\n" +
+	"\x11organisation_role\x18\x04 \x01(\x0e2 .konfidence.access.v1alpha1.RoleR\x10organisationRole\x12#\n" +
+	"\rproject_count\x18\x05 \x01(\x05R\fprojectCount\x12B\n" +
+	"\x0flast_login_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\rlastLoginTime\"\xce\x01\n" +
+	"\rMemberSession\x12\x1d\n" +
+	"\n" +
+	"user_agent\x18\x01 \x01(\tR\tuserAgent\x12\x1d\n" +
+	"\n" +
+	"ip_address\x18\x02 \x01(\tR\tipAddress\x129\n" +
+	"\n" +
+	"login_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tloginTime\x12D\n" +
+	"\x10last_active_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x0elastActiveTime\"\xd3\x01\n" +
+	"\x12ListMembersRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12 \n" +
+	"\x06filter\x18\x02 \x01(\tB\b\xbaH\x05r\x03(\x80\x04R\x06filter\x12$\n" +
+	"\tpage_size\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12'\n" +
+	"\n" +
+	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\tpageToken\"\x9a\x01\n" +
+	"\x13ListMembersResponse\x12<\n" +
+	"\amembers\x18\x01 \x03(\v2\".konfidence.member.v1alpha1.MemberR\amembers\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1d\n" +
+	"\n" +
+	"total_size\x18\x03 \x01(\x05R\ttotalSize\"\xa4\x01\n" +
+	"\x10GetMemberRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^acc_[0-9a-hjkmnp-tv-z]{26}$R\taccountId\"\xf7\x01\n" +
+	"\x11GetMemberResponse\x12:\n" +
+	"\x06member\x18\x01 \x01(\v2\".konfidence.member.v1alpha1.MemberR\x06member\x12?\n" +
+	"\bbindings\x18\x02 \x03(\v2#.konfidence.access.v1alpha1.BindingR\bbindings\x12E\n" +
+	"\bsessions\x18\x03 \x03(\v2).konfidence.member.v1alpha1.MemberSessionR\bsessions\x12\x1e\n" +
+	"\n" +
+	"resettable\x18\x04 \x01(\bR\n" +
+	"resettable\"\xa7\x01\n" +
+	"\x13RemoveMemberRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^acc_[0-9a-hjkmnp-tv-z]{26}$R\taccountId\"\x16\n" +
+	"\x14RemoveMemberResponse\"\xac\x01\n" +
+	"\x18EndMemberSessionsRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^acc_[0-9a-hjkmnp-tv-z]{26}$R\taccountId\"\x1b\n" +
+	"\x19EndMemberSessionsResponse\"\xb0\x01\n" +
+	"\x1cCreateMemberResetLinkRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^acc_[0-9a-hjkmnp-tv-z]{26}$R\taccountId\"Z\n" +
+	"\x1dCreateMemberResetLinkResponse\x129\n" +
+	"\x04link\x18\x01 \x01(\v2%.konfidence.member.v1alpha1.ResetLinkR\x04link\"\x90\x02\n" +
+	"\x13CreateInviteRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12\"\n" +
+	"\x05email\x18\x02 \x01(\tB\f\xbaH\tr\a\x10\x03\x18\xfe\x01`\x01R\x05email\x12@\n" +
+	"\x04role\x18\x03 \x01(\x0e2 .konfidence.access.v1alpha1.RoleB\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04role\x12E\n" +
+	"\n" +
+	"project_id\x18\x04 \x01(\tB&\xbaH#r!2\x1f^(prj_[0-9a-hjkmnp-tv-z]{26})?$R\tprojectId\"\xac\x01\n" +
+	"\x14CreateInviteResponse\x12I\n" +
+	"\vinvite_link\x18\x01 \x01(\v2&.konfidence.member.v1alpha1.InviteLinkH\x00R\n" +
+	"inviteLink\x12?\n" +
+	"\abinding\x18\x02 \x01(\v2#.konfidence.access.v1alpha1.BindingH\x00R\abindingB\b\n" +
+	"\x06result\"q\n" +
+	"\n" +
+	"InviteLink\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12;\n" +
+	"\vexpire_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"expireTime\"\xa0\x02\n" +
+	"\x06Invite\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x124\n" +
+	"\x04role\x18\x03 \x01(\x0e2 .konfidence.access.v1alpha1.RoleR\x04role\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x04 \x01(\tR\tprojectId\x12!\n" +
+	"\fproject_name\x18\x05 \x01(\tR\vprojectName\x12!\n" +
+	"\finviter_name\x18\x06 \x01(\tR\vinviterName\x12;\n" +
+	"\vexpire_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"expireTime\x12\x18\n" +
+	"\aexpired\x18\b \x01(\bR\aexpired\"\x9a\x02\n" +
+	"\x12ListInvitesRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12 \n" +
+	"\x06filter\x18\x02 \x01(\tB\b\xbaH\x05r\x03(\x80\x04R\x06filter\x12$\n" +
+	"\tpage_size\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12'\n" +
+	"\n" +
+	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\tpageToken\x12E\n" +
+	"\n" +
+	"project_id\x18\x05 \x01(\tB&\xbaH#r!2\x1f^(prj_[0-9a-hjkmnp-tv-z]{26})?$R\tprojectId\"\x9a\x01\n" +
+	"\x13ListInvitesResponse\x12<\n" +
+	"\ainvites\x18\x01 \x03(\v2\".konfidence.member.v1alpha1.InviteR\ainvites\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1d\n" +
+	"\n" +
+	"total_size\x18\x03 \x01(\x05R\ttotalSize\"\xa4\x01\n" +
+	"\x12RenewInviteRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12@\n" +
+	"\tinvite_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^inv_[0-9a-hjkmnp-tv-z]{26}$R\binviteId\"^\n" +
+	"\x13RenewInviteResponse\x12G\n" +
+	"\vinvite_link\x18\x01 \x01(\v2&.konfidence.member.v1alpha1.InviteLinkR\n" +
+	"inviteLink\"\xa2\x01\n" +
+	"\x10EndInviteRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12@\n" +
+	"\tinvite_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^inv_[0-9a-hjkmnp-tv-z]{26}$R\binviteId\"\x13\n" +
+	"\x11EndInviteResponse*P\n" +
 	"\bLinkKind\x12\x19\n" +
 	"\x15LINK_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10LINK_KIND_INVITE\x10\x01\x12\x13\n" +
-	"\x0fLINK_KIND_RESET\x10\x02*\xdf\x01\n" +
+	"\x0fLINK_KIND_RESET\x10\x02*\xc5\x02\n" +
 	"\x11MemberErrorReason\x12#\n" +
 	"\x1fMEMBER_ERROR_REASON_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13MEMBER_LINK_INVALID\x10\x01\x12\x1a\n" +
@@ -1108,7 +2594,12 @@ const file_konfidence_member_v1alpha1_member_service_proto_rawDesc = "" +
 	"\x14MEMBER_SETUP_EXPIRED\x10\x03\x12\x1e\n" +
 	"\x1aAUTHENTICATOR_CODE_INVALID\x10\x04\x12\x19\n" +
 	"\x15MEMBER_ACCOUNT_EXISTS\x10\x05\x12\x1b\n" +
-	"\x17MEMBER_ACCOUNT_MISMATCH\x10\x062\xad\v\n" +
+	"\x17MEMBER_ACCOUNT_MISMATCH\x10\x06\x12\x19\n" +
+	"\x15MEMBER_ALREADY_MEMBER\x10\a\x12\x0f\n" +
+	"\vMEMBER_SELF\x10\b\x12 \n" +
+	"\x1cMEMBER_SEVERAL_ORGANISATIONS\x10\t\x12\x16\n" +
+	"\x12INVITE_NOT_ALLOWED\x10\n" +
+	"2\xfd\x1b\n" +
 	"\rMemberService\x12\x9a\x01\n" +
 	"\tCheckLink\x12,.konfidence.member.v1alpha1.CheckLinkRequest\x1a-.konfidence.member.v1alpha1.CheckLinkResponse\"0\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/api/v1alpha1/members:checkLink\x12\xa6\x01\n" +
 	"\fBeginPasskey\x12/.konfidence.member.v1alpha1.BeginPasskeyRequest\x1a0.konfidence.member.v1alpha1.BeginPasskeyResponse\"3\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/api/v1alpha1/members:beginPasskey\x12\xaa\x01\n" +
@@ -1116,8 +2607,31 @@ const file_konfidence_member_v1alpha1_member_service_proto_rawDesc = "" +
 	"\rBeginPassword\x120.konfidence.member.v1alpha1.BeginPasswordRequest\x1a1.konfidence.member.v1alpha1.BeginPasswordResponse\"4\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02(:\x01*\"#/api/v1alpha1/members:beginPassword\x12\xae\x01\n" +
 	"\x0eFinishPassword\x121.konfidence.member.v1alpha1.FinishPasswordRequest\x1a2.konfidence.member.v1alpha1.FinishPasswordResponse\"5\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02):\x01*\"$/api/v1alpha1/members:finishPassword\x12\xaa\x01\n" +
 	"\x10JoinOrganisation\x123.konfidence.member.v1alpha1.JoinOrganisationRequest\x1a4.konfidence.member.v1alpha1.JoinOrganisationResponse\"+\xc2\xf3\x18\x02\x10\x02\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/api/v1alpha1/members:join\x12\xbb\x01\n" +
-	"\x13ListMyOrganisations\x126.konfidence.member.v1alpha1.ListMyOrganisationsRequest\x1a7.konfidence.member.v1alpha1.ListMyOrganisationsResponse\"3\xc2\xf3\x18\x02\x10\x02\x82\xd3\xe4\x93\x02'\x12%/api/v1alpha1/members:myOrganisations\x12\xdf\x01\n" +
-	"\x0fCreateResetLink\x122.konfidence.member.v1alpha1.CreateResetLinkRequest\x1a3.konfidence.member.v1alpha1.CreateResetLinkResponse\"c\xc2\xf3\x18\x02\x10\x03\x82\xd3\xe4\x93\x02W:\x01*\"R/api/v1alpha1/organisations/{organisation_id}/members/{account_id}:createResetLinkB\xfe\x01\n" +
+	"\x13ListMyOrganisations\x126.konfidence.member.v1alpha1.ListMyOrganisationsRequest\x1a7.konfidence.member.v1alpha1.ListMyOrganisationsResponse\"3\xc2\xf3\x18\x02\x10\x02\x82\xd3\xe4\x93\x02'\x12%/api/v1alpha1/members:myOrganisations\x12\xad\x02\n" +
+	"\x0fCreateResetLink\x122.konfidence.member.v1alpha1.CreateResetLinkRequest\x1a3.konfidence.member.v1alpha1.CreateResetLinkResponse\"\xb0\x01\xc2\xf3\x18\x02\x10\x03\x82\xd3\xe4\x93\x02\xa3\x01:\x01*ZJ:\x01*\"E/api/v1alpha1/organisations/{organisation_id}/members:createResetLink\"R/api/v1alpha1/organisations/{organisation_id}/members/{account_id}:createResetLink\x12\xd7\x01\n" +
+	"\vListMembers\x12..konfidence.member.v1alpha1.ListMembersRequest\x1a/.konfidence.member.v1alpha1.ListMembersResponse\"g\xc2\xf3\x18&\n" +
+	"$\n" +
+	"\x11organisation.read\x12\x0forganisation_id\x82\xd3\xe4\x93\x027\x125/api/v1alpha1/organisations/{organisation_id}/members\x12\xde\x01\n" +
+	"\tGetMember\x12,.konfidence.member.v1alpha1.GetMemberRequest\x1a-.konfidence.member.v1alpha1.GetMemberResponse\"t\xc2\xf3\x18&\n" +
+	"$\n" +
+	"\x11organisation.read\x12\x0forganisation_id\x82\xd3\xe4\x93\x02D\x12B/api/v1alpha1/organisations/{organisation_id}/members/{account_id}\x12\xe9\x01\n" +
+	"\fRemoveMember\x12/.konfidence.member.v1alpha1.RemoveMemberRequest\x1a0.konfidence.member.v1alpha1.RemoveMemberResponse\"v\xc2\xf3\x18\x1e\n" +
+	"\x1c\n" +
+	"\trole.bind\x12\x0forganisation_id\x82\xd3\xe4\x93\x02N:\x01*\"I/api/v1alpha1/organisations/{organisation_id}/members/{account_id}:remove\x12\xfd\x01\n" +
+	"\x11EndMemberSessions\x124.konfidence.member.v1alpha1.EndMemberSessionsRequest\x1a5.konfidence.member.v1alpha1.EndMemberSessionsResponse\"{\xc2\xf3\x18\x1e\n" +
+	"\x1c\n" +
+	"\trole.bind\x12\x0forganisation_id\x82\xd3\xe4\x93\x02S:\x01*\"N/api/v1alpha1/organisations/{organisation_id}/members/{account_id}:endSessions\x12\x94\x02\n" +
+	"\x15CreateMemberResetLink\x128.konfidence.member.v1alpha1.CreateMemberResetLinkRequest\x1a9.konfidence.member.v1alpha1.CreateMemberResetLinkResponse\"\x85\x01\xc2\xf3\x18\x1e\n" +
+	"\x1c\n" +
+	"\trole.bind\x12\x0forganisation_id\x82\xd3\xe4\x93\x02]:\x01*\"X/api/v1alpha1/organisations/{organisation_id}/members/{account_id}:createMemberResetLink\x12\xca\x01\n" +
+	"\fCreateInvite\x12/.konfidence.member.v1alpha1.CreateInviteRequest\x1a0.konfidence.member.v1alpha1.CreateInviteResponse\"W\xc2\xf3\x18\x13\x1a\x11\n" +
+	"\x0forganisation_id\x82\xd3\xe4\x93\x02::\x01*\"5/api/v1alpha1/organisations/{organisation_id}/invites\x12\xc4\x01\n" +
+	"\vListInvites\x12..konfidence.member.v1alpha1.ListInvitesRequest\x1a/.konfidence.member.v1alpha1.ListInvitesResponse\"T\xc2\xf3\x18\x13\x1a\x11\n" +
+	"\x0forganisation_id\x82\xd3\xe4\x93\x027\x125/api/v1alpha1/organisations/{organisation_id}/invites\x12\xd9\x01\n" +
+	"\vRenewInvite\x12..konfidence.member.v1alpha1.RenewInviteRequest\x1a/.konfidence.member.v1alpha1.RenewInviteResponse\"i\xc2\xf3\x18\x13\x1a\x11\n" +
+	"\x0forganisation_id\x82\xd3\xe4\x93\x02L:\x01*\"G/api/v1alpha1/organisations/{organisation_id}/invites/{invite_id}:renew\x12\xd1\x01\n" +
+	"\tEndInvite\x12,.konfidence.member.v1alpha1.EndInviteRequest\x1a-.konfidence.member.v1alpha1.EndInviteResponse\"g\xc2\xf3\x18\x13\x1a\x11\n" +
+	"\x0forganisation_id\x82\xd3\xe4\x93\x02J:\x01*\"E/api/v1alpha1/organisations/{organisation_id}/invites/{invite_id}:endB\xfe\x01\n" +
 	"\x1ecom.konfidence.member.v1alpha1B\x12MemberServiceProtoP\x01Z>konfidence.cloud/api/konfidence/member/v1alpha1;memberv1alpha1\xa2\x02\x03KMX\xaa\x02\x1aKonfidence.Member.V1alpha1\xca\x02\x1aKonfidence\\Member\\V1alpha1\xe2\x02&Konfidence\\Member\\V1alpha1\\GPBMetadata\xea\x02\x1cKonfidence::Member::V1alpha1b\x06proto3"
 
 var (
@@ -1133,57 +2647,116 @@ func file_konfidence_member_v1alpha1_member_service_proto_rawDescGZIP() []byte {
 }
 
 var file_konfidence_member_v1alpha1_member_service_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_konfidence_member_v1alpha1_member_service_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_konfidence_member_v1alpha1_member_service_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_konfidence_member_v1alpha1_member_service_proto_goTypes = []any{
-	(LinkKind)(0),                       // 0: konfidence.member.v1alpha1.LinkKind
-	(MemberErrorReason)(0),              // 1: konfidence.member.v1alpha1.MemberErrorReason
-	(*CheckLinkRequest)(nil),            // 2: konfidence.member.v1alpha1.CheckLinkRequest
-	(*CheckLinkResponse)(nil),           // 3: konfidence.member.v1alpha1.CheckLinkResponse
-	(*BeginPasskeyRequest)(nil),         // 4: konfidence.member.v1alpha1.BeginPasskeyRequest
-	(*BeginPasskeyResponse)(nil),        // 5: konfidence.member.v1alpha1.BeginPasskeyResponse
-	(*FinishPasskeyRequest)(nil),        // 6: konfidence.member.v1alpha1.FinishPasskeyRequest
-	(*FinishPasskeyResponse)(nil),       // 7: konfidence.member.v1alpha1.FinishPasskeyResponse
-	(*BeginPasswordRequest)(nil),        // 8: konfidence.member.v1alpha1.BeginPasswordRequest
-	(*BeginPasswordResponse)(nil),       // 9: konfidence.member.v1alpha1.BeginPasswordResponse
-	(*FinishPasswordRequest)(nil),       // 10: konfidence.member.v1alpha1.FinishPasswordRequest
-	(*FinishPasswordResponse)(nil),      // 11: konfidence.member.v1alpha1.FinishPasswordResponse
-	(*JoinOrganisationRequest)(nil),     // 12: konfidence.member.v1alpha1.JoinOrganisationRequest
-	(*JoinOrganisationResponse)(nil),    // 13: konfidence.member.v1alpha1.JoinOrganisationResponse
-	(*MyOrganisation)(nil),              // 14: konfidence.member.v1alpha1.MyOrganisation
-	(*ListMyOrganisationsRequest)(nil),  // 15: konfidence.member.v1alpha1.ListMyOrganisationsRequest
-	(*ListMyOrganisationsResponse)(nil), // 16: konfidence.member.v1alpha1.ListMyOrganisationsResponse
-	(*CreateResetLinkRequest)(nil),      // 17: konfidence.member.v1alpha1.CreateResetLinkRequest
-	(*CreateResetLinkResponse)(nil),     // 18: konfidence.member.v1alpha1.CreateResetLinkResponse
-	(*ResetLink)(nil),                   // 19: konfidence.member.v1alpha1.ResetLink
-	(*timestamppb.Timestamp)(nil),       // 20: google.protobuf.Timestamp
+	(LinkKind)(0),                         // 0: konfidence.member.v1alpha1.LinkKind
+	(MemberErrorReason)(0),                // 1: konfidence.member.v1alpha1.MemberErrorReason
+	(*CheckLinkRequest)(nil),              // 2: konfidence.member.v1alpha1.CheckLinkRequest
+	(*CheckLinkResponse)(nil),             // 3: konfidence.member.v1alpha1.CheckLinkResponse
+	(*BeginPasskeyRequest)(nil),           // 4: konfidence.member.v1alpha1.BeginPasskeyRequest
+	(*BeginPasskeyResponse)(nil),          // 5: konfidence.member.v1alpha1.BeginPasskeyResponse
+	(*FinishPasskeyRequest)(nil),          // 6: konfidence.member.v1alpha1.FinishPasskeyRequest
+	(*FinishPasskeyResponse)(nil),         // 7: konfidence.member.v1alpha1.FinishPasskeyResponse
+	(*BeginPasswordRequest)(nil),          // 8: konfidence.member.v1alpha1.BeginPasswordRequest
+	(*BeginPasswordResponse)(nil),         // 9: konfidence.member.v1alpha1.BeginPasswordResponse
+	(*FinishPasswordRequest)(nil),         // 10: konfidence.member.v1alpha1.FinishPasswordRequest
+	(*FinishPasswordResponse)(nil),        // 11: konfidence.member.v1alpha1.FinishPasswordResponse
+	(*JoinOrganisationRequest)(nil),       // 12: konfidence.member.v1alpha1.JoinOrganisationRequest
+	(*JoinOrganisationResponse)(nil),      // 13: konfidence.member.v1alpha1.JoinOrganisationResponse
+	(*MyOrganisation)(nil),                // 14: konfidence.member.v1alpha1.MyOrganisation
+	(*ListMyOrganisationsRequest)(nil),    // 15: konfidence.member.v1alpha1.ListMyOrganisationsRequest
+	(*ListMyOrganisationsResponse)(nil),   // 16: konfidence.member.v1alpha1.ListMyOrganisationsResponse
+	(*CreateResetLinkRequest)(nil),        // 17: konfidence.member.v1alpha1.CreateResetLinkRequest
+	(*CreateResetLinkResponse)(nil),       // 18: konfidence.member.v1alpha1.CreateResetLinkResponse
+	(*ResetLink)(nil),                     // 19: konfidence.member.v1alpha1.ResetLink
+	(*Member)(nil),                        // 20: konfidence.member.v1alpha1.Member
+	(*MemberSession)(nil),                 // 21: konfidence.member.v1alpha1.MemberSession
+	(*ListMembersRequest)(nil),            // 22: konfidence.member.v1alpha1.ListMembersRequest
+	(*ListMembersResponse)(nil),           // 23: konfidence.member.v1alpha1.ListMembersResponse
+	(*GetMemberRequest)(nil),              // 24: konfidence.member.v1alpha1.GetMemberRequest
+	(*GetMemberResponse)(nil),             // 25: konfidence.member.v1alpha1.GetMemberResponse
+	(*RemoveMemberRequest)(nil),           // 26: konfidence.member.v1alpha1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),          // 27: konfidence.member.v1alpha1.RemoveMemberResponse
+	(*EndMemberSessionsRequest)(nil),      // 28: konfidence.member.v1alpha1.EndMemberSessionsRequest
+	(*EndMemberSessionsResponse)(nil),     // 29: konfidence.member.v1alpha1.EndMemberSessionsResponse
+	(*CreateMemberResetLinkRequest)(nil),  // 30: konfidence.member.v1alpha1.CreateMemberResetLinkRequest
+	(*CreateMemberResetLinkResponse)(nil), // 31: konfidence.member.v1alpha1.CreateMemberResetLinkResponse
+	(*CreateInviteRequest)(nil),           // 32: konfidence.member.v1alpha1.CreateInviteRequest
+	(*CreateInviteResponse)(nil),          // 33: konfidence.member.v1alpha1.CreateInviteResponse
+	(*InviteLink)(nil),                    // 34: konfidence.member.v1alpha1.InviteLink
+	(*Invite)(nil),                        // 35: konfidence.member.v1alpha1.Invite
+	(*ListInvitesRequest)(nil),            // 36: konfidence.member.v1alpha1.ListInvitesRequest
+	(*ListInvitesResponse)(nil),           // 37: konfidence.member.v1alpha1.ListInvitesResponse
+	(*RenewInviteRequest)(nil),            // 38: konfidence.member.v1alpha1.RenewInviteRequest
+	(*RenewInviteResponse)(nil),           // 39: konfidence.member.v1alpha1.RenewInviteResponse
+	(*EndInviteRequest)(nil),              // 40: konfidence.member.v1alpha1.EndInviteRequest
+	(*EndInviteResponse)(nil),             // 41: konfidence.member.v1alpha1.EndInviteResponse
+	(*timestamppb.Timestamp)(nil),         // 42: google.protobuf.Timestamp
+	(v1alpha1.Role)(0),                    // 43: konfidence.access.v1alpha1.Role
+	(*v1alpha1.Binding)(nil),              // 44: konfidence.access.v1alpha1.Binding
 }
 var file_konfidence_member_v1alpha1_member_service_proto_depIdxs = []int32{
 	0,  // 0: konfidence.member.v1alpha1.CheckLinkResponse.kind:type_name -> konfidence.member.v1alpha1.LinkKind
 	14, // 1: konfidence.member.v1alpha1.JoinOrganisationResponse.organisation:type_name -> konfidence.member.v1alpha1.MyOrganisation
 	14, // 2: konfidence.member.v1alpha1.ListMyOrganisationsResponse.organisations:type_name -> konfidence.member.v1alpha1.MyOrganisation
 	19, // 3: konfidence.member.v1alpha1.CreateResetLinkResponse.link:type_name -> konfidence.member.v1alpha1.ResetLink
-	20, // 4: konfidence.member.v1alpha1.ResetLink.expire_time:type_name -> google.protobuf.Timestamp
-	2,  // 5: konfidence.member.v1alpha1.MemberService.CheckLink:input_type -> konfidence.member.v1alpha1.CheckLinkRequest
-	4,  // 6: konfidence.member.v1alpha1.MemberService.BeginPasskey:input_type -> konfidence.member.v1alpha1.BeginPasskeyRequest
-	6,  // 7: konfidence.member.v1alpha1.MemberService.FinishPasskey:input_type -> konfidence.member.v1alpha1.FinishPasskeyRequest
-	8,  // 8: konfidence.member.v1alpha1.MemberService.BeginPassword:input_type -> konfidence.member.v1alpha1.BeginPasswordRequest
-	10, // 9: konfidence.member.v1alpha1.MemberService.FinishPassword:input_type -> konfidence.member.v1alpha1.FinishPasswordRequest
-	12, // 10: konfidence.member.v1alpha1.MemberService.JoinOrganisation:input_type -> konfidence.member.v1alpha1.JoinOrganisationRequest
-	15, // 11: konfidence.member.v1alpha1.MemberService.ListMyOrganisations:input_type -> konfidence.member.v1alpha1.ListMyOrganisationsRequest
-	17, // 12: konfidence.member.v1alpha1.MemberService.CreateResetLink:input_type -> konfidence.member.v1alpha1.CreateResetLinkRequest
-	3,  // 13: konfidence.member.v1alpha1.MemberService.CheckLink:output_type -> konfidence.member.v1alpha1.CheckLinkResponse
-	5,  // 14: konfidence.member.v1alpha1.MemberService.BeginPasskey:output_type -> konfidence.member.v1alpha1.BeginPasskeyResponse
-	7,  // 15: konfidence.member.v1alpha1.MemberService.FinishPasskey:output_type -> konfidence.member.v1alpha1.FinishPasskeyResponse
-	9,  // 16: konfidence.member.v1alpha1.MemberService.BeginPassword:output_type -> konfidence.member.v1alpha1.BeginPasswordResponse
-	11, // 17: konfidence.member.v1alpha1.MemberService.FinishPassword:output_type -> konfidence.member.v1alpha1.FinishPasswordResponse
-	13, // 18: konfidence.member.v1alpha1.MemberService.JoinOrganisation:output_type -> konfidence.member.v1alpha1.JoinOrganisationResponse
-	16, // 19: konfidence.member.v1alpha1.MemberService.ListMyOrganisations:output_type -> konfidence.member.v1alpha1.ListMyOrganisationsResponse
-	18, // 20: konfidence.member.v1alpha1.MemberService.CreateResetLink:output_type -> konfidence.member.v1alpha1.CreateResetLinkResponse
-	13, // [13:21] is the sub-list for method output_type
-	5,  // [5:13] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	42, // 4: konfidence.member.v1alpha1.ResetLink.expire_time:type_name -> google.protobuf.Timestamp
+	43, // 5: konfidence.member.v1alpha1.Member.organisation_role:type_name -> konfidence.access.v1alpha1.Role
+	42, // 6: konfidence.member.v1alpha1.Member.last_login_time:type_name -> google.protobuf.Timestamp
+	42, // 7: konfidence.member.v1alpha1.MemberSession.login_time:type_name -> google.protobuf.Timestamp
+	42, // 8: konfidence.member.v1alpha1.MemberSession.last_active_time:type_name -> google.protobuf.Timestamp
+	20, // 9: konfidence.member.v1alpha1.ListMembersResponse.members:type_name -> konfidence.member.v1alpha1.Member
+	20, // 10: konfidence.member.v1alpha1.GetMemberResponse.member:type_name -> konfidence.member.v1alpha1.Member
+	44, // 11: konfidence.member.v1alpha1.GetMemberResponse.bindings:type_name -> konfidence.access.v1alpha1.Binding
+	21, // 12: konfidence.member.v1alpha1.GetMemberResponse.sessions:type_name -> konfidence.member.v1alpha1.MemberSession
+	19, // 13: konfidence.member.v1alpha1.CreateMemberResetLinkResponse.link:type_name -> konfidence.member.v1alpha1.ResetLink
+	43, // 14: konfidence.member.v1alpha1.CreateInviteRequest.role:type_name -> konfidence.access.v1alpha1.Role
+	34, // 15: konfidence.member.v1alpha1.CreateInviteResponse.invite_link:type_name -> konfidence.member.v1alpha1.InviteLink
+	44, // 16: konfidence.member.v1alpha1.CreateInviteResponse.binding:type_name -> konfidence.access.v1alpha1.Binding
+	42, // 17: konfidence.member.v1alpha1.InviteLink.expire_time:type_name -> google.protobuf.Timestamp
+	43, // 18: konfidence.member.v1alpha1.Invite.role:type_name -> konfidence.access.v1alpha1.Role
+	42, // 19: konfidence.member.v1alpha1.Invite.expire_time:type_name -> google.protobuf.Timestamp
+	35, // 20: konfidence.member.v1alpha1.ListInvitesResponse.invites:type_name -> konfidence.member.v1alpha1.Invite
+	34, // 21: konfidence.member.v1alpha1.RenewInviteResponse.invite_link:type_name -> konfidence.member.v1alpha1.InviteLink
+	2,  // 22: konfidence.member.v1alpha1.MemberService.CheckLink:input_type -> konfidence.member.v1alpha1.CheckLinkRequest
+	4,  // 23: konfidence.member.v1alpha1.MemberService.BeginPasskey:input_type -> konfidence.member.v1alpha1.BeginPasskeyRequest
+	6,  // 24: konfidence.member.v1alpha1.MemberService.FinishPasskey:input_type -> konfidence.member.v1alpha1.FinishPasskeyRequest
+	8,  // 25: konfidence.member.v1alpha1.MemberService.BeginPassword:input_type -> konfidence.member.v1alpha1.BeginPasswordRequest
+	10, // 26: konfidence.member.v1alpha1.MemberService.FinishPassword:input_type -> konfidence.member.v1alpha1.FinishPasswordRequest
+	12, // 27: konfidence.member.v1alpha1.MemberService.JoinOrganisation:input_type -> konfidence.member.v1alpha1.JoinOrganisationRequest
+	15, // 28: konfidence.member.v1alpha1.MemberService.ListMyOrganisations:input_type -> konfidence.member.v1alpha1.ListMyOrganisationsRequest
+	17, // 29: konfidence.member.v1alpha1.MemberService.CreateResetLink:input_type -> konfidence.member.v1alpha1.CreateResetLinkRequest
+	22, // 30: konfidence.member.v1alpha1.MemberService.ListMembers:input_type -> konfidence.member.v1alpha1.ListMembersRequest
+	24, // 31: konfidence.member.v1alpha1.MemberService.GetMember:input_type -> konfidence.member.v1alpha1.GetMemberRequest
+	26, // 32: konfidence.member.v1alpha1.MemberService.RemoveMember:input_type -> konfidence.member.v1alpha1.RemoveMemberRequest
+	28, // 33: konfidence.member.v1alpha1.MemberService.EndMemberSessions:input_type -> konfidence.member.v1alpha1.EndMemberSessionsRequest
+	30, // 34: konfidence.member.v1alpha1.MemberService.CreateMemberResetLink:input_type -> konfidence.member.v1alpha1.CreateMemberResetLinkRequest
+	32, // 35: konfidence.member.v1alpha1.MemberService.CreateInvite:input_type -> konfidence.member.v1alpha1.CreateInviteRequest
+	36, // 36: konfidence.member.v1alpha1.MemberService.ListInvites:input_type -> konfidence.member.v1alpha1.ListInvitesRequest
+	38, // 37: konfidence.member.v1alpha1.MemberService.RenewInvite:input_type -> konfidence.member.v1alpha1.RenewInviteRequest
+	40, // 38: konfidence.member.v1alpha1.MemberService.EndInvite:input_type -> konfidence.member.v1alpha1.EndInviteRequest
+	3,  // 39: konfidence.member.v1alpha1.MemberService.CheckLink:output_type -> konfidence.member.v1alpha1.CheckLinkResponse
+	5,  // 40: konfidence.member.v1alpha1.MemberService.BeginPasskey:output_type -> konfidence.member.v1alpha1.BeginPasskeyResponse
+	7,  // 41: konfidence.member.v1alpha1.MemberService.FinishPasskey:output_type -> konfidence.member.v1alpha1.FinishPasskeyResponse
+	9,  // 42: konfidence.member.v1alpha1.MemberService.BeginPassword:output_type -> konfidence.member.v1alpha1.BeginPasswordResponse
+	11, // 43: konfidence.member.v1alpha1.MemberService.FinishPassword:output_type -> konfidence.member.v1alpha1.FinishPasswordResponse
+	13, // 44: konfidence.member.v1alpha1.MemberService.JoinOrganisation:output_type -> konfidence.member.v1alpha1.JoinOrganisationResponse
+	16, // 45: konfidence.member.v1alpha1.MemberService.ListMyOrganisations:output_type -> konfidence.member.v1alpha1.ListMyOrganisationsResponse
+	18, // 46: konfidence.member.v1alpha1.MemberService.CreateResetLink:output_type -> konfidence.member.v1alpha1.CreateResetLinkResponse
+	23, // 47: konfidence.member.v1alpha1.MemberService.ListMembers:output_type -> konfidence.member.v1alpha1.ListMembersResponse
+	25, // 48: konfidence.member.v1alpha1.MemberService.GetMember:output_type -> konfidence.member.v1alpha1.GetMemberResponse
+	27, // 49: konfidence.member.v1alpha1.MemberService.RemoveMember:output_type -> konfidence.member.v1alpha1.RemoveMemberResponse
+	29, // 50: konfidence.member.v1alpha1.MemberService.EndMemberSessions:output_type -> konfidence.member.v1alpha1.EndMemberSessionsResponse
+	31, // 51: konfidence.member.v1alpha1.MemberService.CreateMemberResetLink:output_type -> konfidence.member.v1alpha1.CreateMemberResetLinkResponse
+	33, // 52: konfidence.member.v1alpha1.MemberService.CreateInvite:output_type -> konfidence.member.v1alpha1.CreateInviteResponse
+	37, // 53: konfidence.member.v1alpha1.MemberService.ListInvites:output_type -> konfidence.member.v1alpha1.ListInvitesResponse
+	39, // 54: konfidence.member.v1alpha1.MemberService.RenewInvite:output_type -> konfidence.member.v1alpha1.RenewInviteResponse
+	41, // 55: konfidence.member.v1alpha1.MemberService.EndInvite:output_type -> konfidence.member.v1alpha1.EndInviteResponse
+	39, // [39:56] is the sub-list for method output_type
+	22, // [22:39] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_konfidence_member_v1alpha1_member_service_proto_init() }
@@ -1191,13 +2764,21 @@ func file_konfidence_member_v1alpha1_member_service_proto_init() {
 	if File_konfidence_member_v1alpha1_member_service_proto != nil {
 		return
 	}
+	file_konfidence_member_v1alpha1_member_service_proto_msgTypes[15].OneofWrappers = []any{
+		(*CreateResetLinkRequest_AccountId)(nil),
+		(*CreateResetLinkRequest_Email)(nil),
+	}
+	file_konfidence_member_v1alpha1_member_service_proto_msgTypes[31].OneofWrappers = []any{
+		(*CreateInviteResponse_InviteLink)(nil),
+		(*CreateInviteResponse_Binding)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_konfidence_member_v1alpha1_member_service_proto_rawDesc), len(file_konfidence_member_v1alpha1_member_service_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   18,
+			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

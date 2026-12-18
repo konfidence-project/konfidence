@@ -55,6 +55,27 @@ service AuthService {
     option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
     option (google.api.http) = {get: "/api/v1alpha1/session"};
   }
+  rpc BeginSudo(BeginSudoRequest) returns (BeginSudoResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/session:beginSudo"
+      body: "*"
+    };
+  }
+  rpc FinishSudo(FinishSudoRequest) returns (FinishSudoResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/session:finishSudo"
+      body: "*"
+    };
+  }
+  rpc EndSudo(EndSudoRequest) returns (EndSudoResponse) {
+    option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
+    option (google.api.http) = {
+      post: "/api/v1alpha1/session:endSudo"
+      body: "*"
+    };
+  }
   rpc Logout(LogoutRequest) returns (LogoutResponse) {
     option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
     option (google.api.http) = {
@@ -148,12 +169,56 @@ message Session {
   string name = 3;
   string email = 4;
   google.protobuf.Timestamp expire_time = 5;
+  // Empty without sudo mode.
+  google.protobuf.Timestamp sudo_expire_time = 6;
 }
 
 enum AccountKind {
   ACCOUNT_KIND_UNSPECIFIED = 0;
   ACCOUNT_KIND_SUPERADMIN = 1;
   ACCOUNT_KIND_MEMBER = 2;
+}
+
+message BeginSudoRequest {}
+
+message BeginSudoResponse {
+  // PublicKeyCredentialRequestOptionsJSON of WebAuthn Level 3, empty without a passkey.
+  string request_options_json = 1;
+  // True while the account has an authenticator.
+  bool code_allowed = 2;
+  // A UUID, empty without a passkey.
+  string challenge_id = 3;
+}
+
+message FinishSudoRequest {
+  oneof proof {
+    option (buf.validate.oneof).required = true;
+    // AuthenticationResponseJSON of WebAuthn Level 3.
+    string response_json = 1 [(buf.validate.field).string = {
+      min_len: 1
+      max_bytes: 65536
+    }];
+    // 6 digits of the authenticator app.
+    string code = 2 [(buf.validate.field).string.pattern = "^[0-9]{6}$"];
+  }
+  // As BeginSudo returned it. Required with response_json.
+  string challenge_id = 3 [(buf.validate.field).string.uuid = true, (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE];
+  option (buf.validate.message).cel = {
+    id: "challenge_id.required_with_response_json"
+    message: "challenge_id is required with response_json"
+    expression: "!has(this.response_json) || this.challenge_id != ''"
+  };
+}
+
+// The answer carries a Set-Cookie with a new session value.
+message FinishSudoResponse {
+  Session session = 1;
+}
+
+message EndSudoRequest {}
+
+message EndSudoResponse {
+  Session session = 1;
 }
 
 message LogoutRequest {}
@@ -172,4 +237,6 @@ enum AuthErrorReason {
   LOGIN_EXPIRED = 4;
   // buf:lint:ignore ENUM_VALUE_PREFIX
   NEW_AUTHENTICATOR_CODE_INVALID = 5;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  SUDO_FAILED = 6;
 }

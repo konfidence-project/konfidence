@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package konfidence.access.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// RoleService tells a member what they may do (access spec §9.1).
+service RoleService {
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/roles"};
+  }
+  rpc GetMyAccess(GetMyAccessRequest) returns (GetMyAccessResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/myAccess"};
+  }
+}
+
+// Role is one of the five built-in roles, in the order of access spec §6.
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_ADMINISTRATOR = 1;
+  ROLE_PROJECT_OWNER = 2;
+  ROLE_PRODUCT_MANAGER = 3;
+  ROLE_DEVELOPER = 4;
+  ROLE_VIEWER = 5;
+}
+
+message ListRolesRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message ListRolesResponse {
+  repeated RoleInfo roles = 1;
+}
+
+message RoleInfo {
+  Role role = 1;
+  repeated string permissions = 2;
+  // True only for Administrator.
+  bool organisation_only = 3;
+}
+
+message GetMyAccessRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  // Optional.
+  string project_id = 2 [(buf.validate.field).string.pattern = "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"];
+}
+
+message GetMyAccessResponse {
+  // ROLE_UNSPECIFIED without one.
+  Role organisation_role = 1;
+  // Only with project_id.
+  Role project_role = 2;
+  // Effective on the scope asked for.
+  repeated string permissions = 3;
+  // D-779 and D-784 evaluated for that scope.
+  bool can_invite = 4;
+}
+
+enum AccessErrorReason {
+  ACCESS_ERROR_REASON_UNSPECIFIED = 0;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  BINDING_EXISTS = 1;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  LAST_ADMINISTRATOR = 2;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  ROLE_NOT_GRANTABLE = 3;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  ADMINISTRATOR_ON_PROJECT = 4;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  NOT_A_MEMBER = 5;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  PROJECT_OWNERS_MAY_NOT_ADD = 6;
+}

@@ -88,6 +88,8 @@ const (
 	AuthErrorReason_LOGIN_EXPIRED AuthErrorReason = 4
 	// buf:lint:ignore ENUM_VALUE_PREFIX
 	AuthErrorReason_NEW_AUTHENTICATOR_CODE_INVALID AuthErrorReason = 5
+	// buf:lint:ignore ENUM_VALUE_PREFIX
+	AuthErrorReason_SUDO_FAILED AuthErrorReason = 6
 )
 
 // Enum value maps for AuthErrorReason.
@@ -99,6 +101,7 @@ var (
 		3: "LOGIN_BUSY",
 		4: "LOGIN_EXPIRED",
 		5: "NEW_AUTHENTICATOR_CODE_INVALID",
+		6: "SUDO_FAILED",
 	}
 	AuthErrorReason_value = map[string]int32{
 		"AUTH_ERROR_REASON_UNSPECIFIED":  0,
@@ -107,6 +110,7 @@ var (
 		"LOGIN_BUSY":                     3,
 		"LOGIN_EXPIRED":                  4,
 		"NEW_AUTHENTICATOR_CODE_INVALID": 5,
+		"SUDO_FAILED":                    6,
 	}
 )
 
@@ -794,13 +798,15 @@ func (x *GetSessionResponse) GetSession() *Session {
 type Session struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// acc_…
-	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	AccountKind   AccountKind            `protobuf:"varint,2,opt,name=account_kind,json=accountKind,proto3,enum=konfidence.auth.v1alpha1.AccountKind" json:"account_kind,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Email         string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
-	ExpireTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AccountId   string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	AccountKind AccountKind            `protobuf:"varint,2,opt,name=account_kind,json=accountKind,proto3,enum=konfidence.auth.v1alpha1.AccountKind" json:"account_kind,omitempty"`
+	Name        string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Email       string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
+	ExpireTime  *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
+	// Empty without sudo mode.
+	SudoExpireTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=sudo_expire_time,json=sudoExpireTime,proto3" json:"sudo_expire_time,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Session) Reset() {
@@ -868,6 +874,330 @@ func (x *Session) GetExpireTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Session) GetSudoExpireTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SudoExpireTime
+	}
+	return nil
+}
+
+type BeginSudoRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginSudoRequest) Reset() {
+	*x = BeginSudoRequest{}
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginSudoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginSudoRequest) ProtoMessage() {}
+
+func (x *BeginSudoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginSudoRequest.ProtoReflect.Descriptor instead.
+func (*BeginSudoRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP(), []int{15}
+}
+
+type BeginSudoResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// PublicKeyCredentialRequestOptionsJSON of WebAuthn Level 3, empty without a passkey.
+	RequestOptionsJson string `protobuf:"bytes,1,opt,name=request_options_json,json=requestOptionsJson,proto3" json:"request_options_json,omitempty"`
+	// True while the account has an authenticator.
+	CodeAllowed bool `protobuf:"varint,2,opt,name=code_allowed,json=codeAllowed,proto3" json:"code_allowed,omitempty"`
+	// A UUID, empty without a passkey.
+	ChallengeId   string `protobuf:"bytes,3,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginSudoResponse) Reset() {
+	*x = BeginSudoResponse{}
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginSudoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginSudoResponse) ProtoMessage() {}
+
+func (x *BeginSudoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginSudoResponse.ProtoReflect.Descriptor instead.
+func (*BeginSudoResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *BeginSudoResponse) GetRequestOptionsJson() string {
+	if x != nil {
+		return x.RequestOptionsJson
+	}
+	return ""
+}
+
+func (x *BeginSudoResponse) GetCodeAllowed() bool {
+	if x != nil {
+		return x.CodeAllowed
+	}
+	return false
+}
+
+func (x *BeginSudoResponse) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+type FinishSudoRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Proof:
+	//
+	//	*FinishSudoRequest_ResponseJson
+	//	*FinishSudoRequest_Code
+	Proof isFinishSudoRequest_Proof `protobuf_oneof:"proof"`
+	// As BeginSudo returned it. Required with response_json.
+	ChallengeId   string `protobuf:"bytes,3,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishSudoRequest) Reset() {
+	*x = FinishSudoRequest{}
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishSudoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishSudoRequest) ProtoMessage() {}
+
+func (x *FinishSudoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishSudoRequest.ProtoReflect.Descriptor instead.
+func (*FinishSudoRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *FinishSudoRequest) GetProof() isFinishSudoRequest_Proof {
+	if x != nil {
+		return x.Proof
+	}
+	return nil
+}
+
+func (x *FinishSudoRequest) GetResponseJson() string {
+	if x != nil {
+		if x, ok := x.Proof.(*FinishSudoRequest_ResponseJson); ok {
+			return x.ResponseJson
+		}
+	}
+	return ""
+}
+
+func (x *FinishSudoRequest) GetCode() string {
+	if x != nil {
+		if x, ok := x.Proof.(*FinishSudoRequest_Code); ok {
+			return x.Code
+		}
+	}
+	return ""
+}
+
+func (x *FinishSudoRequest) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+type isFinishSudoRequest_Proof interface {
+	isFinishSudoRequest_Proof()
+}
+
+type FinishSudoRequest_ResponseJson struct {
+	// AuthenticationResponseJSON of WebAuthn Level 3.
+	ResponseJson string `protobuf:"bytes,1,opt,name=response_json,json=responseJson,proto3,oneof"`
+}
+
+type FinishSudoRequest_Code struct {
+	// 6 digits of the authenticator app.
+	Code string `protobuf:"bytes,2,opt,name=code,proto3,oneof"`
+}
+
+func (*FinishSudoRequest_ResponseJson) isFinishSudoRequest_Proof() {}
+
+func (*FinishSudoRequest_Code) isFinishSudoRequest_Proof() {}
+
+// The answer carries a Set-Cookie with a new session value.
+type FinishSudoResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishSudoResponse) Reset() {
+	*x = FinishSudoResponse{}
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishSudoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishSudoResponse) ProtoMessage() {}
+
+func (x *FinishSudoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishSudoResponse.ProtoReflect.Descriptor instead.
+func (*FinishSudoResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *FinishSudoResponse) GetSession() *Session {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+type EndSudoRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndSudoRequest) Reset() {
+	*x = EndSudoRequest{}
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndSudoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndSudoRequest) ProtoMessage() {}
+
+func (x *EndSudoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndSudoRequest.ProtoReflect.Descriptor instead.
+func (*EndSudoRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP(), []int{19}
+}
+
+type EndSudoResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndSudoResponse) Reset() {
+	*x = EndSudoResponse{}
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndSudoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndSudoResponse) ProtoMessage() {}
+
+func (x *EndSudoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndSudoResponse.ProtoReflect.Descriptor instead.
+func (*EndSudoResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *EndSudoResponse) GetSession() *Session {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
 type LogoutRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -876,7 +1206,7 @@ type LogoutRequest struct {
 
 func (x *LogoutRequest) Reset() {
 	*x = LogoutRequest{}
-	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[15]
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -888,7 +1218,7 @@ func (x *LogoutRequest) String() string {
 func (*LogoutRequest) ProtoMessage() {}
 
 func (x *LogoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[15]
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -901,7 +1231,7 @@ func (x *LogoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogoutRequest.ProtoReflect.Descriptor instead.
 func (*LogoutRequest) Descriptor() ([]byte, []int) {
-	return file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP(), []int{15}
+	return file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP(), []int{21}
 }
 
 type LogoutResponse struct {
@@ -912,7 +1242,7 @@ type LogoutResponse struct {
 
 func (x *LogoutResponse) Reset() {
 	*x = LogoutResponse{}
-	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[16]
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -924,7 +1254,7 @@ func (x *LogoutResponse) String() string {
 func (*LogoutResponse) ProtoMessage() {}
 
 func (x *LogoutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[16]
+	mi := &file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -937,7 +1267,7 @@ func (x *LogoutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogoutResponse.ProtoReflect.Descriptor instead.
 func (*LogoutResponse) Descriptor() ([]byte, []int) {
-	return file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP(), []int{16}
+	return file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP(), []int{22}
 }
 
 var File_konfidence_auth_v1alpha1_auth_service_proto protoreflect.FileDescriptor
@@ -982,7 +1312,7 @@ const file_konfidence_auth_v1alpha1_auth_service_proto_rawDesc = "" +
 	"\x0erecovery_codes\x18\x01 \x03(\tR\rrecoveryCodes\"\x13\n" +
 	"\x11GetSessionRequest\"Q\n" +
 	"\x12GetSessionResponse\x12;\n" +
-	"\asession\x18\x01 \x01(\v2!.konfidence.auth.v1alpha1.SessionR\asession\"\xd9\x01\n" +
+	"\asession\x18\x01 \x01(\v2!.konfidence.auth.v1alpha1.SessionR\asession\"\x9f\x02\n" +
 	"\aSession\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12H\n" +
@@ -990,13 +1320,31 @@ const file_konfidence_auth_v1alpha1_auth_service_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
 	"\x05email\x18\x04 \x01(\tR\x05email\x12;\n" +
 	"\vexpire_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"expireTime\"\x0f\n" +
+	"expireTime\x12D\n" +
+	"\x10sudo_expire_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x0esudoExpireTime\"\x12\n" +
+	"\x10BeginSudoRequest\"\x8b\x01\n" +
+	"\x11BeginSudoResponse\x120\n" +
+	"\x14request_options_json\x18\x01 \x01(\tR\x12requestOptionsJson\x12!\n" +
+	"\fcode_allowed\x18\x02 \x01(\bR\vcodeAllowed\x12!\n" +
+	"\fchallenge_id\x18\x03 \x01(\tR\vchallengeId\"\xc6\x02\n" +
+	"\x11FinishSudoRequest\x122\n" +
+	"\rresponse_json\x18\x01 \x01(\tB\v\xbaH\br\x06\x10\x01(\x80\x80\x04H\x00R\fresponseJson\x12'\n" +
+	"\x04code\x18\x02 \x01(\tB\x11\xbaH\x0er\f2\n" +
+	"^[0-9]{6}$H\x00R\x04code\x12.\n" +
+	"\fchallenge_id\x18\x03 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\vchallengeId:\x93\x01\xbaH\x8f\x01\x1a\x8c\x01\n" +
+	"(challenge_id.required_with_response_json\x12+challenge_id is required with response_json\x1a3!has(this.response_json) || this.challenge_id != ''B\x0e\n" +
+	"\x05proof\x12\x05\xbaH\x02\b\x01\"Q\n" +
+	"\x12FinishSudoResponse\x12;\n" +
+	"\asession\x18\x01 \x01(\v2!.konfidence.auth.v1alpha1.SessionR\asession\"\x10\n" +
+	"\x0eEndSudoRequest\"N\n" +
+	"\x0fEndSudoResponse\x12;\n" +
+	"\asession\x18\x01 \x01(\v2!.konfidence.auth.v1alpha1.SessionR\asession\"\x0f\n" +
 	"\rLogoutRequest\"\x10\n" +
 	"\x0eLogoutResponse*a\n" +
 	"\vAccountKind\x12\x1c\n" +
 	"\x18ACCOUNT_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ACCOUNT_KIND_SUPERADMIN\x10\x01\x12\x17\n" +
-	"\x13ACCOUNT_KIND_MEMBER\x10\x02*\xa0\x01\n" +
+	"\x13ACCOUNT_KIND_MEMBER\x10\x02*\xb1\x01\n" +
 	"\x0fAuthErrorReason\x12!\n" +
 	"\x1dAUTH_ERROR_REASON_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fLOGIN_FAILED\x10\x01\x12\x11\n" +
@@ -1004,8 +1352,8 @@ const file_konfidence_auth_v1alpha1_auth_service_proto_rawDesc = "" +
 	"\n" +
 	"LOGIN_BUSY\x10\x03\x12\x11\n" +
 	"\rLOGIN_EXPIRED\x10\x04\x12\"\n" +
-	"\x1eNEW_AUTHENTICATOR_CODE_INVALID\x10\x052\xb3\n" +
-	"\n" +
+	"\x1eNEW_AUTHENTICATOR_CODE_INVALID\x10\x05\x12\x0f\n" +
+	"\vSUDO_FAILED\x10\x062\xfa\r\n" +
 	"\vAuthService\x12\xa2\x01\n" +
 	"\fBeginPasskey\x12-.konfidence.auth.v1alpha1.BeginPasskeyRequest\x1a..konfidence.auth.v1alpha1.BeginPasskeyResponse\"3\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/api/v1alpha1/session:beginPasskey\x12\xa6\x01\n" +
 	"\rFinishPasskey\x12..konfidence.auth.v1alpha1.FinishPasskeyRequest\x1a/.konfidence.auth.v1alpha1.FinishPasskeyResponse\"4\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02(:\x01*\"#/api/v1alpha1/session:finishPasskey\x12\xa6\x01\n" +
@@ -1015,7 +1363,11 @@ const file_konfidence_auth_v1alpha1_auth_service_proto_rawDesc = "" +
 	"\x0fUseRecoveryCode\x120.konfidence.auth.v1alpha1.UseRecoveryCodeRequest\x1a1.konfidence.auth.v1alpha1.UseRecoveryCodeResponse\"6\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02*:\x01*\"%/api/v1alpha1/session:useRecoveryCode\x12\xc2\x01\n" +
 	"\x14ConfirmAuthenticator\x125.konfidence.auth.v1alpha1.ConfirmAuthenticatorRequest\x1a6.konfidence.auth.v1alpha1.ConfirmAuthenticatorResponse\";\xc2\xf3\x18\x02\x10\x01\x82\xd3\xe4\x93\x02/:\x01*\"*/api/v1alpha1/session:confirmAuthenticator\x12\x8c\x01\n" +
 	"\n" +
-	"GetSession\x12+.konfidence.auth.v1alpha1.GetSessionRequest\x1a,.konfidence.auth.v1alpha1.GetSessionResponse\"#\xc2\xf3\x18\x02\x10\x02\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1alpha1/session\x12\x8a\x01\n" +
+	"GetSession\x12+.konfidence.auth.v1alpha1.GetSessionRequest\x1a,.konfidence.auth.v1alpha1.GetSessionResponse\"#\xc2\xf3\x18\x02\x10\x02\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1alpha1/session\x12\x96\x01\n" +
+	"\tBeginSudo\x12*.konfidence.auth.v1alpha1.BeginSudoRequest\x1a+.konfidence.auth.v1alpha1.BeginSudoResponse\"0\xc2\xf3\x18\x02\x10\x02\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/api/v1alpha1/session:beginSudo\x12\x9a\x01\n" +
+	"\n" +
+	"FinishSudo\x12+.konfidence.auth.v1alpha1.FinishSudoRequest\x1a,.konfidence.auth.v1alpha1.FinishSudoResponse\"1\xc2\xf3\x18\x02\x10\x02\x82\xd3\xe4\x93\x02%:\x01*\" /api/v1alpha1/session:finishSudo\x12\x8e\x01\n" +
+	"\aEndSudo\x12(.konfidence.auth.v1alpha1.EndSudoRequest\x1a).konfidence.auth.v1alpha1.EndSudoResponse\".\xc2\xf3\x18\x02\x10\x02\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/api/v1alpha1/session:endSudo\x12\x8a\x01\n" +
 	"\x06Logout\x12'.konfidence.auth.v1alpha1.LogoutRequest\x1a(.konfidence.auth.v1alpha1.LogoutResponse\"-\xc2\xf3\x18\x02\x10\x02\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/api/v1alpha1/session:logoutB\xee\x01\n" +
 	"\x1ccom.konfidence.auth.v1alpha1B\x10AuthServiceProtoP\x01Z:konfidence.cloud/api/konfidence/auth/v1alpha1;authv1alpha1\xa2\x02\x03KAX\xaa\x02\x18Konfidence.Auth.V1alpha1\xca\x02\x18Konfidence\\Auth\\V1alpha1\xe2\x02$Konfidence\\Auth\\V1alpha1\\GPBMetadata\xea\x02\x1aKonfidence::Auth::V1alpha1b\x06proto3"
 
@@ -1032,7 +1384,7 @@ func file_konfidence_auth_v1alpha1_auth_service_proto_rawDescGZIP() []byte {
 }
 
 var file_konfidence_auth_v1alpha1_auth_service_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_konfidence_auth_v1alpha1_auth_service_proto_goTypes = []any{
 	(AccountKind)(0),                     // 0: konfidence.auth.v1alpha1.AccountKind
 	(AuthErrorReason)(0),                 // 1: konfidence.auth.v1alpha1.AuthErrorReason
@@ -1051,35 +1403,50 @@ var file_konfidence_auth_v1alpha1_auth_service_proto_goTypes = []any{
 	(*GetSessionRequest)(nil),            // 14: konfidence.auth.v1alpha1.GetSessionRequest
 	(*GetSessionResponse)(nil),           // 15: konfidence.auth.v1alpha1.GetSessionResponse
 	(*Session)(nil),                      // 16: konfidence.auth.v1alpha1.Session
-	(*LogoutRequest)(nil),                // 17: konfidence.auth.v1alpha1.LogoutRequest
-	(*LogoutResponse)(nil),               // 18: konfidence.auth.v1alpha1.LogoutResponse
-	(*timestamppb.Timestamp)(nil),        // 19: google.protobuf.Timestamp
+	(*BeginSudoRequest)(nil),             // 17: konfidence.auth.v1alpha1.BeginSudoRequest
+	(*BeginSudoResponse)(nil),            // 18: konfidence.auth.v1alpha1.BeginSudoResponse
+	(*FinishSudoRequest)(nil),            // 19: konfidence.auth.v1alpha1.FinishSudoRequest
+	(*FinishSudoResponse)(nil),           // 20: konfidence.auth.v1alpha1.FinishSudoResponse
+	(*EndSudoRequest)(nil),               // 21: konfidence.auth.v1alpha1.EndSudoRequest
+	(*EndSudoResponse)(nil),              // 22: konfidence.auth.v1alpha1.EndSudoResponse
+	(*LogoutRequest)(nil),                // 23: konfidence.auth.v1alpha1.LogoutRequest
+	(*LogoutResponse)(nil),               // 24: konfidence.auth.v1alpha1.LogoutResponse
+	(*timestamppb.Timestamp)(nil),        // 25: google.protobuf.Timestamp
 }
 var file_konfidence_auth_v1alpha1_auth_service_proto_depIdxs = []int32{
 	16, // 0: konfidence.auth.v1alpha1.GetSessionResponse.session:type_name -> konfidence.auth.v1alpha1.Session
 	0,  // 1: konfidence.auth.v1alpha1.Session.account_kind:type_name -> konfidence.auth.v1alpha1.AccountKind
-	19, // 2: konfidence.auth.v1alpha1.Session.expire_time:type_name -> google.protobuf.Timestamp
-	2,  // 3: konfidence.auth.v1alpha1.AuthService.BeginPasskey:input_type -> konfidence.auth.v1alpha1.BeginPasskeyRequest
-	4,  // 4: konfidence.auth.v1alpha1.AuthService.FinishPasskey:input_type -> konfidence.auth.v1alpha1.FinishPasskeyRequest
-	6,  // 5: konfidence.auth.v1alpha1.AuthService.LoginPassword:input_type -> konfidence.auth.v1alpha1.LoginPasswordRequest
-	8,  // 6: konfidence.auth.v1alpha1.AuthService.VerifyCode:input_type -> konfidence.auth.v1alpha1.VerifyCodeRequest
-	10, // 7: konfidence.auth.v1alpha1.AuthService.UseRecoveryCode:input_type -> konfidence.auth.v1alpha1.UseRecoveryCodeRequest
-	12, // 8: konfidence.auth.v1alpha1.AuthService.ConfirmAuthenticator:input_type -> konfidence.auth.v1alpha1.ConfirmAuthenticatorRequest
-	14, // 9: konfidence.auth.v1alpha1.AuthService.GetSession:input_type -> konfidence.auth.v1alpha1.GetSessionRequest
-	17, // 10: konfidence.auth.v1alpha1.AuthService.Logout:input_type -> konfidence.auth.v1alpha1.LogoutRequest
-	3,  // 11: konfidence.auth.v1alpha1.AuthService.BeginPasskey:output_type -> konfidence.auth.v1alpha1.BeginPasskeyResponse
-	5,  // 12: konfidence.auth.v1alpha1.AuthService.FinishPasskey:output_type -> konfidence.auth.v1alpha1.FinishPasskeyResponse
-	7,  // 13: konfidence.auth.v1alpha1.AuthService.LoginPassword:output_type -> konfidence.auth.v1alpha1.LoginPasswordResponse
-	9,  // 14: konfidence.auth.v1alpha1.AuthService.VerifyCode:output_type -> konfidence.auth.v1alpha1.VerifyCodeResponse
-	11, // 15: konfidence.auth.v1alpha1.AuthService.UseRecoveryCode:output_type -> konfidence.auth.v1alpha1.UseRecoveryCodeResponse
-	13, // 16: konfidence.auth.v1alpha1.AuthService.ConfirmAuthenticator:output_type -> konfidence.auth.v1alpha1.ConfirmAuthenticatorResponse
-	15, // 17: konfidence.auth.v1alpha1.AuthService.GetSession:output_type -> konfidence.auth.v1alpha1.GetSessionResponse
-	18, // 18: konfidence.auth.v1alpha1.AuthService.Logout:output_type -> konfidence.auth.v1alpha1.LogoutResponse
-	11, // [11:19] is the sub-list for method output_type
-	3,  // [3:11] is the sub-list for method input_type
-	3,  // [3:3] is the sub-list for extension type_name
-	3,  // [3:3] is the sub-list for extension extendee
-	0,  // [0:3] is the sub-list for field type_name
+	25, // 2: konfidence.auth.v1alpha1.Session.expire_time:type_name -> google.protobuf.Timestamp
+	25, // 3: konfidence.auth.v1alpha1.Session.sudo_expire_time:type_name -> google.protobuf.Timestamp
+	16, // 4: konfidence.auth.v1alpha1.FinishSudoResponse.session:type_name -> konfidence.auth.v1alpha1.Session
+	16, // 5: konfidence.auth.v1alpha1.EndSudoResponse.session:type_name -> konfidence.auth.v1alpha1.Session
+	2,  // 6: konfidence.auth.v1alpha1.AuthService.BeginPasskey:input_type -> konfidence.auth.v1alpha1.BeginPasskeyRequest
+	4,  // 7: konfidence.auth.v1alpha1.AuthService.FinishPasskey:input_type -> konfidence.auth.v1alpha1.FinishPasskeyRequest
+	6,  // 8: konfidence.auth.v1alpha1.AuthService.LoginPassword:input_type -> konfidence.auth.v1alpha1.LoginPasswordRequest
+	8,  // 9: konfidence.auth.v1alpha1.AuthService.VerifyCode:input_type -> konfidence.auth.v1alpha1.VerifyCodeRequest
+	10, // 10: konfidence.auth.v1alpha1.AuthService.UseRecoveryCode:input_type -> konfidence.auth.v1alpha1.UseRecoveryCodeRequest
+	12, // 11: konfidence.auth.v1alpha1.AuthService.ConfirmAuthenticator:input_type -> konfidence.auth.v1alpha1.ConfirmAuthenticatorRequest
+	14, // 12: konfidence.auth.v1alpha1.AuthService.GetSession:input_type -> konfidence.auth.v1alpha1.GetSessionRequest
+	17, // 13: konfidence.auth.v1alpha1.AuthService.BeginSudo:input_type -> konfidence.auth.v1alpha1.BeginSudoRequest
+	19, // 14: konfidence.auth.v1alpha1.AuthService.FinishSudo:input_type -> konfidence.auth.v1alpha1.FinishSudoRequest
+	21, // 15: konfidence.auth.v1alpha1.AuthService.EndSudo:input_type -> konfidence.auth.v1alpha1.EndSudoRequest
+	23, // 16: konfidence.auth.v1alpha1.AuthService.Logout:input_type -> konfidence.auth.v1alpha1.LogoutRequest
+	3,  // 17: konfidence.auth.v1alpha1.AuthService.BeginPasskey:output_type -> konfidence.auth.v1alpha1.BeginPasskeyResponse
+	5,  // 18: konfidence.auth.v1alpha1.AuthService.FinishPasskey:output_type -> konfidence.auth.v1alpha1.FinishPasskeyResponse
+	7,  // 19: konfidence.auth.v1alpha1.AuthService.LoginPassword:output_type -> konfidence.auth.v1alpha1.LoginPasswordResponse
+	9,  // 20: konfidence.auth.v1alpha1.AuthService.VerifyCode:output_type -> konfidence.auth.v1alpha1.VerifyCodeResponse
+	11, // 21: konfidence.auth.v1alpha1.AuthService.UseRecoveryCode:output_type -> konfidence.auth.v1alpha1.UseRecoveryCodeResponse
+	13, // 22: konfidence.auth.v1alpha1.AuthService.ConfirmAuthenticator:output_type -> konfidence.auth.v1alpha1.ConfirmAuthenticatorResponse
+	15, // 23: konfidence.auth.v1alpha1.AuthService.GetSession:output_type -> konfidence.auth.v1alpha1.GetSessionResponse
+	18, // 24: konfidence.auth.v1alpha1.AuthService.BeginSudo:output_type -> konfidence.auth.v1alpha1.BeginSudoResponse
+	20, // 25: konfidence.auth.v1alpha1.AuthService.FinishSudo:output_type -> konfidence.auth.v1alpha1.FinishSudoResponse
+	22, // 26: konfidence.auth.v1alpha1.AuthService.EndSudo:output_type -> konfidence.auth.v1alpha1.EndSudoResponse
+	24, // 27: konfidence.auth.v1alpha1.AuthService.Logout:output_type -> konfidence.auth.v1alpha1.LogoutResponse
+	17, // [17:28] is the sub-list for method output_type
+	6,  // [6:17] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_konfidence_auth_v1alpha1_auth_service_proto_init() }
@@ -1087,13 +1454,17 @@ func file_konfidence_auth_v1alpha1_auth_service_proto_init() {
 	if File_konfidence_auth_v1alpha1_auth_service_proto != nil {
 		return
 	}
+	file_konfidence_auth_v1alpha1_auth_service_proto_msgTypes[17].OneofWrappers = []any{
+		(*FinishSudoRequest_ResponseJson)(nil),
+		(*FinishSudoRequest_Code)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_konfidence_auth_v1alpha1_auth_service_proto_rawDesc), len(file_konfidence_auth_v1alpha1_auth_service_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   17,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

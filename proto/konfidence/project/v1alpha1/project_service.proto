@@ -1,0 +1,133 @@
+syntax = "proto3";
+
+package konfidence.project.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// ProjectService serves the members of an organisation (project spec §5).
+service ProjectService {
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/projects"};
+  }
+  rpc GetProject(GetProjectRequest) returns (GetProjectResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "project.read"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}"};
+  }
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "project.create"
+      scope_field: "organisation_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/projects"
+      body: "*"
+    };
+  }
+  rpc UpdateProject(UpdateProjectRequest) returns (UpdateProjectResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "project.edit"
+      scope_field: "project.id"
+    };
+    option (google.api.http) = {
+      patch: "/api/v1alpha1/organisations/{project.organisation_id}/projects/{project.id}"
+      body: "project"
+    };
+  }
+  rpc GetLandingProject(GetLandingProjectRequest) returns (GetLandingProjectResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/projects:landing"};
+  }
+  rpc MarkProjectVisited(MarkProjectVisitedRequest) returns (MarkProjectVisitedResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "project_id";
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}:markVisited"
+      body: "*"
+    };
+  }
+}
+
+message Project {
+  // prj_…, output only.
+  string id = 1;
+  // org_…, output only.
+  string organisation_id = 2;
+  // 1 to 100 characters, not only spaces.
+  string name = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "\\S"
+  }];
+  // 0 to 500 characters.
+  string description = 4 [(buf.validate.field).string.max_len = 500];
+  // Output only.
+  google.protobuf.Timestamp create_time = 5;
+  string etag = 6;
+}
+
+message ListProjectsRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  int32 page_size = 2 [(buf.validate.field).int32.gte = 0];
+  string page_token = 3 [(buf.validate.field).string.max_len = 1024];
+  // Field: text with ":" on the name.
+  string filter = 4 [(buf.validate.field).string.max_bytes = 512];
+}
+
+message ListProjectsResponse {
+  repeated Project projects = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message GetProjectRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message GetProjectResponse {
+  Project project = 1;
+}
+
+message CreateProjectRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  // Only name and description.
+  Project project = 2 [(buf.validate.field).required = true];
+  string request_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateProjectResponse {
+  Project project = 1;
+}
+
+message UpdateProjectRequest {
+  // The id and the etag name the stored project.
+  Project project = 1 [(buf.validate.field).required = true];
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message UpdateProjectResponse {
+  Project project = 1;
+}
+
+message GetLandingProjectRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+// Empty without a readable project.
+message GetLandingProjectResponse {
+  Project project = 1;
+}
+
+message MarkProjectVisitedRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message MarkProjectVisitedResponse {}

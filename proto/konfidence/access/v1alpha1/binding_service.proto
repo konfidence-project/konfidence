@@ -1,0 +1,121 @@
+syntax = "proto3";
+
+package konfidence.access.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/field_mask.proto";
+import "konfidence/access/v1alpha1/access.proto";
+import "konfidence/access/v1alpha1/role_service.proto";
+
+// BindingService grants and removes roles (binding spec §6).
+// Create, update, and delete check role.bind in the handler, on the scope of the binding.
+service BindingService {
+  rpc ListBindings(ListBindingsRequest) returns (ListBindingsResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "project.read"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/bindings"};
+  }
+  rpc CreateBinding(CreateBindingRequest) returns (CreateBindingResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/bindings"
+      body: "*"
+      additional_bindings {
+        post: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/bindings"
+        body: "*"
+      }
+    };
+  }
+  rpc UpdateBinding(UpdateBindingRequest) returns (UpdateBindingResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
+    option (google.api.http) = {
+      patch: "/api/v1alpha1/organisations/{organisation_id}/bindings/{binding.id}"
+      body: "binding"
+      additional_bindings {
+        patch: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/bindings/{binding.id}"
+        body: "binding"
+      }
+    };
+  }
+  rpc DeleteBinding(DeleteBindingRequest) returns (DeleteBindingResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
+    option (google.api.http) = {
+      delete: "/api/v1alpha1/organisations/{organisation_id}/bindings/{id}"
+      additional_bindings {delete: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/bindings/{id}"}
+    };
+  }
+}
+
+message Binding {
+  // bnd_…
+  string id = 1;
+  // acc_…
+  string account_id = 2 [(buf.validate.field).string.pattern = "^(acc_[0-9a-hjkmnp-tv-z]{26})?$"];
+  // Of the account, output only.
+  string name = 3;
+  // Of the account, output only.
+  string email = 4;
+  Role role = 5;
+  // Output only.
+  string organisation_id = 6;
+  // Empty on the organisation.
+  string project_id = 7;
+  string etag = 8;
+  // Output only: an organisation binding that counts on the listed project.
+  bool inherited = 9;
+}
+
+message ListBindingsRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  // Fields: text with ":" on the name or the address, role with "=".
+  string filter = 3 [(buf.validate.field).string.max_bytes = 512];
+  int32 page_size = 4 [(buf.validate.field).int32.gte = 0];
+  string page_token = 5 [(buf.validate.field).string.max_len = 1024];
+  bool include_inherited = 6;
+}
+
+message ListBindingsResponse {
+  repeated Binding bindings = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message CreateBindingRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  // Optional: empty binds on the organisation.
+  string project_id = 2 [(buf.validate.field).string.pattern = "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"];
+  // Only account_id and role.
+  Binding binding = 3 [(buf.validate.field).required = true];
+  string request_id = 4 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateBindingResponse {
+  Binding binding = 1;
+}
+
+message UpdateBindingRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"];
+  // The id and the etag name the stored binding. Only role changes.
+  Binding binding = 3 [(buf.validate.field).required = true];
+  // Only "role".
+  google.protobuf.FieldMask update_mask = 4;
+}
+
+message UpdateBindingResponse {
+  Binding binding = 1;
+}
+
+message DeleteBindingRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"];
+  string id = 3 [(buf.validate.field).string.pattern = "^bnd_[0-9a-hjkmnp-tv-z]{26}$"];
+  // Without one, the current version goes.
+  string etag = 4;
+}
+
+message DeleteBindingResponse {}

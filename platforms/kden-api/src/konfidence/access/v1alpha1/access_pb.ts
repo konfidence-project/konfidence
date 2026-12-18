@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file konfidence/access/v1alpha1/access.proto.
  */
 export const file_konfidence_access_v1alpha1_access: GenFile = /*@__PURE__*/
-  fileDesc("Cidrb25maWRlbmNlL2FjY2Vzcy92MWFscGhhMS9hY2Nlc3MucHJvdG8SGmtvbmZpZGVuY2UuYWNjZXNzLnYxYWxwaGExIoQBCgpBY2Nlc3NSdWxlEjwKCnBlcm1pc3Npb24YASABKAsyJi5rb25maWRlbmNlLmFjY2Vzcy52MWFscGhhMS5QZXJtaXNzaW9uSAASMAoEb3BlbhgCIAEoDjIgLmtvbmZpZGVuY2UuYWNjZXNzLnYxYWxwaGExLk9wZW5IAEIGCgRydWxlIi8KClBlcm1pc3Npb24SDAoEbmFtZRgBIAEoCRITCgtzY29wZV9maWVsZBgCIAEoCSpdCgRPcGVuEhQKEE9QRU5fVU5TUEVDSUZJRUQQABISCg5PUEVOX0FOT05ZTU9VUxABEhYKEk9QRU5fQVVUSEVOVElDQVRFRBACEhMKD09QRU5fU1VQRVJBRE1JThADOmAKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLiOAyABKAsyJi5rb25maWRlbmNlLmFjY2Vzcy52MWFscGhhMS5BY2Nlc3NSdWxlUgZhY2Nlc3NC9wEKHmNvbS5rb25maWRlbmNlLmFjY2Vzcy52MWFscGhhMUILQWNjZXNzUHJvdG9QAVo+a29uZmlkZW5jZS5jbG91ZC9hcGkva29uZmlkZW5jZS9hY2Nlc3MvdjFhbHBoYTE7YWNjZXNzdjFhbHBoYTGiAgNLQViqAhpLb25maWRlbmNlLkFjY2Vzcy5WMWFscGhhMcoCGktvbmZpZGVuY2VcQWNjZXNzXFYxYWxwaGEx4gImS29uZmlkZW5jZVxBY2Nlc3NcVjFhbHBoYTFcR1BCTWV0YWRhdGHqAhxLb25maWRlbmNlOjpBY2Nlc3M6OlYxYWxwaGExYgZwcm90bzM", [file_google_protobuf_descriptor]);
+  fileDesc("Cidrb25maWRlbmNlL2FjY2Vzcy92MWFscGhhMS9hY2Nlc3MucHJvdG8SGmtvbmZpZGVuY2UuYWNjZXNzLnYxYWxwaGExIroBCgpBY2Nlc3NSdWxlEjwKCnBlcm1pc3Npb24YASABKAsyJi5rb25maWRlbmNlLmFjY2Vzcy52MWFscGhhMS5QZXJtaXNzaW9uSAASMAoEb3BlbhgCIAEoDjIgLmtvbmZpZGVuY2UuYWNjZXNzLnYxYWxwaGExLk9wZW5IABI0CgZtZW1iZXIYAyABKAsyIi5rb25maWRlbmNlLmFjY2Vzcy52MWFscGhhMS5NZW1iZXJIAEIGCgRydWxlIi8KClBlcm1pc3Npb24SDAoEbmFtZRgBIAEoCRITCgtzY29wZV9maWVsZBgCIAEoCSIdCgZNZW1iZXISEwoLc2NvcGVfZmllbGQYASABKAkqXQoET3BlbhIUChBPUEVOX1VOU1BFQ0lGSUVEEAASEgoOT1BFTl9BTk9OWU1PVVMQARIWChJPUEVOX0FVVEhFTlRJQ0FURUQQAhITCg9PUEVOX1NVUEVSQURNSU4QAzpgCgZhY2Nlc3MSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi4jgMgASgLMiYua29uZmlkZW5jZS5hY2Nlc3MudjFhbHBoYTEuQWNjZXNzUnVsZVIGYWNjZXNzQvcBCh5jb20ua29uZmlkZW5jZS5hY2Nlc3MudjFhbHBoYTFCC0FjY2Vzc1Byb3RvUAFaPmtvbmZpZGVuY2UuY2xvdWQvYXBpL2tvbmZpZGVuY2UvYWNjZXNzL3YxYWxwaGExO2FjY2Vzc3YxYWxwaGExogIDS0FYqgIaS29uZmlkZW5jZS5BY2Nlc3MuVjFhbHBoYTHKAhpLb25maWRlbmNlXEFjY2Vzc1xWMWFscGhhMeICJktvbmZpZGVuY2VcQWNjZXNzXFYxYWxwaGExXEdQQk1ldGFkYXRh6gIcS29uZmlkZW5jZTo6QWNjZXNzOjpWMWFscGhhMWIGcHJvdG8z", [file_google_protobuf_descriptor]);
 
 /**
  * @generated from message konfidence.access.v1alpha1.AccessRule
@@ -33,6 +33,14 @@ export type AccessRule = Message<"konfidence.access.v1alpha1.AccessRule"> & {
      */
     value: Open;
     case: "open";
+  } | {
+    /**
+     * Any member of the organisation that owns the scope, without a permission.
+     *
+     * @generated from field: konfidence.access.v1alpha1.Member member = 3;
+     */
+    value: Member;
+    case: "member";
   } | { case: undefined; value?: undefined };
 };
 
@@ -68,6 +76,25 @@ export type Permission = Message<"konfidence.access.v1alpha1.Permission"> & {
  */
 export const PermissionSchema: GenMessage<Permission> = /*@__PURE__*/
   messageDesc(file_konfidence_access_v1alpha1_access, 1);
+
+/**
+ * @generated from message konfidence.access.v1alpha1.Member
+ */
+export type Member = Message<"konfidence.access.v1alpha1.Member"> & {
+  /**
+   * A field of the request that holds the ID of the scope, such as "organisation_id" or "project_id".
+   *
+   * @generated from field: string scope_field = 1;
+   */
+  scopeField: string;
+};
+
+/**
+ * Describes the message konfidence.access.v1alpha1.Member.
+ * Use `create(MemberSchema)` to create a new message.
+ */
+export const MemberSchema: GenMessage<Member> = /*@__PURE__*/
+  messageDesc(file_konfidence_access_v1alpha1_access, 2);
 
 /**
  * @generated from enum konfidence.access.v1alpha1.Open

@@ -375,13 +375,579 @@
         }
       }
     },
-    "/api/v1alpha1/organisations/{organisationId}/members/{accountId}:createResetLink": {
+    "/api/v1alpha1/organisations/{organisationId}/bindings": {
+      "post": {
+        "tags": [
+          "konfidence.access.v1alpha1.BindingService"
+        ],
+        "summary": "CreateBinding",
+        "operationId": "konfidence.access.v1alpha1.BindingService.CreateBinding",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectId": {
+                    "type": "string",
+                    "title": "project_id",
+                    "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$",
+                    "description": "Optional: empty binds on the organisation."
+                  },
+                  "binding": {
+                    "title": "binding",
+                    "description": "Only account_id and role.",
+                    "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "title": "request_id",
+                    "format": "uuid"
+                  }
+                },
+                "title": "CreateBindingRequest",
+                "required": [
+                  "binding"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.access.v1alpha1.CreateBindingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/bindings/{binding.id}": {
+      "patch": {
+        "tags": [
+          "konfidence.access.v1alpha1.BindingService"
+        ],
+        "summary": "UpdateBinding",
+        "operationId": "konfidence.access.v1alpha1.BindingService.UpdateBinding",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "binding.id",
+            "in": "path",
+            "description": "bnd_…",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "id"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"
+            }
+          },
+          {
+            "name": "updateMask",
+            "in": "query",
+            "description": "Only \"role\".",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The id and the etag name the stored binding. Only role changes.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "title": "binding",
+                "description": "The id and the etag name the stored binding. Only role changes.",
+                "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.access.v1alpha1.UpdateBindingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/bindings/{id}": {
+      "delete": {
+        "tags": [
+          "konfidence.access.v1alpha1.BindingService"
+        ],
+        "summary": "DeleteBinding",
+        "operationId": "konfidence.access.v1alpha1.BindingService.DeleteBinding",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "id",
+              "pattern": "^bnd_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"
+            }
+          },
+          {
+            "name": "etag",
+            "in": "query",
+            "description": "Without one, the current version goes.",
+            "schema": {
+              "type": "string",
+              "title": "etag"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.access.v1alpha1.DeleteBindingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/invites": {
+      "get": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "ListInvites",
+        "operationId": "konfidence.member.v1alpha1.MemberService.ListInvites",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Fields: text with \":\" on the address, role with \"=\".\nstring.max_bytes = 512\n",
+            "schema": {
+              "type": "string",
+              "title": "filter"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "description": "Optional: only the invites of this project.",
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.ListInvitesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "konfidence.member.v1alpha1.MemberService"
         ],
-        "summary": "CreateResetLink",
-        "operationId": "konfidence.member.v1alpha1.MemberService.CreateResetLink",
+        "summary": "CreateInvite",
+        "description": "The invite calls check role.bind on the scope in the handler.",
+        "operationId": "konfidence.member.v1alpha1.MemberService.CreateInvite",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "title": "email",
+                    "maxLength": 254,
+                    "minLength": 3,
+                    "format": "email"
+                  },
+                  "role": {
+                    "not": {
+                      "enum": [
+                        "ROLE_UNSPECIFIED"
+                      ]
+                    },
+                    "title": "role",
+                    "$ref": "#/components/schemas/konfidence.access.v1alpha1.Role"
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "title": "project_id",
+                    "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$",
+                    "description": "Empty for the organisation."
+                  }
+                },
+                "title": "CreateInviteRequest",
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.CreateInviteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/invites/{inviteId}:end": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "EndInvite",
+        "operationId": "konfidence.member.v1alpha1.MemberService.EndInvite",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "inviteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "invite_id",
+              "pattern": "^inv_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.EndInviteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/invites/{inviteId}:renew": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "RenewInvite",
+        "operationId": "konfidence.member.v1alpha1.MemberService.RenewInvite",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "inviteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "invite_id",
+              "pattern": "^inv_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.RenewInviteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/members": {
+      "get": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "ListMembers",
+        "description": "The methods below are the management calls of an organisation (member spec §4a).",
+        "operationId": "konfidence.member.v1alpha1.MemberService.ListMembers",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Fields: text with \":\" on the name or the address, role with \"=\".\nstring.max_bytes = 512\n",
+            "schema": {
+              "type": "string",
+              "title": "filter"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.ListMembersResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/members/{accountId}": {
+      "get": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "GetMember",
+        "operationId": "konfidence.member.v1alpha1.MemberService.GetMember",
         "parameters": [
           {
             "name": "organisationId",
@@ -420,7 +986,1117 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.GetMemberResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/members/{accountId}:createMemberResetLink": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "CreateMemberResetLink",
+        "operationId": "konfidence.member.v1alpha1.MemberService.CreateMemberResetLink",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "account_id",
+              "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.CreateMemberResetLinkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/members/{accountId}:createResetLink": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "CreateResetLink",
+        "description": "OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).",
+        "operationId": "konfidence.member.v1alpha1.MemberService.CreateResetLink",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "description": "acc_…, from the list of administrators.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "account_id",
+              "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "accountId",
+                        "email"
+                      ]
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "accountId"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "email"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "title": "email",
+                    "maxLength": 254,
+                    "format": "email",
+                    "description": "Any member, by the address that the person tells the superadmin."
+                  }
+                },
+                "title": "CreateResetLinkRequest",
+                "additionalProperties": false,
+                "description": "Exactly one of `accountId`, `email` must be set."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
                   "$ref": "#/components/schemas/konfidence.member.v1alpha1.CreateResetLinkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/members/{accountId}:endSessions": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "EndMemberSessions",
+        "operationId": "konfidence.member.v1alpha1.MemberService.EndMemberSessions",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "account_id",
+              "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.EndMemberSessionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/members/{accountId}:remove": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "RemoveMember",
+        "operationId": "konfidence.member.v1alpha1.MemberService.RemoveMember",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "account_id",
+              "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.RemoveMemberResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/members:createResetLink": {
+      "post": {
+        "tags": [
+          "konfidence.member.v1alpha1.MemberService"
+        ],
+        "summary": "CreateResetLink",
+        "description": "OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).",
+        "operationId": "konfidence.member.v1alpha1.MemberService.CreateResetLink2",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "accountId",
+                        "email"
+                      ]
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "accountId"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "email"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "properties": {
+                  "accountId": {
+                    "type": "string",
+                    "title": "account_id",
+                    "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$",
+                    "description": "acc_…, from the list of administrators."
+                  },
+                  "email": {
+                    "type": "string",
+                    "title": "email",
+                    "maxLength": 254,
+                    "format": "email",
+                    "description": "Any member, by the address that the person tells the superadmin."
+                  }
+                },
+                "title": "CreateResetLinkRequest",
+                "additionalProperties": false,
+                "description": "Exactly one of `accountId`, `email` must be set."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.member.v1alpha1.CreateResetLinkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/myAccess": {
+      "get": {
+        "tags": [
+          "konfidence.access.v1alpha1.RoleService"
+        ],
+        "summary": "GetMyAccess",
+        "operationId": "konfidence.access.v1alpha1.RoleService.GetMyAccess",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "description": "Optional.",
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.access.v1alpha1.GetMyAccessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects": {
+      "get": {
+        "tags": [
+          "konfidence.project.v1alpha1.ProjectService"
+        ],
+        "summary": "ListProjects",
+        "operationId": "konfidence.project.v1alpha1.ProjectService.ListProjects",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Field: text with \":\" on the name.\nstring.max_bytes = 512\n",
+            "schema": {
+              "type": "string",
+              "title": "filter"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.project.v1alpha1.ListProjectsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "konfidence.project.v1alpha1.ProjectService"
+        ],
+        "summary": "CreateProject",
+        "operationId": "konfidence.project.v1alpha1.ProjectService.CreateProject",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "title": "project",
+                    "description": "Only name and description.",
+                    "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "title": "request_id",
+                    "format": "uuid"
+                  }
+                },
+                "title": "CreateProjectRequest",
+                "required": [
+                  "project"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.project.v1alpha1.CreateProjectResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}": {
+      "get": {
+        "tags": [
+          "konfidence.project.v1alpha1.ProjectService"
+        ],
+        "summary": "GetProject",
+        "operationId": "konfidence.project.v1alpha1.ProjectService.GetProject",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.project.v1alpha1.GetProjectResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/bindings": {
+      "get": {
+        "tags": [
+          "konfidence.access.v1alpha1.BindingService"
+        ],
+        "summary": "ListBindings",
+        "operationId": "konfidence.access.v1alpha1.BindingService.ListBindings",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Fields: text with \":\" on the name or the address, role with \"=\".\nstring.max_bytes = 512\n",
+            "schema": {
+              "type": "string",
+              "title": "filter"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "includeInherited",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "title": "include_inherited"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.access.v1alpha1.ListBindingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "konfidence.access.v1alpha1.BindingService"
+        ],
+        "summary": "CreateBinding",
+        "operationId": "konfidence.access.v1alpha1.BindingService.CreateBinding2",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "description": "Optional: empty binds on the organisation.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "binding": {
+                    "title": "binding",
+                    "description": "Only account_id and role.",
+                    "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "title": "request_id",
+                    "format": "uuid"
+                  }
+                },
+                "title": "CreateBindingRequest",
+                "required": [
+                  "binding"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.access.v1alpha1.CreateBindingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/bindings/{binding.id}": {
+      "patch": {
+        "tags": [
+          "konfidence.access.v1alpha1.BindingService"
+        ],
+        "summary": "UpdateBinding",
+        "operationId": "konfidence.access.v1alpha1.BindingService.UpdateBinding2",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"
+            }
+          },
+          {
+            "name": "binding.id",
+            "in": "path",
+            "description": "bnd_…",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "id"
+            }
+          },
+          {
+            "name": "updateMask",
+            "in": "query",
+            "description": "Only \"role\".",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The id and the etag name the stored binding. Only role changes.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "title": "binding",
+                "description": "The id and the etag name the stored binding. Only role changes.",
+                "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.access.v1alpha1.UpdateBindingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/bindings/{id}": {
+      "delete": {
+        "tags": [
+          "konfidence.access.v1alpha1.BindingService"
+        ],
+        "summary": "DeleteBinding",
+        "operationId": "konfidence.access.v1alpha1.BindingService.DeleteBinding2",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "id",
+              "pattern": "^bnd_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "etag",
+            "in": "query",
+            "description": "Without one, the current version goes.",
+            "schema": {
+              "type": "string",
+              "title": "etag"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.access.v1alpha1.DeleteBindingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}:markVisited": {
+      "post": {
+        "tags": [
+          "konfidence.project.v1alpha1.ProjectService"
+        ],
+        "summary": "MarkProjectVisited",
+        "operationId": "konfidence.project.v1alpha1.ProjectService.MarkProjectVisited",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.project.v1alpha1.MarkProjectVisitedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects:landing": {
+      "get": {
+        "tags": [
+          "konfidence.project.v1alpha1.ProjectService"
+        ],
+        "summary": "GetLandingProject",
+        "operationId": "konfidence.project.v1alpha1.ProjectService.GetLandingProject",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.project.v1alpha1.GetLandingProjectResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/roles": {
+      "get": {
+        "tags": [
+          "konfidence.access.v1alpha1.RoleService"
+        ],
+        "summary": "ListRoles",
+        "operationId": "konfidence.access.v1alpha1.RoleService.ListRoles",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.access.v1alpha1.ListRolesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/settings": {
+      "get": {
+        "tags": [
+          "konfidence.organisation.v1alpha1.OrganisationSettingsService"
+        ],
+        "summary": "GetOrganisationSettings",
+        "operationId": "konfidence.organisation.v1alpha1.OrganisationSettingsService.GetOrganisationSettings",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.GetOrganisationSettingsResponse"
                 }
               }
             }
@@ -464,6 +2140,140 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.CreateInviteLinkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{project.organisationId}/projects/{project.id}": {
+      "patch": {
+        "tags": [
+          "konfidence.project.v1alpha1.ProjectService"
+        ],
+        "summary": "UpdateProject",
+        "operationId": "konfidence.project.v1alpha1.ProjectService.UpdateProject",
+        "parameters": [
+          {
+            "name": "project.organisationId",
+            "in": "path",
+            "description": "org_…, output only.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id"
+            }
+          },
+          {
+            "name": "project.id",
+            "in": "path",
+            "description": "prj_…, output only.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "id"
+            }
+          },
+          {
+            "name": "updateMask",
+            "in": "query",
+            "description": "Comma-separated field paths in lowerCamelCase (for example, `user.displayName,photo`).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The id and the etag name the stored project.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "title": "project",
+                "description": "The id and the etag name the stored project.",
+                "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.project.v1alpha1.UpdateProjectResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{settings.organisationId}/settings": {
+      "patch": {
+        "tags": [
+          "konfidence.organisation.v1alpha1.OrganisationSettingsService"
+        ],
+        "summary": "UpdateOrganisationSettings",
+        "operationId": "konfidence.organisation.v1alpha1.OrganisationSettingsService.UpdateOrganisationSettings",
+        "parameters": [
+          {
+            "name": "settings.organisationId",
+            "in": "path",
+            "description": "org_…",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id"
+            }
+          },
+          {
+            "name": "updateMask",
+            "in": "query",
+            "description": "Only \"project_owners_invite\".",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "title": "settings",
+                "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.OrganisationSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.UpdateOrganisationSettingsResponse"
                 }
               }
             }
@@ -587,6 +2397,47 @@
         }
       }
     },
+    "/api/v1alpha1/session:beginSudo": {
+      "post": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "BeginSudo",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.BeginSudo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.auth.v1alpha1.BeginSudoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.BeginSudoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/session:confirmAuthenticator": {
       "post": {
         "tags": [
@@ -628,6 +2479,47 @@
         }
       }
     },
+    "/api/v1alpha1/session:endSudo": {
+      "post": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "EndSudo",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.EndSudo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.auth.v1alpha1.EndSudoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.EndSudoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/session:finishPasskey": {
       "post": {
         "tags": [
@@ -662,6 +2554,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/konfidence.auth.v1alpha1.FinishPasskeyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/session:finishSudo": {
+      "post": {
+        "tags": [
+          "konfidence.auth.v1alpha1.AuthService"
+        ],
+        "summary": "FinishSudo",
+        "operationId": "konfidence.auth.v1alpha1.AuthService.FinishSudo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.auth.v1alpha1.FinishSudoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.auth.v1alpha1.FinishSudoResponse"
                 }
               }
             }
@@ -1302,6 +3235,10 @@
         "additionalProperties": true,
         "description": "Contains an arbitrary serialized message along with a @type that describes the type of the serialized message."
       },
+      "google.protobuf.FieldMask": {
+        "type": "string",
+        "description": "Comma-separated field paths in lowerCamelCase (for example, `user.displayName,photo`)."
+      },
       "google.protobuf.Timestamp": {
         "type": "string",
         "examples": [
@@ -1333,12 +3270,41 @@
         },
         "description": "The Status type defines a logical error model suitable for gRPC and REST APIs."
       },
+      "konfidence.access.v1alpha1.AccessErrorReason": {
+        "type": "string",
+        "title": "AccessErrorReason",
+        "enum": [
+          "ACCESS_ERROR_REASON_UNSPECIFIED",
+          "BINDING_EXISTS",
+          "LAST_ADMINISTRATOR",
+          "ROLE_NOT_GRANTABLE",
+          "ADMINISTRATOR_ON_PROJECT",
+          "NOT_A_MEMBER",
+          "PROJECT_OWNERS_MAY_NOT_ADD"
+        ]
+      },
       "konfidence.access.v1alpha1.AccessRule": {
         "type": "object",
         "not": {
-          "required": [
-            "permission",
-            "open"
+          "anyOf": [
+            {
+              "required": [
+                "permission",
+                "open"
+              ]
+            },
+            {
+              "required": [
+                "permission",
+                "member"
+              ]
+            },
+            {
+              "required": [
+                "open",
+                "member"
+              ]
+            }
           ]
         },
         "properties": {
@@ -1349,11 +3315,287 @@
           "open": {
             "title": "open",
             "$ref": "#/components/schemas/konfidence.access.v1alpha1.Open"
+          },
+          "member": {
+            "title": "member",
+            "description": "Any member of the organisation that owns the scope, without a permission.",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Member"
           }
         },
         "title": "AccessRule",
         "additionalProperties": false,
-        "description": "At most one of `permission`, `open` may be set."
+        "description": "At most one of `permission`, `open`, `member` may be set."
+      },
+      "konfidence.access.v1alpha1.Binding": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "bnd_…"
+          },
+          "accountId": {
+            "type": "string",
+            "title": "account_id",
+            "pattern": "^(acc_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "acc_…"
+          },
+          "name": {
+            "type": "string",
+            "title": "name",
+            "description": "Of the account, output only."
+          },
+          "email": {
+            "type": "string",
+            "title": "email",
+            "description": "Of the account, output only."
+          },
+          "role": {
+            "title": "role",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Role"
+          },
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "description": "Output only."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "description": "Empty on the organisation."
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag"
+          },
+          "inherited": {
+            "type": "boolean",
+            "title": "inherited",
+            "description": "Output only: an organisation binding that counts on the listed project."
+          }
+        },
+        "title": "Binding",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.CreateBindingRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "Optional: empty binds on the organisation."
+          },
+          "binding": {
+            "title": "binding",
+            "description": "Only account_id and role.",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+          },
+          "requestId": {
+            "type": "string",
+            "title": "request_id",
+            "format": "uuid"
+          }
+        },
+        "title": "CreateBindingRequest",
+        "required": [
+          "binding"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.CreateBindingResponse": {
+        "type": "object",
+        "properties": {
+          "binding": {
+            "title": "binding",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+          }
+        },
+        "title": "CreateBindingResponse",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.DeleteBindingRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"
+          },
+          "id": {
+            "type": "string",
+            "title": "id",
+            "pattern": "^bnd_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag",
+            "description": "Without one, the current version goes."
+          }
+        },
+        "title": "DeleteBindingRequest",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.DeleteBindingResponse": {
+        "type": "object",
+        "title": "DeleteBindingResponse",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.GetMyAccessRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "Optional."
+          }
+        },
+        "title": "GetMyAccessRequest",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.GetMyAccessResponse": {
+        "type": "object",
+        "properties": {
+          "organisationRole": {
+            "title": "organisation_role",
+            "description": "ROLE_UNSPECIFIED without one.",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Role"
+          },
+          "projectRole": {
+            "title": "project_role",
+            "description": "Only with project_id.",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Role"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "title": "permissions",
+            "description": "Effective on the scope asked for."
+          },
+          "canInvite": {
+            "type": "boolean",
+            "title": "can_invite",
+            "description": "D-779 and D-784 evaluated for that scope."
+          }
+        },
+        "title": "GetMyAccessResponse",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.ListBindingsRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "filter": {
+            "type": "string",
+            "title": "filter",
+            "description": "Fields: text with \":\" on the name or the address, role with \"=\".\nstring.max_bytes = 512\n"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          },
+          "includeInherited": {
+            "type": "boolean",
+            "title": "include_inherited"
+          }
+        },
+        "title": "ListBindingsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.ListBindingsResponse": {
+        "type": "object",
+        "properties": {
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+            },
+            "title": "bindings"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListBindingsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.ListRolesRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "ListRolesRequest",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.ListRolesResponse": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.access.v1alpha1.RoleInfo"
+            },
+            "title": "roles"
+          }
+        },
+        "title": "ListRolesResponse",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.Member": {
+        "type": "object",
+        "properties": {
+          "scopeField": {
+            "type": "string",
+            "title": "scope_field",
+            "description": "A field of the request that holds the ID of the scope, such as \"organisation_id\" or \"project_id\"."
+          }
+        },
+        "title": "Member",
+        "additionalProperties": false
       },
       "konfidence.access.v1alpha1.Open": {
         "type": "string",
@@ -1382,6 +3624,83 @@
         "title": "Permission",
         "additionalProperties": false
       },
+      "konfidence.access.v1alpha1.Role": {
+        "type": "string",
+        "title": "Role",
+        "enum": [
+          "ROLE_UNSPECIFIED",
+          "ROLE_ADMINISTRATOR",
+          "ROLE_PROJECT_OWNER",
+          "ROLE_PRODUCT_MANAGER",
+          "ROLE_DEVELOPER",
+          "ROLE_VIEWER"
+        ],
+        "description": "Role is one of the five built-in roles, in the order of access spec §6."
+      },
+      "konfidence.access.v1alpha1.RoleInfo": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "title": "role",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Role"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "title": "permissions"
+          },
+          "organisationOnly": {
+            "type": "boolean",
+            "title": "organisation_only",
+            "description": "True only for Administrator."
+          }
+        },
+        "title": "RoleInfo",
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.UpdateBindingRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$"
+          },
+          "binding": {
+            "title": "binding",
+            "description": "The id and the etag name the stored binding. Only role changes.",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+          },
+          "updateMask": {
+            "title": "update_mask",
+            "description": "Only \"role\".",
+            "$ref": "#/components/schemas/google.protobuf.FieldMask"
+          }
+        },
+        "title": "UpdateBindingRequest",
+        "required": [
+          "binding"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.access.v1alpha1.UpdateBindingResponse": {
+        "type": "object",
+        "properties": {
+          "binding": {
+            "title": "binding",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+          }
+        },
+        "title": "UpdateBindingResponse",
+        "additionalProperties": false
+      },
       "konfidence.api.v1alpha1.ApiErrorReason": {
         "type": "string",
         "title": "ApiErrorReason",
@@ -1394,7 +3713,8 @@
           "STALE_ETAG",
           "REQUEST_ID_REUSED",
           "CLIENT_TOO_OLD",
-          "INTERNAL"
+          "INTERNAL",
+          "SUDO_REQUIRED"
         ],
         "description": "ApiErrorReason holds the reasons that no single area owns (public API §10).\n The reason string of an error is the name of the value."
       },
@@ -1416,7 +3736,8 @@
           "LOGIN_DELAYED",
           "LOGIN_BUSY",
           "LOGIN_EXPIRED",
-          "NEW_AUTHENTICATOR_CODE_INVALID"
+          "NEW_AUTHENTICATOR_CODE_INVALID",
+          "SUDO_FAILED"
         ]
       },
       "konfidence.auth.v1alpha1.BeginPasskeyRequest": {
@@ -1438,6 +3759,33 @@
           }
         },
         "title": "BeginPasskeyResponse",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.BeginSudoRequest": {
+        "type": "object",
+        "title": "BeginSudoRequest",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.BeginSudoResponse": {
+        "type": "object",
+        "properties": {
+          "requestOptionsJson": {
+            "type": "string",
+            "title": "request_options_json",
+            "description": "PublicKeyCredentialRequestOptionsJSON of WebAuthn Level 3, empty without a passkey."
+          },
+          "codeAllowed": {
+            "type": "boolean",
+            "title": "code_allowed",
+            "description": "True while the account has an authenticator."
+          },
+          "challengeId": {
+            "type": "string",
+            "title": "challenge_id",
+            "description": "A UUID, empty without a passkey."
+          }
+        },
+        "title": "BeginSudoResponse",
         "additionalProperties": false
       },
       "konfidence.auth.v1alpha1.ConfirmAuthenticatorRequest": {
@@ -1472,6 +3820,22 @@
         "title": "ConfirmAuthenticatorResponse",
         "additionalProperties": false
       },
+      "konfidence.auth.v1alpha1.EndSudoRequest": {
+        "type": "object",
+        "title": "EndSudoRequest",
+        "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.EndSudoResponse": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "title": "session",
+            "$ref": "#/components/schemas/konfidence.auth.v1alpha1.Session"
+          }
+        },
+        "title": "EndSudoResponse",
+        "additionalProperties": false
+      },
       "konfidence.auth.v1alpha1.FinishPasskeyRequest": {
         "type": "object",
         "properties": {
@@ -1500,6 +3864,70 @@
         "type": "object",
         "title": "FinishPasskeyResponse",
         "additionalProperties": false
+      },
+      "konfidence.auth.v1alpha1.FinishSudoRequest": {
+        "type": "object",
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "responseJson",
+                "code"
+              ]
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "responseJson"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "code"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "properties": {
+          "responseJson": {
+            "type": "string",
+            "title": "response_json",
+            "minLength": 1,
+            "description": "AuthenticationResponseJSON of WebAuthn Level 3.\nstring.max_bytes = 65536\n"
+          },
+          "code": {
+            "type": "string",
+            "title": "code",
+            "pattern": "^[0-9]{6}$",
+            "description": "6 digits of the authenticator app."
+          },
+          "challengeId": {
+            "type": "string",
+            "title": "challenge_id",
+            "format": "uuid",
+            "description": "As BeginSudo returned it. Required with response_json."
+          }
+        },
+        "title": "FinishSudoRequest",
+        "additionalProperties": false,
+        "description": "Exactly one of `responseJson`, `code` must be set.\nchallenge_id.required_with_response_json // challenge_id is required with response_json\n"
+      },
+      "konfidence.auth.v1alpha1.FinishSudoResponse": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "title": "session",
+            "$ref": "#/components/schemas/konfidence.auth.v1alpha1.Session"
+          }
+        },
+        "title": "FinishSudoResponse",
+        "additionalProperties": false,
+        "description": "The answer carries a Set-Cookie with a new session value."
       },
       "konfidence.auth.v1alpha1.GetSessionRequest": {
         "type": "object",
@@ -1580,6 +4008,11 @@
           },
           "expireTime": {
             "title": "expire_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "sudoExpireTime": {
+            "title": "sudo_expire_time",
+            "description": "Empty without sudo mode.",
             "$ref": "#/components/schemas/google.protobuf.Timestamp"
           }
         },
@@ -1749,7 +4182,65 @@
         "title": "CheckLinkResponse",
         "additionalProperties": false
       },
-      "konfidence.member.v1alpha1.CreateResetLinkRequest": {
+      "konfidence.member.v1alpha1.CreateInviteRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "email": {
+            "type": "string",
+            "title": "email",
+            "maxLength": 254,
+            "minLength": 3,
+            "format": "email"
+          },
+          "role": {
+            "not": {
+              "enum": [
+                "ROLE_UNSPECIFIED"
+              ]
+            },
+            "title": "role",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Role"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "Empty for the organisation."
+          }
+        },
+        "title": "CreateInviteRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.CreateInviteResponse": {
+        "type": "object",
+        "not": {
+          "required": [
+            "inviteLink",
+            "binding"
+          ]
+        },
+        "properties": {
+          "inviteLink": {
+            "title": "invite_link",
+            "description": "A new invite.",
+            "$ref": "#/components/schemas/konfidence.member.v1alpha1.InviteLink"
+          },
+          "binding": {
+            "title": "binding",
+            "description": "A member of the organisation, bound to the project at once.",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+          }
+        },
+        "title": "CreateInviteResponse",
+        "additionalProperties": false,
+        "description": "At most one of `inviteLink`, `binding` may be set."
+      },
+      "konfidence.member.v1alpha1.CreateMemberResetLinkRequest": {
         "type": "object",
         "properties": {
           "organisationId": {
@@ -1763,8 +4254,71 @@
             "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
           }
         },
-        "title": "CreateResetLinkRequest",
+        "title": "CreateMemberResetLinkRequest",
         "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.CreateMemberResetLinkResponse": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "title": "link",
+            "$ref": "#/components/schemas/konfidence.member.v1alpha1.ResetLink"
+          }
+        },
+        "title": "CreateMemberResetLinkResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.CreateResetLinkRequest": {
+        "type": "object",
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "accountId",
+                "email"
+              ]
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "accountId"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "email"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "accountId": {
+            "type": "string",
+            "title": "account_id",
+            "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "acc_…, from the list of administrators."
+          },
+          "email": {
+            "type": "string",
+            "title": "email",
+            "maxLength": 254,
+            "format": "email",
+            "description": "Any member, by the address that the person tells the superadmin."
+          }
+        },
+        "title": "CreateResetLinkRequest",
+        "additionalProperties": false,
+        "description": "Exactly one of `accountId`, `email` must be set."
       },
       "konfidence.member.v1alpha1.CreateResetLinkResponse": {
         "type": "object",
@@ -1775,6 +4329,50 @@
           }
         },
         "title": "CreateResetLinkResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.EndInviteRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "inviteId": {
+            "type": "string",
+            "title": "invite_id",
+            "pattern": "^inv_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "EndInviteRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.EndInviteResponse": {
+        "type": "object",
+        "title": "EndInviteResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.EndMemberSessionsRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "accountId": {
+            "type": "string",
+            "title": "account_id",
+            "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "EndMemberSessionsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.EndMemberSessionsResponse": {
+        "type": "object",
+        "title": "EndMemberSessionsResponse",
         "additionalProperties": false
       },
       "konfidence.member.v1alpha1.FinishPasskeyRequest": {
@@ -1832,6 +4430,117 @@
         "title": "FinishPasswordResponse",
         "additionalProperties": false
       },
+      "konfidence.member.v1alpha1.GetMemberRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "accountId": {
+            "type": "string",
+            "title": "account_id",
+            "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "GetMemberRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.GetMemberResponse": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "title": "member",
+            "$ref": "#/components/schemas/konfidence.member.v1alpha1.Member"
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.access.v1alpha1.Binding"
+            },
+            "title": "bindings",
+            "description": "Every binding in this organisation."
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.member.v1alpha1.MemberSession"
+            },
+            "title": "sessions",
+            "description": "Live, newest activity first."
+          },
+          "resettable": {
+            "type": "boolean",
+            "title": "resettable",
+            "description": "False with another membership (D-780)."
+          }
+        },
+        "title": "GetMemberResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.Invite": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "inv_…"
+          },
+          "email": {
+            "type": "string",
+            "title": "email"
+          },
+          "role": {
+            "title": "role",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Role"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "description": "Empty for the organisation."
+          },
+          "projectName": {
+            "type": "string",
+            "title": "project_name"
+          },
+          "inviterName": {
+            "type": "string",
+            "title": "inviter_name",
+            "description": "Empty for an invite of a superadmin."
+          },
+          "expireTime": {
+            "title": "expire_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "expired": {
+            "type": "boolean",
+            "title": "expired"
+          }
+        },
+        "title": "Invite",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.InviteLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "url",
+            "description": "Holds the token."
+          },
+          "email": {
+            "type": "string",
+            "title": "email"
+          },
+          "expireTime": {
+            "title": "expire_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "InviteLink",
+        "additionalProperties": false
+      },
       "konfidence.member.v1alpha1.JoinOrganisationRequest": {
         "type": "object",
         "properties": {
@@ -1864,6 +4573,114 @@
           "LINK_KIND_RESET"
         ]
       },
+      "konfidence.member.v1alpha1.ListInvitesRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "filter": {
+            "type": "string",
+            "title": "filter",
+            "description": "Fields: text with \":\" on the address, role with \"=\".\nstring.max_bytes = 512\n"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^(prj_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "Optional: only the invites of this project."
+          }
+        },
+        "title": "ListInvitesRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.ListInvitesResponse": {
+        "type": "object",
+        "properties": {
+          "invites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.member.v1alpha1.Invite"
+            },
+            "title": "invites"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListInvitesResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.ListMembersRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "filter": {
+            "type": "string",
+            "title": "filter",
+            "description": "Fields: text with \":\" on the name or the address, role with \"=\".\nstring.max_bytes = 512\n"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          }
+        },
+        "title": "ListMembersRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.ListMembersResponse": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.member.v1alpha1.Member"
+            },
+            "title": "members"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListMembersResponse",
+        "additionalProperties": false
+      },
       "konfidence.member.v1alpha1.ListMyOrganisationsRequest": {
         "type": "object",
         "title": "ListMyOrganisationsRequest",
@@ -1883,6 +4700,42 @@
         "title": "ListMyOrganisationsResponse",
         "additionalProperties": false
       },
+      "konfidence.member.v1alpha1.Member": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "title": "account_id",
+            "description": "acc_…"
+          },
+          "name": {
+            "type": "string",
+            "title": "name"
+          },
+          "email": {
+            "type": "string",
+            "title": "email"
+          },
+          "organisationRole": {
+            "title": "organisation_role",
+            "description": "ROLE_UNSPECIFIED without one.",
+            "$ref": "#/components/schemas/konfidence.access.v1alpha1.Role"
+          },
+          "projectCount": {
+            "type": "integer",
+            "title": "project_count",
+            "format": "int32"
+          },
+          "lastLoginTime": {
+            "title": "last_login_time",
+            "description": "Empty before the first login.",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "Member",
+        "additionalProperties": false,
+        "description": "Member is a person who belongs to an organisation. Role comes from konfidence.access.v1alpha1."
+      },
       "konfidence.member.v1alpha1.MemberErrorReason": {
         "type": "string",
         "title": "MemberErrorReason",
@@ -1893,8 +4746,37 @@
           "MEMBER_SETUP_EXPIRED",
           "AUTHENTICATOR_CODE_INVALID",
           "MEMBER_ACCOUNT_EXISTS",
-          "MEMBER_ACCOUNT_MISMATCH"
+          "MEMBER_ACCOUNT_MISMATCH",
+          "MEMBER_ALREADY_MEMBER",
+          "MEMBER_SELF",
+          "MEMBER_SEVERAL_ORGANISATIONS",
+          "INVITE_NOT_ALLOWED"
         ]
+      },
+      "konfidence.member.v1alpha1.MemberSession": {
+        "type": "object",
+        "properties": {
+          "userAgent": {
+            "type": "string",
+            "title": "user_agent",
+            "description": "Raw; the UI derives browser and system."
+          },
+          "ipAddress": {
+            "type": "string",
+            "title": "ip_address",
+            "description": "Empty when unknown."
+          },
+          "loginTime": {
+            "title": "login_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "lastActiveTime": {
+            "title": "last_active_time",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "MemberSession",
+        "additionalProperties": false
       },
       "konfidence.member.v1alpha1.MyOrganisation": {
         "type": "object",
@@ -1914,6 +4796,56 @@
           }
         },
         "title": "MyOrganisation",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.RemoveMemberRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "accountId": {
+            "type": "string",
+            "title": "account_id",
+            "pattern": "^acc_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "RemoveMemberRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.RemoveMemberResponse": {
+        "type": "object",
+        "title": "RemoveMemberResponse",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.RenewInviteRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "inviteId": {
+            "type": "string",
+            "title": "invite_id",
+            "pattern": "^inv_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "RenewInviteRequest",
+        "additionalProperties": false
+      },
+      "konfidence.member.v1alpha1.RenewInviteResponse": {
+        "type": "object",
+        "properties": {
+          "inviteLink": {
+            "title": "invite_link",
+            "$ref": "#/components/schemas/konfidence.member.v1alpha1.InviteLink"
+          }
+        },
+        "title": "RenewInviteResponse",
         "additionalProperties": false
       },
       "konfidence.member.v1alpha1.ResetLink": {
@@ -2061,6 +4993,29 @@
         "title": "GetOrganisationBySlugResponse",
         "additionalProperties": false
       },
+      "konfidence.organisation.v1alpha1.GetOrganisationSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "GetOrganisationSettingsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.GetOrganisationSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "title": "settings",
+            "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.OrganisationSettings"
+          }
+        },
+        "title": "GetOrganisationSettingsResponse",
+        "additionalProperties": false
+      },
       "konfidence.organisation.v1alpha1.InviteLink": {
         "type": "object",
         "properties": {
@@ -2161,6 +5116,288 @@
           "SLUG_UNAVAILABLE",
           "ADMINISTRATOR_ACTIVE"
         ]
+      },
+      "konfidence.organisation.v1alpha1.OrganisationSettings": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "description": "org_…"
+          },
+          "projectOwnersInvite": {
+            "type": "boolean",
+            "title": "project_owners_invite",
+            "description": "D-784, false by default."
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag"
+          }
+        },
+        "title": "OrganisationSettings",
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.UpdateOrganisationSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "title": "settings",
+            "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.OrganisationSettings"
+          },
+          "updateMask": {
+            "title": "update_mask",
+            "description": "Only \"project_owners_invite\".",
+            "$ref": "#/components/schemas/google.protobuf.FieldMask"
+          }
+        },
+        "title": "UpdateOrganisationSettingsRequest",
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.organisation.v1alpha1.UpdateOrganisationSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "title": "settings",
+            "$ref": "#/components/schemas/konfidence.organisation.v1alpha1.OrganisationSettings"
+          }
+        },
+        "title": "UpdateOrganisationSettingsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.CreateProjectRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "project": {
+            "title": "project",
+            "description": "Only name and description.",
+            "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
+          },
+          "requestId": {
+            "type": "string",
+            "title": "request_id",
+            "format": "uuid"
+          }
+        },
+        "title": "CreateProjectRequest",
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.CreateProjectResponse": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "title": "project",
+            "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
+          }
+        },
+        "title": "CreateProjectResponse",
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.GetLandingProjectRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "GetLandingProjectRequest",
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.GetLandingProjectResponse": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "title": "project",
+            "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
+          }
+        },
+        "title": "GetLandingProjectResponse",
+        "additionalProperties": false,
+        "description": "Empty without a readable project."
+      },
+      "konfidence.project.v1alpha1.GetProjectRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "GetProjectRequest",
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.GetProjectResponse": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "title": "project",
+            "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
+          }
+        },
+        "title": "GetProjectResponse",
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.ListProjectsRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          },
+          "filter": {
+            "type": "string",
+            "title": "filter",
+            "description": "Field: text with \":\" on the name.\nstring.max_bytes = 512\n"
+          }
+        },
+        "title": "ListProjectsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.ListProjectsResponse": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
+            },
+            "title": "projects"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListProjectsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.MarkProjectVisitedRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "MarkProjectVisitedRequest",
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.MarkProjectVisitedResponse": {
+        "type": "object",
+        "title": "MarkProjectVisitedResponse",
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.Project": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "prj_…, output only."
+          },
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "description": "org_…, output only."
+          },
+          "name": {
+            "type": "string",
+            "title": "name",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "1 to 100 characters, not only spaces."
+          },
+          "description": {
+            "type": "string",
+            "title": "description",
+            "maxLength": 500,
+            "description": "0 to 500 characters."
+          },
+          "createTime": {
+            "title": "create_time",
+            "description": "Output only.",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag"
+          }
+        },
+        "title": "Project",
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.UpdateProjectRequest": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "title": "project",
+            "description": "The id and the etag name the stored project.",
+            "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
+          },
+          "updateMask": {
+            "title": "update_mask",
+            "$ref": "#/components/schemas/google.protobuf.FieldMask"
+          }
+        },
+        "title": "UpdateProjectRequest",
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.project.v1alpha1.UpdateProjectResponse": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "title": "project",
+            "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
+          }
+        },
+        "title": "UpdateProjectResponse",
+        "additionalProperties": false
       },
       "konfidence.setup.v1alpha1.BeginSetupRequest": {
         "type": "object",
@@ -2543,6 +5780,14 @@
   "security": [],
   "tags": [
     {
+      "name": "konfidence.access.v1alpha1.RoleService",
+      "description": "RoleService tells a member what they may do (access spec §9.1)."
+    },
+    {
+      "name": "konfidence.access.v1alpha1.BindingService",
+      "description": "BindingService grants and removes roles (binding spec §6).\n Create, update, and delete check role.bind in the handler, on the scope of the binding."
+    },
+    {
       "name": "konfidence.auth.v1alpha1.AuthService",
       "description": "AuthService acts on the session of the caller. The core forwards each call to the issuer."
     },
@@ -2553,6 +5798,14 @@
     {
       "name": "konfidence.organisation.v1alpha1.OrganisationService",
       "description": "OrganisationService serves superadmins."
+    },
+    {
+      "name": "konfidence.organisation.v1alpha1.OrganisationSettingsService",
+      "description": "OrganisationSettingsService serves Administrators (organisation spec §7)."
+    },
+    {
+      "name": "konfidence.project.v1alpha1.ProjectService",
+      "description": "ProjectService serves the members of an organisation (project spec §5)."
     },
     {
       "name": "konfidence.setup.v1alpha1.SetupService"

@@ -22,4 +22,6 @@ enum ApiErrorReason {
   CLIENT_TOO_OLD = 7;
   // buf:lint:ignore ENUM_VALUE_PREFIX
   INTERNAL = 8;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  SUDO_REQUIRED = 9;
 }

@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package konfidence.organisation.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/field_mask.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// OrganisationSettingsService serves Administrators (organisation spec §7).
+service OrganisationSettingsService {
+  rpc GetOrganisationSettings(GetOrganisationSettingsRequest) returns (GetOrganisationSettingsResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "organisation.read"
+      scope_field: "organisation_id"
+    };
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/settings"};
+  }
+  rpc UpdateOrganisationSettings(UpdateOrganisationSettingsRequest) returns (UpdateOrganisationSettingsResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "organisation.edit"
+      scope_field: "settings.organisation_id"
+    };
+    option (google.api.http) = {
+      patch: "/api/v1alpha1/organisations/{settings.organisation_id}/settings"
+      body: "settings"
+    };
+  }
+}
+
+message OrganisationSettings {
+  // org_…
+  string organisation_id = 1;
+  // D-784, false by default.
+  bool project_owners_invite = 2;
+  string etag = 3;
+}
+
+message GetOrganisationSettingsRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message GetOrganisationSettingsResponse {
+  OrganisationSettings settings = 1;
+}
+
+message UpdateOrganisationSettingsRequest {
+  OrganisationSettings settings = 1 [(buf.validate.field).required = true];
+  // Only "project_owners_invite".
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message UpdateOrganisationSettingsResponse {
+  OrganisationSettings settings = 1;
+}

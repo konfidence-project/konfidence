@@ -83,6 +83,7 @@ type AccessRule struct {
 	//
 	//	*AccessRule_Permission
 	//	*AccessRule_Open
+	//	*AccessRule_Member
 	Rule          isAccessRule_Rule `protobuf_oneof:"rule"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -143,6 +144,15 @@ func (x *AccessRule) GetOpen() Open {
 	return Open_OPEN_UNSPECIFIED
 }
 
+func (x *AccessRule) GetMember() *Member {
+	if x != nil {
+		if x, ok := x.Rule.(*AccessRule_Member); ok {
+			return x.Member
+		}
+	}
+	return nil
+}
+
 type isAccessRule_Rule interface {
 	isAccessRule_Rule()
 }
@@ -155,9 +165,16 @@ type AccessRule_Open struct {
 	Open Open `protobuf:"varint,2,opt,name=open,proto3,enum=konfidence.access.v1alpha1.Open,oneof"`
 }
 
+type AccessRule_Member struct {
+	// Any member of the organisation that owns the scope, without a permission.
+	Member *Member `protobuf:"bytes,3,opt,name=member,proto3,oneof"`
+}
+
 func (*AccessRule_Permission) isAccessRule_Rule() {}
 
 func (*AccessRule_Open) isAccessRule_Rule() {}
+
+func (*AccessRule_Member) isAccessRule_Rule() {}
 
 type Permission struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -213,6 +230,51 @@ func (x *Permission) GetScopeField() string {
 	return ""
 }
 
+type Member struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A field of the request that holds the ID of the scope, such as "organisation_id" or "project_id".
+	ScopeField    string `protobuf:"bytes,1,opt,name=scope_field,json=scopeField,proto3" json:"scope_field,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Member) Reset() {
+	*x = Member{}
+	mi := &file_konfidence_access_v1alpha1_access_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Member) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Member) ProtoMessage() {}
+
+func (x *Member) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_access_v1alpha1_access_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Member.ProtoReflect.Descriptor instead.
+func (*Member) Descriptor() ([]byte, []int) {
+	return file_konfidence_access_v1alpha1_access_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Member) GetScopeField() string {
+	if x != nil {
+		return x.ScopeField
+	}
+	return ""
+}
+
 var file_konfidence_access_v1alpha1_access_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
@@ -234,18 +296,22 @@ var File_konfidence_access_v1alpha1_access_proto protoreflect.FileDescriptor
 
 const file_konfidence_access_v1alpha1_access_proto_rawDesc = "" +
 	"\n" +
-	"'konfidence/access/v1alpha1/access.proto\x12\x1akonfidence.access.v1alpha1\x1a google/protobuf/descriptor.proto\"\x96\x01\n" +
+	"'konfidence/access/v1alpha1/access.proto\x12\x1akonfidence.access.v1alpha1\x1a google/protobuf/descriptor.proto\"\xd4\x01\n" +
 	"\n" +
 	"AccessRule\x12H\n" +
 	"\n" +
 	"permission\x18\x01 \x01(\v2&.konfidence.access.v1alpha1.PermissionH\x00R\n" +
 	"permission\x126\n" +
-	"\x04open\x18\x02 \x01(\x0e2 .konfidence.access.v1alpha1.OpenH\x00R\x04openB\x06\n" +
+	"\x04open\x18\x02 \x01(\x0e2 .konfidence.access.v1alpha1.OpenH\x00R\x04open\x12<\n" +
+	"\x06member\x18\x03 \x01(\v2\".konfidence.access.v1alpha1.MemberH\x00R\x06memberB\x06\n" +
 	"\x04rule\"A\n" +
 	"\n" +
 	"Permission\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
 	"\vscope_field\x18\x02 \x01(\tR\n" +
+	"scopeField\")\n" +
+	"\x06Member\x12\x1f\n" +
+	"\vscope_field\x18\x01 \x01(\tR\n" +
 	"scopeField*]\n" +
 	"\x04Open\x12\x14\n" +
 	"\x10OPEN_UNSPECIFIED\x10\x00\x12\x12\n" +
@@ -268,23 +334,25 @@ func file_konfidence_access_v1alpha1_access_proto_rawDescGZIP() []byte {
 }
 
 var file_konfidence_access_v1alpha1_access_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_konfidence_access_v1alpha1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_konfidence_access_v1alpha1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_konfidence_access_v1alpha1_access_proto_goTypes = []any{
 	(Open)(0),                          // 0: konfidence.access.v1alpha1.Open
 	(*AccessRule)(nil),                 // 1: konfidence.access.v1alpha1.AccessRule
 	(*Permission)(nil),                 // 2: konfidence.access.v1alpha1.Permission
-	(*descriptorpb.MethodOptions)(nil), // 3: google.protobuf.MethodOptions
+	(*Member)(nil),                     // 3: konfidence.access.v1alpha1.Member
+	(*descriptorpb.MethodOptions)(nil), // 4: google.protobuf.MethodOptions
 }
 var file_konfidence_access_v1alpha1_access_proto_depIdxs = []int32{
 	2, // 0: konfidence.access.v1alpha1.AccessRule.permission:type_name -> konfidence.access.v1alpha1.Permission
 	0, // 1: konfidence.access.v1alpha1.AccessRule.open:type_name -> konfidence.access.v1alpha1.Open
-	3, // 2: konfidence.access.v1alpha1.access:extendee -> google.protobuf.MethodOptions
-	1, // 3: konfidence.access.v1alpha1.access:type_name -> konfidence.access.v1alpha1.AccessRule
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	3, // [3:4] is the sub-list for extension type_name
-	2, // [2:3] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	3, // 2: konfidence.access.v1alpha1.AccessRule.member:type_name -> konfidence.access.v1alpha1.Member
+	4, // 3: konfidence.access.v1alpha1.access:extendee -> google.protobuf.MethodOptions
+	1, // 4: konfidence.access.v1alpha1.access:type_name -> konfidence.access.v1alpha1.AccessRule
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	4, // [4:5] is the sub-list for extension type_name
+	3, // [3:4] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_konfidence_access_v1alpha1_access_proto_init() }
@@ -295,6 +363,7 @@ func file_konfidence_access_v1alpha1_access_proto_init() {
 	file_konfidence_access_v1alpha1_access_proto_msgTypes[0].OneofWrappers = []any{
 		(*AccessRule_Permission)(nil),
 		(*AccessRule_Open)(nil),
+		(*AccessRule_Member)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -302,7 +371,7 @@ func file_konfidence_access_v1alpha1_access_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_konfidence_access_v1alpha1_access_proto_rawDesc), len(file_konfidence_access_v1alpha1_access_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 1,
 			NumServices:   0,
 		},

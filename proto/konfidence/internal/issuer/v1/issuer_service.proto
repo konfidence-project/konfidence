@@ -20,6 +20,10 @@ service IssuerService {
   rpc FinishNewAuthenticator(FinishNewAuthenticatorRequest) returns (FinishNewAuthenticatorResponse);
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
   rpc EndSession(EndSessionRequest) returns (EndSessionResponse);
+  rpc BeginSudo(BeginSudoRequest) returns (BeginSudoResponse);
+  rpc FindSudoAuthenticator(FindSudoAuthenticatorRequest) returns (FindSudoAuthenticatorResponse);
+  rpc RenewSudo(RenewSudoRequest) returns (RenewSudoResponse);
+  rpc EndSudo(EndSudoRequest) returns (EndSudoResponse);
 }
 
 message CreateLoginChallengeRequest {
@@ -63,6 +67,15 @@ message CreateSessionRequest {
   bool backup_state = 4;
   // The session of this browser as a plain UUID, empty without one.
   string replaced_session_id = 5;
+  Client client = 6;
+}
+
+// Client carries the headers Konfidence-Client-Agent and Konfidence-Client-Address back unchanged.
+message Client {
+  // Up to 512 bytes, empty when the browser sent none.
+  string user_agent = 1;
+  // An IPv4 or IPv6 address, empty when unknown.
+  string ip_address = 2;
 }
 
 message CreateSessionResponse {
@@ -129,6 +142,7 @@ message FinishCodeLoginRequest {
   string replaced_session_id = 3;
   // As StartCodeLogin returned it.
   Version authenticator = 4;
+  Client client = 5;
 }
 
 message FinishCodeLoginResponse {
@@ -163,6 +177,7 @@ message FinishNewAuthenticatorRequest {
   repeated RecoveryCodeHash recovery_code_hashes = 3;
   // The session of this browser as a plain UUID, empty without one.
   string replaced_session_id = 4;
+  Client client = 5;
 }
 
 message FinishNewAuthenticatorResponse {
@@ -181,6 +196,8 @@ message GetSessionResponse {
   string email = 3;
   google.protobuf.Timestamp expires_at = 4;
   AccountKind account_kind = 5;
+  // Empty without sudo mode.
+  google.protobuf.Timestamp sudo_until = 6;
 }
 
 enum AccountKind {
@@ -197,3 +214,66 @@ message EndSessionRequest {
 message EndSessionResponse {
   string set_cookie = 1;
 }
+
+message BeginSudoRequest {
+  // A plain UUID.
+  string session_id = 1;
+}
+
+message BeginSudoResponse {
+  // acc_…
+  string account_id = 1;
+  // The passkeys of the account, empty without one.
+  repeated bytes credential_ids = 2;
+  // Always false for a superadmin.
+  bool has_authenticator = 3;
+}
+
+message FindSudoAuthenticatorRequest {
+  // A plain UUID.
+  string session_id = 1;
+}
+
+message FindSudoAuthenticatorResponse {
+  // acc_…
+  string account_id = 1;
+  EncryptedSecret secret = 2;
+  // A plain UUID.
+  string attempt_id = 3;
+  // The authenticator row that the secret came from.
+  Version authenticator = 4;
+}
+
+message RenewSudoRequest {
+  // A plain UUID.
+  string session_id = 1;
+  oneof proof {
+    PasskeyProof passkey = 2;
+    CodeProof code = 3;
+  }
+}
+
+message PasskeyProof {
+  bytes credential_id = 1;
+  uint32 sign_count = 2;
+  bool backup_state = 3;
+}
+
+message CodeProof {
+  // The time step of the code.
+  int64 step = 1;
+  // As FindSudoAuthenticator returned it.
+  Version authenticator = 2;
+}
+
+message RenewSudoResponse {
+  // A new session value, same session ID.
+  string set_cookie = 1;
+}
+
+message EndSudoRequest {
+  // A plain UUID.
+  string session_id = 1;
+}
+
+message EndSudoResponse {}

@@ -13,6 +13,8 @@ message AccessRule {
   oneof rule {
     Permission permission = 1;
     Open open = 2;
+    // Any member of the organisation that owns the scope, without a permission.
+    Member member = 3;
   }
 }
 
@@ -21,6 +23,11 @@ message Permission {
   string name = 1;
   // A field of the request that holds the ID of one scope, such as "application_id".
   string scope_field = 2;
+}
+
+message Member {
+  // A field of the request that holds the ID of the scope, such as "organisation_id" or "project_id".
+  string scope_field = 1;
 }
 
 enum Open {

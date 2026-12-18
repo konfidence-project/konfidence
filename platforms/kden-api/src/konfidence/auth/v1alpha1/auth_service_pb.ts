@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file konfidence/auth/v1alpha1/auth_service.proto.
  */
 export const file_konfidence_auth_v1alpha1_auth_service: GenFile = /*@__PURE__*/
-  fileDesc("Citrb25maWRlbmNlL2F1dGgvdjFhbHBoYTEvYXV0aF9zZXJ2aWNlLnByb3RvEhhrb25maWRlbmNlLmF1dGgudjFhbHBoYTEiFQoTQmVnaW5QYXNza2V5UmVxdWVzdCJKChRCZWdpblBhc3NrZXlSZXNwb25zZRIUCgxjaGFsbGVuZ2VfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkifQoURmluaXNoUGFzc2tleVJlcXVlc3QSHgoMY2hhbGxlbmdlX2lkGAEgASgJQgi6SAVyA7ABARIhCg1jcmVkZW50aWFsX2lkGAIgASgMQgq6SAd6BRABGP8HEiIKDXJlc3BvbnNlX2pzb24YAyABKAlCC7pICHIGEAEogIAEIhcKFUZpbmlzaFBhc3NrZXlSZXNwb25zZSJPChRMb2dpblBhc3N3b3JkUmVxdWVzdBIZCgVlbWFpbBgBIAEoCUIKukgHcgUY/gFgARIcCghwYXNzd29yZBgCIAEoCUIKukgHcgUQASiACCItChVMb2dpblBhc3N3b3JkUmVzcG9uc2USFAoMY2hhbGxlbmdlX2lkGAEgASgJIlQKEVZlcmlmeUNvZGVSZXF1ZXN0Eh4KDGNoYWxsZW5nZV9pZBgBIAEoCUIIukgFcgOwAQESHwoEY29kZRgCIAEoCUIRukgOcgwyCl5bMC05XXs2fSQiFAoSVmVyaWZ5Q29kZVJlc3BvbnNlIloKFlVzZVJlY292ZXJ5Q29kZVJlcXVlc3QSHgoMY2hhbGxlbmdlX2lkGAEgASgJQgi6SAVyA7ABARIgCg1yZWNvdmVyeV9jb2RlGAIgASgJQgm6SAZyBBABKEAiOwoXVXNlUmVjb3ZlcnlDb2RlUmVzcG9uc2USCwoDa2V5GAEgASgJEhMKC290cGF1dGhfdXJpGAIgASgJIl4KG0NvbmZpcm1BdXRoZW50aWNhdG9yUmVxdWVzdBIeCgxjaGFsbGVuZ2VfaWQYASABKAlCCLpIBXIDsAEBEh8KBGNvZGUYAiABKAlCEbpIDnIMMgpeWzAtOV17Nn0kIjYKHENvbmZpcm1BdXRoZW50aWNhdG9yUmVzcG9uc2USFgoOcmVjb3ZlcnlfY29kZXMYASADKAkiEwoRR2V0U2Vzc2lvblJlcXVlc3QiSAoSR2V0U2Vzc2lvblJlc3BvbnNlEjIKB3Nlc3Npb24YASABKAsyIS5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuU2Vzc2lvbiKoAQoHU2Vzc2lvbhISCgphY2NvdW50X2lkGAEgASgJEjsKDGFjY291bnRfa2luZBgCIAEoDjIlLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5BY2NvdW50S2luZBIMCgRuYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEi8KC2V4cGlyZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIPCg1Mb2dvdXRSZXF1ZXN0IhAKDkxvZ291dFJlc3BvbnNlKmEKC0FjY291bnRLaW5kEhwKGEFDQ09VTlRfS0lORF9VTlNQRUNJRklFRBAAEhsKF0FDQ09VTlRfS0lORF9TVVBFUkFETUlOEAESFwoTQUNDT1VOVF9LSU5EX01FTUJFUhACKqABCg9BdXRoRXJyb3JSZWFzb24SIQodQVVUSF9FUlJPUl9SRUFTT05fVU5TUEVDSUZJRUQQABIQCgxMT0dJTl9GQUlMRUQQARIRCg1MT0dJTl9ERUxBWUVEEAISDgoKTE9HSU5fQlVTWRADEhEKDUxPR0lOX0VYUElSRUQQBBIiCh5ORVdfQVVUSEVOVElDQVRPUl9DT0RFX0lOVkFMSUQQBTKzCgoLQXV0aFNlcnZpY2USogEKDEJlZ2luUGFzc2tleRItLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5CZWdpblBhc3NrZXlSZXF1ZXN0Gi4ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkJlZ2luUGFzc2tleVJlc3BvbnNlIjPC8xgCEAGC0+STAic6ASoiIi9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpiZWdpblBhc3NrZXkSpgEKDUZpbmlzaFBhc3NrZXkSLi5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuRmluaXNoUGFzc2tleVJlcXVlc3QaLy5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuRmluaXNoUGFzc2tleVJlc3BvbnNlIjTC8xgCEAGC0+STAig6ASoiIy9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpmaW5pc2hQYXNza2V5EqYBCg1Mb2dpblBhc3N3b3JkEi4ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkxvZ2luUGFzc3dvcmRSZXF1ZXN0Gi8ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkxvZ2luUGFzc3dvcmRSZXNwb25zZSI0wvMYAhABgtPkkwIoOgEqIiMvYXBpL3YxYWxwaGExL3Nlc3Npb246bG9naW5QYXNzd29yZBKaAQoKVmVyaWZ5Q29kZRIrLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5WZXJpZnlDb2RlUmVxdWVzdBosLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5WZXJpZnlDb2RlUmVzcG9uc2UiMcLzGAIQAYLT5JMCJToBKiIgL2FwaS92MWFscGhhMS9zZXNzaW9uOnZlcmlmeUNvZGUSrgEKD1VzZVJlY292ZXJ5Q29kZRIwLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5Vc2VSZWNvdmVyeUNvZGVSZXF1ZXN0GjEua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLlVzZVJlY292ZXJ5Q29kZVJlc3BvbnNlIjbC8xgCEAGC0+STAio6ASoiJS9hcGkvdjFhbHBoYTEvc2Vzc2lvbjp1c2VSZWNvdmVyeUNvZGUSwgEKFENvbmZpcm1BdXRoZW50aWNhdG9yEjUua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkNvbmZpcm1BdXRoZW50aWNhdG9yUmVxdWVzdBo2LmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5Db25maXJtQXV0aGVudGljYXRvclJlc3BvbnNlIjvC8xgCEAGC0+STAi86ASoiKi9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpjb25maXJtQXV0aGVudGljYXRvchKMAQoKR2V0U2Vzc2lvbhIrLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5HZXRTZXNzaW9uUmVxdWVzdBosLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5HZXRTZXNzaW9uUmVzcG9uc2UiI8LzGAIQAoLT5JMCFxIVL2FwaS92MWFscGhhMS9zZXNzaW9uEooBCgZMb2dvdXQSJy5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuTG9nb3V0UmVxdWVzdBooLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5Mb2dvdXRSZXNwb25zZSItwvMYAhACgtPkkwIhOgEqIhwvYXBpL3YxYWxwaGExL3Nlc3Npb246bG9nb3V0Qu4BChxjb20ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExQhBBdXRoU2VydmljZVByb3RvUAFaOmtvbmZpZGVuY2UuY2xvdWQvYXBpL2tvbmZpZGVuY2UvYXV0aC92MWFscGhhMTthdXRodjFhbHBoYTGiAgNLQViqAhhLb25maWRlbmNlLkF1dGguVjFhbHBoYTHKAhhLb25maWRlbmNlXEF1dGhcVjFhbHBoYTHiAiRLb25maWRlbmNlXEF1dGhcVjFhbHBoYTFcR1BCTWV0YWRhdGHqAhpLb25maWRlbmNlOjpBdXRoOjpWMWFscGhhMWIGcHJvdG8z", [file_buf_validate_validate, file_google_api_annotations, file_google_protobuf_timestamp, file_konfidence_access_v1alpha1_access]);
+  fileDesc("Citrb25maWRlbmNlL2F1dGgvdjFhbHBoYTEvYXV0aF9zZXJ2aWNlLnByb3RvEhhrb25maWRlbmNlLmF1dGgudjFhbHBoYTEiFQoTQmVnaW5QYXNza2V5UmVxdWVzdCJKChRCZWdpblBhc3NrZXlSZXNwb25zZRIUCgxjaGFsbGVuZ2VfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkifQoURmluaXNoUGFzc2tleVJlcXVlc3QSHgoMY2hhbGxlbmdlX2lkGAEgASgJQgi6SAVyA7ABARIhCg1jcmVkZW50aWFsX2lkGAIgASgMQgq6SAd6BRABGP8HEiIKDXJlc3BvbnNlX2pzb24YAyABKAlCC7pICHIGEAEogIAEIhcKFUZpbmlzaFBhc3NrZXlSZXNwb25zZSJPChRMb2dpblBhc3N3b3JkUmVxdWVzdBIZCgVlbWFpbBgBIAEoCUIKukgHcgUY/gFgARIcCghwYXNzd29yZBgCIAEoCUIKukgHcgUQASiACCItChVMb2dpblBhc3N3b3JkUmVzcG9uc2USFAoMY2hhbGxlbmdlX2lkGAEgASgJIlQKEVZlcmlmeUNvZGVSZXF1ZXN0Eh4KDGNoYWxsZW5nZV9pZBgBIAEoCUIIukgFcgOwAQESHwoEY29kZRgCIAEoCUIRukgOcgwyCl5bMC05XXs2fSQiFAoSVmVyaWZ5Q29kZVJlc3BvbnNlIloKFlVzZVJlY292ZXJ5Q29kZVJlcXVlc3QSHgoMY2hhbGxlbmdlX2lkGAEgASgJQgi6SAVyA7ABARIgCg1yZWNvdmVyeV9jb2RlGAIgASgJQgm6SAZyBBABKEAiOwoXVXNlUmVjb3ZlcnlDb2RlUmVzcG9uc2USCwoDa2V5GAEgASgJEhMKC290cGF1dGhfdXJpGAIgASgJIl4KG0NvbmZpcm1BdXRoZW50aWNhdG9yUmVxdWVzdBIeCgxjaGFsbGVuZ2VfaWQYASABKAlCCLpIBXIDsAEBEh8KBGNvZGUYAiABKAlCEbpIDnIMMgpeWzAtOV17Nn0kIjYKHENvbmZpcm1BdXRoZW50aWNhdG9yUmVzcG9uc2USFgoOcmVjb3ZlcnlfY29kZXMYASADKAkiEwoRR2V0U2Vzc2lvblJlcXVlc3QiSAoSR2V0U2Vzc2lvblJlc3BvbnNlEjIKB3Nlc3Npb24YASABKAsyIS5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuU2Vzc2lvbiLeAQoHU2Vzc2lvbhISCgphY2NvdW50X2lkGAEgASgJEjsKDGFjY291bnRfa2luZBgCIAEoDjIlLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5BY2NvdW50S2luZBIMCgRuYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEi8KC2V4cGlyZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0ChBzdWRvX2V4cGlyZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCISChBCZWdpblN1ZG9SZXF1ZXN0Il0KEUJlZ2luU3Vkb1Jlc3BvbnNlEhwKFHJlcXVlc3Rfb3B0aW9uc19qc29uGAEgASgJEhQKDGNvZGVfYWxsb3dlZBgCIAEoCBIUCgxjaGFsbGVuZ2VfaWQYAyABKAkipQIKEUZpbmlzaFN1ZG9SZXF1ZXN0EiQKDXJlc3BvbnNlX2pzb24YASABKAlCC7pICHIGEAEogIAESAASIQoEY29kZRgCIAEoCUIRukgOcgwyCl5bMC05XXs2fSRIABIhCgxjaGFsbGVuZ2VfaWQYAyABKAlCC7pICNgBAXIDsAEBOpMBukiPARqMAQooY2hhbGxlbmdlX2lkLnJlcXVpcmVkX3dpdGhfcmVzcG9uc2VfanNvbhIrY2hhbGxlbmdlX2lkIGlzIHJlcXVpcmVkIHdpdGggcmVzcG9uc2VfanNvbhozIWhhcyh0aGlzLnJlc3BvbnNlX2pzb24pIHx8IHRoaXMuY2hhbGxlbmdlX2lkICE9ICcnQg4KBXByb29mEgW6SAIIASJIChJGaW5pc2hTdWRvUmVzcG9uc2USMgoHc2Vzc2lvbhgBIAEoCzIhLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5TZXNzaW9uIhAKDkVuZFN1ZG9SZXF1ZXN0IkUKD0VuZFN1ZG9SZXNwb25zZRIyCgdzZXNzaW9uGAEgASgLMiEua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLlNlc3Npb24iDwoNTG9nb3V0UmVxdWVzdCIQCg5Mb2dvdXRSZXNwb25zZSphCgtBY2NvdW50S2luZBIcChhBQ0NPVU5UX0tJTkRfVU5TUEVDSUZJRUQQABIbChdBQ0NPVU5UX0tJTkRfU1VQRVJBRE1JThABEhcKE0FDQ09VTlRfS0lORF9NRU1CRVIQAiqxAQoPQXV0aEVycm9yUmVhc29uEiEKHUFVVEhfRVJST1JfUkVBU09OX1VOU1BFQ0lGSUVEEAASEAoMTE9HSU5fRkFJTEVEEAESEQoNTE9HSU5fREVMQVlFRBACEg4KCkxPR0lOX0JVU1kQAxIRCg1MT0dJTl9FWFBJUkVEEAQSIgoeTkVXX0FVVEhFTlRJQ0FUT1JfQ09ERV9JTlZBTElEEAUSDwoLU1VET19GQUlMRUQQBjL6DQoLQXV0aFNlcnZpY2USogEKDEJlZ2luUGFzc2tleRItLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5CZWdpblBhc3NrZXlSZXF1ZXN0Gi4ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkJlZ2luUGFzc2tleVJlc3BvbnNlIjPC8xgCEAGC0+STAic6ASoiIi9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpiZWdpblBhc3NrZXkSpgEKDUZpbmlzaFBhc3NrZXkSLi5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuRmluaXNoUGFzc2tleVJlcXVlc3QaLy5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuRmluaXNoUGFzc2tleVJlc3BvbnNlIjTC8xgCEAGC0+STAig6ASoiIy9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpmaW5pc2hQYXNza2V5EqYBCg1Mb2dpblBhc3N3b3JkEi4ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkxvZ2luUGFzc3dvcmRSZXF1ZXN0Gi8ua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkxvZ2luUGFzc3dvcmRSZXNwb25zZSI0wvMYAhABgtPkkwIoOgEqIiMvYXBpL3YxYWxwaGExL3Nlc3Npb246bG9naW5QYXNzd29yZBKaAQoKVmVyaWZ5Q29kZRIrLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5WZXJpZnlDb2RlUmVxdWVzdBosLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5WZXJpZnlDb2RlUmVzcG9uc2UiMcLzGAIQAYLT5JMCJToBKiIgL2FwaS92MWFscGhhMS9zZXNzaW9uOnZlcmlmeUNvZGUSrgEKD1VzZVJlY292ZXJ5Q29kZRIwLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5Vc2VSZWNvdmVyeUNvZGVSZXF1ZXN0GjEua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLlVzZVJlY292ZXJ5Q29kZVJlc3BvbnNlIjbC8xgCEAGC0+STAio6ASoiJS9hcGkvdjFhbHBoYTEvc2Vzc2lvbjp1c2VSZWNvdmVyeUNvZGUSwgEKFENvbmZpcm1BdXRoZW50aWNhdG9yEjUua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkNvbmZpcm1BdXRoZW50aWNhdG9yUmVxdWVzdBo2LmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5Db25maXJtQXV0aGVudGljYXRvclJlc3BvbnNlIjvC8xgCEAGC0+STAi86ASoiKi9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpjb25maXJtQXV0aGVudGljYXRvchKMAQoKR2V0U2Vzc2lvbhIrLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5HZXRTZXNzaW9uUmVxdWVzdBosLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5HZXRTZXNzaW9uUmVzcG9uc2UiI8LzGAIQAoLT5JMCFxIVL2FwaS92MWFscGhhMS9zZXNzaW9uEpYBCglCZWdpblN1ZG8SKi5rb25maWRlbmNlLmF1dGgudjFhbHBoYTEuQmVnaW5TdWRvUmVxdWVzdBorLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5CZWdpblN1ZG9SZXNwb25zZSIwwvMYAhACgtPkkwIkOgEqIh8vYXBpL3YxYWxwaGExL3Nlc3Npb246YmVnaW5TdWRvEpoBCgpGaW5pc2hTdWRvEisua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkZpbmlzaFN1ZG9SZXF1ZXN0Giwua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkZpbmlzaFN1ZG9SZXNwb25zZSIxwvMYAhACgtPkkwIlOgEqIiAvYXBpL3YxYWxwaGExL3Nlc3Npb246ZmluaXNoU3VkbxKOAQoHRW5kU3VkbxIoLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5FbmRTdWRvUmVxdWVzdBopLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5FbmRTdWRvUmVzcG9uc2UiLsLzGAIQAoLT5JMCIjoBKiIdL2FwaS92MWFscGhhMS9zZXNzaW9uOmVuZFN1ZG8SigEKBkxvZ291dBInLmtvbmZpZGVuY2UuYXV0aC52MWFscGhhMS5Mb2dvdXRSZXF1ZXN0Gigua29uZmlkZW5jZS5hdXRoLnYxYWxwaGExLkxvZ291dFJlc3BvbnNlIi3C8xgCEAKC0+STAiE6ASoiHC9hcGkvdjFhbHBoYTEvc2Vzc2lvbjpsb2dvdXRC7gEKHGNvbS5rb25maWRlbmNlLmF1dGgudjFhbHBoYTFCEEF1dGhTZXJ2aWNlUHJvdG9QAVo6a29uZmlkZW5jZS5jbG91ZC9hcGkva29uZmlkZW5jZS9hdXRoL3YxYWxwaGExO2F1dGh2MWFscGhhMaICA0tBWKoCGEtvbmZpZGVuY2UuQXV0aC5WMWFscGhhMcoCGEtvbmZpZGVuY2VcQXV0aFxWMWFscGhhMeICJEtvbmZpZGVuY2VcQXV0aFxWMWFscGhhMVxHUEJNZXRhZGF0YeoCGktvbmZpZGVuY2U6OkF1dGg6OlYxYWxwaGExYgZwcm90bzM", [file_buf_validate_validate, file_google_api_annotations, file_google_protobuf_timestamp, file_konfidence_access_v1alpha1_access]);
 
 /**
  * @generated from message konfidence.auth.v1alpha1.BeginPasskeyRequest
@@ -321,6 +321,13 @@ export type Session = Message<"konfidence.auth.v1alpha1.Session"> & {
    * @generated from field: google.protobuf.Timestamp expire_time = 5;
    */
   expireTime?: Timestamp | undefined;
+
+  /**
+   * Empty without sudo mode.
+   *
+   * @generated from field: google.protobuf.Timestamp sudo_expire_time = 6;
+   */
+  sudoExpireTime?: Timestamp | undefined;
 };
 
 /**
@@ -329,6 +336,141 @@ export type Session = Message<"konfidence.auth.v1alpha1.Session"> & {
  */
 export const SessionSchema: GenMessage<Session> = /*@__PURE__*/
   messageDesc(file_konfidence_auth_v1alpha1_auth_service, 14);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.BeginSudoRequest
+ */
+export type BeginSudoRequest = Message<"konfidence.auth.v1alpha1.BeginSudoRequest"> & {
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.BeginSudoRequest.
+ * Use `create(BeginSudoRequestSchema)` to create a new message.
+ */
+export const BeginSudoRequestSchema: GenMessage<BeginSudoRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 15);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.BeginSudoResponse
+ */
+export type BeginSudoResponse = Message<"konfidence.auth.v1alpha1.BeginSudoResponse"> & {
+  /**
+   * PublicKeyCredentialRequestOptionsJSON of WebAuthn Level 3, empty without a passkey.
+   *
+   * @generated from field: string request_options_json = 1;
+   */
+  requestOptionsJson: string;
+
+  /**
+   * True while the account has an authenticator.
+   *
+   * @generated from field: bool code_allowed = 2;
+   */
+  codeAllowed: boolean;
+
+  /**
+   * A UUID, empty without a passkey.
+   *
+   * @generated from field: string challenge_id = 3;
+   */
+  challengeId: string;
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.BeginSudoResponse.
+ * Use `create(BeginSudoResponseSchema)` to create a new message.
+ */
+export const BeginSudoResponseSchema: GenMessage<BeginSudoResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 16);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.FinishSudoRequest
+ */
+export type FinishSudoRequest = Message<"konfidence.auth.v1alpha1.FinishSudoRequest"> & {
+  /**
+   * @generated from oneof konfidence.auth.v1alpha1.FinishSudoRequest.proof
+   */
+  proof: {
+    /**
+     * AuthenticationResponseJSON of WebAuthn Level 3.
+     *
+     * @generated from field: string response_json = 1;
+     */
+    value: string;
+    case: "responseJson";
+  } | {
+    /**
+     * 6 digits of the authenticator app.
+     *
+     * @generated from field: string code = 2;
+     */
+    value: string;
+    case: "code";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * As BeginSudo returned it. Required with response_json.
+   *
+   * @generated from field: string challenge_id = 3;
+   */
+  challengeId: string;
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.FinishSudoRequest.
+ * Use `create(FinishSudoRequestSchema)` to create a new message.
+ */
+export const FinishSudoRequestSchema: GenMessage<FinishSudoRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 17);
+
+/**
+ * The answer carries a Set-Cookie with a new session value.
+ *
+ * @generated from message konfidence.auth.v1alpha1.FinishSudoResponse
+ */
+export type FinishSudoResponse = Message<"konfidence.auth.v1alpha1.FinishSudoResponse"> & {
+  /**
+   * @generated from field: konfidence.auth.v1alpha1.Session session = 1;
+   */
+  session?: Session | undefined;
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.FinishSudoResponse.
+ * Use `create(FinishSudoResponseSchema)` to create a new message.
+ */
+export const FinishSudoResponseSchema: GenMessage<FinishSudoResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 18);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.EndSudoRequest
+ */
+export type EndSudoRequest = Message<"konfidence.auth.v1alpha1.EndSudoRequest"> & {
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.EndSudoRequest.
+ * Use `create(EndSudoRequestSchema)` to create a new message.
+ */
+export const EndSudoRequestSchema: GenMessage<EndSudoRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 19);
+
+/**
+ * @generated from message konfidence.auth.v1alpha1.EndSudoResponse
+ */
+export type EndSudoResponse = Message<"konfidence.auth.v1alpha1.EndSudoResponse"> & {
+  /**
+   * @generated from field: konfidence.auth.v1alpha1.Session session = 1;
+   */
+  session?: Session | undefined;
+};
+
+/**
+ * Describes the message konfidence.auth.v1alpha1.EndSudoResponse.
+ * Use `create(EndSudoResponseSchema)` to create a new message.
+ */
+export const EndSudoResponseSchema: GenMessage<EndSudoResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 20);
 
 /**
  * @generated from message konfidence.auth.v1alpha1.LogoutRequest
@@ -341,7 +483,7 @@ export type LogoutRequest = Message<"konfidence.auth.v1alpha1.LogoutRequest"> & 
  * Use `create(LogoutRequestSchema)` to create a new message.
  */
 export const LogoutRequestSchema: GenMessage<LogoutRequest> = /*@__PURE__*/
-  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 15);
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 21);
 
 /**
  * @generated from message konfidence.auth.v1alpha1.LogoutResponse
@@ -354,7 +496,7 @@ export type LogoutResponse = Message<"konfidence.auth.v1alpha1.LogoutResponse"> 
  * Use `create(LogoutResponseSchema)` to create a new message.
  */
 export const LogoutResponseSchema: GenMessage<LogoutResponse> = /*@__PURE__*/
-  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 16);
+  messageDesc(file_konfidence_auth_v1alpha1_auth_service, 22);
 
 /**
  * @generated from enum konfidence.auth.v1alpha1.AccountKind
@@ -425,6 +567,13 @@ export enum AuthErrorReason {
    * @generated from enum value: NEW_AUTHENTICATOR_CODE_INVALID = 5;
    */
   NEW_AUTHENTICATOR_CODE_INVALID = 5,
+
+  /**
+   * buf:lint:ignore ENUM_VALUE_PREFIX
+   *
+   * @generated from enum value: SUDO_FAILED = 6;
+   */
+  SUDO_FAILED = 6,
 }
 
 /**
@@ -494,6 +643,30 @@ export const AuthService: GenService<{
     methodKind: "unary";
     input: typeof GetSessionRequestSchema;
     output: typeof GetSessionResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.auth.v1alpha1.AuthService.BeginSudo
+   */
+  beginSudo: {
+    methodKind: "unary";
+    input: typeof BeginSudoRequestSchema;
+    output: typeof BeginSudoResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.auth.v1alpha1.AuthService.FinishSudo
+   */
+  finishSudo: {
+    methodKind: "unary";
+    input: typeof FinishSudoRequestSchema;
+    output: typeof FinishSudoResponseSchema;
+  },
+  /**
+   * @generated from rpc konfidence.auth.v1alpha1.AuthService.EndSudo
+   */
+  endSudo: {
+    methodKind: "unary";
+    input: typeof EndSudoRequestSchema;
+    output: typeof EndSudoResponseSchema;
   },
   /**
    * @generated from rpc konfidence.auth.v1alpha1.AuthService.Logout
