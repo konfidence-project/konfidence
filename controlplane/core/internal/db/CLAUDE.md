@@ -15,3 +15,4 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A change to an exported column updates every reader in the same pull request.
 - The ownership test runs each generated query under the role of its capability. Fix the query, not the test.
 - `Config.Tracer` stays nil in production. In tests, the query tracer fails the spec at its end for SQL that neither sqlc nor `db` wrote.
+- Listen on a channel only through `Pool.Listen`. The tracer allows `LISTEN` of a lowercase channel.

@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611, D-619
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611, D-619, D-850
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -88,6 +88,13 @@ func (p *Pool) Close()
 func (p *Pool) InTx(ctx context.Context, opts TxOptions, fn func(ctx context.Context, tx Tx) error) error
 func (p *Pool) InReadTx(ctx context.Context, fn func(ctx context.Context, r Reader) error) error
 func Migrate(ctx context.Context, url string, migrations fs.FS) error
+
+// Listener holds one connection of the pool that listens on one channel (D-850).
+type Listener struct{ /* unexported */ }
+
+func (p *Pool) Listen(ctx context.Context, channel string) (*Listener, error)
+func (l *Listener) Wait(ctx context.Context) (payload string, err error)
+func (l *Listener) Close()
 ```
 
 - `*Pool` MUST satisfy `Reader`, and MUST NOT satisfy `Tx`.
@@ -96,6 +103,10 @@ func Migrate(ctx context.Context, url string, migrations fs.FS) error
 - An exported read function MUST take a `Reader`.
 - Only an opener MAY hold a `*Pool`. No exported function of a capability MAY take one (D-297).
 - Production code MUST leave `Tracer` nil. Tests set it to the query tracer of `dbtest` (section 12).
+- `Listen` MUST refuse a channel that is not one or more lowercase letters.
+- `Listen` MUST hold its connection until `Close`, and run `LISTEN <channel>` on it.
+- `Wait` MUST return the payload of the next notification, or an error when the connection breaks.
+- After an error of `Wait`, the caller MUST close the listener and call `Listen` again.
 
 P4b is the first slice that updates a row from a version its caller read, so `ErrStale` arrives with it (D-611):
 
@@ -219,7 +230,7 @@ The ownership test creates roles idempotently, because roles span the whole Post
 | a capability without tables, such as `setup`, beside capabilities with tables | the ownership test passes, and the catalog finds no schema `setup` |
 | a foreign key across owners that cascades or targets a column other than `id` | the catalog check of the ownership test |
 | an `exports.sql` that grants a column that does not exist | the ownership test, when it applies the file |
-| SQL that sqlc did not generate, run in a test | the query tracer of the test pool (D-312) |
+| SQL that sqlc did not generate, run in a test | the query tracer of the test pool (D-312). It allows `LISTEN` of a channel of lowercase letters (D-850) |
 | stale generated code | `task generate` followed by `git diff --exit-code` in CI |
 | a migration that changes another schema | review, through CODEOWNERS (D-315) |
 
@@ -258,7 +269,7 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | Make a column nullable | no | Release the migration and the readers first. Write NULL only in a later release. |
 | Move a table to another owner | no | Create it in the new schema, write both, move the readers, then drop the old table. |
 
-## 14. Version 0.4.1 does not cover these cases
+## 14. Version 0.6.0 does not cover these cases
 
 
 Version 0.4.0 leaves these cases to the operator:
