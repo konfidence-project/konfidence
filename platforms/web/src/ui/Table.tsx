@@ -79,6 +79,8 @@ export type Column<Row> = {
   // The share of the width from 1024 px on. A fixed width would push the action off a narrow table.
   share: number;
   tone?: "name" | "secondary" | "primary";
+  // A stacked row loses the header row, so a value such as "—" needs its header beside it.
+  labelWhenStacked?: boolean;
 };
 
 const tones = {
@@ -141,8 +143,13 @@ export function Table<Row>(props: {
               <td
                 key={column.id}
                 role="cell"
-                className={`block min-w-0 break-words ${tones[column.tone ?? "primary"]}`}
+                className={`block min-w-0 break-words ${tones[column.tone ?? "primary"]} ${column.labelWhenStacked ? "max-lg:flex max-lg:justify-between max-lg:gap-3" : ""}`}
               >
+                {column.labelWhenStacked ? (
+                  <span aria-hidden="true" className="text-text-secondary lg:hidden">
+                    {column.header}
+                  </span>
+                ) : null}
                 {column.cell(row)}
               </td>
             ))}

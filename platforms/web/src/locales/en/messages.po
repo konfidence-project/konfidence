@@ -140,8 +140,12 @@ msgstr "Any scope"
 msgid "Applications"
 msgstr "Applications"
 
-#: src/ui/AppShell.tsx:142
-#: src/ui/AppShell.tsx:146
+#: src/features/members/roles.tsx:241
+msgid "Applications, values, releases, and promotions"
+msgstr "Applications, values, releases, and promotions"
+
+#: src/ui/AppShell.tsx:147
+#: src/ui/AppShell.tsx:151
 msgid "Approvals"
 msgstr "Approvals"
 
@@ -544,6 +548,10 @@ msgstr "Konfidence is set up"
 msgid "Landscape groups"
 msgstr "Landscape groups"
 
+#: src/features/members/roles.tsx:227
+msgid "Landscape groups and enrolments"
+msgstr "Landscape groups and enrolments"
+
 #: src/routes/$slug/projects.$project.fleet.landscapes.tsx:7
 #: src/ui/ProjectSidebar.tsx:35
 msgid "Landscapes"
@@ -568,7 +576,7 @@ msgstr "Light"
 #: src/features/members/member.tsx:152
 #: src/features/members/members.tsx:74
 #: src/features/members/people.tsx:202
-#: src/features/members/roles.tsx:236
+#: src/features/members/roles.tsx:285
 #: src/features/organisations/organisation.tsx:56
 #: src/features/organisations/organisations.tsx:76
 #: src/features/projects/projects.tsx:107
@@ -635,6 +643,7 @@ msgid "Members"
 msgstr "Members"
 
 #: src/features/members/members.tsx:212
+#: src/features/members/roles.tsx:221
 msgid "Members and invites"
 msgstr "Members and invites"
 
@@ -683,6 +692,10 @@ msgstr "New passkey link"
 #: src/ui/ProjectSwitcher.tsx:214
 msgid "New project"
 msgstr "New project"
+
+#: src/features/members/roles.tsx:224
+msgid "New projects"
+msgstr "New projects"
 
 #: src/features/organisations/organisation.tsx:139
 msgid "New reset link"
@@ -735,7 +748,7 @@ msgid "No role"
 msgstr "No role"
 
 #: src/features/members/member.tsx:286
-#: src/features/members/roles.tsx:241
+#: src/features/members/roles.tsx:290
 msgid "No roles"
 msgstr "No roles"
 
@@ -774,16 +787,17 @@ msgstr "Or you have no access to it."
 
 #: src/features/members/invites.tsx:226
 #: src/features/members/member.tsx:297
+#: src/features/members/roles.tsx:311
 msgid "Organisation"
 msgstr "Organisation"
 
 #: src/features/members/roles.tsx:259
-msgid "Organisation only"
-msgstr "Organisation only"
+#~ msgid "Organisation only"
+#~ msgstr "Organisation only"
 
 #: src/features/members/roles.tsx:259
-msgid "Organisation or project"
-msgstr "Organisation or project"
+#~ msgid "Organisation or project"
+#~ msgstr "Organisation or project"
 
 #: src/features/members/members.tsx:107
 msgid "Organisation role"
@@ -792,6 +806,10 @@ msgstr "Organisation role"
 #: src/ui/UserMenu.tsx:143
 msgid "Organisation settings"
 msgstr "Organisation settings"
+
+#: src/features/members/roles.tsx:218
+msgid "Organisation settings and sign-in"
+msgstr "Organisation settings and sign-in"
 
 #: src/features/organisations/create.tsx:97
 #: src/features/organisations/organisation.tsx:47
@@ -806,6 +824,10 @@ msgstr "Organisation settings"
 msgid "Organisations"
 msgstr "Organisations"
 
+#: src/features/members/roles.tsx:231
+msgid "Override a failed gate"
+msgstr "Override a failed gate"
+
 #: src/features/settings/account.tsx:32
 #: src/features/settings/account.tsx:40
 #: src/features/settings/account.tsx:41
@@ -813,6 +835,10 @@ msgstr "Organisations"
 #: src/ui/ProjectSidebar.tsx:34
 msgid "Overview"
 msgstr "Overview"
+
+#: src/features/members/roles.tsx:312
+msgid "Own projects"
+msgstr "Own projects"
 
 #: src/ui/Table.tsx:59
 msgid "Pages"
@@ -831,9 +857,13 @@ msgstr "Password"
 msgid "People"
 msgstr "People"
 
+#: src/features/members/roles.tsx:297
+msgid "Permission"
+msgstr "Permission"
+
 #: src/features/members/roles.tsx:263
-msgid "Permissions"
-msgstr "Permissions"
+#~ msgid "Permissions"
+#~ msgstr "Permissions"
 
 #: src/features/members/inviteDialog.tsx:130
 msgid "Pick a role."
@@ -868,6 +898,10 @@ msgstr "Project owners may add people to their projects"
 msgid "Project settings"
 msgstr "Project settings"
 
+#: src/features/members/roles.tsx:235
+msgid "Project settings and landscape grants"
+msgstr "Project settings and landscape grants"
+
 #: src/features/members/members.tsx:113
 #: src/features/session/session.tsx:469
 #: src/features/session/shell.tsx:33
@@ -877,6 +911,10 @@ msgstr "Projects"
 #: src/ui/QrCode.tsx:17
 msgid "QR code for your authenticator app"
 msgstr "QR code for your authenticator app"
+
+#: src/features/members/roles.tsx:253
+msgid "Read everything"
+msgstr "Read everything"
 
 #: src/features/login/login.tsx:223
 msgid "Recovery code"
@@ -923,15 +961,18 @@ msgstr "Reset a member"
 #: src/features/members/member.tsx:299
 #: src/features/members/people.tsx:228
 #: src/features/members/roles.tsx:140
-#: src/features/members/roles.tsx:248
 #: src/ui/RolePicker.tsx:39
 msgid "Role"
 msgstr "Role"
 
+#: src/features/members/roles.tsx:222
+msgid "Role grants"
+msgstr "Role grants"
+
 #: src/features/members/member.tsx:284
-#: src/features/members/roles.tsx:226
-#: src/features/members/roles.tsx:230
-#: src/features/members/roles.tsx:244
+#: src/features/members/roles.tsx:275
+#: src/features/members/roles.tsx:279
+#: src/features/members/roles.tsx:293
 #: src/features/session/shell.tsx:40
 msgid "Roles"
 msgstr "Roles"
@@ -940,6 +981,10 @@ msgstr "Roles"
 #: src/features/members/member.tsx:289
 msgid "Roles of {0}"
 msgstr "Roles of {0}"
+
+#: src/features/members/roles.tsx:238
+msgid "Rollout rules"
+msgstr "Rollout rules"
 
 #: src/features/setup/setup.tsx:40
 #: src/features/setup/setup.tsx:157
@@ -972,7 +1017,6 @@ msgstr "Scan the QR code with your authenticator app, or type the key. Then ente
 
 #: src/features/members/invites.tsx:223
 #: src/features/members/member.tsx:293
-#: src/features/members/roles.tsx:255
 msgid "Scope"
 msgstr "Scope"
 
@@ -1016,6 +1060,10 @@ msgstr "Send this link to {0}"
 msgid "Send this link to the new superadmin"
 msgstr "Send this link to the new superadmin"
 
+#: src/features/members/roles.tsx:223
+msgid "Service accounts"
+msgstr "Service accounts"
+
 #: src/features/members/member.tsx:325
 #: src/features/members/member.tsx:330
 msgid "Sessions"
@@ -1033,7 +1081,7 @@ msgstr "Set up Konfidence"
 #: src/features/members/member.tsx:136
 #: src/features/members/members.tsx:196
 #: src/features/members/people.tsx:88
-#: src/features/members/roles.tsx:229
+#: src/features/members/roles.tsx:278
 #: src/features/session/session.tsx:269
 #: src/features/session/session.tsx:276
 #: src/features/session/session.tsx:380
@@ -1060,6 +1108,10 @@ msgstr "Show more"
 #: src/features/settings/settings.tsx:28
 msgid "Sign-in"
 msgstr "Sign-in"
+
+#: src/features/members/roles.tsx:230
+msgid "Signing keys"
+msgstr "Signing keys"
 
 #: src/features/invite/invite.tsx:74
 #: src/features/invite/invite.tsx:93
@@ -1301,6 +1353,10 @@ msgstr "Values"
 #: src/features/members/roles.tsx:61
 msgid "Viewer"
 msgstr "Viewer"
+
+#: src/features/members/roles.tsx:232
+msgid "Webhooks"
+msgstr "Webhooks"
 
 #. placeholder {0}: found.name
 #. placeholder {1}: found.name

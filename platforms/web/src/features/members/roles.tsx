@@ -209,17 +209,66 @@ export function Waiting(props: { label: string; failed: boolean; onRetry: () => 
   );
 }
 
-// The permissions of each built-in role, read-only (web spec §9f, D-779).
+// The groups of the Roles page and the permissions of each (web spec §9f, D-820).
+function usePermissionGroups(): { id: string; label: string; permissions: string[] }[] {
+  const { t } = useLingui();
+  return [
+    {
+      id: "organisation",
+      label: t`Organisation settings and sign-in`,
+      permissions: ["organisation.edit"],
+    },
+    { id: "members", label: t`Members and invites`, permissions: ["organisation.read"] },
+    { id: "grants", label: t`Role grants`, permissions: ["role.bind", "role.edit"] },
+    { id: "service-accounts", label: t`Service accounts`, permissions: ["serviceaccount.edit"] },
+    { id: "projects", label: t`New projects`, permissions: ["project.create"] },
+    {
+      id: "landscapes",
+      label: t`Landscape groups and enrolments`,
+      permissions: ["landscapegroup.edit", "landscape.enrol"],
+    },
+    { id: "keys", label: t`Signing keys`, permissions: ["key.edit"] },
+    { id: "override", label: t`Override a failed gate`, permissions: ["gate.override"] },
+    { id: "webhooks", label: t`Webhooks`, permissions: ["webhook.edit"] },
+    {
+      id: "project-settings",
+      label: t`Project settings and landscape grants`,
+      permissions: ["project.edit", "grant.request"],
+    },
+    { id: "rollouts", label: t`Rollout rules`, permissions: ["rollout.edit"] },
+    {
+      id: "delivery",
+      label: t`Applications, values, releases, and promotions`,
+      permissions: [
+        "application.edit",
+        "values.edit",
+        "release.create",
+        "promotion.start",
+        "promotion.pause",
+        "promotion.cancel",
+      ],
+    },
+    {
+      id: "read",
+      label: t`Read everything`,
+      permissions: ["project.read", "application.read", "landscape.read"],
+    },
+  ];
+}
+
+// The permissions of each built-in role as the matrix of frame P13, read-only (web spec §9f, D-820).
 export function RolesPage() {
   const { t } = useLingui();
   const organisation = useOrganisation();
   const roleName = useRoleName();
+  const groups = usePermissionGroups();
   const list = useQuery(
     RoleService.method.listRoles,
     { organisationId: organisation.id ?? "" },
     { enabled: organisation.id !== undefined },
   );
   const name = organisation.name ?? organisation.slug;
+  const roles = list.data?.roles ?? [];
 
   return (
     <Page
@@ -237,37 +286,35 @@ export function RolesPage() {
           failed={list.error !== null}
           onRetry={() => void list.refetch()}
         />
-      ) : list.data.roles.length === 0 ? (
+      ) : roles.length === 0 ? (
         <EmptyState title={t`No roles`} />
       ) : (
         <Table
           label={t`Roles`}
           columns={[
             {
-              id: "role",
-              header: t`Role`,
-              share: 18,
+              id: "group",
+              header: t`Permission`,
+              share: 32,
               tone: "name",
-              cell: (row) => roleName(row.role),
+              cell: (row) => row.label,
             },
-            {
-              id: "scope",
-              header: t`Scope`,
-              share: 22,
-              tone: "secondary",
-              cell: (row) =>
-                row.organisationOnly ? t`Organisation only` : t`Organisation or project`,
-            },
-            {
-              id: "permissions",
-              header: t`Permissions`,
-              share: 60,
-              tone: "secondary",
-              cell: (row) => row.permissions.join(", "),
-            },
+            ...roles.map((info) => ({
+              id: String(info.role),
+              header: roleName(info.role),
+              share: 13,
+              labelWhenStacked: true,
+              tone: "primary" as const,
+              cell: (row: (typeof groups)[number]) =>
+                !row.permissions.some((permission) => info.permissions.includes(permission))
+                  ? "—"
+                  : info.organisationOnly
+                    ? t`Organisation`
+                    : t`Own projects`,
+            })),
           ]}
-          rows={list.data.roles}
-          rowKey={(row) => String(row.role)}
+          rows={groups}
+          rowKey={(row) => row.id}
         />
       )}
     </Page>
