@@ -172,12 +172,12 @@ func (s *service) start(ctx context.Context, q *queueState, l *jobsv1.Lease, rel
 
 		select {
 		case err := <-done:
-			s.report(ctx, l.GetRef(), hctx, err, timeLeft, log)
+			s.report(ctx, l.GetRef(), hctx, err, h.timeout, log)
 		case <-timer.C:
 			// Report at the deadline even when the handler ignores its context.
 			s.leases.remove(id)
-			log.Warn("the handler ran past its deadline", "deadline", deadlineText(timeLeft))
-			s.complete(ctx, failRequest(l.GetRef(), deadlineMessage(timeLeft)), log)
+			log.Warn("the handler ran past its deadline", "timeout", h.timeout)
+			s.complete(ctx, failRequest(l.GetRef(), deadlineMessage(h.timeout)), log)
 			cancelCause(errDeadline)
 			if err := <-done; err != nil {
 				log.Debug("the handler returned after its deadline", "error", err)
@@ -187,7 +187,7 @@ func (s *service) start(ctx context.Context, q *queueState, l *jobsv1.Lease, rel
 }
 
 // report maps the result of a handler to its outcome (§7.2).
-func (s *service) report(ctx context.Context, ref *jobsv1.LeaseRef, hctx context.Context, err error, timeLeft time.Duration, log *slog.Logger) {
+func (s *service) report(ctx context.Context, ref *jobsv1.LeaseRef, hctx context.Context, err error, timeout time.Duration, log *slog.Logger) {
 	cause := context.Cause(hctx)
 	if err != nil {
 		var p panicError
@@ -206,7 +206,7 @@ func (s *service) report(ctx context.Context, ref *jobsv1.LeaseRef, hctx context
 	case errors.Is(cause, errDrain):
 		s.complete(ctx, &jobsv1.CompleteRequest{Lease: ref, Outcome: &jobsv1.CompleteRequest_Release{Release: &jobsv1.Release{}}}, log)
 	case errors.Is(cause, errDeadline):
-		s.complete(ctx, failRequest(ref, deadlineMessage(timeLeft)), log)
+		s.complete(ctx, failRequest(ref, deadlineMessage(timeout)), log)
 	case IsGiveUp(err):
 		s.complete(ctx, &jobsv1.CompleteRequest{Lease: ref, Outcome: &jobsv1.CompleteRequest_GiveUp{GiveUp: &jobsv1.GiveUp{Message: s.message(ref.GetJobId(), err)}}}, log)
 	default:
@@ -230,18 +230,9 @@ func (s *service) fixedMessage(id string) string {
 	return fmt.Sprintf("the handler failed; see the log of %s, job %s", s.name, id)
 }
 
-// deadlineMessage writes the timeout of the kind. The lease names the time left,
-// which is the timeout minus the time of the claim, so it rounds to the unit
-// that a declared timeout uses.
-func deadlineMessage(timeLeft time.Duration) string {
-	return "the handler ran past its deadline of " + deadlineText(timeLeft)
-}
-
-func deadlineText(timeLeft time.Duration) string {
-	if timeLeft >= time.Second {
-		return timeLeft.Round(time.Second).String()
-	}
-	return timeLeft.Round(time.Millisecond).String()
+// deadlineMessage writes the timeout of the kind as Go formats a duration (§7.2).
+func deadlineMessage(timeout time.Duration) string {
+	return "the handler ran past its deadline of " + timeout.String()
 }
 
 // complete reports an outcome and retries it on unavailable with the backoff of §7.

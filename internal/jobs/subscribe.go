@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -23,15 +24,16 @@ type Job[T proto.Message] struct {
 
 // Handler binds a function to one kind. Build it with Kind.With.
 type Handler struct {
-	kind  string
-	queue Queue
-	run   func(ctx context.Context, lease *jobsv1.Lease) error
+	kind    string
+	queue   Queue
+	timeout time.Duration // of the kind, for the deadline message (§7.2)
+	run     func(ctx context.Context, lease *jobsv1.Lease) error
 }
 
 // With binds fn to the kind. It is a method of Kind because a Go method cannot
 // take its own type parameter, so a handler of another argument type does not compile.
 func (k Kind[T]) With(fn func(context.Context, Job[T]) error) Handler {
-	h := Handler{kind: k.name, queue: k.queue}
+	h := Handler{kind: k.name, queue: k.queue, timeout: k.timeout}
 	if fn == nil {
 		return h
 	}
