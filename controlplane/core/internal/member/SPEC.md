@@ -1,6 +1,6 @@
 # Member specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-300, D-394, D-410, D-438, D-472, D-476, D-568, D-652, D-656, D-670. Also D-672, D-676 to D-679, D-684, D-688. Also D-440, D-441, D-648, D-753, D-778 to D-782, D-784, D-785, D-793 to D-796, D-798, D-799
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-300, D-394, D-410, D-438, D-472, D-476, D-568, D-652, D-656, D-670. Also D-672, D-676 to D-679, D-684, D-688. Also D-440, D-441, D-648, D-753, D-778 to D-782, D-784, D-785, D-793 to D-796, D-798, D-799, D-813
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The capability `member` lets a person accept an invite and replace a lost login.
@@ -363,6 +363,7 @@ enum MemberErrorReason {
 5. Call `account.CreateMemberResetLink`. The response holds the reset link.
 
 `GetMember` MUST return the member, every binding of the member in the organisation, and the live sessions of the person.
+The sessions include those of other organisations, because ending them acts on every organisation too (D-813).
 
 - `resettable` MUST be true only when the member holds no other membership (D-780).
 - `ListMembers` MUST order by name, then by ID (account spec §9), and page as public API spec §7 requires.
