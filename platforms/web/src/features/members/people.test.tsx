@@ -130,6 +130,8 @@ type Acme = {
   projects: StoredProject[];
   // The switch "Project owners may add people to their projects" (D-784).
   projectOwnersInvite: boolean;
+  // How often GetMyAccess answered, so a test sees the page after its actions are known.
+  accessAnswers: number;
 };
 
 let nextBinding = 1;
@@ -276,6 +278,7 @@ function installation(acme: Acme): Transport {
           (request.projectId !== "" &&
             permissions.includes("role.bind") &&
             acme.projectOwnersInvite);
+        acme.accessAnswers += 1;
         return {
           organisationRole: organisationBinding?.role ?? Role.UNSPECIFIED,
           projectRole: projectBinding?.role ?? Role.UNSPECIFIED,
@@ -305,6 +308,9 @@ function installation(acme: Acme): Transport {
         return { projects, nextPageToken: "", totalSize: projects.length };
       },
       getProject: (request) => {
+        if (request.organisationId !== organisationId) {
+          throw apiError(Code.InvalidArgument, "INVALID_REQUEST");
+        }
         const found = acme.projects.find((p) => p.id === request.projectId);
         if (!found || !readable(acme, found.id)) throw apiError(Code.NotFound, "NOT_FOUND");
         return { project: projectMessage(found) };
@@ -525,7 +531,22 @@ function acmeWith(me: Person, bindings: StoredBinding[], projectOwnersInvite = f
     bindings,
     projects: [payments],
     projectOwnersInvite,
+    accessAnswers: 0,
   };
+}
+
+// The page after GetMyAccess answered, so an action that stays hidden is hidden by access.
+async function accessKnown(acme: Acme): Promise<void> {
+  await eventually(() => expect(acme.accessAnswers).toBeGreaterThan(0));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+}
+
+function breadcrumbs(): string[] {
+  return Array.from(document.querySelectorAll('[aria-label="Breadcrumbs"] li'), (crumb) =>
+    (crumb.textContent ?? "").trim(),
+  );
 }
 
 // The rows of People that name a person.
@@ -573,6 +594,7 @@ describe("People of a project", () => {
     open(peoplePath(payments), installation(acme));
 
     await eventually(() => expect(findRow("Grace Hopper")).toBeDefined());
+    await accessKnown(acme);
     expect(findAction("Invite")).toBeUndefined();
     for (const personRow of peopleRows()) {
       expect(actions(personRow).map(accessibleName)).toEqual([]);
@@ -592,7 +614,36 @@ describe("People of a project", () => {
     open(peoplePath(payments), installation(acme));
 
     await eventually(() => expect(findRow("Grace Hopper")).toBeDefined());
+    await accessKnown(acme);
     expect(findAction("Invite")).toBeUndefined();
+  });
+
+  it("shows a Project owner no role change or removal while the organisation keeps project owners from adding people", async () => {
+    const acme = acmeWith(
+      barbara,
+      [
+        bind(ada, Role.ADMINISTRATOR),
+        bind(barbara, Role.PROJECT_OWNER, payments.id),
+        bind(grace, Role.DEVELOPER, payments.id),
+      ],
+      false,
+    );
+    open(peoplePath(payments), installation(acme));
+
+    await eventually(() => expect(findRow("Grace Hopper")).toBeDefined());
+    await accessKnown(acme);
+    for (const personRow of peopleRows()) {
+      expect(actions(personRow).map(accessibleName)).toEqual([]);
+    }
+  });
+
+  it("names the project in the breadcrumbs of People", async () => {
+    const acme = acmeWith(ada, [bind(ada, Role.ADMINISTRATOR)]);
+    open(peoplePath(payments), installation(acme));
+
+    await eventually(() =>
+      expect(breadcrumbs()).toEqual(["Acme", "Payments", "Settings", "People"]),
+    );
   });
 
   it("shows a member whom an Administrator invites to the project in People at once, and no link", async () => {
