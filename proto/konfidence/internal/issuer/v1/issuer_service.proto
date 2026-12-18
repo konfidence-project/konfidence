@@ -80,6 +80,15 @@ message StartPasswordLoginResponse {
   string password_hash = 2;
   // A plain UUID.
   string attempt_id = 3;
+  // The password row that the hash came from, empty without one (D-744).
+  Version password = 4;
+}
+
+// Version names one state of a row: its ID and its version column.
+message Version {
+  // A plain UUID.
+  string id = 1;
+  int64 version = 2;
 }
 
 message AcceptPasswordRequest {
@@ -88,6 +97,8 @@ message AcceptPasswordRequest {
   string account_id = 2;
   // A plain UUID.
   string attempt_id = 3;
+  // As StartPasswordLogin returned it.
+  Version password = 4;
 }
 
 message AcceptPasswordResponse {
@@ -106,6 +117,8 @@ message StartCodeLoginResponse {
   EncryptedSecret secret = 3;
   // A plain UUID.
   string attempt_id = 4;
+  // The authenticator row that the secret came from.
+  Version authenticator = 5;
 }
 
 message FinishCodeLoginRequest {
@@ -114,6 +127,8 @@ message FinishCodeLoginRequest {
   int64 step = 2;
   // The session of this browser as a plain UUID, empty without one.
   string replaced_session_id = 3;
+  // As StartCodeLogin returned it.
+  Version authenticator = 4;
 }
 
 message FinishCodeLoginResponse {

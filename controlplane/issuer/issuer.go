@@ -43,11 +43,11 @@ func New(ctx context.Context, env runtime.RequestPathEnv, cfg Config) (runtime.S
 	return build(ctx, env, cfg, time.Now)
 }
 
-func newService(ctx context.Context, env runtime.RequestPathEnv, now func() time.Time) (runtime.Service, error) {
-	return build(ctx, env, defaultConfig(), now)
+func newService(ctx context.Context, env runtime.RequestPathEnv, now func() time.Time, opts ...password.Option) (runtime.Service, error) {
+	return build(ctx, env, defaultConfig(), now, opts...)
 }
 
-func build(_ context.Context, env runtime.RequestPathEnv, cfg Config, now func() time.Time) (runtime.Service, error) {
+func build(_ context.Context, env runtime.RequestPathEnv, cfg Config, now func() time.Time, opts ...password.Option) (runtime.Service, error) {
 	if env.PublicURL == nil {
 		return nil, errors.New("issuer: publicURL is empty")
 	}
@@ -60,7 +60,7 @@ func build(_ context.Context, env runtime.RequestPathEnv, cfg Config, now func()
 	}
 	issuerv1connect.RegisterPasskeyServiceHandler(env.Internal, svc)
 	keyring := keyringv1connect.NewKeyringServiceClient(env.Core)
-	hasher := password.New(keyring, cfg.PasswordHashing.MaxParallel)
+	hasher := password.New(keyring, cfg.PasswordHashing.MaxParallel, opts...)
 	auths := authenticator.New(keyring, now)
 	issuerv1connect.RegisterCredentialServiceHandler(env.Internal, credential.New(hasher, auths))
 	login, err := auth.New(env.PublicURL, env.Core, hasher, auths, env.Logger, now)

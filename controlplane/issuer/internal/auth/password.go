@@ -50,9 +50,11 @@ func (s *Service) LoginPassword(ctx context.Context, req *authv1alpha1.LoginPass
 		Email:     req.GetEmail(),
 		AccountId: started.GetAccountId(),
 		AttemptId: started.GetAttemptId(),
+		Password:  started.GetPassword(),
 	})
 	if err != nil {
-		if connect.CodeOf(err) == connect.CodeNotFound {
+		// The password changed or the account is gone while the issuer hashed (D-744).
+		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 			return nil, s.failed(nil, "password")
 		}
 		return nil, s.coreFailure(err)
@@ -77,9 +79,11 @@ func (s *Service) VerifyCode(ctx context.Context, req *authv1alpha1.VerifyCodeRe
 		ChallengeId:       req.GetChallengeId(),
 		Step:              step,
 		ReplacedSessionId: callerSession(ctx),
+		Authenticator:     started.GetAuthenticator(),
 	})
 	if err != nil {
-		// The core refuses a step that the account already used.
+		// The core refuses a step that the account already used, and a code
+		// of an authenticator that changed since StartCodeLogin (D-744).
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 			return nil, s.failed(nil, "code")
 		}

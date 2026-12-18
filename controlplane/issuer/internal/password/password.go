@@ -46,11 +46,34 @@ var ErrBusy = errors.New("password: too many hashes at once")
 type Hasher struct {
 	keyring keyringv1connect.KeyringServiceClient
 	turns   chan struct{}
+	derived func()
+}
+
+// Option changes a hasher.
+type Option func(*Hasher)
+
+// WithDerivationHook makes the hasher call f after each Argon2id derivation,
+// so a test proves how much work a login did.
+func WithDerivationHook(f func()) Option {
+	return func(h *Hasher) { h.derived = f }
 }
 
 // New builds a hasher. maxParallel must be at least 1.
-func New(keyring keyringv1connect.KeyringServiceClient, maxParallel int) *Hasher {
-	return &Hasher{keyring: keyring, turns: make(chan struct{}, max(maxParallel, 1))}
+func New(keyring keyringv1connect.KeyringServiceClient, maxParallel int, opts ...Option) *Hasher {
+	h := &Hasher{keyring: keyring, turns: make(chan struct{}, max(maxParallel, 1))}
+	for _, opt := range opts {
+		opt(h)
+	}
+	return h
+}
+
+// derive is the one place that runs Argon2id.
+func (h *Hasher) derive(password, salt []byte) []byte {
+	sum := argon2.IDKey(password, salt, passes, memoryKiB, lanes, keyBytes)
+	if h.derived != nil {
+		h.derived()
+	}
+	return sum
 }
 
 // Turn waits up to 2 s for a turn. The caller holds the turn until it calls
@@ -86,7 +109,7 @@ func (h *Hasher) Hash(ctx context.Context, password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("password: draw salt: %w", err)
 	}
-	sum := argon2.IDKey([]byte(normal), salt, passes, memoryKiB, lanes, keyBytes)
+	sum := h.derive([]byte(normal), salt)
 	res, err := h.keyring.Hmac(ctx, &keyringv1.HmacRequest{Purpose: keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER, Data: sum})
 	if err != nil {
 		return "", fmt.Errorf("password: apply pepper: %w", err)
@@ -105,7 +128,7 @@ func (h *Hasher) Verify(ctx context.Context, password, stored string) (bool, err
 		// so an unknown address costs what a known one costs.
 		salt, mac, keyID = make([]byte, saltBytes), make([]byte, keyBytes), ""
 	}
-	sum := argon2.IDKey(normal, salt, passes, memoryKiB, lanes, keyBytes)
+	sum := h.derive(normal, salt)
 	res, err := h.keyring.Hmac(ctx, &keyringv1.HmacRequest{Purpose: keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER, KeyId: keyID, Data: sum})
 	if err != nil {
 		return false, fmt.Errorf("password: apply pepper: %w", err)

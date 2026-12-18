@@ -210,13 +210,17 @@ WHERE kind = 'member' AND lower(email) = lower(@email::text);
 INSERT INTO account.account (id, kind, name, email, user_handle)
 VALUES (@id, 'member', @name, @email, @user_handle);
 
--- A superadmin matches no row, so the caller sees zero rows. An existing membership counts as a success.
+-- A superadmin matches no row, so the caller sees zero rows. An existing
+-- membership also gives zero rows and writes nothing, so MemberExists tells the two apart.
 -- name: CreateMembership :execrows
 INSERT INTO account.membership (account_id, organisation_id)
 SELECT a.id, @organisation_id
 FROM account.account AS a
 WHERE a.id = @account_id AND a.kind = 'member'
-ON CONFLICT (account_id, organisation_id) DO UPDATE SET updated_at = account.membership.updated_at;
+ON CONFLICT (account_id, organisation_id) DO NOTHING;
+
+-- name: MemberExists :one
+SELECT EXISTS (SELECT 1 FROM account.account WHERE id = @id AND kind = 'member');
 
 -- name: CreatePassword :exec
 INSERT INTO account.password (account_id, password_hash)
@@ -333,10 +337,19 @@ WHERE address_hash = @address_hash;
 DELETE FROM account.login_attempt WHERE address_hash = @address_hash;
 
 -- name: FindPasswordHash :one
-SELECT a.id, p.password_hash
+SELECT a.id, p.password_hash, p.id AS password_id, p.version AS password_version
 FROM account.account AS a
 JOIN account.password AS p ON p.account_id = a.id
 WHERE a.kind = 'member' AND lower(a.email) = lower(@email::text);
+
+-- A share lock keeps a reset from changing the row until the transaction of the login ends (D-744).
+-- name: LockPassword :one
+SELECT p.id
+FROM account.password AS p
+JOIN account.account AS a ON a.id = p.account_id
+WHERE a.kind = 'member' AND lower(a.email) = lower(@email::text) AND a.id = @account_id
+  AND p.id = @password_id AND p.version = @password_version
+FOR SHARE OF p;
 
 -- name: CreatePasswordLogin :one
 INSERT INTO account.password_login (account_id, address_hash, expires_at)
@@ -357,7 +370,7 @@ WHERE id IN (
 -- name: FindPasswordLogin :one
 SELECT l.id, l.address_hash, l.new_secret, l.new_key_id,
        a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at,
-       u.secret, u.key_id
+       u.secret, u.key_id, u.id AS authenticator_id, u.version AS authenticator_version
 FROM account.password_login AS l
 JOIN account.account AS a ON a.id = l.account_id
 JOIN account.authenticator AS u ON u.account_id = l.account_id
@@ -377,12 +390,12 @@ RETURNING account_id, address_hash, new_secret, new_key_id;
 -- name: AdvanceAuthenticatorStep :execrows
 UPDATE account.authenticator
 SET last_step = @step, updated_at = now(), version = version + 1
-WHERE account_id = @account_id AND last_step < @step;
+WHERE account_id = @account_id AND id = @authenticator_id AND version = @authenticator_version AND last_step < @step;
 
 -- name: ReplaceAuthenticator :execrows
 UPDATE account.authenticator
 SET secret = @secret, key_id = @key_id, last_step = @step, updated_at = now(), version = version + 1
-WHERE account_id = @account_id;
+WHERE account_id = @account_id AND last_step < @step;
 
 -- name: DeleteRecoveryCode :execrows
 DELETE FROM account.recovery_code

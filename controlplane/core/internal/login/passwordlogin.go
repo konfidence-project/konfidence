@@ -74,6 +74,21 @@ func parseUUID(s, field string) (uuid.UUID, error) {
 	return id, nil
 }
 
+// rowVersion reads a Version of the issuer. An empty or unreadable one becomes
+// the nil UUID, which names no row. The account functions then answer as for a
+// row that changed, after their own checks of the state of the login.
+func rowVersion(v *issuerv1.Version) account.RowVersion {
+	id, err := uuid.Parse(v.GetId())
+	if err != nil {
+		return account.RowVersion{}
+	}
+	return account.RowVersion{ID: id, Version: v.GetVersion()}
+}
+
+func fromRowVersion(v account.RowVersion) *issuerv1.Version {
+	return &issuerv1.Version{Id: v.ID.String(), Version: v.Version}
+}
+
 func parseReplaced(s string) (uuid.UUID, error) {
 	if s == "" {
 		return uuid.Nil, nil
@@ -99,6 +114,8 @@ func passwordLoginError(err error) error {
 		return errNotFound("login not found")
 	case errors.Is(err, account.ErrCodeUsed):
 		return errPrecondition("code is unknown or used")
+	case errors.Is(err, account.ErrPasswordChanged):
+		return errPrecondition("password changed")
 	}
 	return err
 }
@@ -114,16 +131,18 @@ func (s *IssuerService) StartPasswordLogin(ctx context.Context, req *issuerv1.St
 	if err != nil {
 		return nil, err
 	}
-	res := &issuerv1.StartPasswordLoginResponse{AttemptId: attempt.ID.String()}
-	id, stored, err := account.FindPasswordHash(ctx, s.pool, req.GetEmail())
+	// An unknown address gets the same fields, with an empty version.
+	res := &issuerv1.StartPasswordLoginResponse{AttemptId: attempt.ID.String(), Password: &issuerv1.Version{}}
+	found, err := account.FindPassword(ctx, s.pool, req.GetEmail())
 	if errors.Is(err, account.ErrAccountNotFound) {
 		return res, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	res.AccountId = publicid.Format(publicid.Account, id)
-	res.PasswordHash = stored
+	res.AccountId = publicid.Format(publicid.Account, found.AccountID)
+	res.PasswordHash = found.Hash
+	res.Password = fromRowVersion(found.Row)
 	return res, nil
 }
 
@@ -141,13 +160,12 @@ func (s *IssuerService) AcceptPassword(ctx context.Context, req *issuerv1.Accept
 	if err != nil {
 		return nil, err
 	}
+	password := rowVersion(req.GetPassword())
 	var challengeID uuid.UUID
 	err = s.pool.InTx(ctx, db.TxOptions{}, func(ctx context.Context, tx db.Tx) error {
-		owner, _, err := account.FindPasswordHash(ctx, tx, req.GetEmail())
-		if errors.Is(err, account.ErrAccountNotFound) || (err == nil && owner != accountID) {
-			return errPrecondition("address does not name the account")
-		}
-		if err != nil {
+		// The lock holds until the challenge exists, so a reset that comes
+		// later ends it (D-744, D-679).
+		if err := account.LockPassword(ctx, tx, req.GetEmail(), accountID, password); err != nil {
 			return err
 		}
 		if err := account.TakeBackAttempt(ctx, tx, hash, attemptID); err != nil {
@@ -157,7 +175,7 @@ func (s *IssuerService) AcceptPassword(ctx context.Context, req *issuerv1.Accept
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, passwordLoginError(err)
 	}
 	return &issuerv1.AcceptPasswordResponse{ChallengeId: challengeID.String()}, nil
 }
@@ -181,10 +199,11 @@ func (s *IssuerService) StartCodeLogin(ctx context.Context, req *issuerv1.StartC
 		return nil, err
 	}
 	return &issuerv1.StartCodeLoginResponse{
-		AccountId: publicid.Format(publicid.Account, l.Account.ID),
-		Email:     l.Account.Email,
-		Secret:    fromSecret(l.Secret),
-		AttemptId: attempt.ID.String(),
+		AccountId:     publicid.Format(publicid.Account, l.Account.ID),
+		Email:         l.Account.Email,
+		Secret:        fromSecret(l.Secret),
+		AttemptId:     attempt.ID.String(),
+		Authenticator: fromRowVersion(l.Authenticator),
 	}, nil
 }
 
@@ -224,8 +243,9 @@ func (s *IssuerService) FinishCodeLogin(ctx context.Context, req *issuerv1.Finis
 	if err != nil {
 		return nil, errNotFound("login not found")
 	}
+	authenticator := rowVersion(req.GetAuthenticator())
 	cookie, err := s.finishLogin(ctx, req.GetReplacedSessionId(), func(ctx context.Context, tx db.Tx) (account.PasswordLogin, error) {
-		return account.FinishCodeLogin(ctx, tx, id, req.GetStep())
+		return account.FinishCodeLogin(ctx, tx, id, req.GetStep(), authenticator)
 	})
 	if err != nil {
 		return nil, err

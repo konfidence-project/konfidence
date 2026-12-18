@@ -169,7 +169,15 @@ func CreateMembership(ctx context.Context, tx db.Tx, accountID, organisationID u
 	if err != nil {
 		return fmt.Errorf("account: create membership: %w", err)
 	}
-	if n == 0 {
+	if n > 0 {
+		return nil
+	}
+	// No new row: the account is no member, or the membership exists already.
+	isMember, err := New(tx).MemberExists(ctx, accountID)
+	if err != nil {
+		return fmt.Errorf("account: find member: %w", err)
+	}
+	if !isMember {
 		return ErrAccountNotFound
 	}
 	return nil

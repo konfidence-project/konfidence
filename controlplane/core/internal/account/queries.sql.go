@@ -58,16 +58,23 @@ func (q *Queries) AddAttempt(ctx context.Context, arg AddAttemptParams) (AddAtte
 const advanceAuthenticatorStep = `-- name: AdvanceAuthenticatorStep :execrows
 UPDATE account.authenticator
 SET last_step = $1, updated_at = now(), version = version + 1
-WHERE account_id = $2 AND last_step < $1
+WHERE account_id = $2 AND id = $3 AND version = $4 AND last_step < $1
 `
 
 type AdvanceAuthenticatorStepParams struct {
-	Step      int64
-	AccountID uuid.UUID
+	Step                 int64
+	AccountID            uuid.UUID
+	AuthenticatorID      uuid.UUID
+	AuthenticatorVersion int64
 }
 
 func (q *Queries) AdvanceAuthenticatorStep(ctx context.Context, arg AdvanceAuthenticatorStepParams) (int64, error) {
-	result, err := q.db.Exec(ctx, advanceAuthenticatorStep, arg.Step, arg.AccountID)
+	result, err := q.db.Exec(ctx, advanceAuthenticatorStep,
+		arg.Step,
+		arg.AccountID,
+		arg.AuthenticatorID,
+		arg.AuthenticatorVersion,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -271,7 +278,7 @@ INSERT INTO account.membership (account_id, organisation_id)
 SELECT a.id, $1
 FROM account.account AS a
 WHERE a.id = $2 AND a.kind = 'member'
-ON CONFLICT (account_id, organisation_id) DO UPDATE SET updated_at = account.membership.updated_at
+ON CONFLICT (account_id, organisation_id) DO NOTHING
 `
 
 type CreateMembershipParams struct {
@@ -279,7 +286,8 @@ type CreateMembershipParams struct {
 	AccountID      uuid.UUID
 }
 
-// A superadmin matches no row, so the caller sees zero rows. An existing membership counts as a success.
+// A superadmin matches no row, so the caller sees zero rows. An existing
+// membership also gives zero rows and writes nothing, so MemberExists tells the two apart.
 func (q *Queries) CreateMembership(ctx context.Context, arg CreateMembershipParams) (int64, error) {
 	result, err := q.db.Exec(ctx, createMembership, arg.OrganisationID, arg.AccountID)
 	if err != nil {
@@ -906,28 +914,35 @@ func (q *Queries) FindPasskey(ctx context.Context, credentialID []byte) (FindPas
 }
 
 const findPasswordHash = `-- name: FindPasswordHash :one
-SELECT a.id, p.password_hash
+SELECT a.id, p.password_hash, p.id AS password_id, p.version AS password_version
 FROM account.account AS a
 JOIN account.password AS p ON p.account_id = a.id
 WHERE a.kind = 'member' AND lower(a.email) = lower($1::text)
 `
 
 type FindPasswordHashRow struct {
-	ID           uuid.UUID
-	PasswordHash string
+	ID              uuid.UUID
+	PasswordHash    string
+	PasswordID      uuid.UUID
+	PasswordVersion int64
 }
 
 func (q *Queries) FindPasswordHash(ctx context.Context, email string) (FindPasswordHashRow, error) {
 	row := q.db.QueryRow(ctx, findPasswordHash, email)
 	var i FindPasswordHashRow
-	err := row.Scan(&i.ID, &i.PasswordHash)
+	err := row.Scan(
+		&i.ID,
+		&i.PasswordHash,
+		&i.PasswordID,
+		&i.PasswordVersion,
+	)
 	return i, err
 }
 
 const findPasswordLogin = `-- name: FindPasswordLogin :one
 SELECT l.id, l.address_hash, l.new_secret, l.new_key_id,
        a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at,
-       u.secret, u.key_id
+       u.secret, u.key_id, u.id AS authenticator_id, u.version AS authenticator_version
 FROM account.password_login AS l
 JOIN account.account AS a ON a.id = l.account_id
 JOIN account.authenticator AS u ON u.account_id = l.account_id
@@ -935,18 +950,20 @@ WHERE l.id = $1 AND l.expires_at > now()
 `
 
 type FindPasswordLoginRow struct {
-	ID          uuid.UUID
-	AddressHash []byte
-	NewSecret   []byte
-	NewKeyID    pgtype.Text
-	AccountID   uuid.UUID
-	Kind        AccountAccountKind
-	Name        string
-	Email       string
-	UserHandle  []byte
-	CreatedAt   pgtype.Timestamptz
-	Secret      []byte
-	KeyID       string
+	ID                   uuid.UUID
+	AddressHash          []byte
+	NewSecret            []byte
+	NewKeyID             pgtype.Text
+	AccountID            uuid.UUID
+	Kind                 AccountAccountKind
+	Name                 string
+	Email                string
+	UserHandle           []byte
+	CreatedAt            pgtype.Timestamptz
+	Secret               []byte
+	KeyID                string
+	AuthenticatorID      uuid.UUID
+	AuthenticatorVersion int64
 }
 
 func (q *Queries) FindPasswordLogin(ctx context.Context, id uuid.UUID) (FindPasswordLoginRow, error) {
@@ -965,6 +982,8 @@ func (q *Queries) FindPasswordLogin(ctx context.Context, id uuid.UUID) (FindPass
 		&i.CreatedAt,
 		&i.Secret,
 		&i.KeyID,
+		&i.AuthenticatorID,
+		&i.AuthenticatorVersion,
 	)
 	return i, err
 }
@@ -1197,6 +1216,35 @@ func (q *Queries) LockMember(ctx context.Context, id uuid.UUID) (uuid.UUID, erro
 	return id_2, err
 }
 
+const lockPassword = `-- name: LockPassword :one
+SELECT p.id
+FROM account.password AS p
+JOIN account.account AS a ON a.id = p.account_id
+WHERE a.kind = 'member' AND lower(a.email) = lower($1::text) AND a.id = $2
+  AND p.id = $3 AND p.version = $4
+FOR SHARE OF p
+`
+
+type LockPasswordParams struct {
+	Email           string
+	AccountID       uuid.UUID
+	PasswordID      uuid.UUID
+	PasswordVersion int64
+}
+
+// A share lock keeps a reset from changing the row until the transaction of the login ends (D-744).
+func (q *Queries) LockPassword(ctx context.Context, arg LockPasswordParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockPassword,
+		arg.Email,
+		arg.AccountID,
+		arg.PasswordID,
+		arg.PasswordVersion,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockSetup = `-- name: LockSetup :exec
 SELECT pg_advisory_xact_lock(hashtextextended('konfidence.account.setup', 0))
 `
@@ -1206,10 +1254,21 @@ func (q *Queries) LockSetup(ctx context.Context) error {
 	return err
 }
 
+const memberExists = `-- name: MemberExists :one
+SELECT EXISTS (SELECT 1 FROM account.account WHERE id = $1 AND kind = 'member')
+`
+
+func (q *Queries) MemberExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, memberExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const replaceAuthenticator = `-- name: ReplaceAuthenticator :execrows
 UPDATE account.authenticator
 SET secret = $1, key_id = $2, last_step = $3, updated_at = now(), version = version + 1
-WHERE account_id = $4
+WHERE account_id = $4 AND last_step < $3
 `
 
 type ReplaceAuthenticatorParams struct {

@@ -12,7 +12,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/big"
-	"net/url"
 	"strings"
 	"time"
 
@@ -60,7 +59,7 @@ func (a *Authenticators) Create(ctx context.Context, accountID, email string) (s
 		return nil, "", "", fmt.Errorf("authenticator: encrypt secret: %w", err)
 	}
 	key = base32NoPad.EncodeToString(raw)
-	uri = "otpauth://totp/Konfidence:" + url.PathEscape(email) + "?secret=" + key + "&issuer=Konfidence"
+	uri = "otpauth://totp/Konfidence:" + percentEncode(email) + "?secret=" + key + "&issuer=Konfidence"
 	return &issuerv1.EncryptedSecret{Ciphertext: res.GetCiphertext(), KeyId: res.GetKeyId()}, key, uri, nil
 }
 
@@ -147,4 +146,23 @@ func (a *Authenticators) HashRecoveryCode(ctx context.Context, accountID, code s
 		return nil, fmt.Errorf("authenticator: hash recovery code: %w", err)
 	}
 	return &issuerv1.RecoveryCodeHash{Hash: res.GetMac(), KeyId: res.GetKeyId()}, nil
+}
+
+// percentEncode escapes every byte except the unreserved characters of
+// RFC 3986 (D-745). url.PathEscape keeps + and @, and some apps read + as a space.
+func percentEncode(s string) string {
+	const hex = "0123456789ABCDEF"
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case 'A' <= c && c <= 'Z', 'a' <= c && c <= 'z', '0' <= c && c <= '9', c == '-', c == '.', c == '_', c == '~':
+			b.WriteByte(c)
+		default:
+			b.WriteByte('%')
+			b.WriteByte(hex[c>>4])
+			b.WriteByte(hex[c&0x0f])
+		}
+	}
+	return b.String()
 }
