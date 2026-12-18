@@ -8197,7 +8197,7 @@ Two replicas that create a key at the same time end with the row of one of them.
 
 - Date: 2026-12-18
 - Stage: 4
-- Decision: The keyring returns every key of the key file wrapped. The core stores them in one transaction and skips keys that exist.
+- Decision: The keyring returns every key of the key file wrapped. The core stores them in one transaction, and stores none when a key exists.
   The start fails when the database holds no key, an account exists, and the keyring finds no key file.
 - Rejected: An advisory lock, which needs a transaction around the call of the keyring (D-300).
 - Replaces: none
@@ -8271,3 +8271,15 @@ The operator decided D-756 at gate A of the slice `keyring-envelope`.
 - Replaces: none
 
 The tests of the binary create a database, and read the rows of `keyring.key`.
+
+## D-758 closes the findings of gate B of keyring-envelope
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The core refuses every keyring call until its start steps passed. The import stores all keys or none.
+  A start never creates a pepper while an account exists. `Sign` and `Unlock` refuse a key whose stored public key was replaced.
+  `VerifyWithSecret` compares a MAC, and `HmacWithSecret` only computes one.
+- Rejected: One call that computes or compares, which hands a MAC to a caller that forgets the expected one.
+- Replaces: D-734 in part, for the comparison
+
+A verifier still trusts the public key of the table. The check of the keyring shows a replaced key at its next use.
