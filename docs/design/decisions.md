@@ -9668,3 +9668,13 @@ D-911 answers the open owners of blob spec §15.
 
 A release then needs a bridge of the newest version, which the first landscapes run anyway.
 A later decision gives each release its own lists (D-035, D-061).
+
+## D-848 splits slice M1 into the API, the wizard, and the scanner
+
+- Date: 2026-12-18
+- Stage: 9
+- Decision: M1 runs as three slices: `applications-api` (plan 10), `application-wizard` (plan 11), and `scanner` (plan 12). Plan 11 builds on plan 10. Plan 12 runs beside both.
+- Rejected: One slice for M1. The graph editor of frame A5 matches the three capabilities in size. Gate B would hold the API back.
+- Replaces: none
+
+The API slice tests every rule through the public API before a page exists.
