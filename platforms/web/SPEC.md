@@ -639,6 +639,8 @@ action ── call ── SUDO_REQUIRED ──► "Confirm it's you" ── Begi
 - "Next" MUST use `next_page_token`. "Previous" MUST use the token that the UI kept for the earlier page.
 - A new search or filter MUST start again at the first page, because a token binds its filter.
 - A page MAY hide columns of the data table.
+- Below 1024 px, the data table MUST stack each row as a card.
+- A stacked cell MUST show its column header when its value alone names nothing, as in the Roles matrix.
 - Every empty state MUST sit on the canvas, without a card (D-792).
 - A save that ends in `STALE_ETAG` MUST show the banner "Changed by someone else" with a reload (D-783).
 - The form MUST keep its input while that banner shows.
