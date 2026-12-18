@@ -1,7 +1,7 @@
 # Access specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-579 to D-581, D-645, D-653 to D-655, D-673, D-677, D-678
-**Implementation plan:** `docs/design/build-plan.md`: phases 5 and 6
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799
+**Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The package `access` decides whether a caller may run an RPC of the core.
 It holds the compiled table for internal calls and the check for people and service accounts.
@@ -27,6 +27,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Subject | The holder of a binding: a person, a service account, or a group of the identity provider (D-400). |
 | Scope | An organisation, a project, an application, a landscape group, or a landscape (D-432). |
 | Scope chain | A scope and every scope above it, up to the organisation. |
+| Sudo mode | A span after a second factor in which a session may run protected actions (D-451, D-793). |
 | Access rule | The protobuf option of an RPC that names its permission and its scope field (D-437). |
 | Claim rule | A rule that maps a token of a trusted issuer to one service account (D-436). |
 | Approval rule | A rule on an edge or a landscape that names a role and a count (D-104). |
@@ -40,16 +41,19 @@ request ── session cookie, API token, or issuer token
 caller: principal, superadmin, or anonymous
   │
   ▼ access rule of the RPC (protobuf option)
-permission + scope field ──► scope id from the request
+permission or member + scope field ──► scope id from the request
   │
-  ▼ scope chain: application ► project ► organisation
-  │              landscape ► landscape groups ► organisation
+  ▼ scope chain in 0.6.0: project ► organisation, organisation ► itself
+  │ later: application ► project ► organisation
+  │        landscape ► landscape groups ► organisation
   ▼ bindings of the caller, read from the database (D-439)
 union of permissions on the chain
   │
-  ├── organisation differs or nothing readable ─► not_found
-  ├── permission missing ───────────────────────► permission_denied
-  └── permission held ──────────────────────────► handler
+  ├── no membership, organisation differs, or nothing readable ─► not_found
+  ├── permission missing ──────────────────────────────────────► permission_denied
+  └── permission held, or member rule passed ──────────────────► handler
+                                                                  │ protected action
+                                                                  ▼ access.RequireSudo
 ```
 
 ## 4. Each RPC declares its access rule in the protobuf
@@ -63,12 +67,17 @@ message AccessRule {
   oneof rule {
     Permission permission = 1;
     Open open = 2;
+    Member member = 3;     // any member of the organisation that owns the scope, without a permission
   }
 }
 
 message Permission {
   string name = 1;         // "promotion.start"
   string scope_field = 2;  // "application_id", a field of the request
+}
+
+message Member {
+  string scope_field = 1;  // "organisation_id" or "project_id"
 }
 
 enum Open {
@@ -91,11 +100,18 @@ enum Open {
 - An `OPEN_AUTHENTICATED` or `OPEN_SUPERADMIN` method MUST answer `unauthenticated` to an anonymous caller.
 - An `OPEN_AUTHENTICATED` method MUST admit a member and a superadmin (D-655). It MUST show only what belongs to the caller.
 - An `OPEN_SUPERADMIN` method MUST answer `permission_denied` to a caller who is no superadmin.
-- A method with a permission MUST answer `permission_denied` to every caller with a session in version 0.5.0.
-  No such method exists yet. P4b builds the check (D-670).
-- A handler MUST NOT check permissions of its own RPC again.
+- A method with a permission MUST pass only a caller who holds it on the scope chain (§7).
+- A `Member` rule MUST pass a person with a membership in the organisation of the scope. Others get `not_found` (§8).
+- A `Member` rule on a project MUST also need `project.read` on that project, else `not_found` (D-442).
+- `Member` serves `GetMyAccess`, `ListRoles`, `GetLandingProject`, `MarkProjectVisited`, and `ListProjects` without a further check.
+- A `Member` or permission rule MUST answer `not_found` to a superadmin (D-393, D-438).
+- A request that carries an `organisation_id` and a project of another organisation MUST end in `not_found`.
+- A handler MUST NOT check permissions of its own RPC again, with one exception.
+  An RPC whose scope lies in the stored object or in optional fields carries a `Member` rule.
+  Its handler MUST then check the permission with `access.Allowed` on that scope, before any write.
+  These RPCs are `CreateBinding`, `UpdateBinding`, `DeleteBinding`, `CreateInvite`, `ListInvites`, `RenewInvite`, and `EndInvite`.
+- `scope_field` MAY name a nested field with a dot, such as `project.id`.
 - A handler MAY call `access.Allowed` for a second object that the request touches.
-
 The protocol spec of D-284 fixes the protobuf package of the option.
 
 ### 4.1 The session cookie names the caller
@@ -106,19 +122,36 @@ type Caller struct {
 	Kind      CallerKind // Anonymous, Superadmin, or Member
 	AccountID uuid.UUID  // zero for Anonymous
 	SessionID uuid.UUID  // zero for Anonymous
+	SudoUntil time.Time  // zero without sudo mode
 }
 
 // Sessions finds the caller behind the value of a session cookie.
 type Sessions interface {
 	FindCaller(ctx context.Context, value string) (Caller, error)
 }
+
+// RequireSudo fails with SUDO_REQUIRED unless the caller is in sudo mode.
+func RequireSudo(ctx context.Context) error
 ```
 
-- The interceptor MUST read only the session cookie of issuer spec §7. No other credential exists in version 0.5.0.
+- The interceptor MUST read only the session cookie of issuer spec §7. No other credential exists in version 0.6.0.
 - A missing, unknown, ended, or expired session MUST resolve to `Anonymous`, never to an error (D-579).
 - A session of an account of the kind `member` MUST resolve to `Member`.
 - A failure of the database MUST answer `internal`. It MUST NOT resolve to `Anonymous`.
 - The interceptor MUST look the session up on every request, so an ended session stops at once on every replica.
+
+### 4.2 Protected actions need sudo mode
+
+- `FindCaller` MUST set `SudoUntil` to zero when `sudo_until` of the session is null or past.
+- `FindCaller` MUST compare with the clock of the database, in the query that finds the session.
+- `RequireSudo` MUST answer `failed_precondition` with the reason `SUDO_REQUIRED` when `SudoUntil` is zero.
+- `SUDO_REQUIRED` MUST live in `ApiErrorReason` (public API spec §10). Several areas use it.
+- A handler MUST call `RequireSudo` after the access check and before any write.
+- A refusal of `RequireSudo` MUST change nothing (D-757).
+- Sudo mode MUST belong to the session, not to the organisation.
+- The protected actions of version 0.6.0 are three (D-793).
+  They are the reset of a member, the removal of a member, and granting or removing Administrator.
+- Ending all sessions of a member and every other role change MUST NOT need sudo mode (D-781).
 
 ## 5. The catalogue holds every permission
 
@@ -126,6 +159,7 @@ type Sessions interface {
 | --- | --- |
 | `organisation.read` | the members and the settings of the organisation |
 | `organisation.edit` | settings, sign-in, and trusted issuers |
+| `webhook.edit` | endpoints and their log (D-710) |
 | `role.edit` | custom roles |
 | `role.bind` | bindings (D-441) |
 | `serviceaccount.edit` | service accounts and claim rules |
@@ -159,7 +193,7 @@ type Sessions interface {
 | Permission | Administrator | Project owner | Product manager | Developer | Viewer |
 | --- | --- | --- | --- | --- | --- |
 | `organisation.read` | org | no | no | no | no |
-| `organisation.edit`, `role.edit`, `serviceaccount.edit` | org | no | no | no | no |
+| `organisation.edit`, `webhook.edit`, `role.edit`, `serviceaccount.edit` | org | no | no | no | no |
 | `project.create`, `landscapegroup.edit`, `landscape.enrol`, `key.edit` | org | no | no | no | no |
 | `gate.override` | org | no | no | no | no |
 | `role.bind` | org | own | no | no | no |
@@ -172,13 +206,20 @@ type Sessions interface {
 
 - The built-in roles MUST hold the permissions of this table (D-448).
 - The roles and their permissions MUST live in the code of this package. The database holds only the name of a role (D-678).
-- Version 0.5.0 holds no role in the code, because nothing checks a permission yet. P4b adds the roles with the check (D-670).
+- The names in the database MUST be `administrator`, `project_owner`, `product_manager`, `developer`, and `viewer`.
+- The proto enum `konfidence.access.v1alpha1.Role` MUST name them `ROLE_ADMINISTRATOR` to `ROLE_VIEWER`, beside `ROLE_UNSPECIFIED`.
+- The order above MUST be the order of every list of roles.
+- Administrator MUST exist only on the organisation (D-779). Every other role MAY sit on the organisation or on a project.
+- A role on the organisation MUST count on every project of it (D-779).
+- `webhook.edit` MUST stay unused by any RPC of version 0.6.0 (D-710).
 - No organisation MAY change a built-in role.
 - An organisation MAY define custom roles. Their names MUST NOT repeat a built-in name.
 
 ## 7. A binding counts on its scope and everything below it
 
+- The scope chain of version 0.6.0 MUST be project, then organisation. The chain of an organisation is itself (D-571).
 - The core MUST resolve the scope chain of the request scope before it reads bindings.
+- An unknown project MUST end in `not_found`, like a project of another organisation.
 - A binding MUST count when its scope lies on that chain (D-400).
 - A landscape MAY sit in several landscape groups. Each of them MUST count as part of the chain.
 - An RPC on a slot MUST count the chains of both its application and its landscape.
@@ -205,14 +246,89 @@ type Sessions interface {
 - An administrator MUST see every project and every landscape of the organisation.
 - Any principal MUST read the name and the slug of its organisations, and its own bindings.
 - A member without any binding MUST see an empty organisation. The UI shows a designed empty page for it.
+- `ListProjects` MUST filter to projects with `project.read`. An Administrator sees all of them.
+
+### 9.1 RoleService tells a member what they may do
+
+```proto
+service RoleService {
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse);       // Member{organisation_id}
+  rpc GetMyAccess(GetMyAccessRequest) returns (GetMyAccessResponse); // Member{organisation_id}
+}
+
+message ListRolesRequest { string organisation_id = 1; }
+message ListRolesResponse { repeated RoleInfo roles = 1; }
+message RoleInfo {
+  Role role = 1;
+  repeated string permissions = 2;
+  bool organisation_only = 3;
+}
+
+message GetMyAccessRequest {
+  string organisation_id = 1;
+  string project_id = 2;                // optional
+}
+message GetMyAccessResponse {
+  Role organisation_role = 1;           // ROLE_UNSPECIFIED without one
+  Role project_role = 2;                // only with project_id
+  repeated string permissions = 3;      // effective on the scope asked for
+  bool can_invite = 4;                  // D-779, D-784 evaluated for that scope
+}
+```
+
+| Method | Path |
+| --- | --- |
+| `ListRoles` | `GET /api/v1alpha1/organisations/{organisation_id}/roles` |
+| `GetMyAccess` | `GET /api/v1alpha1/organisations/{organisation_id}/myAccess` |
+
+- `RoleService` MUST live in the area `access`, served by this package.
+- `ListRoles` MUST return the five built-in roles in the order of §6, without pages.
+- `RoleInfo.permissions` MUST hold the permissions of §6 for the role. `organisation_only` is true only for Administrator.
+- `GetMyAccess` with a `project_id` that the caller cannot read MUST end in `not_found` (D-442).
+- `organisation_role` MUST name the role of the binding of the caller on the organisation.
+- `project_role` MUST name the role of the binding of the caller on the project. It stays empty without `project_id`.
+- `permissions` MUST be the union of every binding on the chain of the scope asked for (§7).
+- On the organisation, `can_invite` MUST be true when the caller holds `role.bind` there.
+- On a project, `can_invite` MUST be true with `role.bind` on the organisation.
+- On a project, `can_invite` MUST also be true with `role.bind` on the project while the switch of D-784 is on.
+- The UI MUST hide actions by `permissions` and `can_invite`, and MUST show the role in the header (D-779).
+- The UI MUST show a role that the caller cannot grant as disabled, with the reason (D-779).
 
 ## 10. Nobody grants more than they hold
 
 - `role.bind` MUST let a caller bind a role only on a scope where the caller holds the permission.
 - The caller MUST also hold every permission of that role on that scope (D-441).
 - Removing a binding MUST follow the same two rules.
-- The core MUST refuse to remove the last Administrator binding of an organisation.
+- A role change MUST follow them for the old role and for the new role.
+- A Project owner therefore cannot bind Administrator, nor change or remove an Administrator binding.
+- Inviting to a project without `role.bind` on the organisation MUST need the switch of D-784.
+  With the switch off, the core answers `permission_denied` with `INVITE_NOT_ALLOWED` (member spec).
+- The core MUST refuse to remove the last Administrator binding of an organisation, with `LAST_ADMINISTRATOR`.
+- Granting or removing Administrator MUST need sudo mode (§4.2, D-781).
 - The core MUST refuse to delete a custom role while an approval rule or a binding names it.
+
+### 10.1 Each action of version 0.6.0 checks one permission
+
+| Action | Permission and scope | Extra rule |
+| --- | --- | --- |
+| list, read members, invites | `organisation.read` on the organisation | |
+| read organisation settings | `organisation.read` on the organisation | |
+| change organisation settings | `organisation.edit` on the organisation | etag (D-538) |
+| create project | `project.create` on the organisation | `request_id` (D-541) |
+| read project | `project.read` on the project | |
+| change project (name, description) | `project.edit` on the project | etag |
+| list bindings of a project (People) | `project.read` on the project | |
+| create, change, delete a binding | `role.bind` on the scope of the binding | D-441 and §10; sudo for `administrator` granted or removed (D-781) |
+| invite to the organisation | `role.bind` on the organisation | D-441 on the role |
+| invite to a project | `role.bind` on the project | D-441; without `role.bind` on the organisation the switch MUST be on (D-784) |
+| renew or end an invite | `role.bind` on the scope of the invite | the same switch rule |
+| remove a member | `role.bind` on the organisation | sudo; refuse the last Administrator; refuse the caller (`MEMBER_SELF`, D-755) |
+| reset a member (Administrator) | `role.bind` on the organisation | sudo; the member holds no other membership (D-780) |
+| log a member out everywhere | `role.bind` on the organisation | no sudo (D-781) |
+
+- Only Administrators hold `role.bind` on the organisation, so the last four rows are theirs alone.
+- The specs of `member`, `binding`, `project`, and `organisation` MUST name these rules for their RPCs.
+
 
 ## 11. Service accounts hold bindings like people
 
@@ -239,9 +355,10 @@ type Sessions interface {
 - One person MUST count once, even when they hold several matching roles (D-449).
 - The person who started the promotion MAY approve it (D-447).
 - An organisation setting MUST be able to forbid that. The setting is off by default.
-- A second factor MUST put the person into sudo mode for one hour (D-451).
-- A superadmin MAY change that length for the installation.
-- An approval rule that needs a second factor MUST accept sudo mode. Outside it, the core sends the person to a fresh login (D-076, D-390).
+- A second factor MUST put the person into sudo mode, for one hour by default (D-451).
+- The configuration key `core.sudo.length` MUST set that length for the installation (D-793).
+- An approval rule that needs a second factor MUST accept sudo mode.
+  Outside it, the core answers `SUDO_REQUIRED`, and the dialog of D-757 renews sudo mode.
 - `gate.override` MUST always need sudo mode and MUST enter the audit log (D-444).
 
 ## 14. The compiled table authorizes components
@@ -250,7 +367,7 @@ type Sessions interface {
 - The table MUST map each component name to the internal procedures it may call.
 - The table MUST change only through code review. No configuration key extends it.
 - The runtime spec fixes how the core learns the component of a caller.
-- Version 0.5.0 of the table MUST hold one row, for `issuer`.
+- Version 0.6.0 of the table MUST hold one row, for `issuer`.
   It may call every method of `IssuerService`, and `Sign`, `Hmac`, `Encrypt`, and `Decrypt` of `KeyringService` (D-653, D-673).
 - A call without a component MUST answer `permission_denied`. A caller that names several passes when the table allows one of them.
 - The core MUST stop at start when the table names no method of an internal service. A single method without a row answers `permission_denied`.
@@ -281,12 +398,21 @@ Each states an outcome that a person or an operator notices.
 | A Project owner of project A reads project B | `not_found`, and B is missing from the list |
 | A member of organisation X reads an object of organisation Y | `not_found` |
 | An administrator removes a binding, and its subject calls again | the next call ends in `permission_denied` |
-| A Project owner binds Administrator to a colleague | `permission_denied` |
+| A Project owner binds Administrator to a colleague on the organisation | `permission_denied` |
+| A Project owner binds Developer to a member on their project | the member reads the project |
+| A Project owner invites to their project while the switch of D-784 is off | `permission_denied` with `INVITE_NOT_ALLOWED` |
+| A Project owner asks for their access on their project while the switch is on | `can_invite` is true |
+| A Viewer asks for their access on their project | no `role.bind`, and `can_invite` is false |
+| A Developer on the organisation opens any project | the project answers |
+| The last Administrator removes their own Administrator binding | `LAST_ADMINISTRATOR`, and the binding stays |
+| An Administrator grants Administrator outside sudo mode | `SUDO_REQUIRED`, and nothing changes |
+| An Administrator changes a Developer to a Viewer outside sudo mode | the role changes |
+| A member without any role lists the projects | the list is empty |
+| A member of organisation X lists the roles of organisation Y | `not_found` |
 | A token matches two claim rules | the core refuses the token |
 | One person with two matching roles approves a rule that needs two | the rule still needs one more person |
 | The starter approves, with self-approval forbidden | the approval does not count |
-| A person overrides a gate more than one hour after their second factor | the core sends them to a fresh login |
-| A member without any binding opens the organisation | every list is empty |
+| A person overrides a gate more than one hour after their second factor | `SUDO_REQUIRED` |
 | A superadmin reads a project | `not_found` |
 | A member lists the organisations of the installation | `permission_denied` |
 | A superadmin logs out | the next call with the old cookie answers `unauthenticated` |
@@ -305,11 +431,12 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.5.0 does not cover these cases
+## 18. Version 0.6.0 does not cover these cases
 
-- The events of the audit log (Q-398).
-- The check of permissions, the scope chain, and the permissions of the built-in roles. P4b adds them.
-- The caller `service account`.
+- The events of the audit log (Q-398). P4b writes none, also not for "log out everywhere" (D-794).
+- Custom roles, group bindings, and service accounts (D-779). The caller `service account` does not exist yet.
+- Scopes below a project: applications, landscape groups, and landscapes (D-571).
+- An RPC that uses `webhook.edit` (D-710).
 - The tables of custom roles and service accounts. The [binding spec](../binding/SPEC.md) holds the bindings, and the [account spec](../account/SPEC.md) the memberships.
 - A test double for the handler tests of other capabilities.
 - SCIM (D-395).
