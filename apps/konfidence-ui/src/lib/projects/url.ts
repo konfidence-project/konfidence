@@ -12,4 +12,13 @@ const projectsUrl = (embedded: boolean): string => {
   return embedded ? `${path}?embedded=1` : path;
 };
 
-export { projectLandscapeUrl, projectsUrl };
+const projectPromotionUrl = (projectId: string, promotionId: string, embedded: boolean): string => {
+  const path = resolve("/(shell)/projects/[projectId]/promotions", { projectId });
+  const params = new URLSearchParams({ promotionId });
+  if (embedded) {
+    params.set("embedded", "1");
+  }
+  return `${path}?${params}`;
+};
+
+export { projectLandscapeUrl, projectPromotionUrl, projectsUrl };

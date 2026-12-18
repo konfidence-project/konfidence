@@ -40,7 +40,7 @@ test("keeps the reconciliation lock across navigation after the POST has returne
   await expect.poll(() => gets).toBe(2);
   await page.getByTestId("nav-landscape").click();
   await page
-    .getByLabel("View promotion details from dev-us30 to test-eu20", { exact: true })
+    .getByRole("button", { name: /^View promotion details from dev-us30 to test-eu20: / })
     .press("Enter");
   await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeDisabled();
   expect(posts).toBe(1);
@@ -78,7 +78,7 @@ test("shares an in-flight request across page navigation and suppresses its old 
   await expect.poll(() => posts).toBe(1);
   await page.getByTestId("nav-landscape").click();
   await page
-    .getByLabel("View promotion details from dev-us30 to test-eu20", { exact: true })
+    .getByRole("button", { name: /^View promotion details from dev-us30 to test-eu20: / })
     .press("Enter");
   await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeDisabled();
   post.resolve();

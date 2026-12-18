@@ -87,6 +87,64 @@ for (const slope of ["upwards", "downwards"] as const) {
 }
 
 for (const colorScheme of ["light", "dark"] as const) {
+  test(`keeps the full arrow visible below the empty promotion label in ${colorScheme} mode`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const source = { kind: "Stage", landscape: "development", name: "dev" } as const;
+    const target = { kind: "Stage", landscape: "production", name: "prod" } as const;
+    const config: VectorPromotionConfig = { id: "empty", promotions: [], source, target };
+    await page.route("**/v1/projects/payments-platform/landscapes", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            { id: source.landscape, name: "Development" },
+            { id: target.landscape, name: "Production" },
+          ],
+        },
+      }),
+    );
+    await page.route("**/v1/projects/payments-platform/stages", (route) =>
+      route.fulfill({
+        json: {
+          data: [source, target].map((reference) => ({
+            id: reference.name,
+            landscapeId: reference.landscape,
+            name: reference.name,
+          })),
+        },
+      }),
+    );
+    await page.route("**/v1/projects/payments-platform/vectorPromotionConfigs", (route) =>
+      route.fulfill({ json: { data: [config] } }),
+    );
+    const path = "/projects/payments-platform/landscape?embedded=1";
+    await signIn(page, path, path);
+    const edge = page.getByRole("img", {
+      name: "Promotion from dev to prod: No promotions yet",
+    });
+    await expect(edge).toBeVisible();
+    const label = edge.locator(".badge");
+    const bounds = (await label.boundingBox())!;
+    const line = edge.locator(".svelte-flow__edge-path");
+    const ends = await line.evaluate((element: SVGPathElement) => {
+      const matrix = element.getScreenCTM()!;
+      const start = element.getPointAtLength(0).matrixTransform(matrix);
+      const end = element.getPointAtLength(element.getTotalLength()).matrixTransform(matrix);
+      return { end: end.x, lineY: start.y, start: start.x };
+    });
+    expect(bounds.y + bounds.height).toBeLessThan(ends.lineY - 4);
+    await expect(line).toHaveAttribute("marker-end", /url\(.+\)/);
+    const clipWidth = ends.end - ends.start + 20;
+    await page.screenshot({
+      animations: "disabled",
+      // eslint-disable-next-line id-length -- Playwright screenshot clips require x/y coordinates.
+      clip: { height: 80, width: clipWidth, x: ends.start - 10, y: ends.lineY - 60 },
+      path: testInfo.outputPath(`empty-promotion-${colorScheme}.png`),
+    });
+  });
+
   test(`shows an arrow toward the promotion target before and after selection in ${colorScheme} mode`, async ({
     page,
   }, testInfo) => {
@@ -155,6 +213,14 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
     expect(Math.abs(ends.start - (sourceCard!.x + sourceCard!.width))).toBeLessThan(8);
     expect(Math.abs(ends.end - targetCard!.x)).toBeLessThan(8);
+    const canvasColor = await page
+      .getByTestId("landscape-flow")
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    await expect(edge.locator(".badge").locator("..")).toHaveCSS("background-color", canvasColor);
+    const badgeColor = await edge
+      .locator(".badge")
+      .evaluate((element) => getComputedStyle(element).color);
+    await expect(edge.locator("ui5-icon")).toHaveCSS("color", badgeColor);
     await page.screenshot({
       animations: "disabled",
       path: testInfo.outputPath(`promotion-arrow-${colorScheme}.png`),

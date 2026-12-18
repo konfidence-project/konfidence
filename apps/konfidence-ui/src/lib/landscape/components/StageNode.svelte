@@ -61,13 +61,26 @@
         type="target"
         position={Position.Left}
         isConnectable={false}
-        style="opacity: 0; pointer-events: none;"
+        class="landscape-stage-handle"
     />
     <LandscapeStageCard {...data} onclick={openStage} />
     <Handle
         type="source"
         position={Position.Right}
         isConnectable={false}
-        style="opacity: 0; pointer-events: none;"
+        class="landscape-stage-handle"
     />
 </div>
+
+<style>
+    /* Invisible anchors must not leave half a handle's width between the arrow and card. */
+    :global(.svelte-flow__handle.landscape-stage-handle) {
+        width: 0;
+        height: 0;
+        min-width: 0;
+        min-height: 0;
+        border: 0;
+        opacity: 0;
+        pointer-events: none;
+    }
+</style>

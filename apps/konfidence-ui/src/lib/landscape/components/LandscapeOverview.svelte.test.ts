@@ -91,6 +91,12 @@ const baseProps = {
   status: "ready" as const,
 };
 
+const markerShape = (path: SVGPathElement): SVGPolylineElement => {
+  const markerId = path.getAttribute("marker-end")!.match(/^url\(['"]?#(?<id>.+?)['"]?\)$/)!
+    .groups!.id!;
+  return document.getElementById(markerId)!.querySelector<SVGPolylineElement>("polyline")!;
+};
+
 beforeEach(() => {
   api.GET.mockImplementation(async (path: string) => ({
     data: path.includes("/vectors/diff")
@@ -120,6 +126,9 @@ describe("<LandscapeOverview> stage overlay", () => {
     await render(LandscapeOverview, baseProps);
 
     await expect.element(page.getByRole("dialog", { name: "dev-api" })).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Open in Promotions" }))
+      .not.toBeInTheDocument();
   });
 
   it("keeps the overlay closed with no shallow route state", async () => {
@@ -289,12 +298,254 @@ describe("<LandscapeOverview> promotion overlay", () => {
     await expect.element(page.getByRole("heading", { name: "Gates" })).toBeVisible();
   });
 
+  it.each([
+    { iconName: "history", label: "Waiting", status: "Waiting", tone: "queued" },
+    { iconName: "arrow-right", label: "Ready", status: "Ready", tone: "queued" },
+    { iconName: "synchronize", label: "In progress", status: "InProgress", tone: "promoting" },
+    { iconName: "media-pause", label: "Blocked", status: "Blocked", tone: "error" },
+    { iconName: "accept", label: "Succeeded", status: "Succeeded", tone: "healthy" },
+    { iconName: "decline", label: "Rejected", status: "Rejected", tone: "error" },
+    { iconName: "redo", label: "Superseded", status: "Superseded", tone: "neutral" },
+    { iconName: "question-mark", label: "Unknown", status: undefined, tone: "unknown" },
+  ] as const)(
+    "shows $label on the connection and opens that promotion",
+    async ({ status, label, tone, iconName }) => {
+      await page.viewport(1200, 800);
+      setUrl(`?promotion=${encodeURIComponent(promotionId)}`);
+      await render(LandscapeOverview, {
+        ...promotionProps,
+        promotionConfigs: [
+          {
+            ...promotionConfig,
+            promotions: [{ ...promotionConfig.promotions[0]!, status }],
+          },
+        ],
+      });
+
+      const edge = page.getByRole("button", {
+        name: `View promotion details from dev-api to prod-api: ${label}`,
+      });
+      await expect.element(edge).toBeVisible();
+      const badge = edge.element().querySelector<HTMLElement>(".badge")!;
+      await expect.element(badge).toBeVisible();
+      await expect.element(badge).toHaveTextContent(label);
+      await expect.element(badge).toHaveAttribute("data-status", tone);
+      const icon = badge.querySelector<HTMLElement>("ui5-icon")!;
+      await expect.element(icon).toHaveAttribute("name", iconName);
+      await expect.element(icon).toBeVisible();
+      expect(getComputedStyle(icon).color).toBe(getComputedStyle(badge).color);
+      const path = edge.element().querySelector<SVGPathElement>(".svelte-flow__edge-path")!;
+      expect(getComputedStyle(path).stroke).not.toBe("none");
+      expect(getComputedStyle(markerShape(path)).fill).toBe(getComputedStyle(path).stroke);
+      expect(getComputedStyle(markerShape(path)).stroke).toBe(getComputedStyle(path).stroke);
+      await expect.element(page.getByRole("dialog", { name: "promo-1" })).toBeVisible();
+      await expect.element(page.getByRole("link", { name: "Open in Promotions" })).toBeVisible();
+      expect(navigation.goto).not.toHaveBeenCalled();
+    },
+  );
+
+  it("shows a neutral, non-focusable connection when no promotions exist", async () => {
+    await page.viewport(1200, 800);
+    await render(LandscapeOverview, {
+      ...promotionProps,
+      promotionConfigs: [{ ...promotionConfig, promotions: [] }],
+    });
+    const edge = page.getByRole("img", {
+      name: "Promotion from dev-api to prod-api: No promotions yet",
+    });
+    await expect.element(edge).toBeVisible();
+    await expect.element(edge).not.toHaveAttribute("tabindex");
+    await expect
+      .element(edge.element().querySelector<HTMLElement>(".badge")!)
+      .toHaveTextContent("No promotions yet");
+    edge.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(navigation.goto).not.toHaveBeenCalled();
+  });
+
+  it.each([600, 800, 1200])(
+    "keeps the empty label above the fully visible arrow at viewport %s",
+    async (width) => {
+      await page.viewport(width, 800);
+      const rendered = await render(LandscapeOverview, {
+        ...promotionProps,
+        promotionConfigs: [{ ...promotionConfig, promotions: [] }],
+      });
+      rendered.container.style.height = "700px";
+      const edge = page.getByRole("img", {
+        name: "Promotion from dev-api to prod-api: No promotions yet",
+      });
+      await expect.element(edge).toBeVisible();
+      const path = edge.element().querySelector<SVGPathElement>(".svelte-flow__edge-path")!;
+      const badge = edge.element().querySelector<HTMLElement>(".badge")!;
+      const sourceCard = page
+        .getByRole("link", { name: "View details for stage dev-api in Primary" })
+        .element();
+      const targetCard = page
+        .getByRole("link", { name: "View details for stage prod-api in Primary" })
+        .element();
+      const transform = path.getScreenCTM()!;
+      const end = path.getPointAtLength(path.getTotalLength()).matrixTransform(transform);
+      const sourceBounds = sourceCard.getBoundingClientRect();
+      const targetBounds = targetCard.getBoundingClientRect();
+      const badgeBounds = badge.getBoundingClientRect();
+      expect.soft(targetBounds.left - end.x).toBeGreaterThanOrEqual(-1);
+      expect.soft(targetBounds.left - end.x).toBeLessThanOrEqual(1);
+      expect.soft(badgeBounds.left - sourceBounds.right).toBeGreaterThanOrEqual(12 * transform.a);
+      expect.soft(targetBounds.left - badgeBounds.right).toBeGreaterThanOrEqual(12 * transform.a);
+      expect.soft(end.y - badgeBounds.bottom).toBeGreaterThanOrEqual(4 * transform.a);
+      const canvas = page.getByTestId("landscape-flow").element();
+      expect
+        .soft(getComputedStyle(badge).backgroundColor)
+        .toBe(getComputedStyle(canvas).backgroundColor);
+      expect.soft(getComputedStyle(markerShape(path)).fill).toBe(getComputedStyle(path).stroke);
+    },
+  );
+
+  it("presents rejection overrides as rejected and without approval actions", async () => {
+    await page.viewport(1200, 800);
+    setUrl(`?promotion=${encodeURIComponent(promotionId)}`);
+    await render(LandscapeOverview, {
+      ...promotionProps,
+      promotionConfigs: [
+        {
+          ...promotionConfig,
+          promotions: [
+            {
+              ...promotionConfig.promotions[0]!,
+              gates: [{ state: "Pending", type: "explicit-approval.konfidence.cloud" }],
+              override: {
+                reason: "no",
+                setAt: "2026-01-01T00:00:00Z",
+                setBy: "user",
+                type: "Reject",
+              },
+              status: "Waiting",
+            },
+          ],
+        },
+      ],
+    });
+    await expect
+      .element(
+        page.getByRole("button", {
+          name: "View promotion details from dev-api to prod-api: Rejected",
+        }),
+      )
+      .toBeVisible();
+    await expect.element(page.getByRole("dialog", { name: "promo-1" })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { exact: true, name: "Approve" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("updates the connection and keeps details open when an open promotion succeeds", async () => {
+    await page.viewport(1200, 800);
+    setUrl(`?promotion=${encodeURIComponent(promotionId)}`);
+    const rendered = await render(LandscapeOverview, promotionProps);
+    await expect
+      .element(
+        page.getByRole("button", {
+          name: "View promotion details from dev-api to prod-api: In progress",
+        }),
+      )
+      .toBeVisible();
+
+    await rendered.rerender({
+      ...promotionProps,
+      promotionConfigs: [
+        {
+          ...promotionConfig,
+          promotions: [{ ...promotionConfig.promotions[0]!, status: "Succeeded" }],
+        },
+      ],
+    });
+    const edge = page.getByRole("button", {
+      name: "View promotion details from dev-api to prod-api: Succeeded",
+    });
+    await expect.element(edge).toBeVisible();
+    await expect
+      .element(edge.element().querySelector<HTMLElement>(".badge")!)
+      .toHaveAttribute("data-status", "healthy");
+    const path = edge.element().querySelector<SVGPathElement>(".svelte-flow__edge-path")!;
+    expect(getComputedStyle(markerShape(path)).fill).toBe(getComputedStyle(path).stroke);
+    await expect.element(page.getByRole("dialog", { name: "promo-1" })).toBeVisible();
+    expect(navigation.goto).not.toHaveBeenCalled();
+  });
+
+  it("retains the status colour when selected and focused", async () => {
+    await page.viewport(1200, 800);
+    const rendered = await render(LandscapeOverview, promotionProps);
+    const edge = page.getByRole("button", {
+      name: "View promotion details from dev-api to prod-api: In progress",
+    });
+    await expect.element(edge).toBeVisible();
+    const path = edge.element().querySelector<SVGPathElement>(".svelte-flow__edge-path")!;
+    const originalStroke = getComputedStyle(path).stroke;
+    (edge.element() as SVGElement).focus();
+    expect(getComputedStyle(path).stroke).toBe(originalStroke);
+    expect(getComputedStyle(markerShape(path)).fill).toBe(originalStroke);
+
+    await rendered.unmount();
+    setUrl(`?promotion=${encodeURIComponent(promotionId)}`);
+    await render(LandscapeOverview, promotionProps);
+    await vi.waitFor(() => expect(edge.element().classList.contains("selected")).toBe(true));
+    const selectedPath = edge.element().querySelector<SVGPathElement>(".svelte-flow__edge-path")!;
+    expect(getComputedStyle(selectedPath).stroke).toBe(originalStroke);
+    expect(getComputedStyle(markerShape(selectedPath)).fill).toBe(originalStroke);
+    expect(getComputedStyle(selectedPath).strokeWidth).toBe("3.5px");
+  });
+
+  it.each(["Enter", " "])("opens a finished promotion with %s", async (key) => {
+    await page.viewport(1200, 800);
+    await render(LandscapeOverview, {
+      ...promotionProps,
+      promotionConfigs: [
+        {
+          ...promotionConfig,
+          promotions: [{ ...promotionConfig.promotions[0]!, status: "Succeeded" }],
+        },
+      ],
+    });
+    const edge = page.getByRole("button", {
+      name: "View promotion details from dev-api to prod-api: Succeeded",
+    });
+    await expect.element(edge).toBeVisible();
+    edge.element().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key }));
+    await vi.waitFor(() => expect(navigation.goto).toHaveBeenCalledOnce());
+    expect(new URL(navigation.goto.mock.calls[0]![0]).searchParams.get("promotion")).toBe(
+      promotionId,
+    );
+  });
+
+  it("opens finished promotion details by clicking its status badge", async () => {
+    await page.viewport(1200, 800);
+    const rendered = await render(LandscapeOverview, {
+      ...promotionProps,
+      promotionConfigs: [
+        {
+          ...promotionConfig,
+          promotions: [{ ...promotionConfig.promotions[0]!, status: "Succeeded" }],
+        },
+      ],
+    });
+    rendered.container.style.height = "700px";
+    const edge = page.getByRole("button", {
+      name: "View promotion details from dev-api to prod-api: Succeeded",
+    });
+    await expect.element(edge).toBeVisible();
+    await page.getByText("Succeeded", { exact: true }).click();
+    await vi.waitFor(() => expect(navigation.goto).toHaveBeenCalledOnce());
+    expect(new URL(navigation.goto.mock.calls[0]![0]).searchParams.get("promotion")).toBe(
+      promotionId,
+    );
+  });
+
   it("opens promotion details with Enter from an accessible edge button", async () => {
     await page.viewport(1200, 800);
     await render(LandscapeOverview, promotionProps);
 
     const edge = page.getByRole("button", {
-      name: "View promotion details from dev-api to prod-api",
+      name: "View promotion details from dev-api to prod-api: In progress",
     });
     await expect.element(edge).toBeInTheDocument();
     edge.element().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
@@ -414,6 +665,53 @@ describe("<LandscapeOverview> promotion overlay", () => {
     await expect
       .element(page.getByRole("link", { name: "Open full page" }))
       .not.toBeInTheDocument();
+  });
+
+  it.each([false, true])(
+    "links to the displayed promotion from the footer, embedded=%s",
+    async (embedded) => {
+      setUrl(`?promotion=${encodeURIComponent(promotionId)}`);
+      await render(LandscapeOverview, { ...promotionProps, embedded });
+
+      const link = page.getByRole("link", { name: "Open in Promotions" });
+      await expect.element(link).toBeVisible();
+      await expect
+        .element(link)
+        .toHaveAttribute(
+          "href",
+          `/projects/payments/promotions?promotionId=promo-1${embedded ? "&embedded=1" : ""}`,
+        );
+      expect(link.element().closest("footer")).not.toBeNull();
+    },
+  );
+
+  it("keeps approval actions beside the promotions link for actionable promotions", async () => {
+    setUrl(`?promotion=${encodeURIComponent(promotionId)}`);
+    await render(LandscapeOverview, {
+      ...promotionProps,
+      promotionConfigs: [
+        {
+          ...promotionConfig,
+          promotions: [
+            {
+              ...promotionConfig.promotions[0]!,
+              gates: [{ state: "Pending", type: "explicit-approval.konfidence.cloud" }],
+              status: "Waiting",
+            },
+          ],
+        },
+      ],
+    });
+
+    const link = page.getByRole("link", { name: "Open in Promotions" });
+    await expect.element(link).toBeVisible();
+    const footer = link.element().closest("footer")!;
+    expect(footer.querySelectorAll("button")).toHaveLength(3);
+    expect(footer.textContent).toContain("Approve");
+    expect(footer.textContent).toContain("Reject");
+    await expect
+      .element(page.getByRole("button", { name: "More promotion actions" }))
+      .toBeVisible();
   });
 
   it("selects a promotion immediately without closing the stage panel", async () => {
