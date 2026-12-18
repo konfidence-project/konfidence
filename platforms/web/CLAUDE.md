@@ -19,7 +19,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Superadmins log in on `/login` like everyone. `Continue` shows the password field without a call until single sign-on exists.
 - `/invite` and the member form of `/reset` keep the token, the password, and the recovery codes in memory only. The browser draws the QR code itself.
 - A member lands in their only organisation, or picks one on `/`. A foreign or unknown path shows one page that names no detail.
-- Opening an organisation lands on `…/applications` of `GetLandingProject`. Without one, `/<slug>` shows "Select project" or a full screen of D-791.
+- Opening an organisation lands on `…/applications` of `GetLandingProject`. Without one, `/<slug>` shows a full screen of D-791 (D-815).
 - A resource segment is `<name as slug>-<base32 ID>`. Only the ID finds the resource. An old name redirects only after the read answered.
 - Hide every action whose permission `GetMyAccess` does not return. The role picker shows roles a person cannot grant as disabled, with the reason.
 - `SUDO_REQUIRED` opens "Confirm it's you" in place, then repeats the same call. Passkey or authenticator code only.

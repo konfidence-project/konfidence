@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The web UI is the browser client of the control plane.
@@ -466,7 +466,6 @@ The link card shows a new link once (D-657):
 login, finished invite, or choice on / ── GetLandingProject
    ├─ a project ──► /<slug>/projects/<p>/applications
    └─ none ──► /<slug>
-                 ├─ readable projects ──► "Select project"
                  ├─ project.create ──► "Create the first project of <organisation>"
                  └─ otherwise ──► "Nothing is shared with you yet"
 ```
@@ -475,10 +474,10 @@ login, finished invite, or choice on / ── GetLandingProject
 - A member without an organisation MUST see `You do not belong to an organisation.` and the logout.
 - Opening an organisation from the login, an invite, `/`, or the user menu MUST follow the diagram (D-789).
 - Opening a project other than the landing project MUST call `MarkProjectVisited`.
-- `/<slug>` MUST show "Select project" with one tile per readable project: name and, when present, description (D-776, D-789).
+- `/<slug>` with a landing project MUST open its Applications page. The project switcher chooses another project (D-815).
 - Every page below `/<slug>` MUST find the organisation through `ListMyOrganisations`.
 
-Without any readable project, `/<slug>` shows a full screen (D-791):
+Without a landing project, `/<slug>` shows a full screen (D-791, D-815):
 
 | Person | The screen shows |
 | --- | --- |
