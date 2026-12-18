@@ -9260,3 +9260,16 @@ The broker holds one `LISTEN jobs` connection per replica (jobs spec section 9).
   `runtime.DrainDeadline` of that context then returns the deadline.
 - Rejected: A drain that only the process of the runtime can start. Runtimetest must set the deadline on `stop` (runtimetest spec section 5).
 - Replaces: none
+
+## D-852 breaks equal turns by the organisation served least recently
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Within one priority, the jobs of each organisation take turns in `run_at` order.
+  Equal turns go first to the organisation that the broker served least recently in that queue and priority.
+  The table `broker.turn` records that time. A claim round updates it in the transaction of its leases.
+- Rejected: Turns counted inside one claim round only. A subscriber that claims one job at a time then starves every other organisation.
+  Rejected too: the last lease time read from the job table, which loses it once a job ends.
+- Replaces: none
+
+D-852 makes D-270 hold across claim rounds and across replicas. A fresh review answered the question during the build of jobs-broker.
