@@ -1,4 +1,4 @@
-import { Code } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
@@ -136,6 +136,11 @@ function Invite(props: { token: string; isCurrent: (sent: string) => boolean }) 
       router.history.replace(`/${joined.organisation?.slug ?? ""}`);
     } catch (err) {
       if (!isCurrent(token)) return;
+      // The session ended during the invite: the person logs in and returns to it (web spec §7).
+      if (ConnectError.from(err).code === Code.Unauthenticated) {
+        await logInToJoin();
+        return;
+      }
       if (reasonIs(err, MemberErrorReason.MEMBER_LINK_INVALID)) setInvalid(true);
       else if (reasonIs(err, MemberErrorReason.MEMBER_ACCOUNT_MISMATCH)) setMismatch(true);
       else setFailed(true);

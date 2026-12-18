@@ -13,7 +13,7 @@ import { getPasskey, passkeysSupported } from "../../ui/passkey";
 import { RecoveryCodes } from "../../ui/RecoveryCodes";
 import { TextField } from "../../ui/TextField";
 import { type PickedPasskey, usePasskeyAutofill } from "./autofill";
-import { PasswordStep, type Problem, ProblemAlert, problemOf } from "./password";
+import { PasswordStep, type Problem, ProblemAlert, problemOf, useLoginWait } from "./password";
 
 // "/" sends a superadmin to the organisations and a member to theirs (web spec §7, D-681).
 const defaultTarget = "/";
@@ -53,6 +53,7 @@ function SecondFactorStep(props: {
   const [value, setValue] = useState("");
   const [problem, setProblem] = useState<Problem>();
   const [busy, setBusy] = useState(false);
+  const { secondsLeft, start: startWait } = useLoginWait();
 
   async function submit() {
     setBusy(true);
@@ -65,6 +66,7 @@ function SecondFactorStep(props: {
         props.onExpired();
         return;
       }
+      startWait(found);
       setProblem(found);
       setValue("");
     } finally {
@@ -74,13 +76,13 @@ function SecondFactorStep(props: {
 
   return (
     <EntryLayout title={props.title}>
-      <ProblemAlert problem={problem} />
+      <ProblemAlert problem={problem} secondsLeft={secondsLeft} />
       <form
         className="flex flex-col gap-6"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy) void submit();
+          if (!busy && secondsLeft === 0) void submit();
         }}
       >
         {props.numeric ? (
@@ -94,7 +96,7 @@ function SecondFactorStep(props: {
             autoFocus
           />
         )}
-        <Button type="submit" isDisabled={busy}>
+        <Button type="submit" isDisabled={busy || secondsLeft > 0}>
           {t`Log in`}
         </Button>
       </form>

@@ -36,6 +36,13 @@ export function usePasskeyAutofill(props: {
     let timer: number | undefined;
     let disposed = false;
 
+    function scheduleRenewal() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (document.visibilityState === "visible") void wait();
+      }, renewAfterMs);
+    }
+
     async function wait() {
       controller.current?.abort();
       window.clearTimeout(timer);
@@ -45,9 +52,7 @@ export function usePasskeyAutofill(props: {
         if (!(await conditionalPasskeysSupported())) return;
         const begun = await beginRef.current({});
         if (disposed || own.signal.aborted) return;
-        timer = window.setTimeout(() => {
-          if (document.visibilityState === "visible") void wait();
-        }, renewAfterMs);
+        scheduleRenewal();
         const picked = await getPasskey(begun.requestOptionsJson, {
           conditional: true,
           signal: own.signal,
@@ -55,7 +60,10 @@ export function usePasskeyAutofill(props: {
         window.clearTimeout(timer);
         if (!disposed) onPickedRef.current({ challengeId: begun.challengeId, ...picked });
       } catch {
-        // An ended request and a failed begin both leave the button as the way in.
+        // An ended request and a failed begin both leave the button as the way in. A failed begin
+        // must not end the autofill for good, so it tries again at the next renewal. A request
+        // that this call itself ended has a successor that holds the timer.
+        if (!disposed && !own.signal.aborted) scheduleRenewal();
       }
     }
 

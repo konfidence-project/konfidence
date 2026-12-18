@@ -2,7 +2,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { RetryInfoSchema } from "kden-api/google/rpc/error_details_pb";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "../../ui/Alert";
 import { reasonOf } from "../../ui/apiError";
 import { Button } from "../../ui/Button";
@@ -71,6 +71,19 @@ function useSecondsLeft(wait: { from: number; until: number } | undefined): numb
   return Math.max(0, Math.ceil((wait.until - Math.max(now, wait.from)) / 1000));
 }
 
+// The wait that a LOGIN_DELAYED answer imposes on a step. Call start() with every problem; it
+// only begins a wait for a delayed one.
+export function useLoginWait(): { secondsLeft: number; start: (problem: Problem) => void } {
+  const [wait, setWait] = useState<{ from: number; until: number }>();
+  const secondsLeft = useSecondsLeft(wait);
+  const start = useCallback((problem: Problem) => {
+    if (problem.kind !== "delayed") return;
+    const from = Date.now();
+    setWait({ from, until: from + problem.waitMs });
+  }, []);
+  return { secondsLeft, start };
+}
+
 export function PasswordStep(props: {
   email: string;
   // Rejects with the error of the call.
@@ -81,9 +94,8 @@ export function PasswordStep(props: {
   const { t } = useLingui();
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<Problem>();
-  const [wait, setWait] = useState<{ from: number; until: number }>();
   const [busy, setBusy] = useState(false);
-  const secondsLeft = useSecondsLeft(wait);
+  const { secondsLeft, start: startWait } = useLoginWait();
 
   async function submit() {
     setBusy(true);
@@ -96,10 +108,7 @@ export function PasswordStep(props: {
         props.onExpired();
         return;
       }
-      if (found.kind === "delayed") {
-        const from = Date.now();
-        setWait({ from, until: from + found.waitMs });
-      }
+      startWait(found);
       setProblem(found);
       setPassword("");
     } finally {

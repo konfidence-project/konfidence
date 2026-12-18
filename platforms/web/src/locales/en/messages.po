@@ -22,7 +22,7 @@ msgstr "{0}, invite expired"
 msgid "{0}, invited"
 msgstr "{0}, invited"
 
-#: src/features/invite/invite.tsx:165
+#: src/features/invite/invite.tsx:170
 msgid "{email} already has an account."
 msgstr "{email} already has an account."
 
@@ -43,7 +43,7 @@ msgstr "A superadmin with this address exists."
 msgid "Active"
 msgstr "Active"
 
-#: src/features/invite/passwordSteps.tsx:313
+#: src/features/invite/passwordSteps.tsx:309
 #: src/ui/AuthenticatorStep.tsx:42
 msgid "Add an authenticator app"
 msgstr "Add an authenticator app"
@@ -71,7 +71,7 @@ msgstr "Ask an administrator of {0}."
 msgid "At least 15 characters. Any characters count."
 msgstr "At least 15 characters. Any characters count."
 
-#: src/features/invite/passwordSteps.tsx:241
+#: src/features/invite/passwordSteps.tsx:237
 msgid "Back"
 msgstr "Back"
 
@@ -83,7 +83,7 @@ msgstr "Breadcrumbs"
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/features/invite/passwordSteps.tsx:319
+#: src/features/invite/passwordSteps.tsx:315
 msgid "Cannot scan it? Enter this key:"
 msgstr "Cannot scan it? Enter this key:"
 
@@ -99,15 +99,15 @@ msgstr "Choose an organisation"
 msgid "Close navigation"
 msgstr "Close navigation"
 
-#: src/features/invite/passwordSteps.tsx:333
-#: src/features/login/login.tsx:204
+#: src/features/invite/passwordSteps.tsx:329
+#: src/features/login/login.tsx:206
 #: src/ui/AuthenticatorStep.tsx:59
 msgid "Code"
 msgstr "Code"
 
 #: src/features/invite/passwordSteps.tsx:234
-#: src/features/invite/passwordSteps.tsx:340
-#: src/features/login/login.tsx:294
+#: src/features/invite/passwordSteps.tsx:336
+#: src/features/login/login.tsx:296
 #: src/ui/AuthenticatorStep.tsx:66
 msgid "Continue"
 msgstr "Continue"
@@ -140,7 +140,7 @@ msgstr "Create a new passkey"
 msgid "Create organisation"
 msgstr "Create organisation"
 
-#: src/features/invite/passwordSteps.tsx:270
+#: src/features/invite/passwordSteps.tsx:266
 #: src/features/setup/reset.tsx:71
 #: src/features/setup/superadmin.tsx:159
 msgid "Create passkey"
@@ -174,7 +174,7 @@ msgstr "Dark"
 msgid "Deliver"
 msgstr "Deliver"
 
-#: src/features/login/login.tsx:286
+#: src/features/login/login.tsx:288
 #: src/features/organisations/create.tsx:202
 #: src/features/setup/superadmin.tsx:142
 #: src/features/superadmins/superadmins.tsx:92
@@ -195,7 +195,7 @@ msgstr "Each code logs you in once if you lose your authenticator app. You see t
 msgid "Enter a name of up to 100 characters."
 msgstr "Enter a name of up to 100 characters."
 
-#: src/features/login/login.tsx:220
+#: src/features/login/login.tsx:222
 msgid "Enter a recovery code"
 msgstr "Enter a recovery code"
 
@@ -204,7 +204,7 @@ msgstr "Enter a recovery code"
 msgid "Enter a valid e-mail address."
 msgstr "Enter a valid e-mail address."
 
-#: src/features/login/login.tsx:203
+#: src/features/login/login.tsx:205
 msgid "Enter your code"
 msgstr "Enter your code"
 
@@ -273,7 +273,7 @@ msgstr "Invite superadmin"
 msgid "It works once and expires on {0}."
 msgstr "It works once and expires on {0}."
 
-#: src/features/invite/invite.tsx:153
+#: src/features/invite/invite.tsx:158
 msgid "Join"
 msgstr "Join"
 
@@ -308,10 +308,10 @@ msgstr "Light"
 msgid "Loading"
 msgstr "Loading"
 
-#: src/features/login/login.tsx:98
-#: src/features/login/login.tsx:270
-#: src/features/login/password.tsx:111
-#: src/features/login/password.tsx:134
+#: src/features/login/login.tsx:100
+#: src/features/login/login.tsx:272
+#: src/features/login/password.tsx:120
+#: src/features/login/password.tsx:143
 #: src/features/setup/setup.tsx:30
 msgid "Log in"
 msgstr "Log in"
@@ -320,7 +320,7 @@ msgstr "Log in"
 #~ msgid "Log in to continue."
 #~ msgstr "Log in to continue."
 
-#: src/features/invite/invite.tsx:169
+#: src/features/invite/invite.tsx:174
 msgid "Log in to join"
 msgstr "Log in to join"
 
@@ -337,7 +337,7 @@ msgstr "Login failed. Try again."
 msgid "Main navigation"
 msgstr "Main navigation"
 
-#: src/features/invite/passwordSteps.tsx:256
+#: src/features/invite/passwordSteps.tsx:252
 #: src/features/organisations/create.tsx:127
 #: src/features/organisations/organisations.tsx:92
 #: src/features/setup/superadmin.tsx:121
@@ -403,7 +403,7 @@ msgid "Organisations"
 msgstr "Organisations"
 
 #: src/features/invite/passwordSteps.tsx:223
-#: src/features/login/password.tsx:128
+#: src/features/login/password.tsx:137
 msgid "Password"
 msgstr "Password"
 
@@ -418,7 +418,7 @@ msgstr "Projects"
 msgid "QR code for your authenticator app"
 msgstr "QR code for your authenticator app"
 
-#: src/features/login/login.tsx:221
+#: src/features/login/login.tsx:223
 msgid "Recovery code"
 msgstr "Recovery code"
 
@@ -435,7 +435,7 @@ msgstr "Runs the organisation and invites everyone else. You cannot open it your
 msgid "Save your recovery codes"
 msgstr "Save your recovery codes"
 
-#: src/features/invite/passwordSteps.tsx:314
+#: src/features/invite/passwordSteps.tsx:310
 msgid "Scan the code with the app, then enter the 6 digits it shows."
 msgstr "Scan the code with the app, then enter the 6 digits it shows."
 
@@ -487,11 +487,11 @@ msgstr "Show"
 
 #: src/features/invite/invite.tsx:74
 #: src/features/invite/invite.tsx:93
-#: src/features/invite/invite.tsx:151
+#: src/features/invite/invite.tsx:156
 #: src/features/invite/memberReset.tsx:38
 #: src/features/invite/passwordSteps.tsx:213
-#: src/features/invite/passwordSteps.tsx:253
-#: src/features/invite/passwordSteps.tsx:316
+#: src/features/invite/passwordSteps.tsx:249
+#: src/features/invite/passwordSteps.tsx:312
 #: src/features/organisations/create.tsx:110
 #: src/features/organisations/organisation.tsx:52
 #: src/features/organisations/organisation.tsx:119
@@ -541,7 +541,7 @@ msgstr "The link is wrong, used, or expired. Ask another superadmin for a new on
 msgid "The link is wrong, used, or expired. Ask the person who invited you for a new one."
 msgstr "The link is wrong, used, or expired. Ask the person who invited you for a new one."
 
-#: src/features/login/login.tsx:271
+#: src/features/login/login.tsx:273
 msgid "The login took too long. Start again."
 msgstr "The login took too long. Start again."
 
@@ -549,7 +549,7 @@ msgstr "The login took too long. Start again."
 #~ msgid "The passkey was not created"
 #~ msgstr "The passkey was not created"
 
-#: src/features/invite/passwordSteps.tsx:252
+#: src/features/invite/passwordSteps.tsx:248
 #: src/features/setup/reset.tsx:62
 #: src/features/setup/superadmin.tsx:99
 msgid "The passkey was not created. Try again."
@@ -572,17 +572,17 @@ msgstr "This address is not available."
 msgid "This browser cannot create a passkey. Open the setup link in a current browser."
 msgstr "This browser cannot create a passkey. Open the setup link in a current browser."
 
-#: src/features/login/login.tsx:274
+#: src/features/login/login.tsx:276
 msgid "This browser cannot use a passkey. Open this page in a current browser."
 msgstr "This browser cannot use a passkey. Open this page in a current browser."
 
 #: src/features/invite/passwordSteps.tsx:173
 #: src/features/invite/passwordSteps.tsx:180
-#: src/features/login/login.tsx:255
+#: src/features/login/login.tsx:257
 msgid "This code is not valid. Enter the code that the app shows now."
 msgstr "This code is not valid. Enter the code that the app shows now."
 
-#: src/features/invite/invite.tsx:164
+#: src/features/invite/invite.tsx:169
 msgid "This invite is for {email}. Log in with that address to join."
 msgstr "This invite is for {email}. Log in with that address to join."
 
@@ -636,19 +636,19 @@ msgstr "Try again"
 msgid "Use 3 to 63 lowercase letters, digits, and hyphens. Start and end with a letter or a digit."
 msgstr "Use 3 to 63 lowercase letters, digits, and hyphens. Start and end with a letter or a digit."
 
-#: src/features/login/login.tsx:302
+#: src/features/login/login.tsx:304
 msgid "Use a passkey"
 msgstr "Use a passkey"
 
-#: src/features/invite/passwordSteps.tsx:280
+#: src/features/invite/passwordSteps.tsx:276
 msgid "Use a password instead"
 msgstr "Use a password instead"
 
-#: src/features/login/login.tsx:206
+#: src/features/login/login.tsx:208
 msgid "Use a recovery code"
 msgstr "Use a recovery code"
 
-#: src/features/login/password.tsx:116
+#: src/features/login/password.tsx:125
 msgid "Use another address"
 msgstr "Use another address"
 
@@ -660,7 +660,7 @@ msgstr "Use at least {minPassword} characters."
 msgid "Use at most {maxPassword} characters."
 msgstr "Use at most {maxPassword} characters."
 
-#: src/features/login/login.tsx:222
+#: src/features/login/login.tsx:224
 msgid "Use your authenticator app"
 msgstr "Use your authenticator app"
 
@@ -673,15 +673,15 @@ msgid "You"
 msgstr "You"
 
 #. placeholder {0}: person.email
-#: src/features/invite/invite.tsx:180
+#: src/features/invite/invite.tsx:185
 msgid "You are logged in as {0}. Joining ends that session in this browser."
 msgstr "You are logged in as {0}. Joining ends that session in this browser."
 
-#: src/features/invite/invite.tsx:179
+#: src/features/invite/invite.tsx:184
 msgid "You are logged in as a superadmin. Joining ends that session in this browser."
 msgstr "You are logged in as a superadmin. Joining ends that session in this browser."
 
-#: src/features/invite/invite.tsx:189
+#: src/features/invite/invite.tsx:194
 msgid "You become its administrator and log in with {email}."
 msgstr "You become its administrator and log in with {email}."
 
@@ -693,7 +693,7 @@ msgstr "You cannot change the address later."
 msgid "You do not belong to an organisation."
 msgstr "You do not belong to an organisation."
 
-#: src/features/invite/invite.tsx:150
+#: src/features/invite/invite.tsx:155
 msgid "You join as {email}."
 msgstr "You join as {email}."
 
