@@ -50,8 +50,15 @@ const projectOwner = [
   "rollout.edit",
 ];
 
-// The calls of the shell of every page after login (web spec §9i).
-const shellCalls = ["ListMyOrganisations", "GetSession", "GetMyAccess", "ListProjects"];
+// The calls of the shell of every page after login, with those of the project layout (web spec §9i).
+const shellCalls = [
+  "ListMyOrganisations",
+  "GetSession",
+  "GetMyAccess",
+  "ListProjects",
+  "GetProject",
+  "MarkProjectVisited",
+];
 
 type Installation = { transport: Transport; sent: string[] };
 

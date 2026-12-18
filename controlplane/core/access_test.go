@@ -111,12 +111,18 @@ var _ = Describe("what the roles of a person let them reach", func() {
 			"the colleague holds no role on the organisation")
 	})
 
-	It("lets a member read a project once its Project owner binds them as Developer", func() {
+	It("lets a member read a project once its Project owner binds them as Developer, while project owners may add people", func() {
 		owner := p.memberWith(admin, accessColleague, accessv1alpha1.Role_ROLE_PROJECT_OWNER, payments.GetId())
 		developer := p.memberWith(admin, accessSecondPerson, accessv1alpha1.Role_ROLE_VIEWER, billing.GetId())
 		Expect(outcome(accessReadProject(developer, payments.GetId()))).To(Equal(accessNotFound), "before the binding")
 
+		// D-808: with the switch off, which is the default, the binding is refused.
 		_, err := accessBind(owner, payments.GetId(), developer.accountID, accessv1alpha1.Role_ROLE_DEVELOPER)
+		Expect(outcome(err)).To(Equal("permission_denied PROJECT_OWNERS_MAY_NOT_ADD"))
+		Expect(outcome(accessReadProject(developer, payments.GetId()))).To(Equal(accessNotFound), "after the refusal")
+
+		accessLetProjectOwnersInvite(admin)
+		_, err = accessBind(owner, payments.GetId(), developer.accountID, accessv1alpha1.Role_ROLE_DEVELOPER)
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(outcome(accessReadProject(developer, payments.GetId()))).To(Equal(accessSucceeded))
