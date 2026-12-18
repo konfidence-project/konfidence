@@ -337,7 +337,8 @@ enum MemberErrorReason {
 2. Call `access.RequireSudo` (D-781, D-793).
 3. Open one transaction and call `organisation.Lock`. Find the membership, or answer `not_found`.
 4. Call `binding.DeleteForMember`. `binding.ErrLastAdministrator` MUST end the call with `LAST_ADMINISTRATOR`.
-5. Call `account.DeleteMembership`. When it returns 0 remaining, call `account.EndSessions` (D-781).
+5. Call `project.ForgetMember` for the organisation.
+6. Call `account.DeleteMembership`. When it returns 0 remaining, call `account.EndSessions` (D-781).
 
 - The removed member MUST lose access to the organisation at once, because access reads bindings on every request (D-439).
 - A member with other memberships MUST keep their sessions, and their access to the other organisations.

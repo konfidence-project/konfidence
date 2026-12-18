@@ -240,7 +240,7 @@ message UpdateOrganisationSettingsResponse { OrganisationSettings settings = 1; 
 | an Administrator lets project owners invite | turn the switch on, read it back, expect it on |
 | a Project owner cannot change the switch | update as a Project owner, expect `permission_denied` and the switch unchanged |
 | two Administrators change the switch from one etag | update twice from the same etag, expect `STALE_ETAG` for the second |
-| a superadmin cannot change the switch | update as a superadmin, expect `permission_denied` |
+| a superadmin cannot change the switch | update as a superadmin, expect `not_found` (access spec §4) |
 
 ## 9. An organisation changes safely in these steps
 

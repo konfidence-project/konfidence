@@ -83,7 +83,7 @@ type Project struct {
 func Find(ctx context.Context, q db.Reader, organisationID, id uuid.UUID) (Project, error)
 
 // ForgetMember deletes the last project of the account in the organisation.
-// The removal and the reset of a member call it before they delete the account rows (db spec §9).
+// The removal of a member calls it in its transaction, so no row names a project of a lost membership.
 func ForgetMember(ctx context.Context, tx db.Tx, accountID, organisationID uuid.UUID) error
 ```
 
