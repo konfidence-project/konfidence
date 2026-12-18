@@ -198,6 +198,12 @@ var _ = Describe("Calling the core before it unlocked the keyring", func() {
 		Expect(p.count(`SELECT count(*) FROM keyring.key`)).To(BeZero())
 		release()
 		Eventually(p.readyz, 15*time.Second, 100*time.Millisecond).Should(Equal(http.StatusOK), "the core turns ready once the keyring unlocks:\n%s", p.logs)
+
+		// The same client then gets a signature, so the refusal above came from the
+		// locked keyring and not from a port or a certificate the issuer cannot use.
+		signed, err = p.issuerOnInternalPort().Sign(ctx, keyringTokenRequest(""))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(signed.GetSignature()).NotTo(BeEmpty())
 	})
 })
 

@@ -150,6 +150,14 @@ var _ = Describe("The defaults of the configuration file", func() {
 			MatchRegexp(`(?m)^\s+setupTimeout: 30s$`),
 		))
 	})
+
+	It("describes a single binary, without identity and without an internal port", func() {
+		var out bytes.Buffer
+		Expect(runtime.WriteDefaults(&out, []runtime.Component{newTestCore(coreOptions{})})).To(Succeed())
+
+		Expect(out.String()).NotTo(MatchRegexp(`(?m)^identity:`))
+		Expect(out.String()).NotTo(MatchRegexp(`(?m)^\s+internal:`))
+	})
 })
 
 // testConfig is the section of the test core. The slice registers no other
@@ -326,8 +334,9 @@ func replaceFile(path string, content []byte) {
 	Expect(os.Rename(tmp, path)).To(Succeed())
 }
 
-// defaultInternalAddress is where the internal port listens when the
-// configuration names no address (runtime §10).
+// defaultInternalAddress is the default internal port on loopback. The default
+// listens on every interface (":8445", runtime §10), so a local process
+// reaches it here.
 const defaultInternalAddress = "127.0.0.1:8445"
 
 // dialDefaultInternalPort connects to the default internal port as a local
