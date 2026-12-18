@@ -61,10 +61,12 @@ export function OrganisationsPage() {
   function status(organisation: Organisation): string {
     return organisation.administrators
       .map((administrator) =>
-        administrator.state === AdministratorState.INVITE_EXPIRED ||
-        administrator.inviteExpireTime === undefined
-          ? t`Invite expired`
-          : t`Invite open until ${dayFormat.format(timestampDate(administrator.inviteExpireTime))}`,
+        administrator.state === AdministratorState.ACTIVE
+          ? t`Active`
+          : administrator.state === AdministratorState.INVITE_EXPIRED ||
+              administrator.inviteExpireTime === undefined
+            ? t`Invite expired`
+            : t`Invite open until ${dayFormat.format(timestampDate(administrator.inviteExpireTime))}`,
       )
       .join("; ");
   }
@@ -108,11 +110,19 @@ export function OrganisationsPage() {
         ]}
         rows={organisations}
         rowKey={(organisation) => organisation.id}
-        action={(organisation) => (
-          <Button variant="plain" onPress={() => void newLink(organisation).catch(() => undefined)}>
-            {t`New link`}
-          </Button>
-        )}
+        action={(organisation) =>
+          organisation.administrators.length > 0 &&
+          organisation.administrators.every(
+            (administrator) => administrator.state === AdministratorState.ACTIVE,
+          ) ? null : (
+            <Button
+              variant="plain"
+              onPress={() => void newLink(organisation).catch(() => undefined)}
+            >
+              {t`New link`}
+            </Button>
+          )
+        }
       />
     );
   }

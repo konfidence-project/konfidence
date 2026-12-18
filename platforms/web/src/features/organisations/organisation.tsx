@@ -1,8 +1,9 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
-import { useQuery } from "@connectrpc/connect-query";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useLingui } from "@lingui/react/macro";
 import { useParams } from "@tanstack/react-router";
+import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import {
   AdministratorState,
   OrganisationService,
@@ -25,7 +26,11 @@ export function OrganisationPage() {
   // The initialiser takes the link once. Strict Mode keeps the result of its first call, and a
   // reload finds nothing to take. The page never shows two organisations without a remount,
   // because a link only arrives from the form or the list.
-  const [link] = useState<NewLink | undefined>(() => takeNewLink(slug));
+  const [taken] = useState<NewLink | undefined>(() => takeNewLink(slug));
+  // A reset link lives in this state only, so a reload drops it like an invite link.
+  const [reset, setReset] = useState<NewLink | undefined>(undefined);
+  const link = reset ?? taken;
+  const createResetLink = useMutation(MemberService.method.createResetLink);
 
   const organisation = query.data?.organisation;
   const breadcrumbs = [
@@ -53,16 +58,54 @@ export function OrganisationPage() {
     );
   }
 
+  async function newResetLink(accountId: string) {
+    if (organisation === undefined) return;
+    const response = await createResetLink.mutateAsync({
+      organisationId: organisation.id,
+      accountId,
+    });
+    const created = response.link;
+    if (created?.expireTime === undefined) return;
+    setReset({
+      slug: organisation.slug,
+      url: created.url,
+      email: created.email,
+      expires: timestampDate(created.expireTime),
+    });
+  }
+
   const administrators = organisation.administrators
-    .map((administrator) =>
-      administrator.state === AdministratorState.INVITE_EXPIRED
+    .map((administrator) => {
+      if (administrator.state === AdministratorState.ACTIVE)
+        return t`${administrator.email}, active`;
+      return administrator.state === AdministratorState.INVITE_EXPIRED
         ? t`${administrator.email}, invite expired`
-        : t`${administrator.email}, invited`,
-    )
+        : t`${administrator.email}, invited`;
+    })
     .join("; ");
+  const activeAdministrators = organisation.administrators.filter(
+    (administrator) => administrator.state === AdministratorState.ACTIVE,
+  );
   const details = [
     { term: t`Address`, value: `${window.location.host}/${organisation.slug}` },
-    { term: t`Administrators`, value: administrators },
+    {
+      term: t`Administrators`,
+      value: (
+        <>
+          {administrators}
+          {activeAdministrators.map((administrator) => (
+            <div key={administrator.accountId}>
+              <Button
+                variant="plain"
+                onPress={() => void newResetLink(administrator.accountId).catch(() => undefined)}
+              >
+                {t`New reset link`}
+              </Button>
+            </div>
+          ))}
+        </>
+      ),
+    },
     {
       term: t`Created`,
       value: organisation.createTime
@@ -73,6 +116,7 @@ export function OrganisationPage() {
 
   return (
     <Page title={organisation.name} breadcrumbs={breadcrumbs} section="installation">
+      {createResetLink.error === null ? null : <Alert>{t`Something went wrong. Try again.`}</Alert>}
       {link === undefined ? null : (
         <LinkCard
           title={t`Send this link to ${link.email}`}

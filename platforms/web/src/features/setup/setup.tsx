@@ -18,7 +18,8 @@ import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { EntryLayout } from "../../ui/EntryLayout";
 import { Progress } from "../../ui/Progress";
-import { isNotFound, reasonOf, useLinkToken } from "./superadmin";
+import { isNotFound, reasonOf } from "../../ui/apiError";
+import { useLinkToken } from "../../ui/linkToken";
 import { AccountForm, DeadLink } from "./superadmin";
 
 function SetUp() {

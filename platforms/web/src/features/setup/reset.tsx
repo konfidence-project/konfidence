@@ -7,14 +7,15 @@ import {
   SuperadminErrorReason,
   SuperadminService,
 } from "kden-api/konfidence/superadmin/v1alpha1/superadmin_service_pb";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { EntryLayout } from "../../ui/EntryLayout";
 import { createPasskey, passkeysSupported } from "../../ui/passkey";
 import { Progress } from "../../ui/Progress";
-import { DeadLink, reasonOf } from "./superadmin";
-import { useLinkToken } from "./superadmin";
+import { reasonOf } from "../../ui/apiError";
+import { useLinkToken } from "../../ui/linkToken";
+import { DeadLink } from "./superadmin";
 
 type Outcome = "idle" | "creating" | "passkey-failed" | "invalid-link" | "error";
 
@@ -73,7 +74,10 @@ function ResetForm(props: { token: string; email: string; isCurrent: (sent: stri
   );
 }
 
-export function ResetPage() {
+// A feature never imports another one, so the route hands in the reset of a member (web spec §9a).
+export function ResetPage(props: {
+  memberReset?: (token: string, isCurrent: (sent: string) => boolean) => ReactNode;
+}) {
   const { t } = useLingui();
   const { token, isCurrent } = useLinkToken("/reset");
   const link = useQuery(SuperadminService.method.checkLink, token === "" ? skipToken : { token }, {
@@ -100,6 +104,9 @@ export function ResetPage() {
         <Button onPress={() => void link.refetch()}>{t`Try again`}</Button>
       </EntryLayout>
     );
+  }
+  if (link.data.kind === LinkKind.MEMBER_RESET && props.memberReset) {
+    return <>{props.memberReset(token, isCurrent)}</>;
   }
   // A setup or invite link belongs to /setup (web spec §9a).
   if (link.data.kind !== LinkKind.RESET) return <DeadLink />;

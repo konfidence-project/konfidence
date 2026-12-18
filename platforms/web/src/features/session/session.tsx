@@ -1,14 +1,20 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useLingui } from "@lingui/react/macro";
-import { useQueryClient } from "@tanstack/react-query";
-import { Outlet, useLocation, useRouter } from "@tanstack/react-router";
-import { AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
-import { useEffect, useRef } from "react";
+import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { Outlet, useLocation, useParams, useRouter } from "@tanstack/react-router";
+import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
+import {
+  type ListMyOrganisationsResponse,
+  MemberService,
+} from "kden-api/konfidence/member/v1alpha1/member_service_pb";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
+import { AppShell } from "../../ui/AppShell";
 import { EntryLayout } from "../../ui/EntryLayout";
 import { NavIcon } from "../../ui/NavIcon";
+import { MissingPage, type MissingKind } from "../../ui/MissingPage";
 import { ShellProvider, type ShellContextValue } from "../../ui/Page";
 import { Progress } from "../../ui/Progress";
 
@@ -16,10 +22,14 @@ function isUnauthenticated(error: unknown): boolean {
   return error instanceof ConnectError && error.code === Code.Unauthenticated;
 }
 
-// The guard of every page after login (web spec §7, plan 04). It opens the login when the session
-// is gone, whether GetSession says so or any later query or mutation does, and it gives the pages
-// the person, the navigation, and the logout through the context of ui/.
-export function SessionGuard() {
+type Person = { name: string; kind: AccountKind };
+
+type Resolved =
+  { node: ReactNode } | { person: Person; member: boolean; pathname: string; onLogout: () => void };
+
+// What the guards share (web spec §9d): the session, the login redirect on a lost session, and the
+// logout. A guard shows `node` while the person is not ready, and builds its shell from the rest.
+function useSessionState(): Resolved {
   const { t } = useLingui();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -70,55 +80,286 @@ export function SessionGuard() {
   }
 
   if (session.isPending || isUnauthenticated(session.error)) {
+    return {
+      node: (
+        <EntryLayout>
+          <Progress label={t`Loading`} />
+        </EntryLayout>
+      ),
+    };
+  }
+  const person = session.data?.session;
+  if (session.error !== null || person === undefined) {
+    return {
+      node: (
+        <EntryLayout>
+          <Alert>{t`Something went wrong. Try again.`}</Alert>
+          <Button onPress={() => void session.refetch()}>{t`Try again`}</Button>
+        </EntryLayout>
+      ),
+    };
+  }
+  return {
+    person: { name: person.name, kind: person.accountKind },
+    member: person.accountKind === AccountKind.MEMBER,
+    pathname,
+    onLogout: () => void endSession(),
+  };
+}
+
+// The pages below a guard find its shell here, because the missing page needs the frame without the
+// title that Page adds.
+type GuardContextValue = {
+  shell: ShellContextValue;
+  missing: MissingKind;
+  breadcrumbs: { label: string; href?: string }[];
+  go: string;
+};
+
+const GuardContext = createContext<GuardContextValue | undefined>(undefined);
+
+// The page of a path below a guard that no route claims. The catch-all routes render it (web spec §6).
+export function MissingRoute() {
+  const guard = useContext(GuardContext);
+  if (!guard) throw new Error("MissingRoute needs a guard above it");
+  return <MissingInShell {...guard} />;
+}
+
+function MissingInShell(props: GuardContextValue) {
+  const router = useRouter();
+  const { shell } = props;
+  return (
+    <AppShell
+      navigation={shell.navigation}
+      currentHref={shell.currentHref}
+      breadcrumbs={props.breadcrumbs}
+      person={shell.person}
+      organisations={shell.organisations}
+      onLogout={shell.onLogout}
+    >
+      <MissingPage {...props.missing} onGo={() => router.history.push(props.go)} />
+    </AppShell>
+  );
+}
+
+function Guarded(props: { value: GuardContextValue; missingNow: boolean }) {
+  return (
+    <GuardContext.Provider value={props.value}>
+      <ShellProvider value={props.value.shell}>
+        {props.missingNow ? <MissingInShell {...props.value} /> : <Outlet />}
+      </ShellProvider>
+    </GuardContext.Provider>
+  );
+}
+
+const emptyNavigation = (t: ReturnType<typeof useLingui>["t"], settingsHref: string) => ({
+  deliver: [],
+  observe: [],
+  insight: [],
+  settings: { label: t`Settings`, href: settingsHref },
+});
+
+// The guard of /admin (web spec §6). A superadmin sees the installation. A member sees the page
+// that does not exist, which names no detail.
+export function AdminGuard() {
+  const { t } = useLingui();
+  const state = useSessionState();
+  const mine = useQuery(MemberService.method.listMyOrganisations, undefined, {
+    enabled: "person" in state && state.member,
+  });
+  if ("node" in state) return state.node;
+  const { person, pathname, onLogout } = state;
+
+  if (!state.member) {
+    const shell: ShellContextValue = {
+      person: { name: person.name },
+      // A superadmin belongs to no organisation.
+      organisations: [],
+      onLogout,
+      currentHref: pathname,
+      navigation: {
+        installation: [
+          {
+            label: t`Organisations`,
+            href: "/admin/organisations",
+            icon: <NavIcon name="organisations" />,
+          },
+        ],
+        deliver: [],
+        observe: [],
+        insight: [],
+        settings: {
+          label: t`Settings`,
+          href: "/admin/settings",
+          icon: <NavIcon name="settings" />,
+        },
+      },
+      settingsNavigation: {
+        back: { label: t`Organisations`, href: "/admin/organisations" },
+        title: t`Settings`,
+        groups: [
+          {
+            title: t`Installation`,
+            entries: [{ label: t`Superadmins`, href: "/admin/settings/superadmins" }],
+          },
+        ],
+      },
+    };
+    return (
+      <Guarded
+        missingNow={false}
+        value={{
+          shell,
+          missing: { kind: "superadmin" },
+          breadcrumbs: [],
+          go: "/admin/organisations",
+        }}
+      />
+    );
+  }
+
+  const waiting = memberWaiting(mine, t);
+  if (waiting) return waiting;
+  const shell = memberShell(t, person.name, pathname, onLogout, mine.data?.organisations ?? [], "");
+  return (
+    <Guarded
+      missingNow
+      value={{ shell, missing: { kind: "member-outside" }, breadcrumbs: [], go: "/" }}
+    />
+  );
+}
+
+type MyOrganisations = UseQueryResult<ListMyOrganisationsResponse, ConnectError>;
+
+function memberWaiting(mine: MyOrganisations, t: ReturnType<typeof useLingui>["t"]) {
+  if (mine.isPending) {
     return (
       <EntryLayout>
         <Progress label={t`Loading`} />
       </EntryLayout>
     );
   }
-  const person = session.data?.session;
-  if (session.error !== null || person === undefined) {
+  if (mine.error !== null) {
+    // An ended session sends the person to the login through the effect of the session.
     return (
       <EntryLayout>
         <Alert>{t`Something went wrong. Try again.`}</Alert>
-        <Button onPress={() => void session.refetch()}>{t`Try again`}</Button>
+        <Button onPress={() => void mine.refetch()}>{t`Try again`}</Button>
       </EntryLayout>
     );
   }
+  return undefined;
+}
 
-  const shell: ShellContextValue = {
-    person: { name: person.name },
-    // A superadmin belongs to no organisation.
-    organisations: [],
-    onLogout: () => void endSession(),
+function memberShell(
+  t: ReturnType<typeof useLingui>["t"],
+  name: string,
+  pathname: string,
+  onLogout: () => void,
+  organisations: { name: string; slug: string }[],
+  currentSlug: string,
+): ShellContextValue {
+  const base = currentSlug === "" ? undefined : `/${currentSlug}`;
+  return {
+    person: { name },
+    organisations: organisations.map((organisation) => ({
+      name: organisation.name,
+      href: `/${organisation.slug}`,
+      isCurrent: organisation.slug === currentSlug,
+    })),
+    onLogout,
     currentHref: pathname,
-    navigation: {
-      installation: [
-        {
-          label: t`Organisations`,
-          href: "/admin/organisations",
-          icon: <NavIcon name="organisations" />,
-        },
-      ],
-      deliver: [],
-      observe: [],
-      insight: [],
-      settings: { label: t`Settings`, href: "/admin/settings", icon: <NavIcon name="settings" /> },
-    },
+    navigation:
+      base === undefined
+        ? emptyNavigation(t, "/")
+        : {
+            ...emptyNavigation(t, `${base}/settings`),
+            deliver: [{ label: t`Projects`, href: base }],
+          },
     settingsNavigation: {
-      back: { label: t`Organisations`, href: "/admin/organisations" },
+      back: { label: t`Projects`, href: base ?? "/" },
       title: t`Settings`,
-      groups: [
-        {
-          title: t`Installation`,
-          entries: [{ label: t`Superadmins`, href: "/admin/settings/superadmins" }],
-        },
-      ],
+      groups: [],
     },
   };
+}
+
+// The guard of /<slug> (web spec §9d). It finds the organisation in ListMyOrganisations. An
+// unknown slug and the slug of another organisation look alike, and a superadmin has no
+// organisation at all.
+export function OrganisationGuard() {
+  const { t } = useLingui();
+  const params: { slug?: string } = useParams({ strict: false });
+  const slug = params.slug ?? "";
+  const state = useSessionState();
+  const mine = useQuery(MemberService.method.listMyOrganisations, undefined, {
+    enabled: "person" in state && state.member,
+  });
+  if ("node" in state) return state.node;
+  const { person, pathname, onLogout } = state;
+
+  if (!state.member) {
+    const shell: ShellContextValue = {
+      person: { name: person.name },
+      organisations: [],
+      onLogout,
+      currentHref: pathname,
+      navigation: {
+        installation: [
+          {
+            label: t`Organisations`,
+            href: "/admin/organisations",
+            icon: <NavIcon name="organisations" />,
+          },
+        ],
+        ...emptyNavigation(t, "/admin/settings"),
+      },
+      settingsNavigation: {
+        back: { label: t`Organisations`, href: "/admin/organisations" },
+        title: t`Settings`,
+        groups: [],
+      },
+    };
+    return (
+      <Guarded
+        missingNow
+        value={{
+          shell,
+          missing: { kind: "superadmin" },
+          breadcrumbs: [],
+          go: "/admin/organisations",
+        }}
+      />
+    );
+  }
+
+  const waiting = memberWaiting(mine, t);
+  if (waiting) return waiting;
+  const organisations = mine.data?.organisations ?? [];
+  const organisation = organisations.find((candidate) => candidate.slug === slug);
+  if (organisation === undefined) {
+    const shell = memberShell(t, person.name, pathname, onLogout, organisations, "");
+    return (
+      <Guarded
+        missingNow
+        value={{ shell, missing: { kind: "member-outside" }, breadcrumbs: [], go: "/" }}
+      />
+    );
+  }
+  const shell = memberShell(t, person.name, pathname, onLogout, organisations, slug);
   return (
-    <ShellProvider value={shell}>
-      <Outlet />
-    </ShellProvider>
+    <Guarded
+      missingNow={false}
+      value={{
+        shell,
+        missing: { kind: "member-inside", organisation: organisation.name },
+        breadcrumbs: [{ label: organisation.name, href: `/${slug}` }, { label: t`Projects` }],
+        go: `/${slug}`,
+      }}
+    />
   );
 }
+
+// The guard of every page after login in the first slice. The route of /admin used it before the
+// guards were split.
+export const SessionGuard = AdminGuard;

@@ -1,0 +1,31 @@
+import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
+import { createValidator } from "@bufbuild/protovalidate";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
+
+const validator = createValidator();
+
+// Returns the names of the fields of a request message that break its rules.
+export function invalidFields<Desc extends DescMessage>(
+  schema: Desc,
+  init: MessageInitShape<Desc>,
+): Set<string> {
+  const result = validator.validate(schema, create(schema, init));
+  const fields = new Set<string>();
+  if (result.kind === "invalid") {
+    for (const violation of result.violations) {
+      const first = violation.field.at(0);
+      if (first?.kind === "field") fields.add(first.name);
+    }
+  }
+  return fields;
+}
+
+// The reason of an error is the name of an error reason enum in its ErrorInfo (public API spec §10).
+export function reasonOf(err: unknown): string | undefined {
+  return ConnectError.from(err).findDetails(ErrorInfoSchema)[0]?.reason;
+}
+
+export function isNotFound(err: unknown): boolean {
+  return ConnectError.from(err).code === Code.NotFound;
+}

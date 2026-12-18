@@ -5,6 +5,10 @@ export type Crumb = { label: string; href?: string };
 
 export function Breadcrumbs(props: { items: Crumb[] }) {
   const { t } = useLingui();
+  // A page without a place in the navigation, such as the missing page, shows no trail.
+  if (props.items.length === 0) {
+    return null;
+  }
   return (
     <AriaBreadcrumbs
       aria-label={t`Breadcrumbs`}

@@ -1,72 +1,14 @@
-import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
-import { createValidator } from "@bufbuild/protovalidate";
-import { Code, ConnectError } from "@connectrpc/connect";
+import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
 import { useLingui } from "@lingui/react/macro";
 import { useForm } from "@tanstack/react-form";
-import { useLocation, useNavigate } from "@tanstack/react-router";
-import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { type ReactNode, useState } from "react";
 import { Alert } from "../../ui/Alert";
+import { invalidFields, isNotFound, reasonOf } from "../../ui/apiError";
 import { Button } from "../../ui/Button";
 import { EntryLayout } from "../../ui/EntryLayout";
 import { createPasskey, passkeysSupported } from "../../ui/passkey";
 import { TextField } from "../../ui/TextField";
-
-const validator = createValidator();
-
-// Returns the names of the fields of a request message that break its rules.
-export function invalidFields<Desc extends DescMessage>(
-  schema: Desc,
-  init: MessageInitShape<Desc>,
-): Set<string> {
-  const result = validator.validate(schema, create(schema, init));
-  const fields = new Set<string>();
-  if (result.kind === "invalid") {
-    for (const violation of result.violations) {
-      const first = violation.field.at(0);
-      if (first?.kind === "field") fields.add(first.name);
-    }
-  }
-  return fields;
-}
-
-// The reason of an error is the name of an error reason enum in its ErrorInfo (public API spec §10).
-export function reasonOf(err: unknown): string | undefined {
-  return ConnectError.from(err).findDetails(ErrorInfoSchema)[0]?.reason;
-}
-
-export function isNotFound(err: unknown): boolean {
-  return ConnectError.from(err).code === Code.NotFound;
-}
-
-// The token comes from the fragment once and then lives in memory only. The router location
-// carries it, window.location never is read, and the token goes into request bodies and nowhere
-// else (web spec §9a, D-618). A new link opened in this tab replaces the token. The replace of the
-// history entry drops the fragment and re-renders with an empty one, which must not clear it.
-// isCurrent tells a call whether its answer still belongs to the open link.
-export function useLinkToken(path: "/setup" | "/reset"): {
-  token: string;
-  isCurrent: (sent: string) => boolean;
-} {
-  const fragment = useLocation({ select: (location) => location.hash.replace(/^#/, "") });
-  const navigate = useNavigate();
-  const [token, setToken] = useState(fragment);
-  const [seenFragment, setSeenFragment] = useState(fragment);
-  if (fragment !== seenFragment) {
-    setSeenFragment(fragment);
-    if (fragment !== "") setToken(fragment);
-  }
-  const latest = useRef(token);
-  useEffect(() => {
-    latest.current = token;
-  }, [token]);
-  useEffect(() => {
-    if (fragment === "") return;
-    void navigate({ to: path, replace: true });
-  }, [fragment, navigate, path]);
-  const isCurrent = useCallback((sent: string) => latest.current === sent, []);
-  return { token, isCurrent };
-}
 
 export function DeadLink() {
   const { t } = useLingui();

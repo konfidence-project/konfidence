@@ -10,11 +10,16 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SlugRouteRouteImport } from './routes/$slug/route'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetRouteImport } from './routes/reset'
 import { Route as SetupRouteImport } from './routes/setup'
+import { Route as SlugIndexRouteImport } from './routes/$slug/index'
+import { Route as SlugSplatRouteImport } from './routes/$slug/$'
+import { Route as SlugSettingsRouteImport } from './routes/$slug/settings'
+import { Route as AdminSplatRouteImport } from './routes/admin/$'
 import { Route as AdminOrganisationsIndexRouteImport } from './routes/admin/organisations.index'
 import { Route as AdminOrganisationsSlugRouteImport } from './routes/admin/organisations.$slug'
 import { Route as AdminOrganisationsNewRouteImport } from './routes/admin/organisations.new'
@@ -24,6 +29,11 @@ import { Route as AdminSettingsSuperadminsRouteImport } from './routes/admin/set
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SlugRouteRoute = SlugRouteRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRouteRoute = AdminRouteRouteImport.update({
@@ -50,6 +60,26 @@ const SetupRoute = SetupRouteImport.update({
   id: '/setup',
   path: '/setup',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SlugIndexRoute = SlugIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SlugRouteRoute,
+} as any)
+const SlugSplatRoute = SlugSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => SlugRouteRoute,
+} as any)
+const SlugSettingsRoute = SlugSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => SlugRouteRoute,
+} as any)
+const AdminSplatRoute = AdminSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminOrganisationsIndexRoute = AdminOrganisationsIndexRouteImport.update({
   id: '/organisations/',
@@ -80,11 +110,16 @@ const AdminSettingsSuperadminsRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRouteRouteWithChildren
   '/admin': typeof AdminRouteRouteWithChildren
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/reset': typeof ResetRoute
   '/setup': typeof SetupRoute
+  '/$slug/$': typeof SlugSplatRoute
+  '/$slug/settings': typeof SlugSettingsRoute
+  '/admin/$': typeof AdminSplatRoute
+  '/$slug/': typeof SlugIndexRoute
   '/admin/organisations/$slug': typeof AdminOrganisationsSlugRoute
   '/admin/organisations/new': typeof AdminOrganisationsNewRoute
   '/admin/settings/superadmins': typeof AdminSettingsSuperadminsRoute
@@ -98,6 +133,10 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset': typeof ResetRoute
   '/setup': typeof SetupRoute
+  '/$slug/$': typeof SlugSplatRoute
+  '/$slug/settings': typeof SlugSettingsRoute
+  '/admin/$': typeof AdminSplatRoute
+  '/$slug': typeof SlugIndexRoute
   '/admin/organisations/$slug': typeof AdminOrganisationsSlugRoute
   '/admin/organisations/new': typeof AdminOrganisationsNewRoute
   '/admin/settings/superadmins': typeof AdminSettingsSuperadminsRoute
@@ -107,11 +146,16 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRouteRouteWithChildren
   '/admin': typeof AdminRouteRouteWithChildren
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/reset': typeof ResetRoute
   '/setup': typeof SetupRoute
+  '/$slug/$': typeof SlugSplatRoute
+  '/$slug/settings': typeof SlugSettingsRoute
+  '/admin/$': typeof AdminSplatRoute
+  '/$slug/': typeof SlugIndexRoute
   '/admin/organisations/$slug': typeof AdminOrganisationsSlugRoute
   '/admin/organisations/new': typeof AdminOrganisationsNewRoute
   '/admin/settings/superadmins': typeof AdminSettingsSuperadminsRoute
@@ -122,11 +166,16 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$slug'
     | '/admin'
     | '/invite'
     | '/login'
     | '/reset'
     | '/setup'
+    | '/$slug/$'
+    | '/$slug/settings'
+    | '/admin/$'
+    | '/$slug/'
     | '/admin/organisations/$slug'
     | '/admin/organisations/new'
     | '/admin/settings/superadmins'
@@ -140,6 +189,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset'
     | '/setup'
+    | '/$slug/$'
+    | '/$slug/settings'
+    | '/admin/$'
+    | '/$slug'
     | '/admin/organisations/$slug'
     | '/admin/organisations/new'
     | '/admin/settings/superadmins'
@@ -148,11 +201,16 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$slug'
     | '/admin'
     | '/invite'
     | '/login'
     | '/reset'
     | '/setup'
+    | '/$slug/$'
+    | '/$slug/settings'
+    | '/admin/$'
+    | '/$slug/'
     | '/admin/organisations/$slug'
     | '/admin/organisations/new'
     | '/admin/settings/superadmins'
@@ -162,6 +220,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SlugRouteRoute: typeof SlugRouteRouteWithChildren
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRoute
@@ -176,6 +235,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$slug': {
+      id: '/$slug'
+      path: '/$slug'
+      fullPath: '/$slug'
+      preLoaderRoute: typeof SlugRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -212,6 +278,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/setup'
       preLoaderRoute: typeof SetupRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/$slug/': {
+      id: '/$slug/'
+      path: '/'
+      fullPath: '/$slug/'
+      preLoaderRoute: typeof SlugIndexRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/$': {
+      id: '/$slug/$'
+      path: '/$'
+      fullPath: '/$slug/$'
+      preLoaderRoute: typeof SlugSplatRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/settings': {
+      id: '/$slug/settings'
+      path: '/settings'
+      fullPath: '/$slug/settings'
+      preLoaderRoute: typeof SlugSettingsRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/admin/$': {
+      id: '/admin/$'
+      path: '/$'
+      fullPath: '/admin/$'
+      preLoaderRoute: typeof AdminSplatRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/admin/organisations/': {
       id: '/admin/organisations/'
@@ -251,7 +345,24 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface SlugRouteRouteChildren {
+  SlugSplatRoute: typeof SlugSplatRoute
+  SlugSettingsRoute: typeof SlugSettingsRoute
+  SlugIndexRoute: typeof SlugIndexRoute
+}
+
+const SlugRouteRouteChildren: SlugRouteRouteChildren = {
+  SlugSplatRoute: SlugSplatRoute,
+  SlugSettingsRoute: SlugSettingsRoute,
+  SlugIndexRoute: SlugIndexRoute,
+}
+
+const SlugRouteRouteWithChildren = SlugRouteRoute._addFileChildren(
+  SlugRouteRouteChildren,
+)
+
 interface AdminRouteRouteChildren {
+  AdminSplatRoute: typeof AdminSplatRoute
   AdminOrganisationsSlugRoute: typeof AdminOrganisationsSlugRoute
   AdminOrganisationsNewRoute: typeof AdminOrganisationsNewRoute
   AdminSettingsSuperadminsRoute: typeof AdminSettingsSuperadminsRoute
@@ -260,6 +371,7 @@ interface AdminRouteRouteChildren {
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminSplatRoute: AdminSplatRoute,
   AdminOrganisationsSlugRoute: AdminOrganisationsSlugRoute,
   AdminOrganisationsNewRoute: AdminOrganisationsNewRoute,
   AdminSettingsSuperadminsRoute: AdminSettingsSuperadminsRoute,
@@ -273,6 +385,7 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SlugRouteRoute: SlugRouteRouteWithChildren,
   AdminRouteRoute: AdminRouteRouteWithChildren,
   InviteRoute: InviteRoute,
   LoginRoute: LoginRoute,
