@@ -8519,4 +8519,87 @@ The checks of D-742 and D-743 guarded a port that no longer opens without a cert
 - Stage: 4
 - Decision: `konfidence config defaults` leaves out `identity` and `core.listen.internal`. Both need certificates, so the printed file describes a single binary.
 - Rejected: Empty certificate paths under `identity`, which stop every start that copies them.
+## D-793 builds sudo mode in P4b
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P4b builds sudo mode with the dialog "Confirm it's you" (D-757, D-759), because a reset, a removal, and Administrator changes need it (D-780, D-781).
+  A login starts sudo mode. The dialog renews it with a passkey or an authenticator code, and "End now" ends it.
+  The configuration file sets its length for the installation, 1 h by default (D-451).
+- Rejected: A fresh login in place of sudo mode until P4c, because P4c would replace it.
+- Replaces: D-747 in part, for sudo mode in P4c
+
+The protected actions of P4b are the reset of a member, the removal of a member, and granting or removing Administrator.
+P4c uses the same sudo mode for the changes of the own login (D-752) and for leaving an organisation (D-762).
+
+## D-794 keeps the audit log out of P4b
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P4b writes no audit log. The audit entry of D-781 follows with the audit log of Q-398.
+- Rejected: Log lines as a stand-in for the audit log.
+- Replaces: D-781 in part, for the audit log in P4b
+
+## D-795 records the data of the session list in P4b
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P4b stores what the session list of D-753 shows: browser and system from the user agent, the IP address at login, the login time, and the last activity.
+  The core writes the last activity at most once a minute. The account stores the time of its last login for the member list (D-778).
+  The member page shows the live sessions of a member. The own Sessions page stays in P4c.
+- Rejected: The last login and the sessions as empty columns until P4c.
+- Replaces: none
+
+The SCIM mark and the SCIM and single sign-on rules of D-778, D-780, and D-785 wait for SCIM (D-395) and single sign-on (D-685).
+A Todoist task tracks them.
+
+## D-796 makes an invite carry its role, its scope, and its inviter
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: An invite names one role, the organisation or one project as its scope, and the account that sent it. Accepting it writes the membership and the binding in one transaction.
+  An invite to a project for an existing member of the organisation adds the binding at once and creates no link (D-784).
+  An invite on the organisation for an address with a membership ends in "Already a member" (D-782).
+- Rejected: A binding that an Administrator grants after the person joined.
+- Replaces: none
+
+## D-797 keeps request IDs in a capability of their own
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The capability `request` of the core stores each request ID with its caller, its method, a hash of the request, and the response for 24 hours (public API spec §9).
+  The handler writes the record in the transaction of its change.
+- Rejected: Creates in P4b without a request ID.
+- Replaces: none
+
+## D-798 filters lists with one small expression language
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A list method MAY take a `filter` string. It joins terms with `AND`. A term is `field = "value"` for an exact match or `field : "text"` for a substring without regard to case.
+  Each list method names its fields in its spec. An unknown field or a broken expression ends in `invalid_argument`.
+- Rejected: Search and filter fields of their own per method. The full grammar of AIP-160 with `OR`, `NOT`, and comparisons.
+- Replaces: none
+
+The members list of D-778 is the first user: `text : "jonas" AND role = "developer"`.
+Ordering stays fixed per method.
+
+## D-799 names the spec of each new state of P4b
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The new spec `project` holds the projects, their description, and the last project of a person per organisation (D-776, D-789).
+  The organisation spec holds the switch of D-784. The member spec holds invites, the member list, resets, removals, and "log out everywhere" (D-778, D-780, D-781).
+  The account spec holds the end of a membership, the session data, and the invite columns. The binding and access specs hold the roles and the check.
+- Rejected: The last project on the membership of the account spec, because `account` would then depend on `project`.
+- Replaces: none
+
+## D-800 lets inactive parts of the shell send no request
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: Search and Approvals in the top bar show as disabled controls. Fleet, Insights, and the later sections of the project settings open an empty canvas.
+  "Account settings" and the link on the own member page open `/account/overview`, an empty page in the settings layout with a back link (D-749).
+  None of these pages sends a request beyond the shell.
+- Rejected: Hidden entries, because D-787 and D-790 draw them all. A note that names a later slice (D-776).
 - Replaces: none
