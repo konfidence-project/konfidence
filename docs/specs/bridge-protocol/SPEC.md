@@ -1,6 +1,6 @@
 # Bridge protocol specification
 
-**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 This spec fixes how the core and a bridge talk, and the signed formats that every carrier moves.
@@ -105,7 +105,7 @@ LEN(s)          = the byte length of s, as ASCII decimal without leading zeros
 sig             = ML-DSA-65 over PAE(payload_type, payload), empty context
 ```
 
-- Every signature MUST use ML-DSA-65 (D-359). The cosign signature of a chart is the only exception (D-361).
+- Every signature MUST use ML-DSA-65 (D-359, D-899).
 - A public key MUST travel in the encoding of FIPS 204, 1952 bytes for ML-DSA-65.
 - A receiver MUST verify a signature over the payload bytes it received, before it parses them (D-453).
 - A receiver MUST check `payload_type` against the kind it expects, before it parses the payload.
@@ -132,7 +132,7 @@ message Keyset {
   uint32 threshold = 3;              // 1 by default (D-352)
   google.protobuf.Timestamp roots_expire_at = 4;
   PublicKey intent_key = 5;
-  PublicKey bundle_key = 6;
+  reserved 6;                        // the bundle key, dropped by D-899
   PublicKey manifest_key = 7;        // D-383
   PublicKey log_key = 8;             // D-462
   google.protobuf.Timestamp signed_at = 9;
@@ -400,7 +400,7 @@ These tests guard outcomes that an operator or a person in the control plane not
 | Change the hold time | yes | Raise the idle timeout of every proxy on the path first. |
 | Add a signature algorithm | no | Add it to `PublicKey.algorithm`, ship verifiers, then sign with it. |
 
-## 17. Version 0.1.1 does not cover these cases
+## 17. Version 0.2.0 does not cover these cases
 
 - Inclusion proofs of an intent in the log. The bridge checks only consistency (D-132).
 - A list of revoked tokens. A token ends with its hour.

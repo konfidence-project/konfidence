@@ -114,7 +114,7 @@ Entries before D-099 say "wave" or "stage" for a ring.
 | Issuer | The component that handles login and owns the trust. | D-052, D-191 | D, Q |
 | Promoter | The component that walks the rollout graph, checks gates, and writes slots. | D-058, D-191 | D, Q |
 | Builder | The component that reads sources and builds a release. | D-058, D-082, D-191 | D, Q |
-| Signer | The component that alone holds the intent key and the bundle key. | D-041, D-079 | D, Q |
+| Signer | The component that alone holds the root key, and the intent, manifest, and log keys of each organisation. | D-041, D-079, D-896, D-899 | D, Q |
 | Notifier | The component that sends webhooks, chat messages, and e-mail. | D-139, D-146, D-191 | D, S |
 | Scanner | The component that reads Git. | D-146, D-191 | D |
 | Keyring | The component that holds the signing keys and the pepper, decrypts credentials, and serves public keys. | D-152, D-191, D-661 | D |

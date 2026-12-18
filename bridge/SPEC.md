@@ -1,6 +1,6 @@
 # Bridge specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-110, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-385, D-445, D-454 to D-466
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-385, D-445, D-454 to D-466, D-899
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The bridge runs on a landscape. It verifies the signed intent of the control plane, hands each slot to an engine adapter, and signs attestations back.
@@ -28,7 +28,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Slot | The desired state of one application instance. Also the custom resource `Slot` (D-379). |
 | Release number | A number per application that only rises. A lower number marks a downgrade (D-377). |
 | Root key | A control-plane key that signs keysets. The bridge pins it first (D-347). |
-| Keyset | A numbered, signed list of the intent, manifest, bundle, and log keys, each with an expiry (D-347, D-383, D-462). |
+| Keyset | A numbered, signed list of the intent, manifest, and log keys, each with an expiry (D-347, D-383, D-462, D-899). |
 | Bridge key | The ML-DSA-65 key that signs attestations and rotation statements (D-359). |
 | Rotation statement | A record of a new bridge key, signed by the old key and by the new key (D-348). |
 | Attestation | The signed report of a bridge about every slot (D-037, D-365). |
@@ -148,7 +148,7 @@ flux:
 - The bridge MUST store that newest signed time in its Secret.
 - Without a valid intent key, the bridge MUST refuse every new intent (D-350).
 - Without a valid intent key, the bridge MUST keep reconciling the slots it has applied.
-- Every signature of the bridge and of the control plane MUST use ML-DSA-65 (D-359). The cosign signature of a chart is the exception (D-361, D-383).
+- Every signature of the bridge and of the control plane MUST use ML-DSA-65 (D-359).
 
 ## 8. The bridge key rotates through signed statements
 
@@ -209,7 +209,7 @@ The bridge runs these checks in order. A failed check refuses the whole intent, 
 | 2 | The intent names this landscape. | Refuse the intent. |
 | 3 | The intent number lies above the last applied number (D-037). | Refuse the intent. |
 | 4 | The checkpoint extends the stored checkpoint, by its consistency proof (D-132). | Refuse the intent and report the rewrite. |
-| 5 | The manifest key of the keyset signed the release manifest of each changed slot (D-110, D-383, D-466). | Refuse the intent. |
+| 5 | The manifest key of the keyset signed the release manifest of each changed slot (D-383, D-466). | Refuse the intent. |
 | 6 | The bridge offers every capability that the slot requires (D-035). | Hold the slot, gate `capabilities` failed. |
 | 7 | The slot tolerates the engine of this landscape (D-061). | Hold the slot, gate `engine` failed. |
 | 8 | The landscape policy grants the project of the slot (D-040, D-068). | Hold the slot until a grant. |
@@ -302,8 +302,8 @@ The bridge chart ships two ClusterRoles for people on the landscape (D-445):
 - An adapter MUST pass the values to the engine as plain Helm values, without a layer of its own (D-144).
 - An adapter MUST delete the engine resources of a slot that points at nothing, once approved.
 - An adapter MUST write the engine state into `status.engine` of the `Slot`.
-- A Flux adapter MUST make Flux verify the chart signature with the key that the operator configured (D-110, D-362).
-- On Argo CD, the bridge alone verifies the bundle (D-156).
+- The bridge alone MUST verify the bundle, on every engine (D-156, D-899).
+- An adapter MUST NOT turn on signature verification in its engine. It points the engine at each chart by digest.
 - An adapter MUST NOT rewrite image references in version 0.1.0 (D-376).
 - The fake adapter MUST take its outcomes and faults from its section, and succeed without one (D-336).
 - A flag of the fake adapter MUST set the number of landscapes, 1 by default.
@@ -383,7 +383,7 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | Rotate the root key | Yes | Ship a keyset with signatures of both roots. |
 | Upgrade the bridge | Yes | The landscape operator upgrades it, within three minor versions (D-028, D-128). |
 
-## 19. Version 0.4.0 does not cover these cases
+## 19. Version 0.5.0 does not cover these cases
 
 - The rewrite of image references to the landscape registry (D-376).
 - An audit log of key events and operator decisions (Q-398).
