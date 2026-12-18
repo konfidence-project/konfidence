@@ -1,6 +1,6 @@
 # Bridge protocol specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 This spec fixes how the core and a bridge talk, and the signed formats that every carrier moves.
@@ -25,7 +25,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Slot | One copy of an application on one landscape. In an intent, it names a release manifest (D-466). |
 | Release manifest | The signed list of charts and images of one release (D-383). |
 | Attestation | The signed head and the leaves that report every slot (D-365, D-371). |
-| Checkpoint | The signed size and root of the Merkle log of the control plane (D-116, D-462). |
+| Checkpoint | The signed size and root of the Merkle log of one organisation (D-116, D-462, D-909). |
 | Token | The signed envelope that authenticates a bridge for one hour (D-455). |
 | Hold time | How long the core keeps a sync call open while nothing changes (D-465). |
 | Archive | One tar file in the OCI image layout for an airgapped or offline landscape (D-382). |
@@ -262,7 +262,7 @@ message SlotIntent {
   string project_id = 2;
   string application_id = 3;
   uint64 promotion_sequence = 4;   // compare-and-set counter (D-036)
-  string release_manifest_digest = 5;   // empty: a removal
+  string release_manifest_digest = 5;   // SHA-256 of the manifest payload (D-906). Empty: a removal
   uint64 release_number = 6;       // detects downgrades (D-377)
   string values_digest = 7;
   string release_name = 8;         // D-368
@@ -272,12 +272,42 @@ message SlotIntent {
 }
 ```
 
+```proto
+message ReleaseManifest {          // composed and signed by the signer (D-905)
+  string organisation_id = 1;
+  string project_id = 2;
+  string application_id = 3;
+  uint64 release_number = 4;
+  string release_hash = 5;         // builder spec §9
+  Chart chart = 6;
+  repeated Image images = 7;
+  string source_values_digest = 8;
+  string kubernetes_version = 9;   // D-524
+  repeated string capabilities = 10;   // D-035
+  repeated string engines = 11;        // D-061
+  google.protobuf.Timestamp created_at = 12;   // the creation of the release, never the signing
+}
+
+message Chart { string name = 1; string version = 2; Blob archive = 3; }
+message Image {
+  string reference = 1;            // as the chart names it
+  string digest = 2;               // of its index or manifest (D-497)
+  bool from_source = 3;            // pulled from its source registry, not copied (D-154)
+  repeated Blob blobs = 4;         // index, manifests, configs, and layers. Empty with from_source
+}
+message Blob { string digest = 1; int64 size = 2; string media_type = 3; }
+```
+
 - A slot MUST name its release manifest and values by digest only (D-466).
+- The manifest digest MUST be the SHA-256 of the payload bytes of the envelope, not of the envelope (D-906).
 - Every slot MUST name a signed release manifest. No slot skips a signature (D-494).
 - The bridge MUST fetch each release manifest once through FetchFile and cache it by digest.
+- FetchFile MUST return the newest envelope of a manifest. A rotation signs it again with a new key (D-906).
+- The bridge MUST verify the manifest signature before it uses any file that the manifest lists.
+- After the signature, the bridge MUST check the SHA-256 of the payload against the digest of the slot.
 - The release manifest MUST list every chart and image of the release by digest.
 - The release manifest MUST also list the capabilities and engines that its release requires (D-035, D-061).
-- The bridge MUST verify the manifest signature before it uses any file that the manifest lists.
+- Two signings of one release MUST carry the same payload bytes, so its digest never changes.
 - A digest MUST read `sha256:` followed by 64 lowercase hex digits.
 
 ## 11. Two trees use RFC 6962 with SHA-256
@@ -309,7 +339,7 @@ The checkpoint carries the body fields of C2SP `tlog-checkpoint` as protobuf (D-
 
 ```proto
 message Checkpoint {          // signed by the log key
-  string origin = 1;           // names the log of this installation
+  string origin = 1;           // names the log of one organisation (D-909)
   uint64 size = 2;
   bytes root_hash = 3;         // RFC 6962 root at this size
   google.protobuf.Timestamp signed_at = 4;
@@ -400,7 +430,7 @@ These tests guard outcomes that an operator or a person in the control plane not
 | Change the hold time | yes | Raise the idle timeout of every proxy on the path first. |
 | Add a signature algorithm | no | Add it to `PublicKey.algorithm`, ship verifiers, then sign with it. |
 
-## 17. Version 0.2.0 does not cover these cases
+## 17. Version 0.3.0 does not cover these cases
 
 - Inclusion proofs of an intent in the log. The bridge checks only consistency (D-132).
 - A list of revoked tokens. A token ends with its hour.

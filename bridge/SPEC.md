@@ -37,7 +37,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Landscape policy | The custom resource `LandscapePolicy`, written by the landscape operator (D-375). |
 | Landscape gate | A named result about one slot, reported in the attestation (D-051, D-378). |
 | Offline archive | One tar file in the OCI image layout (D-382). |
-| Checkpoint | The signed head of the Merkle log of the control plane (D-116, D-132). |
+| Checkpoint | The signed head of the Merkle log of the organisation of the landscape (D-116, D-132, D-909). |
 
 ## 3. The intent flows down, and attestations flow up
 
