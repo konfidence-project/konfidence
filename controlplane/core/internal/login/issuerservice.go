@@ -13,6 +13,7 @@ import (
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 	issuerv1 "konfidence.cloud/api/konfidence/internalapi/issuer/v1"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
+	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
 	"konfidence.cloud/controlplane/core/internal/account"
 	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/controlplane/core/internal/db"
@@ -23,6 +24,7 @@ import (
 // caller registers it behind HideCauses and access.Internal.
 type IssuerService struct {
 	pool      *db.Pool
+	keyring   keyringv1connect.KeyringServiceClient
 	publicURL *url.URL
 	log       *slog.Logger
 }
@@ -30,8 +32,8 @@ type IssuerService struct {
 var _ issuerv1connect.IssuerServiceHandler = (*IssuerService)(nil)
 
 // NewIssuerService returns the service.
-func NewIssuerService(pool *db.Pool, publicURL *url.URL, log *slog.Logger) *IssuerService {
-	return &IssuerService{pool: pool, publicURL: publicURL, log: log}
+func NewIssuerService(pool *db.Pool, keyring keyringv1connect.KeyringServiceClient, publicURL *url.URL, log *slog.Logger) *IssuerService {
+	return &IssuerService{pool: pool, keyring: keyring, publicURL: publicURL, log: log}
 }
 
 func errInvalid(message string) error {
@@ -154,10 +156,11 @@ func (s *IssuerService) GetSession(ctx context.Context, req *issuerv1.GetSession
 		return nil, err
 	}
 	return &issuerv1.GetSessionResponse{
-		AccountId: publicid.Format(publicid.Account, session.Account.ID),
-		Name:      session.Account.Name,
-		Email:     session.Account.Email,
-		ExpiresAt: timestamppb.New(session.ExpiresAt),
+		AccountId:   publicid.Format(publicid.Account, session.Account.ID),
+		Name:        session.Account.Name,
+		Email:       session.Account.Email,
+		ExpiresAt:   timestamppb.New(session.ExpiresAt),
+		AccountKind: accountKind(session.Account.Kind),
 	}, nil
 }
 
@@ -184,4 +187,14 @@ func (s *IssuerService) EndSession(ctx context.Context, req *issuerv1.EndSession
 		s.log.InfoContext(ctx, "logout", "account_id", publicid.Format(publicid.Account, ended.Account.ID))
 	}
 	return &issuerv1.EndSessionResponse{SetCookie: EndedCookie(s.publicURL)}, nil
+}
+
+func accountKind(k account.Kind) issuerv1.AccountKind {
+	switch k {
+	case account.KindSuperadmin:
+		return issuerv1.AccountKind_ACCOUNT_KIND_SUPERADMIN
+	case account.KindMember:
+		return issuerv1.AccountKind_ACCOUNT_KIND_MEMBER
+	}
+	return issuerv1.AccountKind_ACCOUNT_KIND_UNSPECIFIED
 }

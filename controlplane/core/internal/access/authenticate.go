@@ -15,6 +15,7 @@ type CallerKind int
 const (
 	Anonymous CallerKind = iota
 	Superadmin
+	Member
 )
 
 // Caller is who the authenticate step resolved a request to.

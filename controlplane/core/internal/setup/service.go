@@ -102,7 +102,7 @@ func (s *Service) BeginSetup(ctx context.Context, req *setupv1alpha1.BeginSetupR
 		return nil, err
 	}
 
-	optionsJSON, ceremony, err := login.BeginRegistration(ctx, s.passkeys, handle, req.GetName(), req.GetEmail())
+	optionsJSON, ceremony, err := login.BeginRegistration(ctx, s.passkeys, account.KindSuperadmin, handle, req.GetName(), req.GetEmail())
 	if err != nil {
 		return nil, err
 	}

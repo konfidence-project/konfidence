@@ -29,5 +29,9 @@ func (s *Sessions) FindCaller(ctx context.Context, value string) (access.Caller,
 	if err != nil {
 		return access.Caller{}, err
 	}
-	return access.Caller{Kind: access.Superadmin, AccountID: session.Account.ID, SessionID: session.ID}, nil
+	kind := access.Superadmin
+	if session.Account.Kind == account.KindMember {
+		kind = access.Member
+	}
+	return access.Caller{Kind: kind, AccountID: session.Account.ID, SessionID: session.ID}, nil
 }

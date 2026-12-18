@@ -25,13 +25,18 @@ func errIssuer(call string, err error) error {
 }
 
 // BeginRegistration returns the creation options for the browser and the ceremony to store.
-func BeginRegistration(ctx context.Context, c issuerv1connect.PasskeyServiceClient, userHandle []byte, name, email string) (optionsJSON string, ceremony []byte, err error) {
+func BeginRegistration(ctx context.Context, c issuerv1connect.PasskeyServiceClient, kind account.Kind, userHandle []byte, name, email string) (optionsJSON string, ceremony []byte, err error) {
 	ctx, cancel := context.WithTimeout(ctx, issuerDeadline)
 	defer cancel()
+	// A member has the plain label, a superadmin the suffix (issuer spec §5.1).
+	suffix := ""
+	if kind == account.KindSuperadmin {
+		suffix = superadminSuffix
+	}
 	res, err := c.BeginRegistration(ctx, &issuerv1.BeginRegistrationRequest{
 		UserHandle:      userHandle,
-		UserName:        email + superadminSuffix,
-		UserDisplayName: name + superadminSuffix,
+		UserName:        email + suffix,
+		UserDisplayName: name + suffix,
 	})
 	if err != nil {
 		return "", nil, errIssuer("BeginRegistration", err)

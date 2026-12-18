@@ -18,7 +18,7 @@ import (
 // Session is the row behind a session cookie.
 type Session struct {
 	ID        uuid.UUID
-	Account   Superadmin
+	Account   Account
 	ExpiresAt time.Time
 }
 
@@ -48,16 +48,16 @@ func CreateSession(ctx context.Context, tx db.Tx, accountID uuid.UUID, replaced 
 	if err != nil {
 		return "", Session{}, fmt.Errorf("account: create session: %w", err)
 	}
-	acc, err := FindSuperadmin(ctx, tx, accountID)
+	// The session row is visible to its own transaction, so one join gives the account.
+	sess, err := FindSessionByID(ctx, tx, row.ID)
 	if err != nil {
 		return "", Session{}, err
 	}
-	return SessionValue(base64.RawURLEncoding.EncodeToString(raw)),
-		Session{ID: row.ID, Account: acc, ExpiresAt: row.ExpiresAt.Time}, nil
+	return SessionValue(base64.RawURLEncoding.EncodeToString(raw)), sess, nil
 }
 
-func toSession(id uuid.UUID, expires pgtype.Timestamptz, accountID uuid.UUID, name, email string, handle []byte, createdAt pgtype.Timestamptz) Session {
-	return Session{ID: id, Account: superadmin(accountID, name, email, handle, createdAt), ExpiresAt: expires.Time}
+func toSession(id uuid.UUID, expires pgtype.Timestamptz, accountID uuid.UUID, kind AccountAccountKind, name, email string, handle []byte, createdAt pgtype.Timestamptz) Session {
+	return Session{ID: id, Account: toAccount(accountID, Kind(kind), name, email, handle, createdAt), ExpiresAt: expires.Time}
 }
 
 // FindSession looks a session up by the hash of its value.
@@ -73,7 +73,7 @@ func FindSession(ctx context.Context, r db.Reader, value SessionValue) (Session,
 	if err != nil {
 		return Session{}, fmt.Errorf("account: find session: %w", err)
 	}
-	return toSession(row.ID, row.ExpiresAt, row.AccountID, row.Name, row.Email, row.UserHandle, row.CreatedAt), nil
+	return toSession(row.ID, row.ExpiresAt, row.AccountID, row.Kind, row.Name, row.Email, row.UserHandle, row.CreatedAt), nil
 }
 
 // FindSessionByID returns a live session by its ID.
@@ -85,7 +85,7 @@ func FindSessionByID(ctx context.Context, r db.Reader, id uuid.UUID) (Session, e
 	if err != nil {
 		return Session{}, fmt.Errorf("account: find session by id: %w", err)
 	}
-	return toSession(row.ID, row.ExpiresAt, row.AccountID, row.Name, row.Email, row.UserHandle, row.CreatedAt), nil
+	return toSession(row.ID, row.ExpiresAt, row.AccountID, row.Kind, row.Name, row.Email, row.UserHandle, row.CreatedAt), nil
 }
 
 // EndSession deletes the session. It succeeds when the session is gone.

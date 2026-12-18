@@ -1,5 +1,5 @@
-// Package account owns the accounts, passkeys, links, and passkey challenges
-// of an installation. The rules are in SPEC.md.
+// Package account owns the accounts, memberships, login data, links, sessions,
+// and unfinished logins of an installation. The rules are in SPEC.md.
 package account
 
 import (
@@ -37,9 +37,19 @@ type NewSuperadmin struct {
 	Passkey    Passkey
 }
 
-// Superadmin is an account of the kind superadmin.
-type Superadmin struct {
+// Kind is the kind of an account (D-472).
+type Kind string
+
+// The kinds of account.
+const (
+	KindSuperadmin Kind = "superadmin"
+	KindMember     Kind = "member"
+)
+
+// Account is one person in an installation.
+type Account struct {
 	ID         uuid.UUID
+	Kind       Kind
 	Name       string
 	Email      string
 	UserHandle []byte
@@ -47,27 +57,29 @@ type Superadmin struct {
 }
 
 var (
-	// ErrEmailTaken means the address belongs to another superadmin.
-	ErrEmailTaken = errors.New("account: address belongs to a superadmin")
-	// ErrAccountNotFound means no superadmin matches.
-	ErrAccountNotFound = errors.New("account: no such superadmin")
+	// ErrEmailTaken means the address belongs to another account of this kind.
+	ErrEmailTaken = errors.New("account: address belongs to an account of this kind")
+	// ErrAccountNotFound means no account of the asked kind matches.
+	ErrAccountNotFound = errors.New("account: no such account")
 	// ErrPasskeyNotFound means no passkey matches.
 	ErrPasskeyNotFound = errors.New("account: no such passkey")
 )
 
 const (
 	userHandleLen = 32
-	// emailConstraint is the unique index on lower(email) of superadmins (migration 00003).
-	emailConstraint = "account_superadmin_email_key"
+	// The unique indexes on lower(email), one per kind (migrations 00003 and 00008).
+	superadminEmailConstraint = "account_superadmin_email_key"
+	memberEmailConstraint     = "account_member_email_key"
 )
 
-func superadmin(id uuid.UUID, name, email string, handle []byte, createdAt pgtype.Timestamptz) Superadmin {
-	return Superadmin{ID: id, Name: name, Email: email, UserHandle: handle, CreatedAt: createdAt.Time}
+func toAccount(id uuid.UUID, kind Kind, name, email string, handle []byte, createdAt pgtype.Timestamptz) Account {
+	return Account{ID: id, Kind: kind, Name: name, Email: email, UserHandle: handle, CreatedAt: createdAt.Time}
 }
 
 func isEmailTaken(err error) bool {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == emailConstraint
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" &&
+		(pgErr.ConstraintName == superadminEmailConstraint || pgErr.ConstraintName == memberEmailConstraint)
 }
 
 // NewUserHandle returns the 32 random bytes that name an account to its passkeys.
@@ -144,14 +156,14 @@ func AddPasskey(ctx context.Context, tx db.Tx, accountID uuid.UUID, p Passkey) e
 	return nil
 }
 
-// FindPasskey returns the passkey with its superadmin, or ErrPasskeyNotFound.
-func FindPasskey(ctx context.Context, r db.Reader, credentialID []byte) (Passkey, Superadmin, error) {
+// FindPasskey returns the passkey with its account, or ErrPasskeyNotFound.
+func FindPasskey(ctx context.Context, r db.Reader, credentialID []byte) (Passkey, Account, error) {
 	row, err := New(r).FindPasskey(ctx, credentialID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Passkey{}, Superadmin{}, ErrPasskeyNotFound
+		return Passkey{}, Account{}, ErrPasskeyNotFound
 	}
 	if err != nil {
-		return Passkey{}, Superadmin{}, fmt.Errorf("account: find passkey: %w", err)
+		return Passkey{}, Account{}, fmt.Errorf("account: find passkey: %w", err)
 	}
 	p := Passkey{
 		CredentialID:   row.CredentialID,
@@ -162,7 +174,7 @@ func FindPasskey(ctx context.Context, r db.Reader, credentialID []byte) (Passkey
 		BackupEligible: row.BackupEligible,
 		BackupState:    row.BackupState,
 	}
-	return p, superadmin(row.AccountID, row.Name, row.Email, row.UserHandle, row.CreatedAt), nil
+	return p, toAccount(row.AccountID, Kind(row.Kind), row.Name, row.Email, row.UserHandle, row.CreatedAt), nil
 }
 
 // UsePasskey stores the sign count and backup state of a login.
@@ -191,32 +203,32 @@ func EmailTaken(ctx context.Context, r db.Reader, email string) (bool, error) {
 }
 
 // FindSuperadmin returns the superadmin with the ID, or ErrAccountNotFound.
-func FindSuperadmin(ctx context.Context, r db.Reader, id uuid.UUID) (Superadmin, error) {
+func FindSuperadmin(ctx context.Context, r db.Reader, id uuid.UUID) (Account, error) {
 	row, err := New(r).FindSuperadmin(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Superadmin{}, ErrAccountNotFound
+		return Account{}, ErrAccountNotFound
 	}
 	if err != nil {
-		return Superadmin{}, fmt.Errorf("account: find superadmin: %w", err)
+		return Account{}, fmt.Errorf("account: find superadmin: %w", err)
 	}
-	return superadmin(row.ID, row.Name, row.Email, row.UserHandle, row.CreatedAt), nil
+	return toAccount(row.ID, KindSuperadmin, row.Name, row.Email, row.UserHandle, row.CreatedAt), nil
 }
 
 // FindSuperadminByEmail compares with lower(email).
-func FindSuperadminByEmail(ctx context.Context, r db.Reader, email string) (Superadmin, error) {
+func FindSuperadminByEmail(ctx context.Context, r db.Reader, email string) (Account, error) {
 	row, err := New(r).FindSuperadminByEmail(ctx, email)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Superadmin{}, ErrAccountNotFound
+		return Account{}, ErrAccountNotFound
 	}
 	if err != nil {
-		return Superadmin{}, fmt.Errorf("account: find superadmin by address: %w", err)
+		return Account{}, fmt.Errorf("account: find superadmin by address: %w", err)
 	}
-	return superadmin(row.ID, row.Name, row.Email, row.UserHandle, row.CreatedAt), nil
+	return toAccount(row.ID, KindSuperadmin, row.Name, row.Email, row.UserHandle, row.CreatedAt), nil
 }
 
 // ListSuperadmins returns up to limit superadmins ordered by id, after the ID
 // after, and the total number of superadmins.
-func ListSuperadmins(ctx context.Context, r db.Reader, after uuid.UUID, limit int) ([]Superadmin, int, error) {
+func ListSuperadmins(ctx context.Context, r db.Reader, after uuid.UUID, limit int) ([]Account, int, error) {
 	q := New(r)
 	rows, err := q.ListSuperadmins(ctx, ListSuperadminsParams{After: after, N: int32(limit)}) //nolint:gosec // callers bound the page size
 	if err != nil {
@@ -226,9 +238,9 @@ func ListSuperadmins(ctx context.Context, r db.Reader, after uuid.UUID, limit in
 	if err != nil {
 		return nil, 0, fmt.Errorf("account: count superadmins: %w", err)
 	}
-	page := make([]Superadmin, len(rows))
+	page := make([]Account, len(rows))
 	for i, row := range rows {
-		page[i] = superadmin(row.ID, row.Name, row.Email, row.UserHandle, row.CreatedAt)
+		page[i] = toAccount(row.ID, KindSuperadmin, row.Name, row.Email, row.UserHandle, row.CreatedAt)
 	}
 	return page, int(total), nil
 }

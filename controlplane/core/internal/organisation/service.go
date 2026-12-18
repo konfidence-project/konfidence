@@ -61,12 +61,29 @@ type invite struct {
 	expired   bool
 }
 
-func toOrganisation(id uuid.UUID, name, slug string, created *timestamppb.Timestamp, inv *invite) *organisationv1alpha1.Organisation {
+type administrator struct {
+	accountID uuid.UUID
+	email     string
+}
+
+// toOrganisation lists each active administrator. Without one it lists the
+// current invite (spec §6).
+func toOrganisation(id uuid.UUID, name, slug string, created *timestamppb.Timestamp, inv *invite, admins []administrator) *organisationv1alpha1.Organisation {
 	o := &organisationv1alpha1.Organisation{
 		Id:         publicid.Format(publicid.Organisation, id),
 		Name:       name,
 		Slug:       slug,
 		CreateTime: created,
+	}
+	if len(admins) > 0 {
+		for _, a := range admins {
+			o.Administrators = append(o.Administrators, &organisationv1alpha1.Administrator{
+				Email:     a.email,
+				State:     organisationv1alpha1.AdministratorState_ADMINISTRATOR_STATE_ACTIVE,
+				AccountId: publicid.Format(publicid.Account, a.accountID),
+			})
+		}
+		return o
 	}
 	if inv != nil {
 		state := organisationv1alpha1.AdministratorState_ADMINISTRATOR_STATE_INVITED
@@ -103,6 +120,19 @@ func invitesOf(ctx context.Context, r db.Reader, ids []uuid.UUID) (map[uuid.UUID
 			expiresAt: timestamppb.New(row.ExpiresAt.Time),
 			expired:   row.Expired,
 		}
+	}
+	return out, nil
+}
+
+// administratorsOf returns the active administrators of each organisation.
+func administratorsOf(ctx context.Context, r db.Reader, ids []uuid.UUID) (map[uuid.UUID][]administrator, error) {
+	rows, err := New(r).ListActiveAdministrators(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("organisation: list administrators: %w", err)
+	}
+	out := make(map[uuid.UUID][]administrator, len(rows))
+	for _, row := range rows {
+		out[row.OrganisationID] = append(out[row.OrganisationID], administrator{accountID: row.AccountID, email: row.Email})
 	}
 	return out, nil
 }
@@ -150,9 +180,13 @@ func (s *Service) ListOrganisations(ctx context.Context, req *organisationv1alph
 		if err != nil {
 			return err
 		}
+		admins, err := administratorsOf(ctx, r, ids)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
 			resp.Organisations = append(resp.Organisations,
-				toOrganisation(row.ID, row.Name, row.Slug, timestamppb.New(row.CreatedAt.Time), invites[row.ID]))
+				toOrganisation(row.ID, row.Name, row.Slug, timestamppb.New(row.CreatedAt.Time), invites[row.ID], admins[row.ID]))
 		}
 		return nil
 	})
@@ -177,7 +211,11 @@ func (s *Service) GetOrganisationBySlug(ctx context.Context, req *organisationv1
 		if err != nil {
 			return err
 		}
-		out = toOrganisation(row.ID, row.Name, row.Slug, timestamppb.New(row.CreatedAt.Time), invites[row.ID])
+		admins, err := administratorsOf(ctx, r, []uuid.UUID{row.ID})
+		if err != nil {
+			return err
+		}
+		out = toOrganisation(row.ID, row.Name, row.Slug, timestamppb.New(row.CreatedAt.Time), invites[row.ID], admins[row.ID])
 		return nil
 	})
 	if err != nil {
@@ -211,7 +249,7 @@ func (s *Service) CreateOrganisation(ctx context.Context, req *organisationv1alp
 		resp.Organisation = toOrganisation(row.ID, row.Name, row.Slug, created, &invite{
 			email:     req.GetAdministratorEmail(),
 			expiresAt: timestamppb.New(link.ExpiresAt),
-		})
+		}, nil)
 		resp.InviteLink = s.inviteLink(token, req.GetAdministratorEmail(), link)
 		return nil
 	})
@@ -233,11 +271,18 @@ func (s *Service) CreateInviteLink(ctx context.Context, req *organisationv1alpha
 	}
 	resp := &organisationv1alpha1.CreateInviteLinkResponse{}
 	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.ReadCommitted}, func(ctx context.Context, tx db.Tx) error {
-		q := New(tx)
-		if _, err := q.LockOrganisation(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+		if err := Lock(ctx, tx, id); errors.Is(err, ErrNotFound) {
 			return errNotFound()
 		} else if err != nil {
-			return fmt.Errorf("organisation: lock: %w", err)
+			return err
+		}
+		q := New(tx)
+		admins, err := q.ListActiveAdministrators(ctx, []uuid.UUID{id})
+		if err != nil {
+			return fmt.Errorf("organisation: list administrators: %w", err)
+		}
+		if len(admins) > 0 {
+			return apierror.New(connect.CodeFailedPrecondition, organisationv1alpha1.OrganisationErrorReason_ADMINISTRATOR_ACTIVE, "organisation has an active administrator")
 		}
 		current, err := q.FindCurrentInvite(ctx, uuid.NullUUID{UUID: id, Valid: true})
 		if err != nil {

@@ -91,7 +91,7 @@ func findLiveChallenge(ctx context.Context, r db.Reader, kind account.LinkKind, 
 	return c, err
 }
 
-func toSuperadmin(a account.Superadmin) *superadminv1alpha1.Superadmin {
+func toSuperadmin(a account.Account) *superadminv1alpha1.Superadmin {
 	return &superadminv1alpha1.Superadmin{
 		Id:    publicid.Format(publicid.Account, a.ID),
 		Name:  a.Name,
@@ -222,6 +222,12 @@ func (s *Service) CheckLink(ctx context.Context, req *superadminv1alpha1.CheckLi
 			return nil, fmt.Errorf("superadmin: find account of reset link: %w", err)
 		}
 		return &superadminv1alpha1.CheckLinkResponse{Kind: superadminv1alpha1.LinkKind_LINK_KIND_RESET, Email: acc.Email}, nil
+	case account.LinkMemberReset:
+		// The member service goes on from here, so the answer holds no address.
+		if _, err := findLink(ctx, s.pool, account.LinkMemberReset, req.GetToken()); err != nil {
+			return nil, err
+		}
+		return &superadminv1alpha1.CheckLinkResponse{Kind: superadminv1alpha1.LinkKind_LINK_KIND_MEMBER_RESET}, nil
 	default:
 		// An invite belongs to another service.
 		return nil, errLinkInvalid()
@@ -253,7 +259,7 @@ func (s *Service) BeginSuperadmin(ctx context.Context, req *superadminv1alpha1.B
 	if err != nil {
 		return nil, err
 	}
-	options, ceremony, err := login.BeginRegistration(ctx, s.passkeys, handle, req.GetName(), req.GetEmail())
+	options, ceremony, err := login.BeginRegistration(ctx, s.passkeys, account.KindSuperadmin, handle, req.GetName(), req.GetEmail())
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +287,7 @@ func (s *Service) BeginReset(ctx context.Context, req *superadminv1alpha1.BeginR
 	if err != nil {
 		return nil, fmt.Errorf("superadmin: find account of reset link: %w", err)
 	}
-	options, ceremony, err := login.BeginRegistration(ctx, s.passkeys, acc.UserHandle, acc.Name, acc.Email)
+	options, ceremony, err := login.BeginRegistration(ctx, s.passkeys, account.KindSuperadmin, acc.UserHandle, acc.Name, acc.Email)
 	if err != nil {
 		return nil, err
 	}

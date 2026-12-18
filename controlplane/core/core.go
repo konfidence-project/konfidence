@@ -17,6 +17,7 @@ import (
 	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
+	"konfidence.cloud/api/konfidence/member/v1alpha1/memberv1alpha1connect"
 	"konfidence.cloud/api/konfidence/organisation/v1alpha1/organisationv1alpha1connect"
 	"konfidence.cloud/api/konfidence/setup/v1alpha1/setupv1alpha1connect"
 	"konfidence.cloud/api/konfidence/superadmin/v1alpha1/superadminv1alpha1connect"
@@ -25,6 +26,7 @@ import (
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/keyring"
 	"konfidence.cloud/controlplane/core/internal/login"
+	"konfidence.cloud/controlplane/core/internal/member"
 	"konfidence.cloud/controlplane/core/internal/organisation"
 	"konfidence.cloud/controlplane/core/internal/setup"
 	"konfidence.cloud/controlplane/core/internal/superadmin"
@@ -53,12 +55,14 @@ func publicMethods(
 	setupSvc setupv1alpha1connect.SetupServiceHandler,
 	superadminSvc superadminv1alpha1connect.SuperadminServiceHandler,
 	organisationSvc organisationv1alpha1connect.OrganisationServiceHandler,
+	memberSvc memberv1alpha1connect.MemberServiceHandler,
 	authSvc authv1alpha1connect.AuthServiceHandler,
 ) []connect.Method {
 	var methods []connect.Method
 	methods = append(methods, access.Methods(func(s *connect.Server) { setupv1alpha1connect.RegisterSetupServiceHandler(s, setupSvc) })...)
 	methods = append(methods, access.Methods(func(s *connect.Server) { superadminv1alpha1connect.RegisterSuperadminServiceHandler(s, superadminSvc) })...)
 	methods = append(methods, access.Methods(func(s *connect.Server) { organisationv1alpha1connect.RegisterOrganisationServiceHandler(s, organisationSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { memberv1alpha1connect.RegisterMemberServiceHandler(s, memberSvc) })...)
 	methods = append(methods, access.Methods(func(s *connect.Server) { authv1alpha1connect.RegisterAuthServiceHandler(s, authSvc) })...)
 	return methods
 }
@@ -78,6 +82,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		setupv1alpha1connect.UnimplementedSetupServiceHandler{},
 		superadminv1alpha1connect.UnimplementedSuperadminServiceHandler{},
 		organisationv1alpha1connect.UnimplementedOrganisationServiceHandler{},
+		memberv1alpha1connect.UnimplementedMemberServiceHandler{},
 		authv1alpha1connect.UnimplementedAuthServiceHandler{},
 	), opts.publicMethods...)); err != nil {
 		return nil, fmt.Errorf("public api: %w", err)
@@ -105,10 +110,13 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	passkeys := issuerv1connect.NewPasskeyServiceClient(issuer)
+	credentials := issuerv1connect.NewCredentialServiceClient(issuer)
+	keyringClient := keyringv1connect.NewKeyringServiceClient(keyringConn)
 	methods := append(publicMethods(
 		setup.New(pool, passkeys, env.PublicURL, env.Logger),
 		superadmin.New(pool, passkeys, env.PublicURL, env.Logger),
 		organisation.NewService(pool, env.PublicURL, env.Logger),
+		member.New(pool, passkeys, credentials, env.PublicURL, env.Logger),
 		login.NewForwarder(authv1alpha1connect.NewAuthServiceClient(issuer)),
 	), opts.publicMethods...)
 	versions, err := embeddedVersions()
@@ -132,8 +140,8 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	// Calls reach these methods in the process and over the network (D-664), so
 	// each method checks the component against the access table.
 	for _, m := range internalMethods(
-		login.NewIssuerService(pool, env.PublicURL, env.Logger),
-		keyring.NewForwarder(pool, keyringv1connect.NewKeyringServiceClient(keyringConn)),
+		login.NewIssuerService(pool, keyringClient, env.PublicURL, env.Logger),
+		keyring.NewForwarder(pool, keyringClient),
 	) {
 		m.Handler = hideCauses(access.Internal(m.Handler))
 		env.Servers.Internal.Register(m)

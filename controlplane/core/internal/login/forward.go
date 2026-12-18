@@ -67,6 +67,26 @@ func (f *Forwarder) FinishPasskey(ctx context.Context, req *authv1alpha1.FinishP
 	return forward(ctx, f.issuer.FinishPasskey, req)
 }
 
+// LoginPassword forwards the call.
+func (f *Forwarder) LoginPassword(ctx context.Context, req *authv1alpha1.LoginPasswordRequest) (*authv1alpha1.LoginPasswordResponse, error) {
+	return forward(ctx, f.issuer.LoginPassword, req)
+}
+
+// VerifyCode forwards the call.
+func (f *Forwarder) VerifyCode(ctx context.Context, req *authv1alpha1.VerifyCodeRequest) (*authv1alpha1.VerifyCodeResponse, error) {
+	return forward(ctx, f.issuer.VerifyCode, req)
+}
+
+// UseRecoveryCode forwards the call.
+func (f *Forwarder) UseRecoveryCode(ctx context.Context, req *authv1alpha1.UseRecoveryCodeRequest) (*authv1alpha1.UseRecoveryCodeResponse, error) {
+	return forward(ctx, f.issuer.UseRecoveryCode, req)
+}
+
+// ConfirmAuthenticator forwards the call.
+func (f *Forwarder) ConfirmAuthenticator(ctx context.Context, req *authv1alpha1.ConfirmAuthenticatorRequest) (*authv1alpha1.ConfirmAuthenticatorResponse, error) {
+	return forward(ctx, f.issuer.ConfirmAuthenticator, req)
+}
+
 // GetSession forwards the call.
 func (f *Forwarder) GetSession(ctx context.Context, req *authv1alpha1.GetSessionRequest) (*authv1alpha1.GetSessionResponse, error) {
 	return forward(ctx, f.issuer.GetSession, req)

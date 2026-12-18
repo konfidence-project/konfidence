@@ -25,6 +25,8 @@ const (
 	LinkSuperadmin LinkKind = "superadmin"
 	LinkReset      LinkKind = "reset"
 	LinkInvite     LinkKind = "invite"
+	// LinkMemberReset replaces the login data of a member (D-679).
+	LinkMemberReset LinkKind = "member_reset"
 )
 
 const (
@@ -37,10 +39,12 @@ type Token string
 
 // Link is a row that a single-use URL opens.
 type Link struct {
-	ID        uuid.UUID
-	Kind      LinkKind
-	AccountID uuid.UUID // zero unless Kind is LinkReset
-	ExpiresAt time.Time
+	ID             uuid.UUID
+	Kind           LinkKind
+	AccountID      uuid.UUID // zero unless Kind is LinkReset or LinkMemberReset
+	OrganisationID uuid.UUID // zero unless Kind is LinkInvite
+	Email          string    // empty unless Kind is LinkInvite
+	ExpiresAt      time.Time
 }
 
 // ErrLinkInvalid covers every reason a token opens nothing, so a caller cannot
@@ -60,8 +64,15 @@ func interval(d time.Duration) pgtype.Interval {
 	return pgtype.Interval{Microseconds: d.Microseconds(), Valid: true}
 }
 
-func toLink(id uuid.UUID, kind AccountLinkKind, accountID uuid.NullUUID, expires pgtype.Timestamptz) Link {
-	return Link{ID: id, Kind: LinkKind(kind), AccountID: accountID.UUID, ExpiresAt: expires.Time}
+func toLink(id uuid.UUID, kind AccountLinkKind, accountID, organisationID uuid.NullUUID, email pgtype.Text, expires pgtype.Timestamptz) Link {
+	return Link{
+		ID:             id,
+		Kind:           LinkKind(kind),
+		AccountID:      accountID.UUID,
+		OrganisationID: organisationID.UUID,
+		Email:          email.String,
+		ExpiresAt:      expires.Time,
+	}
 }
 
 // CreateLink stores the hash of a fresh token and returns the token. A setup or
@@ -84,7 +95,7 @@ func insertLink(ctx context.Context, tx db.Tx, p CreateLinkParams) (Token, Link,
 	if err != nil {
 		return "", Link{}, fmt.Errorf("account: create link: %w", err)
 	}
-	return Token(tokenEnc.EncodeToString(raw)), toLink(row.ID, row.Kind, row.AccountID, row.ExpiresAt), nil
+	return Token(tokenEnc.EncodeToString(raw)), toLink(row.ID, row.Kind, row.AccountID, row.OrganisationID, row.Email, row.ExpiresAt), nil
 }
 
 // CreateResetLink locks the account, ends its earlier reset links, and creates
@@ -101,6 +112,22 @@ func CreateResetLink(ctx context.Context, tx db.Tx, accountID uuid.UUID) (Token,
 		return "", Link{}, fmt.Errorf("account: end reset links: %w", err)
 	}
 	return insertLink(ctx, tx, CreateLinkParams{Kind: AccountLinkKind(LinkReset), Lifetime: interval(shortLifetime), AccountID: acc})
+}
+
+// CreateMemberResetLink locks the member, ends its earlier member_reset links,
+// and creates a new one.
+func CreateMemberResetLink(ctx context.Context, tx db.Tx, accountID uuid.UUID) (Token, Link, error) {
+	q := New(tx)
+	if _, err := q.LockMember(ctx, accountID); errors.Is(err, pgx.ErrNoRows) {
+		return "", Link{}, ErrAccountNotFound
+	} else if err != nil {
+		return "", Link{}, fmt.Errorf("account: lock member: %w", err)
+	}
+	acc := uuid.NullUUID{UUID: accountID, Valid: true}
+	if err := q.EndMemberResetLinks(ctx, acc); err != nil {
+		return "", Link{}, fmt.Errorf("account: end member reset links: %w", err)
+	}
+	return insertLink(ctx, tx, CreateLinkParams{Kind: AccountLinkKind(LinkMemberReset), Lifetime: interval(shortLifetime), AccountID: acc})
 }
 
 // CreateInvite ends the earlier invites of the organisation and the address,
@@ -134,7 +161,7 @@ func FindLink(ctx context.Context, r db.Reader, kind LinkKind, token Token) (Lin
 	if err != nil {
 		return Link{}, fmt.Errorf("account: find link: %w", err)
 	}
-	return toLink(row.ID, row.Kind, row.AccountID, row.ExpiresAt), nil
+	return toLink(row.ID, row.Kind, row.AccountID, row.OrganisationID, row.Email, row.ExpiresAt), nil
 }
 
 // UseLink marks a live link used and ended. Of two calls at once, one succeeds.
