@@ -5,6 +5,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Every RPC carries exactly one access rule in the protobuf: a permission, a `Member` rule, or an open kind.
 - `Member` passes any member of the organisation of the scope. On a project it also needs `project.read`.
 - The interceptor checks the rule before the handler. A handler never checks its own RPC again.
+- Exceptions: the binding and invite RPCs of §4, and `BackgroundJobService`, which checks each job on its stored right and scope.
+- Only a superadmin can read a job with an empty scope. A hidden job answers `not_found`.
 - The core refuses to start when a public RPC lacks an access rule.
 - An anonymous RPC answers even when the request carries a stale or invalid credential.
 - Read bindings from the database on every request. The session carries only identity and groups.

@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-831, D-847
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -110,6 +110,11 @@ enum Open {
   An RPC whose scope lies in the stored object or in optional fields carries a `Member` rule.
   Its handler MUST then check the permission with `access.Allowed` on that scope, before any write.
   These RPCs are `CreateBinding`, `UpdateBinding`, `DeleteBinding`, `CreateInvite`, `ListInvites`, `RenewInvite`, and `EndInvite`.
+- A second exception holds for `ListJobs`, `GetJob`, and `RetryJob` of `BackgroundJobService` (D-847).
+  They carry `OPEN_AUTHENTICATED`, because the scope of each job lies in the stored job.
+  Their handlers MUST check each job with `access.Allowed`, on the right and the scope that the job stores.
+  A job that the caller may not see MUST answer `not_found`, also when the caller can read its project.
+  A superadmin MUST see only the jobs with an empty scope, and a member never sees them (D-831).
 - `scope_field` MAY name a nested field with a dot, such as `project.id`.
 - A handler MAY call `access.Allowed` for a second object that the request touches.
 The protocol spec of D-284 fixes the protobuf package of the option.
@@ -432,7 +437,7 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.6.0 does not cover these cases
+## 18. Version 0.7.0 does not cover these cases
 
 - The events of the audit log (Q-398). P4b writes none, also not for "log out everywhere" (D-794).
 - Custom roles, group bindings, and service accounts (D-779). The caller `service account` does not exist yet.
