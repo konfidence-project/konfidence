@@ -8,7 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"net/http"
+	"net/netip"
 	"net/url"
+	"time"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -38,14 +42,16 @@ type Service struct {
 	pool      *db.Pool
 	passkeys  issuerv1connect.PasskeyServiceClient
 	publicURL *url.URL
+	sudo      time.Duration
+	trusted   []netip.Prefix
 	log       *slog.Logger
 }
 
 var _ superadminv1alpha1connect.SuperadminServiceHandler = (*Service)(nil)
 
 // New returns the superadmin service.
-func New(pool *db.Pool, passkeys issuerv1connect.PasskeyServiceClient, publicURL *url.URL, log *slog.Logger) *Service {
-	return &Service{pool: pool, passkeys: passkeys, publicURL: publicURL, log: log}
+func New(pool *db.Pool, passkeys issuerv1connect.PasskeyServiceClient, publicURL *url.URL, sudoLength time.Duration, trusted []netip.Prefix, log *slog.Logger) *Service {
+	return &Service{pool: pool, passkeys: passkeys, publicURL: publicURL, sudo: sudoLength, trusted: trusted, log: log}
 }
 
 func errLinkInvalid() error {
@@ -313,6 +319,7 @@ func (s *Service) finish(
 	token, responseJSON string,
 	add func(ctx context.Context, tx db.Tx, link account.Link, c account.Challenge, p account.Passkey) (uuid.UUID, error),
 ) (uuid.UUID, error) {
+	client := s.clientOf(ctx)
 	link, err := findLink(ctx, s.pool, kind, token)
 	if err != nil {
 		return uuid.Nil, err
@@ -362,7 +369,13 @@ func (s *Service) finish(
 			return err
 		}
 		// The session replaces the one of the caller (account spec §8b).
-		value, session, err = account.CreateSession(ctx, tx, accountID, access.CallerFrom(ctx).SessionID)
+		value, session, err = account.CreateSession(ctx, tx, account.NewSession{
+			AccountID:  accountID,
+			Replaced:   access.CallerFrom(ctx).SessionID,
+			UserAgent:  client.UserAgent,
+			IPAddress:  client.Address,
+			SudoLength: s.sudo,
+		})
 		return err
 	})
 	if err != nil {
@@ -409,4 +422,15 @@ func (s *Service) FinishReset(ctx context.Context, req *superadminv1alpha1.Finis
 	}
 	s.log.InfoContext(ctx, "superadmin reset finished", "account_id", publicid.Format(publicid.Account, id))
 	return &superadminv1alpha1.FinishResetResponse{}, nil
+}
+
+// clientOf reads the client data of the request (login spec §5.2).
+func (s *Service) clientOf(ctx context.Context) login.Client {
+	server, ok := connect.CallInfoForServerContext(ctx)
+	if !ok {
+		return login.Client{}
+	}
+	header := make(http.Header)
+	maps.Insert(header, server.RequestHeader().All())
+	return login.ClientOf(header, server.PeerAddr, s.trusted)
 }

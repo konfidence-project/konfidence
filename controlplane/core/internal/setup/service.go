@@ -6,7 +6,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
+	"net/http"
+	"net/netip"
 	"net/url"
+	"time"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -27,14 +31,16 @@ type Service struct {
 	pool      *db.Pool
 	passkeys  issuerv1connect.PasskeyServiceClient
 	publicURL *url.URL
+	sudo      time.Duration
+	trusted   []netip.Prefix
 	log       *slog.Logger
 }
 
 var _ setupv1alpha1connect.SetupServiceHandler = (*Service)(nil)
 
 // New returns the setup service.
-func New(pool *db.Pool, passkeys issuerv1connect.PasskeyServiceClient, publicURL *url.URL, log *slog.Logger) *Service {
-	return &Service{pool: pool, passkeys: passkeys, publicURL: publicURL, log: log}
+func New(pool *db.Pool, passkeys issuerv1connect.PasskeyServiceClient, publicURL *url.URL, sudoLength time.Duration, trusted []netip.Prefix, log *slog.Logger) *Service {
+	return &Service{pool: pool, passkeys: passkeys, publicURL: publicURL, sudo: sudoLength, trusted: trusted, log: log}
 }
 
 func errClosed() error {
@@ -145,6 +151,7 @@ func (s *Service) FinishSetup(ctx context.Context, req *setupv1alpha1.FinishSetu
 		return nil, err
 	}
 
+	client := s.clientOf(ctx)
 	// The transaction may run again after a serialization failure, so it
 	// checks everything again (setup §8).
 	var (
@@ -186,7 +193,13 @@ func (s *Service) FinishSetup(ctx context.Context, req *setupv1alpha1.FinishSetu
 			return err
 		}
 		// The session replaces the one of the caller (account spec §8b).
-		value, session, err = account.CreateSession(ctx, tx, id, access.CallerFrom(ctx).SessionID)
+		value, session, err = account.CreateSession(ctx, tx, account.NewSession{
+			AccountID:  id,
+			Replaced:   access.CallerFrom(ctx).SessionID,
+			UserAgent:  client.UserAgent,
+			IPAddress:  client.Address,
+			SudoLength: s.sudo,
+		})
 		return err
 	})
 	if err != nil {
@@ -198,4 +211,15 @@ func (s *Service) FinishSetup(ctx context.Context, req *setupv1alpha1.FinishSetu
 		server.ResponseHeader().Add("Set-Cookie", login.SessionCookie(s.publicURL, value, session.ExpiresAt))
 	}
 	return &setupv1alpha1.FinishSetupResponse{}, nil
+}
+
+// clientOf reads the client data of the request (login spec §5.2).
+func (s *Service) clientOf(ctx context.Context) login.Client {
+	server, ok := connect.CallInfoForServerContext(ctx)
+	if !ok {
+		return login.Client{}
+	}
+	header := make(http.Header)
+	maps.Insert(header, server.RequestHeader().All())
+	return login.ClientOf(header, server.PeerAddr, s.trusted)
 }
