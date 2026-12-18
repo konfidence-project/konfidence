@@ -165,11 +165,12 @@ keyring:
 - The keyring MUST only read the key file. It MUST NOT write, lock, rename, or delete it.
 - `secret` MUST hold 32 bytes in standard base64 with padding. A key of the installation MUST have no `organisation_id`.
 - The key file MUST hold version 1, valid pairs of the table, and one pepper key. It never holds a `webhook-secret` key.
-- A key file that breaks one of these rules, or cannot be read, MUST fail `Unlock`. The error names the path and the reason.
+- The keyring MUST read the key file only in an `Unlock` without keys. A database with keys never needs the file.
+- A key file that breaks one of these rules, or cannot be read, MUST fail that `Unlock`. The error names the path and the reason.
 - The keyring MUST check the key file before it creates a KEK. A failed check MUST create no KEK file.
 - The version after the next minor version drops the key `file` and this section.
 
-## 6. Seven calls use the keys
+## 6. Seven calls use the keys, and one waits for its removal
 
 ```proto
 package konfidence.internal.keyring.v1;
@@ -183,6 +184,7 @@ service KeyringService {
   rpc Encrypt(EncryptRequest) returns (EncryptResponse);
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
   rpc HmacWithSecret(HmacWithSecretRequest) returns (HmacWithSecretResponse);
+  rpc PublicKeys(PublicKeysRequest) returns (PublicKeysResponse) { option deprecated = true; }
 }
 
 enum KeyPurpose {
@@ -296,6 +298,8 @@ message HmacWithSecretResponse {
 - `Decrypt` MUST return the plaintext only when the purpose, the key, and the context match those of `Encrypt`.
 - `Decrypt` MUST serve only `AUTHENTICATOR`. The secret of a webhook never leaves the keyring (D-734).
 - The keyring MUST check each field itself, because no interceptor validates an internal call.
+- `PublicKeys` and its messages MUST stay in the protobuf file for one minor version, unchanged and deprecated (internal API spec §10).
+- The keyring MUST answer `unimplemented` to `PublicKeys`. Nothing calls it (D-750).
 
 ### 6.1 Unlock checks the KEK against the stored keys
 
@@ -311,7 +315,7 @@ message HmacWithSecretResponse {
 - An error for a key that does not unwrap MUST name the key ID.
 - It MUST also name the KEK ID of the key, and the KEK ID of the keyring.
 - The last row keeps a replica without the key file from a new pepper. A new pepper ends every stored password (D-749).
-- `Unlock` MUST give the same answer when it runs again with the same request.
+- `Unlock` MAY run again. It MUST then name the same KEK ID and the same keys. The wrapped bytes differ, because each wrapping has a new nonce.
 - `Unlock` MUST refuse more than 64 keys.
 
 ### 6.2 CreateKey returns a new key wrapped
@@ -377,14 +381,17 @@ The core MUST run these steps at each start, before it turns ready:
 1. Read every key of the installation from the table, and whether an account exists.
 2. Call `Unlock` with both.
 3. Store the keys of `imported` in one transaction. Skip a key whose ID or whose purpose and scope exist (D-749).
-4. Create each missing key of the installation that section 4 creates at a start, as section 7.2 states.
-5. After step 3 or 4 stored a key, read the keys of the installation again, and call `Unlock` with them.
+4. Create each missing key of the installation that section 4 creates at a start, through `CreateKey`.
+   Store these keys in one transaction, and store none of them when the table refuses one.
+5. Read the keys of the installation again, and call `Unlock` with them.
 
 - A failed step MUST stop the start. The error MUST name the reason that the keyring gave.
 - A failed `Unlock` MUST leave the table as it was.
 - After step 3 stored a key, the core MUST log `keyring file imported` at WARN with the attribute `keys`, the count.
   The operator keeps the key file until the next minor version (D-732).
-- Step 5 stops a replica whose KEK differs from the KEK of the replica that stored the keys first.
+- Step 5 MUST run at every start. It stops a replica whose KEK differs from the KEK of the replica that stored the keys first.
+- The table refuses a key in step 4 when another replica stored that purpose first. The replica then stores nothing and goes on with step 5.
+  The keys of the installation therefore never mix two KEKs.
 
 ### 7.2 The core creates a key through one insert that only one replica wins
 
@@ -398,7 +405,7 @@ The core MUST run these steps at each start, before it turns ready:
 ### 7.3 The core forwards four calls for the issuer
 
 - The core MUST serve `KeyringService` on the internal port and forward `Sign`, `Hmac`, `Encrypt`, and `Decrypt`, after the access table.
-- The table MUST allow these four calls to `issuer`, and `Unlock`, `CreateKey`, and `HmacWithSecret` to nobody.
+- The table MUST allow these four calls to `issuer`, and `Unlock`, `CreateKey`, `HmacWithSecret`, and `PublicKeys` to nobody.
 - The forwarder MUST answer `invalid_argument` to a request of a component that carries `key` (D-753).
 - The forwarder MUST fill `key` from the table: the key of the purpose and the scope, or the key of `key_id`.
 - `Hmac` or `Decrypt` with a `key_id` that the purpose does not have MUST answer `not_found`, before any call to the keyring.
@@ -442,6 +449,7 @@ The tests of the core run a test keyring that answers as section 6 states (layou
 | the issuer gets a signature through the core | call `Sign` as the issuer for an existing organisation, expect a signature |
 | an unknown organisation gets no key | call `Sign` as the issuer for an unknown organisation, expect `not_found`, and no key of it afterwards |
 | two first signatures of an organisation end with one key | call `Sign` as the issuer for a new organisation 8 times at once, expect one key ID in every answer |
+| a replica without the key file stops while accounts exist | finish the setup, stop, delete the stored keys, and start. Expect an exit that names the reason, and no stored key |
 | the issuer cannot bring a key of its own | call `Sign` as the issuer with a `key`, expect `invalid_argument` |
 | a component cannot create a key or call `Unlock` | call `Unlock`, `CreateKey`, and `HmacWithSecret` as the issuer, expect `permission_denied` |
 | a component that signs nothing gets no signature | call `Sign` on the internal port as `builder`, expect `permission_denied` |
@@ -463,7 +471,7 @@ The tests of `cmd/konfidence` start `konfidence run all` as two processes on one
 | --- | --- | --- |
 | Back up an installation | yes | Copy the database and the KEK file (D-731). |
 | Run a second replica | yes | Give every replica the same KEK file, such as one Secret with a mode that excludes others, like `0440`. |
-| Upgrade from version 0.2.0 | no | Start one replica that reads the key file. Start the others with its KEK file. Keep the key file until the next minor version. |
+| Upgrade from version 0.2.0 | no | Stop the keyring of version 0.2.0. Start one replica that reads the key file. Start the others with its KEK file. Keep the key file until the next minor version. |
 | Move the KEK file | no | Stop every replica, copy the file with its mode, change `keyring.kek.file`, and start them. |
 | Add a purpose or a payload type | yes | Change sections 4, 5.4, and 6 and the code in one commit. |
 | Go back to version 0.2.0 | no | The key file lacks every key that the database got later. Restore the backup from before the upgrade. |
