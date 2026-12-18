@@ -1,6 +1,6 @@
 # Job conformance suite specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-274, D-830, D-834, D-837, D-840
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-274, D-830, D-834, D-837, D-840, D-848
 **Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 The package `konfidence.cloud/internal/jobs/jobstest` runs one outcome table against every implementation of the job queue.
@@ -40,6 +40,7 @@ type Config struct {
 	LeaseTime time.Duration // 2 s unless a row sets it
 	ClaimWait time.Duration // 100 ms unless a row sets it
 	Backoff   func(attempt int) time.Duration // no delay unless a row sets it
+	Sweep     time.Duration // 200 ms unless a row sets it
 	Queues    []jobs.Queue  // Queues() of this package
 }
 
@@ -64,6 +65,8 @@ func Run(newDriver func(Config) Driver)
 ```
 
 - The suite MUST declare its test kinds in this package. The catalog MUST NOT hold them (D-830).
+- `Run` MUST fill every field of `Config` before it calls `newDriver`. A driver passes each value on as it is.
+- The fake job queue MAY ignore `Sweep`. It expires each lease on its own.
 - `Queues()` MUST return the queue `builds` of the component `builder`, and `scans` of `scanner`.
 - A test kind MUST use a distinct wrapper message, such as `google.protobuf.StringValue`.
 - `Env` MUST return an environment whose `Core` reaches the `JobService` of the implementation as `component`.
