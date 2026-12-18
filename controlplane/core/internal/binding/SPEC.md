@@ -155,7 +155,8 @@ The plan fixes the exact `google.api.http` lines and the request messages.
   Such an entry carries `inherited = true`. Its role changes on the member page, not in People.
 - `CreateBinding` MUST take a `request_id` (D-541). It runs through `request.Do` (D-797).
 - `UpdateBinding` MUST accept only `update_mask = ["role"]` and MUST carry the etag (D-538).
-- `DeleteBinding` MUST take the etag. Without one it deletes the current version (public API spec §8).
+- `DeleteBinding` MUST take the etag. Without one it deletes the version that its checks read (public API spec §8).
+  A change between the checks and the delete answers `STALE_ETAG`, so no check runs on an old role.
 - The caller MUST hold every permission of the new role on the scope (D-441).
 - A change or a removal MUST also need every permission of the old role on the scope (access spec §10).
 - Granting `administrator`, and changing or removing an Administrator binding, MUST call `access.RequireSudo` (D-781).
