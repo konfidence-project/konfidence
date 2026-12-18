@@ -9239,3 +9239,24 @@ The suite of D-840 needs both. `GetJob` of the API for background jobs reuses `G
 - Replaces: none
 
 A hung build therefore never exceeds the capacity of its subscriber.
+
+## D-850 lets the database package hold one listening connection
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `db.Pool.Listen` holds one connection that runs `LISTEN <channel>`, and `Listener.Wait` returns each notification.
+  The query tracer of the tests allows `LISTEN` of a channel of lowercase letters.
+  `pg_notify` runs as a generated query of the broker.
+- Rejected: A connection of the broker outside the pool. It would bypass the time limits and the tracer of the database spec.
+- Replaces: none
+
+The broker holds one `LISTEN jobs` connection per replica (jobs spec section 9). The database package offered none.
+
+## D-851 lets a test start the drain of a context
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `runtime.WithDrain` returns a context and a function that starts its drain with a deadline.
+  `runtime.DrainDeadline` of that context then returns the deadline.
+- Rejected: A drain that only the process of the runtime can start. Runtimetest must set the deadline on `stop` (runtimetest spec section 5).
+- Replaces: none
