@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SlugRouteRouteImport } from './routes/$slug/route'
+import { Route as AccountRouteRouteImport } from './routes/account/route'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LoginRouteImport } from './routes/login'
@@ -18,13 +19,35 @@ import { Route as ResetRouteImport } from './routes/reset'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SlugIndexRouteImport } from './routes/$slug/index'
 import { Route as SlugSplatRouteImport } from './routes/$slug/$'
-import { Route as SlugSettingsRouteImport } from './routes/$slug/settings'
+import { Route as AccountIndexRouteImport } from './routes/account/index'
+import { Route as AccountOverviewRouteImport } from './routes/account/overview'
 import { Route as AdminSplatRouteImport } from './routes/admin/$'
+import { Route as SlugSettingsIndexRouteImport } from './routes/$slug/settings.index'
+import { Route as SlugSettingsRolesRouteImport } from './routes/$slug/settings.roles'
+import { Route as SlugSettingsSecurityRouteImport } from './routes/$slug/settings.security'
+import { Route as SlugSettingsSignInRouteImport } from './routes/$slug/settings.sign-in'
 import { Route as AdminOrganisationsIndexRouteImport } from './routes/admin/organisations.index'
 import { Route as AdminOrganisationsSlugRouteImport } from './routes/admin/organisations.$slug'
 import { Route as AdminOrganisationsNewRouteImport } from './routes/admin/organisations.new'
 import { Route as AdminSettingsIndexRouteImport } from './routes/admin/settings.index'
 import { Route as AdminSettingsSuperadminsRouteImport } from './routes/admin/settings.superadmins'
+import { Route as SlugProjectsProjectIndexRouteImport } from './routes/$slug/projects.$project.index'
+import { Route as SlugProjectsProjectApplicationsRouteImport } from './routes/$slug/projects.$project.applications'
+import { Route as SlugSettingsMembersIndexRouteImport } from './routes/$slug/settings.members.index'
+import { Route as SlugSettingsMembersMemberRouteImport } from './routes/$slug/settings.members.$member'
+import { Route as SlugProjectsProjectFleetLandscapeGroupsRouteImport } from './routes/$slug/projects.$project.fleet.landscape-groups'
+import { Route as SlugProjectsProjectFleetLandscapesRouteImport } from './routes/$slug/projects.$project.fleet.landscapes'
+import { Route as SlugProjectsProjectFleetOverviewRouteImport } from './routes/$slug/projects.$project.fleet.overview'
+import { Route as SlugProjectsProjectInsightsAuditRouteImport } from './routes/$slug/projects.$project.insights.audit'
+import { Route as SlugProjectsProjectInsightsMetricsRouteImport } from './routes/$slug/projects.$project.insights.metrics'
+import { Route as SlugProjectsProjectSettingsIndexRouteImport } from './routes/$slug/projects.$project.settings.index'
+import { Route as SlugProjectsProjectSettingsBundleStoreRouteImport } from './routes/$slug/projects.$project.settings.bundle-store'
+import { Route as SlugProjectsProjectSettingsGeneralRouteImport } from './routes/$slug/projects.$project.settings.general'
+import { Route as SlugProjectsProjectSettingsPeopleRouteImport } from './routes/$slug/projects.$project.settings.people'
+import { Route as SlugProjectsProjectSettingsRegistriesRouteImport } from './routes/$slug/projects.$project.settings.registries'
+import { Route as SlugProjectsProjectSettingsRepositoriesRouteImport } from './routes/$slug/projects.$project.settings.repositories'
+import { Route as SlugProjectsProjectSettingsValuesRouteImport } from './routes/$slug/projects.$project.settings.values'
+import { Route as SlugProjectsProjectSettingsWorkloadIdentityRouteImport } from './routes/$slug/projects.$project.settings.workload-identity'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,6 +57,11 @@ const IndexRoute = IndexRouteImport.update({
 const SlugRouteRoute = SlugRouteRouteImport.update({
   id: '/$slug',
   path: '/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRouteRoute = AccountRouteRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRouteRoute = AdminRouteRouteImport.update({
@@ -71,15 +99,40 @@ const SlugSplatRoute = SlugSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => SlugRouteRoute,
 } as any)
-const SlugSettingsRoute = SlugSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => SlugRouteRoute,
+const AccountIndexRoute = AccountIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AccountRouteRoute,
+} as any)
+const AccountOverviewRoute = AccountOverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
+  getParentRoute: () => AccountRouteRoute,
 } as any)
 const AdminSplatRoute = AdminSplatRouteImport.update({
   id: '/$',
   path: '/$',
   getParentRoute: () => AdminRouteRoute,
+} as any)
+const SlugSettingsIndexRoute = SlugSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => SlugRouteRoute,
+} as any)
+const SlugSettingsRolesRoute = SlugSettingsRolesRouteImport.update({
+  id: '/settings/roles',
+  path: '/settings/roles',
+  getParentRoute: () => SlugRouteRoute,
+} as any)
+const SlugSettingsSecurityRoute = SlugSettingsSecurityRouteImport.update({
+  id: '/settings/security',
+  path: '/settings/security',
+  getParentRoute: () => SlugRouteRoute,
+} as any)
+const SlugSettingsSignInRoute = SlugSettingsSignInRouteImport.update({
+  id: '/settings/sign-in',
+  path: '/settings/sign-in',
+  getParentRoute: () => SlugRouteRoute,
 } as any)
 const AdminOrganisationsIndexRoute = AdminOrganisationsIndexRouteImport.update({
   id: '/organisations/',
@@ -107,24 +160,149 @@ const AdminSettingsSuperadminsRoute =
     path: '/settings/superadmins',
     getParentRoute: () => AdminRouteRoute,
   } as any)
+const SlugProjectsProjectIndexRoute =
+  SlugProjectsProjectIndexRouteImport.update({
+    id: '/projects/$project/',
+    path: '/projects/$project/',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectApplicationsRoute =
+  SlugProjectsProjectApplicationsRouteImport.update({
+    id: '/projects/$project/applications',
+    path: '/projects/$project/applications',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugSettingsMembersIndexRoute =
+  SlugSettingsMembersIndexRouteImport.update({
+    id: '/settings/members/',
+    path: '/settings/members/',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugSettingsMembersMemberRoute =
+  SlugSettingsMembersMemberRouteImport.update({
+    id: '/settings/members/$member',
+    path: '/settings/members/$member',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectFleetLandscapeGroupsRoute =
+  SlugProjectsProjectFleetLandscapeGroupsRouteImport.update({
+    id: '/projects/$project/fleet/landscape-groups',
+    path: '/projects/$project/fleet/landscape-groups',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectFleetLandscapesRoute =
+  SlugProjectsProjectFleetLandscapesRouteImport.update({
+    id: '/projects/$project/fleet/landscapes',
+    path: '/projects/$project/fleet/landscapes',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectFleetOverviewRoute =
+  SlugProjectsProjectFleetOverviewRouteImport.update({
+    id: '/projects/$project/fleet/overview',
+    path: '/projects/$project/fleet/overview',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectInsightsAuditRoute =
+  SlugProjectsProjectInsightsAuditRouteImport.update({
+    id: '/projects/$project/insights/audit',
+    path: '/projects/$project/insights/audit',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectInsightsMetricsRoute =
+  SlugProjectsProjectInsightsMetricsRouteImport.update({
+    id: '/projects/$project/insights/metrics',
+    path: '/projects/$project/insights/metrics',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectSettingsIndexRoute =
+  SlugProjectsProjectSettingsIndexRouteImport.update({
+    id: '/projects/$project/settings/',
+    path: '/projects/$project/settings/',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectSettingsBundleStoreRoute =
+  SlugProjectsProjectSettingsBundleStoreRouteImport.update({
+    id: '/projects/$project/settings/bundle-store',
+    path: '/projects/$project/settings/bundle-store',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectSettingsGeneralRoute =
+  SlugProjectsProjectSettingsGeneralRouteImport.update({
+    id: '/projects/$project/settings/general',
+    path: '/projects/$project/settings/general',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectSettingsPeopleRoute =
+  SlugProjectsProjectSettingsPeopleRouteImport.update({
+    id: '/projects/$project/settings/people',
+    path: '/projects/$project/settings/people',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectSettingsRegistriesRoute =
+  SlugProjectsProjectSettingsRegistriesRouteImport.update({
+    id: '/projects/$project/settings/registries',
+    path: '/projects/$project/settings/registries',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectSettingsRepositoriesRoute =
+  SlugProjectsProjectSettingsRepositoriesRouteImport.update({
+    id: '/projects/$project/settings/repositories',
+    path: '/projects/$project/settings/repositories',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectSettingsValuesRoute =
+  SlugProjectsProjectSettingsValuesRouteImport.update({
+    id: '/projects/$project/settings/values',
+    path: '/projects/$project/settings/values',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
+const SlugProjectsProjectSettingsWorkloadIdentityRoute =
+  SlugProjectsProjectSettingsWorkloadIdentityRouteImport.update({
+    id: '/projects/$project/settings/workload-identity',
+    path: '/projects/$project/settings/workload-identity',
+    getParentRoute: () => SlugRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRouteRouteWithChildren
+  '/account': typeof AccountRouteRouteWithChildren
   '/admin': typeof AdminRouteRouteWithChildren
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/reset': typeof ResetRoute
   '/setup': typeof SetupRoute
   '/$slug/$': typeof SlugSplatRoute
-  '/$slug/settings': typeof SlugSettingsRoute
+  '/account/overview': typeof AccountOverviewRoute
   '/admin/$': typeof AdminSplatRoute
   '/$slug/': typeof SlugIndexRoute
+  '/account/': typeof AccountIndexRoute
+  '/$slug/settings/roles': typeof SlugSettingsRolesRoute
+  '/$slug/settings/security': typeof SlugSettingsSecurityRoute
+  '/$slug/settings/sign-in': typeof SlugSettingsSignInRoute
   '/admin/organisations/$slug': typeof AdminOrganisationsSlugRoute
   '/admin/organisations/new': typeof AdminOrganisationsNewRoute
   '/admin/settings/superadmins': typeof AdminSettingsSuperadminsRoute
+  '/$slug/settings/': typeof SlugSettingsIndexRoute
   '/admin/organisations/': typeof AdminOrganisationsIndexRoute
   '/admin/settings/': typeof AdminSettingsIndexRoute
+  '/$slug/projects/$project/applications': typeof SlugProjectsProjectApplicationsRoute
+  '/$slug/settings/members/$member': typeof SlugSettingsMembersMemberRoute
+  '/$slug/projects/$project/': typeof SlugProjectsProjectIndexRoute
+  '/$slug/settings/members/': typeof SlugSettingsMembersIndexRoute
+  '/$slug/projects/$project/fleet/landscape-groups': typeof SlugProjectsProjectFleetLandscapeGroupsRoute
+  '/$slug/projects/$project/fleet/landscapes': typeof SlugProjectsProjectFleetLandscapesRoute
+  '/$slug/projects/$project/fleet/overview': typeof SlugProjectsProjectFleetOverviewRoute
+  '/$slug/projects/$project/insights/audit': typeof SlugProjectsProjectInsightsAuditRoute
+  '/$slug/projects/$project/insights/metrics': typeof SlugProjectsProjectInsightsMetricsRoute
+  '/$slug/projects/$project/settings/bundle-store': typeof SlugProjectsProjectSettingsBundleStoreRoute
+  '/$slug/projects/$project/settings/general': typeof SlugProjectsProjectSettingsGeneralRoute
+  '/$slug/projects/$project/settings/people': typeof SlugProjectsProjectSettingsPeopleRoute
+  '/$slug/projects/$project/settings/registries': typeof SlugProjectsProjectSettingsRegistriesRoute
+  '/$slug/projects/$project/settings/repositories': typeof SlugProjectsProjectSettingsRepositoriesRoute
+  '/$slug/projects/$project/settings/values': typeof SlugProjectsProjectSettingsValuesRoute
+  '/$slug/projects/$project/settings/workload-identity': typeof SlugProjectsProjectSettingsWorkloadIdentityRoute
+  '/$slug/projects/$project/settings/': typeof SlugProjectsProjectSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -134,53 +312,121 @@ export interface FileRoutesByTo {
   '/reset': typeof ResetRoute
   '/setup': typeof SetupRoute
   '/$slug/$': typeof SlugSplatRoute
-  '/$slug/settings': typeof SlugSettingsRoute
+  '/account/overview': typeof AccountOverviewRoute
   '/admin/$': typeof AdminSplatRoute
   '/$slug': typeof SlugIndexRoute
+  '/account': typeof AccountIndexRoute
+  '/$slug/settings/roles': typeof SlugSettingsRolesRoute
+  '/$slug/settings/security': typeof SlugSettingsSecurityRoute
+  '/$slug/settings/sign-in': typeof SlugSettingsSignInRoute
   '/admin/organisations/$slug': typeof AdminOrganisationsSlugRoute
   '/admin/organisations/new': typeof AdminOrganisationsNewRoute
   '/admin/settings/superadmins': typeof AdminSettingsSuperadminsRoute
+  '/$slug/settings': typeof SlugSettingsIndexRoute
   '/admin/organisations': typeof AdminOrganisationsIndexRoute
   '/admin/settings': typeof AdminSettingsIndexRoute
+  '/$slug/projects/$project/applications': typeof SlugProjectsProjectApplicationsRoute
+  '/$slug/settings/members/$member': typeof SlugSettingsMembersMemberRoute
+  '/$slug/projects/$project': typeof SlugProjectsProjectIndexRoute
+  '/$slug/settings/members': typeof SlugSettingsMembersIndexRoute
+  '/$slug/projects/$project/fleet/landscape-groups': typeof SlugProjectsProjectFleetLandscapeGroupsRoute
+  '/$slug/projects/$project/fleet/landscapes': typeof SlugProjectsProjectFleetLandscapesRoute
+  '/$slug/projects/$project/fleet/overview': typeof SlugProjectsProjectFleetOverviewRoute
+  '/$slug/projects/$project/insights/audit': typeof SlugProjectsProjectInsightsAuditRoute
+  '/$slug/projects/$project/insights/metrics': typeof SlugProjectsProjectInsightsMetricsRoute
+  '/$slug/projects/$project/settings/bundle-store': typeof SlugProjectsProjectSettingsBundleStoreRoute
+  '/$slug/projects/$project/settings/general': typeof SlugProjectsProjectSettingsGeneralRoute
+  '/$slug/projects/$project/settings/people': typeof SlugProjectsProjectSettingsPeopleRoute
+  '/$slug/projects/$project/settings/registries': typeof SlugProjectsProjectSettingsRegistriesRoute
+  '/$slug/projects/$project/settings/repositories': typeof SlugProjectsProjectSettingsRepositoriesRoute
+  '/$slug/projects/$project/settings/values': typeof SlugProjectsProjectSettingsValuesRoute
+  '/$slug/projects/$project/settings/workload-identity': typeof SlugProjectsProjectSettingsWorkloadIdentityRoute
+  '/$slug/projects/$project/settings': typeof SlugProjectsProjectSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$slug': typeof SlugRouteRouteWithChildren
+  '/account': typeof AccountRouteRouteWithChildren
   '/admin': typeof AdminRouteRouteWithChildren
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/reset': typeof ResetRoute
   '/setup': typeof SetupRoute
   '/$slug/$': typeof SlugSplatRoute
-  '/$slug/settings': typeof SlugSettingsRoute
+  '/account/overview': typeof AccountOverviewRoute
   '/admin/$': typeof AdminSplatRoute
   '/$slug/': typeof SlugIndexRoute
+  '/account/': typeof AccountIndexRoute
+  '/$slug/settings/roles': typeof SlugSettingsRolesRoute
+  '/$slug/settings/security': typeof SlugSettingsSecurityRoute
+  '/$slug/settings/sign-in': typeof SlugSettingsSignInRoute
   '/admin/organisations/$slug': typeof AdminOrganisationsSlugRoute
   '/admin/organisations/new': typeof AdminOrganisationsNewRoute
   '/admin/settings/superadmins': typeof AdminSettingsSuperadminsRoute
+  '/$slug/settings/': typeof SlugSettingsIndexRoute
   '/admin/organisations/': typeof AdminOrganisationsIndexRoute
   '/admin/settings/': typeof AdminSettingsIndexRoute
+  '/$slug/projects/$project/applications': typeof SlugProjectsProjectApplicationsRoute
+  '/$slug/settings/members/$member': typeof SlugSettingsMembersMemberRoute
+  '/$slug/projects/$project/': typeof SlugProjectsProjectIndexRoute
+  '/$slug/settings/members/': typeof SlugSettingsMembersIndexRoute
+  '/$slug/projects/$project/fleet/landscape-groups': typeof SlugProjectsProjectFleetLandscapeGroupsRoute
+  '/$slug/projects/$project/fleet/landscapes': typeof SlugProjectsProjectFleetLandscapesRoute
+  '/$slug/projects/$project/fleet/overview': typeof SlugProjectsProjectFleetOverviewRoute
+  '/$slug/projects/$project/insights/audit': typeof SlugProjectsProjectInsightsAuditRoute
+  '/$slug/projects/$project/insights/metrics': typeof SlugProjectsProjectInsightsMetricsRoute
+  '/$slug/projects/$project/settings/bundle-store': typeof SlugProjectsProjectSettingsBundleStoreRoute
+  '/$slug/projects/$project/settings/general': typeof SlugProjectsProjectSettingsGeneralRoute
+  '/$slug/projects/$project/settings/people': typeof SlugProjectsProjectSettingsPeopleRoute
+  '/$slug/projects/$project/settings/registries': typeof SlugProjectsProjectSettingsRegistriesRoute
+  '/$slug/projects/$project/settings/repositories': typeof SlugProjectsProjectSettingsRepositoriesRoute
+  '/$slug/projects/$project/settings/values': typeof SlugProjectsProjectSettingsValuesRoute
+  '/$slug/projects/$project/settings/workload-identity': typeof SlugProjectsProjectSettingsWorkloadIdentityRoute
+  '/$slug/projects/$project/settings/': typeof SlugProjectsProjectSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/$slug'
+    | '/account'
     | '/admin'
     | '/invite'
     | '/login'
     | '/reset'
     | '/setup'
     | '/$slug/$'
-    | '/$slug/settings'
+    | '/account/overview'
     | '/admin/$'
     | '/$slug/'
+    | '/account/'
+    | '/$slug/settings/roles'
+    | '/$slug/settings/security'
+    | '/$slug/settings/sign-in'
     | '/admin/organisations/$slug'
     | '/admin/organisations/new'
     | '/admin/settings/superadmins'
+    | '/$slug/settings/'
     | '/admin/organisations/'
     | '/admin/settings/'
+    | '/$slug/projects/$project/applications'
+    | '/$slug/settings/members/$member'
+    | '/$slug/projects/$project/'
+    | '/$slug/settings/members/'
+    | '/$slug/projects/$project/fleet/landscape-groups'
+    | '/$slug/projects/$project/fleet/landscapes'
+    | '/$slug/projects/$project/fleet/overview'
+    | '/$slug/projects/$project/insights/audit'
+    | '/$slug/projects/$project/insights/metrics'
+    | '/$slug/projects/$project/settings/bundle-store'
+    | '/$slug/projects/$project/settings/general'
+    | '/$slug/projects/$project/settings/people'
+    | '/$slug/projects/$project/settings/registries'
+    | '/$slug/projects/$project/settings/repositories'
+    | '/$slug/projects/$project/settings/values'
+    | '/$slug/projects/$project/settings/workload-identity'
+    | '/$slug/projects/$project/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -190,37 +436,83 @@ export interface FileRouteTypes {
     | '/reset'
     | '/setup'
     | '/$slug/$'
-    | '/$slug/settings'
+    | '/account/overview'
     | '/admin/$'
     | '/$slug'
+    | '/account'
+    | '/$slug/settings/roles'
+    | '/$slug/settings/security'
+    | '/$slug/settings/sign-in'
     | '/admin/organisations/$slug'
     | '/admin/organisations/new'
     | '/admin/settings/superadmins'
+    | '/$slug/settings'
     | '/admin/organisations'
     | '/admin/settings'
+    | '/$slug/projects/$project/applications'
+    | '/$slug/settings/members/$member'
+    | '/$slug/projects/$project'
+    | '/$slug/settings/members'
+    | '/$slug/projects/$project/fleet/landscape-groups'
+    | '/$slug/projects/$project/fleet/landscapes'
+    | '/$slug/projects/$project/fleet/overview'
+    | '/$slug/projects/$project/insights/audit'
+    | '/$slug/projects/$project/insights/metrics'
+    | '/$slug/projects/$project/settings/bundle-store'
+    | '/$slug/projects/$project/settings/general'
+    | '/$slug/projects/$project/settings/people'
+    | '/$slug/projects/$project/settings/registries'
+    | '/$slug/projects/$project/settings/repositories'
+    | '/$slug/projects/$project/settings/values'
+    | '/$slug/projects/$project/settings/workload-identity'
+    | '/$slug/projects/$project/settings'
   id:
     | '__root__'
     | '/'
     | '/$slug'
+    | '/account'
     | '/admin'
     | '/invite'
     | '/login'
     | '/reset'
     | '/setup'
     | '/$slug/$'
-    | '/$slug/settings'
+    | '/account/overview'
     | '/admin/$'
     | '/$slug/'
+    | '/account/'
+    | '/$slug/settings/roles'
+    | '/$slug/settings/security'
+    | '/$slug/settings/sign-in'
     | '/admin/organisations/$slug'
     | '/admin/organisations/new'
     | '/admin/settings/superadmins'
+    | '/$slug/settings/'
     | '/admin/organisations/'
     | '/admin/settings/'
+    | '/$slug/projects/$project/applications'
+    | '/$slug/settings/members/$member'
+    | '/$slug/projects/$project/'
+    | '/$slug/settings/members/'
+    | '/$slug/projects/$project/fleet/landscape-groups'
+    | '/$slug/projects/$project/fleet/landscapes'
+    | '/$slug/projects/$project/fleet/overview'
+    | '/$slug/projects/$project/insights/audit'
+    | '/$slug/projects/$project/insights/metrics'
+    | '/$slug/projects/$project/settings/bundle-store'
+    | '/$slug/projects/$project/settings/general'
+    | '/$slug/projects/$project/settings/people'
+    | '/$slug/projects/$project/settings/registries'
+    | '/$slug/projects/$project/settings/repositories'
+    | '/$slug/projects/$project/settings/values'
+    | '/$slug/projects/$project/settings/workload-identity'
+    | '/$slug/projects/$project/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SlugRouteRoute: typeof SlugRouteRouteWithChildren
+  AccountRouteRoute: typeof AccountRouteRouteWithChildren
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRoute
@@ -242,6 +534,13 @@ declare module '@tanstack/react-router' {
       path: '/$slug'
       fullPath: '/$slug'
       preLoaderRoute: typeof SlugRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -293,12 +592,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SlugSplatRouteImport
       parentRoute: typeof SlugRouteRoute
     }
-    '/$slug/settings': {
-      id: '/$slug/settings'
-      path: '/settings'
-      fullPath: '/$slug/settings'
-      preLoaderRoute: typeof SlugSettingsRouteImport
-      parentRoute: typeof SlugRouteRoute
+    '/account/': {
+      id: '/account/'
+      path: '/'
+      fullPath: '/account/'
+      preLoaderRoute: typeof AccountIndexRouteImport
+      parentRoute: typeof AccountRouteRoute
+    }
+    '/account/overview': {
+      id: '/account/overview'
+      path: '/overview'
+      fullPath: '/account/overview'
+      preLoaderRoute: typeof AccountOverviewRouteImport
+      parentRoute: typeof AccountRouteRoute
     }
     '/admin/$': {
       id: '/admin/$'
@@ -306,6 +612,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/$'
       preLoaderRoute: typeof AdminSplatRouteImport
       parentRoute: typeof AdminRouteRoute
+    }
+    '/$slug/settings/': {
+      id: '/$slug/settings/'
+      path: '/settings'
+      fullPath: '/$slug/settings/'
+      preLoaderRoute: typeof SlugSettingsIndexRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/settings/roles': {
+      id: '/$slug/settings/roles'
+      path: '/settings/roles'
+      fullPath: '/$slug/settings/roles'
+      preLoaderRoute: typeof SlugSettingsRolesRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/settings/security': {
+      id: '/$slug/settings/security'
+      path: '/settings/security'
+      fullPath: '/$slug/settings/security'
+      preLoaderRoute: typeof SlugSettingsSecurityRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/settings/sign-in': {
+      id: '/$slug/settings/sign-in'
+      path: '/settings/sign-in'
+      fullPath: '/$slug/settings/sign-in'
+      preLoaderRoute: typeof SlugSettingsSignInRouteImport
+      parentRoute: typeof SlugRouteRoute
     }
     '/admin/organisations/': {
       id: '/admin/organisations/'
@@ -342,23 +676,206 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsSuperadminsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/$slug/projects/$project/': {
+      id: '/$slug/projects/$project/'
+      path: '/projects/$project'
+      fullPath: '/$slug/projects/$project/'
+      preLoaderRoute: typeof SlugProjectsProjectIndexRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/applications': {
+      id: '/$slug/projects/$project/applications'
+      path: '/projects/$project/applications'
+      fullPath: '/$slug/projects/$project/applications'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/settings/members/': {
+      id: '/$slug/settings/members/'
+      path: '/settings/members'
+      fullPath: '/$slug/settings/members/'
+      preLoaderRoute: typeof SlugSettingsMembersIndexRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/settings/members/$member': {
+      id: '/$slug/settings/members/$member'
+      path: '/settings/members/$member'
+      fullPath: '/$slug/settings/members/$member'
+      preLoaderRoute: typeof SlugSettingsMembersMemberRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/fleet/landscape-groups': {
+      id: '/$slug/projects/$project/fleet/landscape-groups'
+      path: '/projects/$project/fleet/landscape-groups'
+      fullPath: '/$slug/projects/$project/fleet/landscape-groups'
+      preLoaderRoute: typeof SlugProjectsProjectFleetLandscapeGroupsRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/fleet/landscapes': {
+      id: '/$slug/projects/$project/fleet/landscapes'
+      path: '/projects/$project/fleet/landscapes'
+      fullPath: '/$slug/projects/$project/fleet/landscapes'
+      preLoaderRoute: typeof SlugProjectsProjectFleetLandscapesRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/fleet/overview': {
+      id: '/$slug/projects/$project/fleet/overview'
+      path: '/projects/$project/fleet/overview'
+      fullPath: '/$slug/projects/$project/fleet/overview'
+      preLoaderRoute: typeof SlugProjectsProjectFleetOverviewRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/insights/audit': {
+      id: '/$slug/projects/$project/insights/audit'
+      path: '/projects/$project/insights/audit'
+      fullPath: '/$slug/projects/$project/insights/audit'
+      preLoaderRoute: typeof SlugProjectsProjectInsightsAuditRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/insights/metrics': {
+      id: '/$slug/projects/$project/insights/metrics'
+      path: '/projects/$project/insights/metrics'
+      fullPath: '/$slug/projects/$project/insights/metrics'
+      preLoaderRoute: typeof SlugProjectsProjectInsightsMetricsRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/settings/': {
+      id: '/$slug/projects/$project/settings/'
+      path: '/projects/$project/settings'
+      fullPath: '/$slug/projects/$project/settings/'
+      preLoaderRoute: typeof SlugProjectsProjectSettingsIndexRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/settings/bundle-store': {
+      id: '/$slug/projects/$project/settings/bundle-store'
+      path: '/projects/$project/settings/bundle-store'
+      fullPath: '/$slug/projects/$project/settings/bundle-store'
+      preLoaderRoute: typeof SlugProjectsProjectSettingsBundleStoreRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/settings/general': {
+      id: '/$slug/projects/$project/settings/general'
+      path: '/projects/$project/settings/general'
+      fullPath: '/$slug/projects/$project/settings/general'
+      preLoaderRoute: typeof SlugProjectsProjectSettingsGeneralRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/settings/people': {
+      id: '/$slug/projects/$project/settings/people'
+      path: '/projects/$project/settings/people'
+      fullPath: '/$slug/projects/$project/settings/people'
+      preLoaderRoute: typeof SlugProjectsProjectSettingsPeopleRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/settings/registries': {
+      id: '/$slug/projects/$project/settings/registries'
+      path: '/projects/$project/settings/registries'
+      fullPath: '/$slug/projects/$project/settings/registries'
+      preLoaderRoute: typeof SlugProjectsProjectSettingsRegistriesRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/settings/repositories': {
+      id: '/$slug/projects/$project/settings/repositories'
+      path: '/projects/$project/settings/repositories'
+      fullPath: '/$slug/projects/$project/settings/repositories'
+      preLoaderRoute: typeof SlugProjectsProjectSettingsRepositoriesRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/settings/values': {
+      id: '/$slug/projects/$project/settings/values'
+      path: '/projects/$project/settings/values'
+      fullPath: '/$slug/projects/$project/settings/values'
+      preLoaderRoute: typeof SlugProjectsProjectSettingsValuesRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
+    '/$slug/projects/$project/settings/workload-identity': {
+      id: '/$slug/projects/$project/settings/workload-identity'
+      path: '/projects/$project/settings/workload-identity'
+      fullPath: '/$slug/projects/$project/settings/workload-identity'
+      preLoaderRoute: typeof SlugProjectsProjectSettingsWorkloadIdentityRouteImport
+      parentRoute: typeof SlugRouteRoute
+    }
   }
 }
 
 interface SlugRouteRouteChildren {
   SlugSplatRoute: typeof SlugSplatRoute
-  SlugSettingsRoute: typeof SlugSettingsRoute
   SlugIndexRoute: typeof SlugIndexRoute
+  SlugSettingsRolesRoute: typeof SlugSettingsRolesRoute
+  SlugSettingsSecurityRoute: typeof SlugSettingsSecurityRoute
+  SlugSettingsSignInRoute: typeof SlugSettingsSignInRoute
+  SlugSettingsIndexRoute: typeof SlugSettingsIndexRoute
+  SlugProjectsProjectApplicationsRoute: typeof SlugProjectsProjectApplicationsRoute
+  SlugSettingsMembersMemberRoute: typeof SlugSettingsMembersMemberRoute
+  SlugProjectsProjectIndexRoute: typeof SlugProjectsProjectIndexRoute
+  SlugSettingsMembersIndexRoute: typeof SlugSettingsMembersIndexRoute
+  SlugProjectsProjectFleetLandscapeGroupsRoute: typeof SlugProjectsProjectFleetLandscapeGroupsRoute
+  SlugProjectsProjectFleetLandscapesRoute: typeof SlugProjectsProjectFleetLandscapesRoute
+  SlugProjectsProjectFleetOverviewRoute: typeof SlugProjectsProjectFleetOverviewRoute
+  SlugProjectsProjectInsightsAuditRoute: typeof SlugProjectsProjectInsightsAuditRoute
+  SlugProjectsProjectInsightsMetricsRoute: typeof SlugProjectsProjectInsightsMetricsRoute
+  SlugProjectsProjectSettingsBundleStoreRoute: typeof SlugProjectsProjectSettingsBundleStoreRoute
+  SlugProjectsProjectSettingsGeneralRoute: typeof SlugProjectsProjectSettingsGeneralRoute
+  SlugProjectsProjectSettingsPeopleRoute: typeof SlugProjectsProjectSettingsPeopleRoute
+  SlugProjectsProjectSettingsRegistriesRoute: typeof SlugProjectsProjectSettingsRegistriesRoute
+  SlugProjectsProjectSettingsRepositoriesRoute: typeof SlugProjectsProjectSettingsRepositoriesRoute
+  SlugProjectsProjectSettingsValuesRoute: typeof SlugProjectsProjectSettingsValuesRoute
+  SlugProjectsProjectSettingsWorkloadIdentityRoute: typeof SlugProjectsProjectSettingsWorkloadIdentityRoute
+  SlugProjectsProjectSettingsIndexRoute: typeof SlugProjectsProjectSettingsIndexRoute
 }
 
 const SlugRouteRouteChildren: SlugRouteRouteChildren = {
   SlugSplatRoute: SlugSplatRoute,
-  SlugSettingsRoute: SlugSettingsRoute,
   SlugIndexRoute: SlugIndexRoute,
+  SlugSettingsRolesRoute: SlugSettingsRolesRoute,
+  SlugSettingsSecurityRoute: SlugSettingsSecurityRoute,
+  SlugSettingsSignInRoute: SlugSettingsSignInRoute,
+  SlugSettingsIndexRoute: SlugSettingsIndexRoute,
+  SlugProjectsProjectApplicationsRoute: SlugProjectsProjectApplicationsRoute,
+  SlugSettingsMembersMemberRoute: SlugSettingsMembersMemberRoute,
+  SlugProjectsProjectIndexRoute: SlugProjectsProjectIndexRoute,
+  SlugSettingsMembersIndexRoute: SlugSettingsMembersIndexRoute,
+  SlugProjectsProjectFleetLandscapeGroupsRoute:
+    SlugProjectsProjectFleetLandscapeGroupsRoute,
+  SlugProjectsProjectFleetLandscapesRoute:
+    SlugProjectsProjectFleetLandscapesRoute,
+  SlugProjectsProjectFleetOverviewRoute: SlugProjectsProjectFleetOverviewRoute,
+  SlugProjectsProjectInsightsAuditRoute: SlugProjectsProjectInsightsAuditRoute,
+  SlugProjectsProjectInsightsMetricsRoute:
+    SlugProjectsProjectInsightsMetricsRoute,
+  SlugProjectsProjectSettingsBundleStoreRoute:
+    SlugProjectsProjectSettingsBundleStoreRoute,
+  SlugProjectsProjectSettingsGeneralRoute:
+    SlugProjectsProjectSettingsGeneralRoute,
+  SlugProjectsProjectSettingsPeopleRoute:
+    SlugProjectsProjectSettingsPeopleRoute,
+  SlugProjectsProjectSettingsRegistriesRoute:
+    SlugProjectsProjectSettingsRegistriesRoute,
+  SlugProjectsProjectSettingsRepositoriesRoute:
+    SlugProjectsProjectSettingsRepositoriesRoute,
+  SlugProjectsProjectSettingsValuesRoute:
+    SlugProjectsProjectSettingsValuesRoute,
+  SlugProjectsProjectSettingsWorkloadIdentityRoute:
+    SlugProjectsProjectSettingsWorkloadIdentityRoute,
+  SlugProjectsProjectSettingsIndexRoute: SlugProjectsProjectSettingsIndexRoute,
 }
 
 const SlugRouteRouteWithChildren = SlugRouteRoute._addFileChildren(
   SlugRouteRouteChildren,
+)
+
+interface AccountRouteRouteChildren {
+  AccountOverviewRoute: typeof AccountOverviewRoute
+  AccountIndexRoute: typeof AccountIndexRoute
+}
+
+const AccountRouteRouteChildren: AccountRouteRouteChildren = {
+  AccountOverviewRoute: AccountOverviewRoute,
+  AccountIndexRoute: AccountIndexRoute,
+}
+
+const AccountRouteRouteWithChildren = AccountRouteRoute._addFileChildren(
+  AccountRouteRouteChildren,
 )
 
 interface AdminRouteRouteChildren {
@@ -386,6 +903,7 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SlugRouteRoute: SlugRouteRouteWithChildren,
+  AccountRouteRoute: AccountRouteRouteWithChildren,
   AdminRouteRoute: AdminRouteRouteWithChildren,
   InviteRoute: InviteRoute,
   LoginRoute: LoginRoute,
