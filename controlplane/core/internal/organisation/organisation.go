@@ -56,3 +56,23 @@ func Lock(ctx context.Context, tx db.Tx, id uuid.UUID) error {
 	}
 	return nil
 }
+
+// Settings are the values of one organisation that an Administrator changes.
+type Settings struct {
+	OrganisationID      uuid.UUID
+	ProjectOwnersInvite bool
+	Version             int64
+}
+
+// FindSettings returns the settings, or ErrNotFound. member and access read
+// the invite switch through it.
+func FindSettings(ctx context.Context, q db.Reader, id uuid.UUID) (Settings, error) {
+	row, err := New(q).FindOrganisationSettings(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Settings{}, ErrNotFound
+	}
+	if err != nil {
+		return Settings{}, fmt.Errorf("organisation: find settings: %w", err)
+	}
+	return Settings{OrganisationID: row.ID, ProjectOwnersInvite: row.ProjectOwnersInvite, Version: row.Version}, nil
+}

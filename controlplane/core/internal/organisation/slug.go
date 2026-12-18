@@ -13,6 +13,7 @@ import (
 // reservedSlugs are the paths that the UI or the API needs (D-637, D-643).
 // Reserving another one is not safe in one deploy (spec §8).
 var reservedSlugs = map[string]bool{
+	"account":  true,
 	"admin":    true,
 	"api":      true,
 	"assets":   true,

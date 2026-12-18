@@ -31,6 +31,9 @@ const (
 	maxPageSize     = 1000
 )
 
+// administratorRole is the value of binding.role that the first invite grants.
+const administratorRole = "administrator"
+
 var tokenEnc = base64.RawURLEncoding.Strict()
 
 // Service implements OrganisationService.
@@ -240,7 +243,11 @@ func (s *Service) CreateOrganisation(ctx context.Context, req *organisationv1alp
 		if err != nil {
 			return fmt.Errorf("organisation: create: %w", err)
 		}
-		token, link, err := account.CreateInvite(ctx, tx, row.ID, req.GetAdministratorEmail())
+		token, link, err := account.CreateInvite(ctx, tx, account.Invite{
+			OrganisationID: row.ID,
+			Email:          req.GetAdministratorEmail(),
+			Role:           administratorRole,
+		})
 		if err != nil {
 			return err
 		}
@@ -290,7 +297,11 @@ func (s *Service) CreateInviteLink(ctx context.Context, req *organisationv1alpha
 			// nothing ends it before P4, so a miss is a bug.
 			return fmt.Errorf("organisation: find current invite: %w", err)
 		}
-		token, link, err := account.CreateInvite(ctx, tx, id, current.Email.String)
+		token, link, err := account.CreateInvite(ctx, tx, account.Invite{
+			OrganisationID: id,
+			Email:          current.Email.String,
+			Role:           administratorRole,
+		})
 		if err != nil {
 			return err
 		}
