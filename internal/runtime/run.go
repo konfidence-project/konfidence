@@ -239,7 +239,7 @@ func (p *process) start(ctx context.Context, selected []Component) error {
 			env := RequestPathEnv{
 				Env: Env{
 					Name:      c.name,
-					Core:      connect.NewClient(connectinprocess.New(servers.Internal), CallAs(c.name)),
+					Core:      connect.NewClient(connectinprocess.New(servers.Internal), CallAs(c.name), SendLease),
 					PublicURL: publicURL, Logger: logger, Meter: meter,
 				},
 				Internal: internal[c.name],

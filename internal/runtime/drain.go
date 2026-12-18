@@ -37,6 +37,15 @@ func DrainDeadline(ctx context.Context) (time.Time, bool) {
 	return *t, true
 }
 
+// WithDrain returns a context whose drain starts when start runs (D-851).
+// DrainDeadline of that context then returns the deadline.
+func WithDrain(parent context.Context) (ctx context.Context, start func(deadline time.Time)) {
+	s := &drainState{}
+	return context.WithValue(parent, drainKey{}, s), func(deadline time.Time) {
+		s.deadline.Store(&deadline)
+	}
+}
+
 var errDrainOverrun = errors.New("drain did not finish within 30s")
 
 // drain runs steps 1 to 5 of §15, without step 2: P1 has no bridge calls to
