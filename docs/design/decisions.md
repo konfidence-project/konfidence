@@ -8106,3 +8106,45 @@ An action that meets an expired sudo mode asks again and saves nothing.
 A new limit applies from the next login. Open sessions keep their expiry.
 For a member of several organisations, the strictest limit of these organisations applies to the session.
 The defaults stay 12 h and no idle limit (D-391, D-409).
+
+## D-759 enters sudo mode with a passkey or an authenticator code
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The dialog "Confirm it's you" accepts a passkey or a code of the authenticator app. It accepts no password and no recovery code.
+- Rejected: The password alone. A person at an unlocked browser who knows the password could replace the authenticator.
+- Replaces: none
+
+D-759 keeps the second factor of D-451, so `second_factor_at` of a statement stays true.
+
+## D-760 proves a new address with a mail link
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A changed address takes effect only after its owner opens a link mailed to the new address. The old address works until then.
+- Rejected: A change without proof. A typo would lock the person out.
+- Replaces: none
+
+Without a mail server, the address stays read-only.
+D-760 refines D-751.
+
+## D-761 marks releases from signed commits and later lets a project require them
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A release built from a commit with a valid signature shows "Signed by <person>". A later rule of a project builds signed commits only.
+- Rejected: Keys synced from GitHub.
+- Replaces: none
+
+A person uploads their public SSH and GPG keys under Keys (D-756).
+The mark comes with the builder of slice M2. The project rule comes later.
+
+## D-762 confirms leaving an organisation by its typed name
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The leave dialog asks for the name of the organisation. Sudo mode follows only without a confirmation in the last hour.
+- Rejected: A plain confirmation button.
+- Replaces: none
+
+D-762 refines D-755.
