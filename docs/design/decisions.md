@@ -7922,3 +7922,41 @@ D-740 answers KR-11.
 
 Rotation, HPKE, the KMS, project keys, ES256, and deletion follow with the slices that need them.
 D-741 answers KR-12.
+
+## D-742 closes the internal port without identities to web pages
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: With `identity: disabled`, the internal port answers 403 unless `Host` is a loopback IP address. It also answers 403 to a request with `Origin` or `Sec-Fetch-Site`.
+- Rejected: A check of the peer address alone. A rebound page connects from loopback too.
+- Replaces: none
+
+The final review of P4a found the gap. A web page can rebind its name to 127.0.0.1 and send the component header.
+D-671 accepts a process on the same host, not a web page.
+
+## D-743 counts only loopback IP addresses as loopback
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The internal port without identities listens only on an IP address of `127.0.0.0/8` or `::1`. The name `localhost` stops the start.
+- Rejected: `localhost`. The resolver decides its address, and a host file can map it to a routable one.
+- Replaces: D-671 in part, for the name `localhost`
+
+## D-744 ties a password login to the rows that it read
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `StartPasswordLogin` and `StartCodeLogin` return the ID and version of the password or authenticator row. `AcceptPassword` and `FinishCodeLogin` act only while that row is unchanged.
+- Rejected: A lock across the hashing. It would hold a row lock for up to 2 s.
+- Replaces: none
+
+A reset during the hashing then ends the login, as D-679 requires.
+A code of an authenticator that a recovery replaced then opens no session (D-680).
+
+## D-745 percent-encodes the whole address in the authenticator URI
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The label of `otpauth_uri` percent-encodes every byte of the address except the unreserved characters of RFC 3986.
+- Rejected: Path escaping. It leaves `+`, and some apps read `+` as a space.
+- Replaces: none

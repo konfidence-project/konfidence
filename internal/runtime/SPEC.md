@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664, D-671
+**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664, D-671, D-742, D-743
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -234,7 +234,7 @@ Network clients and `Dial` over the network follow with split mode (D-587).
 - A process without an identity certificate MUST say so with `identity: disabled` (D-278).
 - With `identity: disabled`, every internal hop MUST run without TLS.
 - With `identity: disabled`, the internal port MUST listen on a loopback address only (D-671).
-  A loopback address is an IP address of `127.0.0.0/8`, `::1`, or the name `localhost`.
+  A loopback address is an IP address of `127.0.0.0/8` or `::1`. A name such as `localhost` does not count (D-743).
 - The runtime MUST stop at start for any other address, also for an empty host such as `:8445`.
   The error MUST name the key of the address and `identity`.
 - The default address of the internal port MUST be `127.0.0.1:8445`. A process with a certificate sets its own address.
@@ -248,6 +248,9 @@ Version 0.11.0 builds these rules for callers in the process and over the networ
 - The runtime MUST put the component of an in-process caller into the context of the call.
 - With `identity: disabled`, a client MUST send its component in the header `Konfidence-Component`.
 - The runtime MUST read that header only on the internal port, only under `identity: disabled`, and MUST ignore it otherwise.
+- With `identity: disabled`, the internal port MUST answer 403 to a request whose `Host` is not a loopback IP address (D-742).
+- With `identity: disabled`, the internal port MUST answer 403 to a request with `Origin` or `Sec-Fetch-Site`.
+  A web page then cannot reach the port through DNS rebinding.
 - The core MUST check every internal call against the access table in `controlplane/core/internal/access`.
 - The core MUST answer `permission_denied` to a call that the table does not allow for any component of the caller.
 - Only code review changes the access table. No configuration key extends it.
@@ -415,6 +418,9 @@ Its host is the relying party ID of every passkey. Its origin is the only origin
 | a foreign web page cannot act for a logged-in person | POST to the public port with `Sec-Fetch-Site: cross-site`, expect 403 and no change |
 | a tool without a browser still calls the API | POST to the public port without `Origin` and `Sec-Fetch-Site`, expect the answer of the handler |
 | an installation without certificates never opens its internal port to the network | start with `identity: disabled` and `core.listen.internal.address: ":8445"`, expect exit 1 and the key |
+| a web page cannot reach the internal port through DNS rebinding | call with `identity: disabled`, the header `Konfidence-Component: issuer`, and `Host: rebind.example:8445`, expect 403 |
+| a browser cannot call the internal port | call with `identity: disabled`, the component header, and `Origin`, expect 403. Repeat with `Sec-Fetch-Site` |
+| a name for the internal port stops the start | start with `identity: disabled` and `core.listen.internal.address: "localhost:8445"`, expect exit 1 and the key |
 | a component without a certificate reaches the core | call with `identity: disabled` and the header `Konfidence-Component: issuer`, expect that the core sees `issuer` |
 | a caller that names no component reaches nothing | call `IssuerService` on the internal port without the header, expect `permission_denied` |
 | a slow issuer cannot hold a database transaction of the core open | call the issuer inside `InTx`, expect `failed_precondition` and no request at the issuer |

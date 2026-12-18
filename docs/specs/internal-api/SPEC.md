@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -259,8 +259,14 @@ message StartPasswordLoginResponse {
   string account_id = 1;            // empty without an account that has a password
   string password_hash = 2;         // empty without an account that has a password
   string attempt_id = 3;
+  Version password = 4;             // the password row that the hash came from
 }
-message AcceptPasswordRequest { string email = 1; string account_id = 2; string attempt_id = 3; }
+message AcceptPasswordRequest {
+  string email = 1;
+  string account_id = 2;
+  string attempt_id = 3;
+  Version password = 4;             // as StartPasswordLogin returned it
+}
 message AcceptPasswordResponse { string challenge_id = 1; }
 
 message StartCodeLoginRequest { string challenge_id = 1; }
@@ -269,12 +275,17 @@ message StartCodeLoginResponse {
   string email = 2;
   EncryptedSecret secret = 3;
   string attempt_id = 4;
+  Version authenticator = 5;        // the authenticator row that the secret came from
 }
 message FinishCodeLoginRequest {
   string challenge_id = 1;
   int64 step = 2;                   // the time step of the code
   string replaced_session_id = 3;
+  Version authenticator = 4;        // as StartCodeLogin returned it
 }
+
+// Version names one state of a row: its ID and its version column (db spec §7).
+message Version { string id = 1; int64 version = 2; }
 message FinishCodeLoginResponse { string set_cookie = 1; }
 
 message UseRecoveryCodeRequest {
@@ -335,6 +346,10 @@ message EndSessionResponse { string set_cookie = 1; }
 - `StartPasswordLogin` and `StartCodeLogin` MUST answer `resource_exhausted` with the reason `LOGIN_DELAYED` while the address waits.
   The error MUST carry the remaining time in a `google.rpc.RetryInfo` detail.
 - `FinishCodeLogin` and `FinishNewAuthenticator` MUST answer `failed_precondition` for a time step that the account has already used.
+- `AcceptPassword` MUST answer `failed_precondition` when the password row is gone or has another version (D-744).
+  A login that read the old password then cannot outlive a reset.
+- `FinishCodeLogin` MUST answer `failed_precondition` when the authenticator row is gone or has another version.
+  A code of a replaced authenticator then opens no session.
 - `UseRecoveryCode` MUST answer `failed_precondition` for a code that does not exist or has been used.
 - `EndSession` MUST succeed for a session that has already ended.
 - Neither side MUST log a `set_cookie`, a `ceremony`, a `credential_id`, an `email`, a hash, or a secret.

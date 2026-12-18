@@ -1,6 +1,6 @@
 # Issuer specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688, D-744, D-745
 **Implementation plan:** `docs/plans/05-member-login.md`
 
 The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
@@ -281,7 +281,8 @@ Authenticators and recovery codes follow D-673 and D-684:
 - `CreateAuthenticator` MUST draw a secret of 20 bytes from `crypto/rand`.
 - `CreateAuthenticator` MUST encrypt the secret through the keyring with the purpose `AUTHENTICATOR` and the account ID as context.
 - `key` MUST be the secret in base32 without padding: 32 characters.
-- `otpauth_uri` MUST be `otpauth://totp/Konfidence:<email>?secret=<key>&issuer=Konfidence`, with the address percent-encoded.
+- `otpauth_uri` MUST be `otpauth://totp/Konfidence:<email>?secret=<key>&issuer=Konfidence`.
+  Every byte of the address except the unreserved characters of RFC 3986 MUST be percent-encoded (D-745).
 - `ConfirmAuthenticator` MUST draw 10 recovery codes of 8 characters from `crypto/rand`.
   Their alphabet is `23456789abcdefghjkmnpqrstuvwxyz`. The shown form is `xxxx-xxxx`.
 - The stored hash of a recovery code MUST be the MAC of the keyring with the purpose `RECOVERY_CODE`.
@@ -303,8 +304,8 @@ LoginPassword(email, password) ──► StartPasswordLogin ── hash ── A
 
 | Failure | Code | Reason | `cause` in the log |
 | --- | --- | --- | --- |
-| a wrong password, an address without an account, or an account without a password | `unauthenticated` | `LOGIN_FAILED` | `password` |
-| a wrong or used one-time code | `unauthenticated` | `LOGIN_FAILED` | `code` |
+| a wrong password, an address without an account or a password, or a password replaced during the login | `unauthenticated` | `LOGIN_FAILED` | `password` |
+| a wrong or used one-time code, or one of a replaced authenticator | `unauthenticated` | `LOGIN_FAILED` | `code` |
 | a wrong or used recovery code | `unauthenticated` | `LOGIN_FAILED` | `recovery_code` |
 | the address waits | `resource_exhausted`, with `RetryInfo` | `LOGIN_DELAYED` | `delayed` |
 | the password login is unknown, expired, or in another state | `failed_precondition` | `LOGIN_EXPIRED` | `challenge` |
