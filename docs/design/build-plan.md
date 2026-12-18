@@ -105,7 +105,7 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 - [x] ui-foundation: the UI has one theme in light and dark, and the setup page uses it (D-620 to D-629). Plan 03.
 - [x] P3: a superadmin logs in with a passkey, creates an organisation, and copies the invite link (D-632 to D-669). The issuer serves the login, and the access table guards its calls (D-653). The keyring signs and applies the pepper with a key file (D-661 to D-663). The internal port takes calls over the network (D-664). Plan 04.
 - [x] P4a: an administrator accepts the invite and logs in (D-568, D-670 to D-688). They use a passkey, or a password and a code. The slice is `member-login`. Plan 05.
-- [ ] P4b: an administrator creates a project, grants a role, and invites people (D-571, D-670, D-776 to D-792). It also builds sudo mode and the session data (D-793, D-795). The slice is `projects-and-roles`. Plan 06.
+- [x] P4b: an administrator creates a project, grants a role, and invites people (D-571, D-670, D-776 to D-792). It also builds sudo mode and the session data (D-793, D-795). The slice is `projects-and-roles`. Plan 06.
   - [x] Decide who resets a person who belongs to several organisations (D-672): only a superadmin (D-780).
   - [x] Decide what an invite reveals about an address that has an account (D-677): whether it has one (D-782).
 - [ ] P4c: a person manages their own login and sessions. An organisation limits its sessions (D-747 to D-763, D-801 to D-804). P4b builds sudo mode (D-793). The slice is `account-settings`. Its plan follows the Figma drafts.
