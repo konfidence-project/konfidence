@@ -116,7 +116,7 @@ var _ = Describe("what the roles of a person let them reach", func() {
 		developer := p.memberWith(admin, accessSecondPerson, accessv1alpha1.Role_ROLE_VIEWER, billing.GetId())
 		Expect(outcome(accessReadProject(developer, payments.GetId()))).To(Equal(accessNotFound), "before the binding")
 
-		// D-808: with the switch off, which is the default, the binding is refused.
+		// D-812: with the switch off, which is the default, the binding is refused.
 		_, err := accessBind(owner, payments.GetId(), developer.accountID, accessv1alpha1.Role_ROLE_DEVELOPER)
 		Expect(outcome(err)).To(Equal("permission_denied PROJECT_OWNERS_MAY_NOT_ADD"))
 		Expect(outcome(accessReadProject(developer, payments.GetId()))).To(Equal(accessNotFound), "after the refusal")

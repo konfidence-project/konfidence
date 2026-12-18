@@ -175,7 +175,7 @@ func CreateMembership(ctx context.Context, tx db.Tx, accountID, organisationID u
 		return fmt.Errorf("account: create membership: %w", err)
 	}
 	if n > 0 {
-		// A reset link of the member must not outlive the new membership (D-805).
+		// A reset link of the member must not outlive the new membership (D-809).
 		if err := New(tx).EndMemberResetLinks(ctx, uuid.NullUUID{UUID: accountID, Valid: true}); err != nil {
 			return fmt.Errorf("account: end member reset links: %w", err)
 		}

@@ -140,7 +140,7 @@ func toProto(b Binding, name, email string, inherited bool) *accessv1alpha1.Bind
 	return out
 }
 
-// mayAddOnProject applies the switch of D-784 and D-808. A caller with
+// mayAddOnProject applies the switch of D-784 and D-812. A caller with
 // role.bind on the organisation passes. Any other caller needs the switch.
 func (s *Service) mayAddOnProject(ctx context.Context, organisationID uuid.UUID) error {
 	err := access.Allowed(ctx, roleBind, access.Scope{OrganisationID: organisationID})
@@ -199,7 +199,7 @@ func (s *Service) authorise(ctx context.Context, scope access.Scope, from, to Ro
 // stored reads the binding of a change or a removal. The path decides its
 // scope: a binding of another organisation, or of another project than the
 // path names, is not found. An inherited entry has no project, so it belongs
-// to the organisation paths (D-808).
+// to the organisation paths (D-812).
 func (s *Service) stored(ctx context.Context, id uuid.UUID, path access.Scope) (Binding, error) {
 	var b Binding
 	err := s.pool.InReadTx(ctx, func(ctx context.Context, r db.Reader) error {

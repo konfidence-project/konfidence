@@ -210,7 +210,7 @@ enum MemberErrorReason {
 - `ListMyOrganisations` MUST return every organisation of the caller, ordered by name. It has no pages, because a person belongs to few.
 - `ListMyOrganisations` MUST return an empty list to a superadmin (D-438).
 - `CreateResetLink` MUST create a link for any member of that organisation (D-780). Otherwise it answers `not_found`.
-- `CreateResetLink` MUST find the member by `account_id` or by `email`, compared with `lower(email)` (D-689, D-807).
+- `CreateResetLink` MUST find the member by `account_id` or by `email`, compared with `lower(email)` (D-689, D-811).
   With `email`, it uses the path `POST /api/v1alpha1/organisations/{organisation_id}/members:createResetLink`.
 - `CreateResetLink` MUST call `access.RequireSudo` before it writes. It accepts a member of several organisations.
 - `CreateResetLink` and `CreateMemberResetLink` MUST end the earlier reset link of the account (D-648).
@@ -237,9 +237,9 @@ enum MemberErrorReason {
   With the switch off, it answers `INVITE_NOT_ALLOWED`. The handler reads the switch inside the lock of the organisation.
 - `role.bind` on the organisation belongs to Administrators only. Removal, reset, and logout are therefore theirs (access spec §6).
 - An account that is no member of the organisation MUST answer `not_found` from every call with an `account_id`.
-- `RemoveMember`, `EndMemberSessions`, and `CreateMemberResetLink` MUST refuse the caller themself with `MEMBER_SELF` (D-785, D-805).
-- An invite with the role `administrator` MUST call `access.RequireSudo`, because it grants Administrator (D-781, D-805).
-- A new membership MUST end every live `member_reset` link of its account, in the same transaction (D-805).
+- `RemoveMember`, `EndMemberSessions`, and `CreateMemberResetLink` MUST refuse the caller themself with `MEMBER_SELF` (D-785, D-809).
+- An invite with the role `administrator` MUST call `access.RequireSudo`, because it grants Administrator (D-781, D-809).
+- A new membership MUST end every live `member_reset` link of its account, in the same transaction (D-809).
   A person who joins a second organisation after an Administrator made the link is then safe (D-780).
 - A Project owner lists the invites of their project with `project_id`. The switch of D-784 does not limit reading.
 

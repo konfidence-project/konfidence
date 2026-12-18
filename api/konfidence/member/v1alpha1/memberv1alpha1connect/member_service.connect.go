@@ -200,7 +200,7 @@ type MemberServiceClient interface {
 	FinishPassword(context.Context, *v1alpha1.FinishPasswordRequest) (*v1alpha1.FinishPasswordResponse, error)
 	JoinOrganisation(context.Context, *v1alpha1.JoinOrganisationRequest) (*v1alpha1.JoinOrganisationResponse, error)
 	ListMyOrganisations(context.Context, *v1alpha1.ListMyOrganisationsRequest) (*v1alpha1.ListMyOrganisationsResponse, error)
-	// OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).
+	// OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-811).
 	CreateResetLink(context.Context, *v1alpha1.CreateResetLinkRequest) (*v1alpha1.CreateResetLinkResponse, error)
 	// The methods below are the management calls of an organisation (member spec §4a).
 	ListMembers(context.Context, *v1alpha1.ListMembersRequest) (*v1alpha1.ListMembersResponse, error)
@@ -232,7 +232,7 @@ type MemberServiceHandler interface {
 	FinishPassword(context.Context, *v1alpha1.FinishPasswordRequest) (*v1alpha1.FinishPasswordResponse, error)
 	JoinOrganisation(context.Context, *v1alpha1.JoinOrganisationRequest) (*v1alpha1.JoinOrganisationResponse, error)
 	ListMyOrganisations(context.Context, *v1alpha1.ListMyOrganisationsRequest) (*v1alpha1.ListMyOrganisationsResponse, error)
-	// OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).
+	// OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-811).
 	CreateResetLink(context.Context, *v1alpha1.CreateResetLinkRequest) (*v1alpha1.CreateResetLinkResponse, error)
 	// The methods below are the management calls of an organisation (member spec §4a).
 	ListMembers(context.Context, *v1alpha1.ListMembersRequest) (*v1alpha1.ListMembersResponse, error)

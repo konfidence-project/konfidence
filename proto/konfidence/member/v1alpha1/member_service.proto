@@ -58,7 +58,7 @@ service MemberService {
     option (konfidence.access.v1alpha1.access).open = OPEN_AUTHENTICATED;
     option (google.api.http) = {get: "/api/v1alpha1/members:myOrganisations"};
   }
-  // OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).
+  // OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-811).
   rpc CreateResetLink(CreateResetLinkRequest) returns (CreateResetLinkResponse) {
     option (konfidence.access.v1alpha1.access).open = OPEN_SUPERADMIN;
     option (google.api.http) = {

@@ -345,7 +345,7 @@ The passkey works in two ways (D-686):
 - The list MUST show every organisation, also beyond one page of the API.
 - The page of an organisation MUST show `New reset link` beside an active administrator, and call `CreateResetLink` of `MemberService` (D-410).
 - The new reset link MUST show in the link card.
-- The page of an organisation MUST offer `Reset a member` with an address field (D-807).
+- The page of an organisation MUST offer `Reset a member` with an address field (D-811).
   It calls `CreateResetLink` with `email`. `not_found` shows `No member of <organisation> has this address.` at the field.
 - Both resets MUST pass the dialog "Confirm it's you" with a passkey (D-780, D-793).
 

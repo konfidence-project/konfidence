@@ -54,7 +54,7 @@ func (s *Service) CreateResetLink(ctx context.Context, req *memberv1alpha1.Creat
 		var acc account.Account
 		var err error
 		if email != "" {
-			acc, err = account.FindMemberByEmail(ctx, tx, email) // lower(email), D-807
+			acc, err = account.FindMemberByEmail(ctx, tx, email) // lower(email), D-811
 		} else {
 			acc, err = account.FindMember(ctx, tx, accountID)
 		}

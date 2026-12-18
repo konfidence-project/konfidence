@@ -1214,7 +1214,7 @@ export const MemberService: GenService<{
     output: typeof ListMyOrganisationsResponseSchema;
   },
   /**
-   * OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).
+   * OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-811).
    *
    * @generated from rpc konfidence.member.v1alpha1.MemberService.CreateResetLink
    */

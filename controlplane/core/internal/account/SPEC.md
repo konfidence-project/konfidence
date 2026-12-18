@@ -609,7 +609,7 @@ func EndSessions(ctx context.Context, tx db.Tx, accountID uuid.UUID) (int, error
 - `CreateMember` MUST insert the account of the kind `member` with its login data, under the ID of the caller.
 - `CreateMember` MUST return `ErrEmailTaken` when the address belongs to another member, in any letter case.
 - `CreateMembership` MUST succeed when the membership exists. It MUST refuse an account of the kind `superadmin` (D-438).
-- A new membership MUST end every live `member_reset` link of the account in the transaction of its caller (D-805).
+- A new membership MUST end every live `member_reset` link of the account in the transaction of its caller (D-809).
 - `DeleteMembership` MUST delete the membership, and return the number of memberships the account still holds.
 - `DeleteMembership` MUST return `ErrMembershipNotFound` when the membership does not exist.
 - The caller of `DeleteMembership` MUST delete the bindings of the member in that organisation first (db spec §9).

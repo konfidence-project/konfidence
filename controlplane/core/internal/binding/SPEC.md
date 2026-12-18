@@ -161,7 +161,7 @@ The plan fixes the exact `google.api.http` lines and the request messages.
 - Granting `administrator`, and changing or removing an Administrator binding, MUST call `access.RequireSudo` (D-781).
 - Each request MUST carry `organisation_id`, and `CreateBinding` also an optional `project_id` for its scope.
 - The handler MUST check `role.bind` with `access.Allowed` (access spec §4). Update and delete use the scope of the stored binding.
-- A binding on a project by a caller without `role.bind` on the organisation MUST need the switch of D-784 (D-808).
+- A binding on a project by a caller without `role.bind` on the organisation MUST need the switch of D-784 (D-812).
   With the switch off, it answers `permission_denied` with `PROJECT_OWNERS_MAY_NOT_ADD`. Changing and removing need it too.
 - A binding of another organisation MUST answer `not_found`.
 - The handler MUST check in this order: `role.bind` on the scope, `ADMINISTRATOR_ON_PROJECT`, D-441, sudo mode, then the writes.
@@ -178,7 +178,7 @@ The plan fixes the exact `google.api.http` lines and the request messages.
 | `ROLE_NOT_GRANTABLE` | `permission_denied` | the caller lacks a permission of the role on the scope (D-441) |
 | `ADMINISTRATOR_ON_PROJECT` | `invalid_argument` | the role `administrator` on a project (D-779) |
 | `NOT_A_MEMBER` | `failed_precondition` | the subject holds no membership in the organisation |
-| `PROJECT_OWNERS_MAY_NOT_ADD` | `permission_denied` | a Project owner adds a person while the switch of D-784 is off (D-808) |
+| `PROJECT_OWNERS_MAY_NOT_ADD` | `permission_denied` | a Project owner adds a person while the switch of D-784 is off (D-812) |
 | `SUDO_REQUIRED` | `failed_precondition` | an Administrator change outside sudo mode (`ApiErrorReason`) |
 | `STALE_ETAG` | `aborted` | the etag does not match the row (`ApiErrorReason`) |
 

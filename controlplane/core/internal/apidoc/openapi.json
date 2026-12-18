@@ -1053,7 +1053,7 @@
           "konfidence.member.v1alpha1.MemberService"
         ],
         "summary": "CreateResetLink",
-        "description": "OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).",
+        "description": "OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-811).",
         "operationId": "konfidence.member.v1alpha1.MemberService.CreateResetLink",
         "parameters": [
           {
@@ -1262,7 +1262,7 @@
           "konfidence.member.v1alpha1.MemberService"
         ],
         "summary": "CreateResetLink",
-        "description": "OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-807).",
+        "description": "OPEN_SUPERADMIN, and sudo mode. By account_id or by email (D-811).",
         "operationId": "konfidence.member.v1alpha1.MemberService.CreateResetLink2",
         "parameters": [
           {

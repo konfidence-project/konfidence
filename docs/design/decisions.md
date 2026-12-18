@@ -8648,7 +8648,7 @@ D-803 refines D-763 and answers R3-3.
 
 D-804 refines D-760 and answers R3-4.
 
-## D-805 closes the gaps of invites, resets, and own actions
+## D-809 closes the gaps of invites, resets, and own actions
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8660,9 +8660,9 @@ D-804 refines D-760 and answers R3-4.
 - Replaces: D-648 in part, for invites per scope
 
 The own member page links to the account settings instead (D-785). Leaving an organisation is P4c (D-755).
-D-805 refines D-778, D-780, D-781, and D-796.
+D-809 refines D-778, D-780, D-781, and D-796.
 
-## D-806 ends P4b with a fast-forward of the local v2
+## D-810 ends P4b with a fast-forward of the local v2
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8672,7 +8672,7 @@ D-805 refines D-778, D-780, D-781, and D-796.
 
 The operator chose this on 2026-12-18.
 
-## D-807 lets a superadmin reset a member by address
+## D-811 lets a superadmin reset a member by address
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8683,7 +8683,7 @@ The operator chose this on 2026-12-18.
 An address without a membership in that organisation answers like a missing member.
 The operator approved this at gate A of P4b on 2026-12-18.
 
-## D-808 applies the switch for project owners to role changes too
+## D-812 applies the switch for project owners to role changes too
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8691,4 +8691,4 @@ The operator approved this at gate A of P4b on 2026-12-18.
 - Rejected: Binding calls that bypass the switch, because D-784 covers existing members of the organisation.
 - Replaces: none
 
-D-808 answers a question of the test agents of P4b. D-808 refines D-784.
+D-812 answers a question of the test agents of P4b. D-812 refines D-784.

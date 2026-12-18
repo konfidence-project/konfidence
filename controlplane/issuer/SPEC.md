@@ -460,7 +460,7 @@ D-451 lets a superadmin set the length for the installation. The configuration f
 - A link MUST carry 32 random bytes. The core MUST store only their hash.
 - A link MUST work once.
 - An invite MUST carry one role, its scope, and the account that sent it (D-796). The scope is the organisation or one project.
-- A new invite MUST end the earlier invite of the same organisation, address, and scope (D-648, D-796, D-805).
+- A new invite MUST end the earlier invite of the same organisation, address, and scope (D-648, D-796, D-809).
 - A reset by an Administrator MUST refuse a member who holds another membership (D-780).
 - A reset by an Administrator or a superadmin MUST need sudo mode (D-780).
 - A new reset link MUST end the earlier reset link of the same account (D-648).
