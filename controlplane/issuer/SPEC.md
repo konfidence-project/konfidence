@@ -1,6 +1,6 @@
 # Issuer specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688, D-744, D-745
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688, D-744 to D-746
 **Implementation plan:** `docs/plans/05-member-login.md`
 
 The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
@@ -269,7 +269,7 @@ Passwords follow D-489:
 | Stored form | PHC string `$argon2id$v=19$m=65536,t=3,p=4,keyid=<ID of the pepper key>$<salt>$<MAC>` |
 | Length | 15 to 128 Unicode code points, after NFC normalisation, never truncated |
 | Composition | none |
-| Blocklist | none yet (D-683) |
+| Blocklist | none (D-746) |
 
 - The salt, the MAC, and the key ID MUST be base64 without padding.
 - A password outside the length MUST answer `invalid_argument` with the reason `INVALID_REQUEST` from `HashPassword`.
@@ -548,7 +548,6 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 ## 18. Version 0.4.0 does not cover these cases
 
 - The discovery (D-685).
-- A blocklist of common and breached passwords (D-683).
 - The new hash of a password after a change of parameters or of the pepper key. The first such change builds it.
 - What a person gets when an unverified account holds the address of their single sign-on (D-674).
 - The removal of a passkey or of a superadmin (D-646, D-651).

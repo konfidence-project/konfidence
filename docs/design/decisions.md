@@ -7960,3 +7960,14 @@ A code of an authenticator that a recovery replaced then opens no session (D-680
 - Decision: The label of `otpauth_uri` percent-encodes every byte of the address except the unreserved characters of RFC 3986.
 - Rejected: Path escaping. It leaves `+`, and some apps read `+` as a space.
 - Replaces: none
+
+## D-746 never checks passwords against a blocklist
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: Konfidence checks only the length of a password, also in later slices. No slice of this project adds a blocklist.
+- Rejected: A blocklist before the first installation outside development.
+- Replaces: D-683 in part, for "yet"
+
+An installation that must meet NIST SP 800-63B-4, section 3.1.1.2, needs another identity provider.
+D-746 answers Q-546.

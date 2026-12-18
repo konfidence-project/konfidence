@@ -205,9 +205,9 @@ D-466 and D-467 answered Q-467 on the same day.
 | ID | Question | Answer as |
 |----|----------|-----------|
 | Q-545 | What does a person get whose address an unverified account already holds, when they first use single sign-on (D-674)? Recommendation: refuse the login, and let an administrator reset or remove that account. | prose |
-| Q-546 | When does Konfidence check new passwords against a blocklist, as NIST SP 800-63B-4 requires (D-683)? Recommendation: before the first installation outside development. | prose |
 
 The design owner opened this topic on 2026-12-17.
+D-746 answered Q-546 on 2026-12-18.
 D-012, D-025, D-027, D-052, D-069, D-079, D-120, D-129, D-142, and D-386 to D-410 already decide parts of it.
 The stage file `stages/02-tenancy-and-identity.md` lists the owners of keys.
 D-469 to D-487 answered every other question of this topic on 2026-12-17.
