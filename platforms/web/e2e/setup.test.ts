@@ -159,9 +159,9 @@ test("a person sets up an installation, creates an organisation, and logs in aga
     (await inviteLink.innerText()).match(/\S*\/invite#[A-Za-z0-9_-]{43}/)?.[0] ?? "";
 
   await chooseInUserMenu(page, "menuitem", "Log out");
-  await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Use a passkey" }).click();
+  // The login page offers the passkey in the autofill at once (D-686). The virtual
+  // authenticator answers that request without a person, so the login needs no button.
   await expect(organisations).toBeVisible();
   await expect(page.getByRole("table").getByText("Acme Bank")).toBeVisible();
 });
@@ -236,6 +236,6 @@ test("the only superadmin, who lost the passkey, gets back in with a link from t
 
   await expect(page.getByRole("heading", { level: 1, name: "Organisations" })).toBeVisible();
   await chooseInUserMenu(page, "menuitem", "Log out");
-  await page.getByRole("button", { name: "Use a passkey" }).click();
+  // The autofill of the login page logs in with the new passkey (D-686).
   await expect(page.getByRole("heading", { level: 1, name: "Organisations" })).toBeVisible();
 });
