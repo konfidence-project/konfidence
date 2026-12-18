@@ -9574,3 +9574,65 @@ D-903 answers SG-14 and SG-17.
 - Replaces: none
 
 D-904 answers SG-15.
+
+## D-905 lets the signer compose the release manifest
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: The signer composes the release manifest from the build record of the core. First it recomputes the digests of the chart and the source values, and the release hash. It returns the signed manifest, and the core writes it into the bundle store.
+- Rejected: A manifest that the core or the builder writes, and that the signer only checks.
+- Replaces: D-527, where the signer recomputes the digest of a stored manifest
+
+D-905 answers SG-19.
+
+## D-906 names a manifest by its payload and signs it again at each rotation
+
+- Date: 2026-12-18
+- Stage: 6
+- Decision: A slot names the SHA-256 of the manifest payload, not of its signed envelope. A rotation signs the manifest of every kept release again with the new manifest key. The core publishes the new keyset only after it stored every new envelope. FetchFile returns the newest envelope.
+- Rejected: Keysets that carry every older manifest key. Those keys would outlive the lifetimes of D-349.
+- Replaces: none
+
+A release can run for years (D-518), and a manifest key lives 180 days.
+D-906 answers SG-20.
+
+## D-907 rotates the intent, manifest, and log keys together
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Each rotation creates all three keys and one new keyset. An organisation gets a new keyset every 90 days.
+- Rejected: A rotation per key, which numbers more keysets.
+- Replaces: none
+
+D-907 answers SG-21.
+
+## D-908 ships a command that rotates the root
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `konfidence signer keys rotate-root` creates the next root files. The next keyset of each organisation then carries signatures of both roots. The signer warns from 60 days before the root stops signing.
+- Rejected: An MVP without root rotation. Every installation would stop rotating keysets one year after its setup.
+- Replaces: none
+
+A scheduled job of the installation takes over the rotation later.
+D-908 answers SG-22.
+
+## D-909 gives each organisation its own transparency log
+
+- Date: 2026-12-18
+- Stage: 5
+- Decision: Each organisation has one transparency log. The log key of its keyset signs its checkpoints, and the origin names the organisation.
+- Rejected: One log per installation, whose checkpoint no organisation keyset could sign.
+- Replaces: none
+
+D-909 refines D-462 and answers SG-23.
+
+## D-910 gives a signing job the priority of its build
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The job `SignRelease` takes the priority of its build. A release that a person started signs with the priority Interactive.
+- Rejected: One fixed priority for every signing job.
+- Replaces: none
+
+D-910 answers SG-24 and extends D-508.
