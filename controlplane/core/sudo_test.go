@@ -179,6 +179,43 @@ var _ = Describe("sudo mode of a session", func() {
 		Expect(outcome(err)).To(Equal(loginDelayed))
 	})
 
+	It("starts no sudo mode with the passkey of another account, and keeps the session value", func() {
+		p := startReady(core.NewTestComponent(nil, nil), settings{})
+		superadmin := p.newBrowser()
+		passkeyOfSuperadmin := superadmin.setUp()
+		admin := p.organisationWithAdministrator(superadmin, sudoOrgSlug, sudoAdmin)
+		p.expireSudo(admin.b)
+		cookie := admin.b.cookie()
+
+		// The issuer verified the assertion; only the core knows whose passkey it is.
+		_, err := p.loginIssuerCalls().RenewSudo(context.Background(), &issuerv1.RenewSudoRequest{
+			SessionId: admin.b.loginSessionID(),
+			Proof:     &issuerv1.RenewSudoRequest_Passkey{Passkey: &issuerv1.PasskeyProof{CredentialId: passkeyOfSuperadmin.credential.ID}},
+		})
+
+		Expect(err).To(HaveOccurred())
+		session, err := loginSession(admin.b)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(session.GetSudoExpireTime()).To(BeNil(), "the person is not in sudo mode")
+		Expect(admin.b.cookie().Value).To(Equal(cookie.Value), "the session keeps its value")
+	})
+
+	It("refuses a code in the dialog whose time step the account already used", func() {
+		p := startReady(core.NewTestComponent(nil, nil), settings{})
+		superadmin := p.newBrowser()
+		superadmin.setUp()
+		admin := p.organisationWithAdministrator(superadmin, sudoOrgSlug, sudoAdmin)
+		Expect(admin.b.confirmWithCode(admin)).To(Succeed())
+		p.expireSudo(admin.b)
+
+		err := admin.b.sudoWithCode(testCode(admin.saved.key, admin.saved.lastStep))
+
+		Expect(outcome(err)).To(Equal(sudoFailed))
+		session, err := loginSession(admin.b)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(session.GetSudoExpireTime()).To(BeNil(), "the person is not in sudo mode")
+	})
+
 	It("keeps the person logged in after \"End now\", without sudo mode", func() {
 		p := startReady(core.NewTestComponent(nil, nil), settings{})
 		passkey := p.newBrowser().setUp()
@@ -262,6 +299,9 @@ var _ = Describe("sudo mode of a session", func() {
 		session, err := loginSession(b)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(session.GetSudoExpireTime()).To(BeNil(), "the person is not in sudo mode")
-		Expect(b.cookie().Value).To(Equal(cookie.Value), "the session keeps its value")
+		holder := p.newBrowser()
+		holder.setCookie(cookie)
+		_, err = loginSession(holder)
+		Expect(err).NotTo(HaveOccurred(), "the cookie from before still opens the session")
 	})
 })
