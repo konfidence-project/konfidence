@@ -9192,3 +9192,26 @@ D-845 answers Q-554. Rule 9 of the access spec needs a change for it.
 - Replaces: none
 
 D-846 answers Q-555 and refines D-842.
+## D-846 lets a finishing method complete its job through broker.Finish
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The broker offers `Finish(ctx, tx)` for the finishing methods of component services.
+  It reads the lease from the context, locks the job in the transaction of the result, and completes it.
+  It answers `aborted` when the token no longer holds the lease. It succeeds again for a job that it already completed under that token.
+- Rejected: A token check in each component service, which a new service could forget.
+- Replaces: none
+
+Jobs spec section 7.1 asks for the check in the transaction that stores the result. No function offered it.
+
+## D-847 lets the API for background jobs filter each job in its handler
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `ListJobs`, `GetJob`, and `RetryJob` carry `OPEN_AUTHENTICATED`, and their handlers check each job with `access.Allowed`.
+  `ListJobs` names no scope of its own. It lists only the jobs that the caller may see.
+  A job that the caller may not see answers `not_found`, also when the caller can read its project.
+- Rejected: A `Member` rule, which answers `not_found` to a superadmin. A required organisation, which hides the jobs of the installation.
+- Replaces: none
+
+The access spec of P4b allows a handler check only beside a `Member` rule. Its next version adds these three RPCs as a second exception.
