@@ -17,6 +17,9 @@ type Kind string
 const (
 	Account      Kind = "acc"
 	Organisation Kind = "org"
+	Project      Kind = "prj"
+	Binding      Kind = "bnd"
+	Invite       Kind = "inv"
 )
 
 const (

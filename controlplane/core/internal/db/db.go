@@ -4,6 +4,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -11,6 +12,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// ErrStale reports an update whose version no longer matches the row (D-320).
+var ErrStale = errors.New("db: stale version")
 
 // Reader matches the DBTX interface that sqlc generates for pgx/v5.
 type Reader interface {
