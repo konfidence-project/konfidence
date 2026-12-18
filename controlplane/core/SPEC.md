@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806
 **Implementation plan:** `docs/plans/05-member-login.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -243,7 +243,6 @@ The test of the handler call counts no calls. It reads a value that only the han
 ## 12. Version 0.5.0 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
-- Proof of the caller on the internal port with `identity: disabled` (D-664, D-671).
 - The content of `/auth/`, of the OIDC metadata, and of Client ID Metadata Documents. The issuer spec adds them.
 - The MCP server and its protected resource metadata (D-576).
 - Network clients of the core and `CoreEnv.Dial` over the network. They follow with split mode (D-587).
@@ -256,7 +255,6 @@ The binary serves TLS itself, without an ingress (D-587).
 
 ```yaml
 publicURL: https://konfidence.example.com
-identity: disabled
 operations: { address: ":9090" }
 telemetry:
   otlp: { endpoint: "${OTEL_COLLECTOR:-}" }
@@ -265,7 +263,6 @@ core:
   listen:
     public:   { address: ":8443", tls: { cert: /tls/public.crt, key: /tls/public.key } }
     bridge:   { address: ":8444", tls: { cert: /tls/bridge.crt, key: /tls/bridge.key } }
-    internal: { address: "127.0.0.1:8445" }
   database:
     url: "${KONFIDENCE_DATABASE_URL}"
     maxConns: 20
@@ -278,14 +275,12 @@ The public URL names `localhost`, because a passkey refuses an IP address. The l
 
 ```yaml
 publicURL: "http://localhost:${KONFIDENCE_PUBLIC_PORT}"
-identity: disabled
 operations: { address: "127.0.0.1:${KONFIDENCE_OPERATIONS_PORT}" }
 
 core:
   listen:
     public:   { address: "127.0.0.1:${KONFIDENCE_PUBLIC_PORT}", tls: disabled }
     bridge:   { address: "127.0.0.1:${KONFIDENCE_BRIDGE_PORT}", tls: disabled }
-    internal: { address: "127.0.0.1:${KONFIDENCE_INTERNAL_PORT}" }
   database:
     url: "${KONFIDENCE_DATABASE_URL}"
   ui:
