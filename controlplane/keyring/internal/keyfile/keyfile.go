@@ -193,14 +193,19 @@ func (f *File) addMissing(log *slog.Logger) error {
 	if len(added) == 0 {
 		return nil
 	}
-	if err := f.write(next); err != nil {
+	err := f.write(next)
+	if err != nil && !errors.Is(err, errFolderNotSynced) {
+		return err
+	}
+	// The file on disk holds the new keys once the rename is done, even when the
+	// folder sync fails after it. The backup is out of date either way.
+	for _, k := range added {
+		log.Warn("keyring key created", "purpose", k.Purpose, "key_id", k.ID)
+	}
+	if err != nil {
 		return err
 	}
 	f.keys = next
-	for _, k := range added {
-		// The backup of the file is out of date now.
-		log.Warn("keyring key created", "purpose", k.Purpose, "key_id", k.ID)
-	}
 	return nil
 }
 
@@ -422,10 +427,14 @@ func (f *File) write(keys []Key) (err error) {
 		return f.fail("rename: %v", unwrapPath(err))
 	}
 	if err = d.Sync(); err != nil {
-		return f.fail("sync folder: %v", unwrapPath(err))
+		return fmt.Errorf("%w: %w", errFolderNotSynced, f.fail("sync folder: %v", unwrapPath(err)))
 	}
 	return nil
 }
+
+// errFolderNotSynced marks a write whose rename is done but whose folder sync
+// failed: the file holds the new keys, which a caller may have to report.
+var errFolderNotSynced = errors.New("the new file is in place, the folder is not synced")
 
 const tmpInfix = ".tmp-"
 
