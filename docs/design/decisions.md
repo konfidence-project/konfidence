@@ -9657,3 +9657,14 @@ The wizard of M1 needs landscapes for its rings (D-826).
 
 The layout spec already names the capability `release`.
 D-911 answers the open owners of blob spec §15.
+
+## D-912 fills the capabilities and engines of a manifest with constants for now
+
+- Date: 2026-12-18
+- Stage: 6
+- Decision: The signer fills `capabilities` with the capability set of the newest bridge version. It fills `engines` with every engine that version supports. Both lists are constants of the repository.
+- Rejected: A source per release now, such as the chart or a setting of the application.
+- Replaces: none
+
+A release then needs a bridge of the newest version, which the first landscapes run anyway.
+A later decision gives each release its own lists (D-035, D-061).
