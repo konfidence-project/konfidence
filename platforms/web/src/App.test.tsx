@@ -237,6 +237,19 @@ describe("a member in their organisations", () => {
     expect(pageText()).toContain("No projects yet");
   });
 
+  it("leads a member from the projects of their organisation to its settings and back in the navigation", async () => {
+    const history = open("/acme", installationWithMember([acme]));
+
+    await eventually(() => expect(mainHeading()).toBe("Projects"));
+    act(() => action("Settings").click());
+
+    await eventually(() => expect(history.location.pathname).toBe("/acme/settings"));
+    await eventually(() => expect(mainHeading()).toBe("Settings"));
+    act(() => action("Projects").click());
+
+    await eventually(() => expect(history.location.pathname).toBe("/acme"));
+  });
+
   it.each([
     ["the address of an organisation they do not belong to", "/initech"],
     ["the organisations of the installation", "/admin/organisations"],
