@@ -8512,3 +8512,11 @@ The checks of D-742 and D-743 guarded a port that no longer opens without a cert
   Tests that named their caller by the header call with a certificate of a test CA instead, and keep their outcomes.
 - Rejected: New tests of the mTLS port with forged certificates. The TLS stack of the Go standard library checks the chain.
 - Replaces: none
+
+## D-808 prints the defaults of a single binary
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: `konfidence config defaults` leaves out `identity` and `core.listen.internal`. Both need certificates, so the printed file describes a single binary.
+- Rejected: Empty certificate paths under `identity`, which stop every start that copies them.
+- Replaces: none
