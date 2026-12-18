@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-830 to D-852
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-830 to D-854
 **Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 A job is work that the core hands to one component, such as building a release.
@@ -250,7 +250,9 @@ A handler whose argument type differs from its kind therefore fails to compile.
 - An interceptor of the broker on the internal port MUST check that token before the handler runs.
 - That interceptor MUST put the scope of the job into the context of the call.
 - A call without the header MUST pass the interceptor unchanged.
-- The core MUST answer `aborted` to a call whose lease token no longer matches a leased job.
+- The core MUST answer `aborted` to a call whose lease token differs from the token of the job (D-853).
+- The core MUST answer `aborted` to a call with a lease, other than `JobService`, once the deadline of the job has passed.
+- A call with a lease from a component that does not own the queue of the job MUST get `permission_denied`.
 - The core MUST answer `permission_denied` when the call reaches data outside the scope of the job.
 - A job with an empty scope MAY reach data of the whole installation.
 - A call that stores a result MUST check the token in the transaction that stores it.
@@ -262,7 +264,7 @@ func (b *Broker) Finish(ctx context.Context, tx db.Tx) error
 ```
 
 - A finishing method MUST call `Finish` in the transaction that stores its result.
-- `Finish` MUST lock the job and answer `aborted` when the token no longer holds the lease.
+- `Finish` MUST lock the job and answer `aborted` when the token differs from the token of the job.
 - `Finish` MUST succeed without a change for a job that it already completed under that token.
 - A stale subscriber therefore never overwrites a newer result.
 - The handler deadline MUST come from the time left of the lease, counted on the monotonic clock (D-260).
@@ -286,6 +288,7 @@ func (b *Broker) Finish(ctx context.Context, tx db.Tx) error
 - Without `Public`, the library MUST send the text "the handler failed; see the log of <component>, job <ID>".
 - The library MUST log the full error at the subscriber.
 - The text of `Public` MUST NOT hold a secret, a credential, or text from an error of another system.
+- The core MUST store the message as the component sends it. It trusts the component to keep it public (D-854).
 
 ## 8. Three unary calls carry the hand-off
 
@@ -349,7 +352,8 @@ message CompleteResponse {}
 - `Claim` MUST return only kinds that the request names, and at most `capacity` leases.
 - `Claim` MUST refuse a queue that the component of the caller does not own. The core reads that component from the identity of the call (D-277).
 - A subscriber MUST send one `Heartbeat` for all its leases each time a third of the lease time passes.
-- `Heartbeat` MUST NOT extend a lease past its deadline.
+- `Heartbeat` MUST NOT extend a lease past its deadline. A claim MUST NOT lease past it either.
+- `Heartbeat` and `Complete` MUST answer `permission_denied` when the caller does not own the queue of the job (D-853).
 - `Heartbeat` MUST extend a lease whose token matches and whose job is still leased, even after its expiry (D-271).
 - `Heartbeat` MUST name a lease as lost when its token no longer matches or its deadline has passed.
 - The library MUST cancel the context of a handler whose lease the core names as lost.
@@ -358,6 +362,7 @@ message CompleteResponse {}
 - `Complete` MUST succeed again for the same token and outcome, so a subscriber MAY retry it.
 - `Complete` with `Ack` MUST succeed without a change when a finishing method already completed the job under that token.
 - Any other outcome for such a job MUST fail with `failed_precondition` and change nothing.
+- The broker MUST store the outcome of each token. Another outcome under that token then fails the same way (D-853).
 - A subscriber MUST retry `Complete` on `unavailable` with the backoff of section 7.
 - The core MUST cut a message at the error length limit.
 
@@ -491,9 +496,12 @@ service BackgroundJobService {
 - Each method MUST carry the access rule `OPEN_AUTHENTICATED`. Its handler checks each job (D-831).
 - `ListJobs` MUST filter by organisation, project, application, queue, kind, and state.
 - `ListJobs` MUST page its results.
+- `ListJobs` MUST check rights only on the scopes of organisations that the caller belongs to (D-854).
+- The public API MUST name a job by a public ID with the prefix `job`.
 - Every call MUST show only jobs whose `required_right` the caller holds on the scope of the job (D-252, D-272).
 - A job with an empty scope MUST need the right on the whole installation. Only a superadmin holds it (D-831).
 - A superadmin MUST see only jobs with an empty scope. A member MUST never see one.
+- A job with an application MUST stay hidden from everyone until the core stores applications (D-841, D-854).
 - A call on a job that the caller may not see MUST answer `not_found`, so its existence stays hidden.
 - `GetJob` MUST return every field of section 9 except `args` and `lease_token`, plus the decoded arguments.
 - `RetryJob` MUST accept only a dead job, and MUST answer `failed_precondition` for any other.
@@ -522,7 +530,9 @@ service BackgroundJobService {
 | `Claim` | the caller does not own the queue | `permission_denied` |
 | `Complete` | the token no longer matches the job | `aborted` |
 | `Complete` | the job holds another outcome under that token | `failed_precondition` (D-835) |
-| a call with a lease | the token no longer matches a leased job | `aborted` |
+| a call with a lease | the token differs from the token of the job | `aborted` (D-853) |
+| a call with a lease, other than `JobService` | the deadline of the job has passed | `aborted` |
+| `Heartbeat`, `Complete`, a call with a lease | the caller does not own the queue of the job | `permission_denied` |
 | a call with a lease | the call reaches data outside the scope of the job | `permission_denied` |
 | `RetryJob` | the job is not dead | `failed_precondition` |
 | `GetJob`, `RetryJob` | unknown job, or a job that the caller may not see | `not_found` |
@@ -545,18 +555,19 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | a build on a crashed builder runs again within about 40 s | lease a job, stop the heartbeats, expect a second attempt | both |
 | a builder never runs more builds than its capacity | capacity 2, enqueue 5, expect at most 2 leased | both |
 | a build that a person starts runs before queued background work | enqueue normal jobs, then an interactive one, expect it first | both |
-| one organisation's backlog does not starve another organisation | enqueue 50 jobs for one, then 1 for another, expect it among the first two | both |
+| one organisation's backlog does not starve another organisation | enqueue 50 jobs for one, then 1 for another, claim 2 at once, expect it among them | both |
 | a worker deploy hands back its build without using an attempt | release a job, expect it first and attempt 0 | both |
-| a build that fails 10 times shows among dead jobs, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease | both |
+| a build that fails 10 times shows among dead jobs, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease of attempt 1 that keeps the 10 errors | both |
+| a builder cannot change the reported outcome of a build | release a job, then fail it under the same token, expect `failed_precondition` | both |
 | a rolling deploy never hands a new kind of work to an old builder | claim without the kind, expect no lease of it | both |
 | a builder cannot take the scans of the scanner | claim the queue of the scanner as the builder, expect `permission_denied` | both |
 | a hung build fails its attempt at its deadline | timeout 1 s, sleep 2 s, expect a fail with the deadline message | both |
 | a failed release creation starts no build | enqueue, roll back, expect an empty queue | broker |
-| three core replicas start one sweep per period | run three brokers for one period of 1 s, expect one job | broker |
+| three core replicas start one sweep per period | run three brokers, ack each sweep, expect one job per period of 1 s | broker |
 | a stopped scanner does not pile up sweeps | no subscriber for three periods of 1 s, expect one waiting job | broker |
 | a cut-off builder cannot overwrite a newer result | store with a lease that expired and moved on, expect `aborted` | broker |
 | a failure shows no secret in the UI | fail with an error that holds a password, expect the fixed text | both |
-| a developer of another project sees none of its jobs | list as that user, expect an empty list | broker |
+| a developer of another project sees none of its jobs | list and read as that user, expect an empty list and `not_found` | broker |
 | a viewer cannot retry a dead build | retry as a Viewer of its project, expect `not_found` (D-834) | broker |
 
 ## 16. Kinds and queues change safely in these steps
@@ -583,6 +594,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 - Cancelling a queued or a running job through the API.
 - Metrics of dead jobs and of the oldest available job. They come with M1 and its alert (D-832).
 - The test row "a builder cannot read a release of another organisation". The first component service adds it (D-833).
+- The code of the `permission_denied` check on data outside the scope of a job. The first component service adds it with that row.
 - Jobs of an application. The scope stops at the project until the core stores applications (D-841).
 - Screens for jobs. They come with M1 (D-845).
 
