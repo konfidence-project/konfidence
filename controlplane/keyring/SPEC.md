@@ -79,7 +79,8 @@ keyring:
 - `kek.file` and `file` MUST each be an absolute path or empty.
 - An empty value MUST mean the file of the comment above under `XDG_CONFIG_HOME`, on every operating system.
 - Without `XDG_CONFIG_HOME`, or with a relative value, the folder MUST be `$HOME/.config`, as the XDG specification states.
-- Without both variables, the start MUST fail with an error that names the key `keyring.kek.file`.
+- Without both variables and with an empty `kek.file`, the start MUST fail. The error names the key `keyring.kek.file`.
+- An empty `file` whose folder has no answer MUST count as a missing key file. It never stops the start.
 - `konfidence config defaults` MUST print both keys as empty, never the path of the person who runs it.
 - The KEK file MUST hold 32 bytes in standard base64 with padding, on one line. A line break at the end MAY follow.
 - The KEK ID MUST be `kek_` plus 16 lowercase hexadecimal digits.
@@ -95,7 +96,8 @@ keyring:
 - It MUST write a new file in the same folder and sync it.
 - It MUST then link the new file to the name of the KEK file, and sync the folder.
 - The keyring MUST NOT replace a KEK file. When another process created the file first, the keyring MUST read that file.
-- A failed write MUST fail the call, and MUST leave no file behind.
+- A failed write MUST fail the call, and MUST leave no file behind. That holds for a failed sync of the folder too.
+- The start MUST remove the new files that an earlier creation left behind in the folder of the KEK file.
 - After the creation, the keyring MUST log `keyring kek created` at WARN with the attributes `path` and `kek_id`.
   The operator has to back the file up (D-731).
 
@@ -166,12 +168,13 @@ keyring:
 - The keyring MUST only read the key file. It MUST NOT write, lock, rename, or delete it.
 - `secret` MUST hold 32 bytes in standard base64 with padding. A key of the installation MUST have no `organisation_id`.
 - The key file MUST hold version 1, valid pairs of the table, and one pepper key. It never holds a `webhook-secret` key.
+- The key file MUST hold at most one key per purpose and scope.
 - The keyring MUST read the key file only in an `Unlock` without keys. A database with keys never needs the file.
 - A key file that breaks one of these rules, or cannot be read, MUST fail that `Unlock`. The error names the path and the reason.
 - The keyring MUST check the key file before it creates a KEK. A failed check MUST create no KEK file.
 - The version after the next minor version drops the key `file` and this section.
 
-## 6. Seven calls use the keys
+## 6. Eight calls use the keys
 
 ```proto
 package konfidence.internal.keyring.v1;
@@ -185,6 +188,7 @@ service KeyringService {
   rpc Encrypt(EncryptRequest) returns (EncryptResponse);
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
   rpc HmacWithSecret(HmacWithSecretRequest) returns (HmacWithSecretResponse);
+  rpc VerifyWithSecret(VerifyWithSecretRequest) returns (VerifyWithSecretResponse);
 }
 
 enum KeyPurpose {
@@ -235,6 +239,7 @@ message SignRequest {
   string payload_type = 3;
   bytes payload = 4;               // 1 byte to 64 KiB
   WrappedKey key = 5;
+  bytes public_key = 6;            // the stored public key of the key
 }
 message SignResponse { bytes signature = 1; string key_id = 2; }
 
@@ -272,16 +277,25 @@ message HmacWithSecretRequest {
   string context = 4;              // the context of Encrypt
   bytes ciphertext = 5;            // the secret, as Encrypt returned it
   bytes data = 6;                  // 1 byte to 1 MiB
-  bytes expected_mac = 7;          // empty, or 32 bytes to compare
 }
-message HmacWithSecretResponse {
-  bytes mac = 1;                   // only without expected_mac
-  bool matches = 2;                // only with expected_mac
+message HmacWithSecretResponse { bytes mac = 1; }
+
+message VerifyWithSecretRequest {
+  KeyPurpose purpose = 1;          // WEBHOOK_SECRET
+  string organisation_id = 2;      // org_…
+  WrappedKey key = 3;
+  string context = 4;              // the context of Encrypt
+  bytes ciphertext = 5;            // the secret, as Encrypt returned it
+  bytes data = 6;                  // 1 byte to 1 MiB
+  bytes expected_mac = 7;          // 32 bytes
 }
+message VerifyWithSecretResponse { bool matches = 1; }
 ```
 
-- `Sign`, `Hmac`, `Encrypt`, `Decrypt`, and `HmacWithSecret` MUST require `key`, and MUST use only that key.
-- These five calls MUST fail before the keyring holds a KEK.
+- `Sign`, `Hmac`, `Encrypt`, `Decrypt`, `HmacWithSecret`, and `VerifyWithSecret` MUST require `key`.
+- These six calls MUST use only that key, and MUST fail before the keyring holds a KEK.
+- `Sign` MUST refuse a key whose `public_key` is not the public key of the unwrapped key.
+  A public key that someone replaced in the table then shows at the next signature.
 - `Sign` MUST sign the pre-authentication encoding of DSSE over `payload_type` and `payload` (D-453).
 - `Sign` MUST use ML-DSA-65 with an empty context.
 - `Sign` MUST accept only a payload type of its purpose:
@@ -314,7 +328,10 @@ message HmacWithSecretResponse {
 - An error for a key that does not unwrap MUST name the key ID.
 - It MUST also name the KEK ID of the key, and the KEK ID of the keyring.
 - An error for a missing KEK file MUST name the path of the file.
-- The column "KEK file" means the file at the time of the call.
+- For a keyring without a KEK, the column "KEK file" means the file at the time of the call.
+- A keyring that holds a KEK MUST use that KEK, and reads the file no more.
+- `Unlock` MUST refuse an ML-DSA-65 key whose `public_key` is not the public key of the unwrapped key.
+- `Unlock` MUST check the form of a key ID and a KEK ID before it names one in an error.
 - The last row keeps a replica without the key file from a new pepper. A new pepper ends every stored password (D-750).
 - `Unlock` MAY run again. It MUST then name the same KEK ID and the same keys. The wrapped bytes differ, because each wrapping has a new nonce.
 - `Unlock` MUST refuse more than 64 keys.
@@ -328,12 +345,13 @@ message HmacWithSecretResponse {
 - `CreateKey` MUST require an `organisation_id` for `WEBHOOK_SECRET`.
 - `CreateKey` MUST keep no state. The key exists only when the core stores it (section 7.2).
 
-### 6.3 HmacWithSecret computes a MAC with a secret that stays in the keyring
+### 6.3 Two calls compute a MAC with a secret that stays in the keyring
 
-- `HmacWithSecret` MUST decrypt `ciphertext` with the key and the context, as `Decrypt` does.
+- `HmacWithSecret` and `VerifyWithSecret` MUST decrypt `ciphertext` with the key and the context, as `Decrypt` does.
 - It MUST compute HMAC-SHA-256 over `data`, with the decrypted secret as the key (D-734).
-- Without `expected_mac`, it MUST return the MAC.
-- With `expected_mac`, it MUST compare in constant time, and return only `matches`.
+- `HmacWithSecret` MUST return the MAC.
+- `VerifyWithSecret` MUST require `expected_mac`, compare in constant time, and return only `matches`.
+  A caller that checks a signature therefore never gets a MAC.
 - It MUST NOT return, log, or put into an error the secret.
 
 ### 6.4 Each failure has one code
@@ -371,6 +389,8 @@ CREATE TABLE keyring.key (
 - `purpose` and `algorithm` MUST hold the texts of section 5.4.
 - The core MUST reach the keyring only through `CoreEnv.Dial("keyring")`, outside every transaction (D-300).
 - Every call of the core to the keyring MUST go through the package `keyring` of the core, which fills `key`.
+- Until the start steps of section 7.1 passed, that package MUST refuse every other call with `unavailable`.
+  A replica with a wrong KEK then stores no key.
 - A call to the keyring MUST carry a deadline of 5 s, and the core MUST NOT retry it (D-557).
 - The package MUST offer the public keys of a scope from the table. The core never asks the keyring for them (D-751).
 - It MUST return an empty list for a scope without a key.
@@ -381,9 +401,11 @@ The core MUST run these steps at each start, before it turns ready:
 
 1. Read every key of the installation from the table, and whether an account exists.
 2. Call `Unlock` with both.
-3. Store the keys of `imported` in one transaction. Skip a key whose ID or whose purpose and scope exist (D-750).
+3. Store the keys of `imported` in one transaction, each with its creation time.
+   Store none of them when the table refuses one (D-750).
 4. Create each missing key of the installation that section 4 creates at a start, through `CreateKey`.
    Store these keys in one transaction, and store none of them when the table refuses one.
+   Never create a pepper while an account exists. The start fails instead.
 5. Read the keys of the installation again, and call `Unlock` with them.
 
 - A failed step MUST stop the start. The error MUST name the reason that the keyring gave.
@@ -406,7 +428,7 @@ The core MUST run these steps at each start, before it turns ready:
 ### 7.3 The core forwards four calls for the issuer
 
 - The core MUST serve `KeyringService` on the internal port and forward `Sign`, `Hmac`, `Encrypt`, and `Decrypt`, after the access table.
-- The table MUST allow these four calls to `issuer`, and `Unlock`, `CreateKey`, and `HmacWithSecret` to nobody.
+- The table MUST allow these four calls to `issuer`, and `Unlock`, `CreateKey`, `HmacWithSecret`, and `VerifyWithSecret` to nobody.
 - The forwarder MUST answer `invalid_argument` to a request of a component that carries `key` (D-754).
 - The forwarder MUST fill `key` from the table: the key of the purpose and the scope, or the key of `key_id`.
 - `Hmac` or `Decrypt` with a `key_id` that the purpose does not have MUST answer `not_found`, before any call to the keyring.
@@ -439,8 +461,11 @@ A component test plays the core: it keeps the wrapped keys that `CreateKey` and 
 | a broken key file stops the upgrade | unlock with a key file without a pepper, expect an error that names the path, and no KEK file |
 | a secret of one account is useless for another | encrypt with one context, decrypt with another, expect `invalid_argument` |
 | the keyring signs a webhook without showing the secret | encrypt a secret, call `HmacWithSecret`, expect the HMAC-SHA-256 that the secret gives |
-| a right webhook signature passes, and a wrong one fails | call `HmacWithSecret` with the right MAC and with a wrong one, expect `matches` and no MAC in both answers |
+| a right webhook signature passes, and a wrong one fails | call `VerifyWithSecret` with the right MAC and with a wrong one, expect `matches` only for the right one |
 | a webhook secret of one organisation signs nothing for another | call `HmacWithSecret` with the key and the ciphertext of another organisation, expect `failed_precondition` |
+| a replaced public key signs nothing | create a signing key, call `Sign` and `Unlock` with the public key of another key, expect `failed_precondition` |
+| a key file with two peppers stops the upgrade | unlock with a key file that holds two pepper keys, expect an error that names the path, and no KEK file |
+| a keyring with a KEK file starts without a home folder | start with a set `kek.file`, an empty `file`, and neither `HOME` nor `XDG_CONFIG_HOME`. Expect a start and a signature |
 | the log holds no key | start, unlock, create, sign, compute both MACs, and encrypt. Expect no KEK, no key, no wrapped key, no secret, and no plaintext in the log |
 
 The tests of the core run a test keyring that answers as section 6 states (layout spec).
@@ -452,7 +477,10 @@ The tests of the core run a test keyring that answers as section 6 states (layou
 | two first signatures of an organisation end with one key | call `Sign` as the issuer for a new organisation 8 times at once, expect one key ID in every answer |
 | a replica without the key file stops while accounts exist | finish the setup, stop, delete the stored keys, and start. Expect an exit that names the reason, and no stored key |
 | the issuer cannot bring a key of its own | call `Sign` as the issuer with a `key`, expect `invalid_argument` |
-| a component cannot create a key or call `Unlock` | call `Unlock`, `CreateKey`, and `HmacWithSecret` as the issuer, expect `permission_denied` |
+| a component cannot create a key or call `Unlock` | call `Unlock`, `CreateKey`, `HmacWithSecret`, and `VerifyWithSecret` as the issuer, expect `permission_denied` |
+| an installation with many organisations starts | sign for 40 organisations, restart, expect a ready core |
+| the core signs nothing before its start passed | hold `Unlock` of the test keyring, call `Sign` as the issuer, expect `unavailable` and no stored key |
+| a missing pepper is never replaced while accounts exist | finish the setup, stop, delete the stored pepper, and start. Expect an exit, and no new pepper |
 | a component that signs nothing gets no signature | call `Sign` on the internal port as `builder`, expect `permission_denied` |
 
 The tests of `cmd/konfidence` start `konfidence run all` as two processes on one database, with the real keyring.
@@ -462,7 +490,7 @@ The tests of `cmd/konfidence` start `konfidence run all` as two processes on one
 | a token that one replica signs verifies at the other | call `Sign` as the issuer at both replicas, expect one key ID, and both signatures to verify with the stored public key |
 | a password that one replica hashed passes at the other | compute the `PEPPER` MAC of one value as the issuer at both replicas, expect the same MAC and key ID |
 | two replicas that sign first at the same time end with one key | start both replicas, call `Sign` for the installation at both at once, expect one stored key that verifies both signatures |
-| an upgraded installation keeps passwords, recovery codes, and authenticators | start on an empty database with a key file. Expect the stored key IDs of the file. Expect the MACs of the pepper and the recovery code key of the file. Expect `Decrypt` to return a secret that the authenticator key of the file encrypted |
+| an upgraded installation keeps passwords, recovery codes, and authenticators | start on an empty database with a key file. Expect the stored key IDs of the file. Expect the MACs of the pepper and the recovery code key of the file. Expect `Decrypt` to return a secret that the authenticator key of the file encrypted. Expect the creation times of the file in `keyring.key` |
 | a wrong or missing KEK stops the start and changes nothing | start once, stop, then start with another KEK and without one. Expect an exit that names both KEK IDs, or the path of the missing file. Expect the same rows in `keyring.key` |
 | the printed defaults name no folder of a person | run `config defaults`, expect `keyring` with an empty `kek.file` and an empty `file` |
 
@@ -480,7 +508,7 @@ The tests of `cmd/konfidence` start `konfidence run all` as two processes on one
 
 ## 10. Version 0.3.0 does not cover these cases
 
-- The caller of `WEBHOOK_SECRET` and `HmacWithSecret` in the core, and their rows of the access table.
+- The caller of `WEBHOOK_SECRET`, `HmacWithSecret`, and `VerifyWithSecret` in the core, and their rows of the access table.
   The slice of webhook endpoints and the scanner add them (notifier spec §12, scanner spec §8).
 - `Encrypt` and `Decrypt` for Git and registry credentials, and the hand-over to a worker (D-735).
 - A KEK in a KMS (D-736).
@@ -490,3 +518,5 @@ The tests of `cmd/konfidence` start `konfidence run all` as two processes on one
 - The payload type of the bridge token. The slice that issues it adds its row.
 - Helm values for the Secret of the KEK.
 - The audit log of key changes (Q-398).
+- A check of a public key by a verifier. A verifier trusts the public key of the table.
+  A replaced public key shows only at the next `Sign` or `Unlock` of its key.
