@@ -1,6 +1,6 @@
 # Notifier specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-079, D-139, D-146, D-191, D-241, D-242, D-252, D-264. Also D-394, D-487, D-521, D-528, D-568, D-602, D-652, D-674, D-700 to D-729
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-079, D-139, D-146, D-191, D-241, D-242, D-252, D-264. Also D-394, D-487, D-521, D-528, D-568, D-602, D-652, D-674, D-700 to D-729, D-734
 **Implementation plan:** `docs/design/build-plan.md`: P5c for the link mails. The slices of the events add the rest.
 
 The notifier informs people and other systems about changes in Konfidence.
@@ -37,7 +37,7 @@ change in the core ──tx──► event row
 issuer creates a link ──► core encrypts a mail token ──► SendLinkMail job ──► mails queue
 
 notifier ──1── GetMail or GetDelivery(lease) ──► core: recipient, content, ciphertext
-         ──2── Decrypt(lease) ──────────────────► core ──► keyring: token or secret
+         ──2── Decrypt or SignDelivery(lease) ──► core ──► keyring: link token, or signature
          ──3── SMTP to the mail server, or HTTPS POST to the endpoint
          ──4── FinishMail or FinishDelivery(lease, outcome) ──► core writes the log
 ```
@@ -117,7 +117,7 @@ notifier ──1── GetMail or GetDelivery(lease) ──► core: recipient, 
 
 The table omits the prefix `cloud.konfidence.`. D-708 fixes the catalogue.
 
-- The slice that builds the subject of an event MUST build its event. Version 0.1.0 builds none.
+- The slice that builds the subject of an event MUST build its event. Version 0.1.1 builds none.
 - `member.joined` MUST mean the first login of a member in the organisation.
 - `member.signed_in` MUST mean every later login (D-709).
 - An event of the organisation MUST reach only endpoints and administrators, never other members.
@@ -136,10 +136,10 @@ The table omits the prefix `cloud.konfidence.`. D-708 fixes the catalogue.
 - Only holders of `webhook.edit` on the organisation MUST see or change endpoints and their log (D-710).
 - `webhook.edit` MUST belong to the catalogue of the access model, at the scope of the organisation.
 - The built-in role Administrator MUST hold `webhook.edit`. No other built-in role holds it.
-- The core MUST create the secret, and MUST show it in the UI on request to holders of `webhook.edit`.
+- The core MUST create the secret, and MUST show it once, when it creates or rotates it.
 - The core MUST store the secret only as ciphertext of the keyring purpose `WEBHOOK_SECRET` (D-711).
 - The context of that ciphertext MUST be the ID of the endpoint.
-- "Rotate secret" MUST replace the secret at once. Version 0.1.0 signs with one secret only.
+- "Rotate secret" MUST replace the secret at once. Version 0.1.1 signs with one secret only.
 - An endpoint MUST receive an event only when its types and its projects match.
 
 ## 7. The notifier delivers each webhook at most once
@@ -158,6 +158,7 @@ webhook-signature: v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=
 
 - A delivery MUST follow Standard Webhooks 1.0 with the symmetric signature `v1` (D-712).
 - The signature MUST be HMAC-SHA-256 over `<webhook-id>.<webhook-timestamp>.<body>`, with the decoded secret.
+- The keyring MUST compute the signature through `HmacWithSecret`. The notifier never holds the secret (D-734).
 - `webhook-id` MUST be the ID of the event, so a receiver drops a second copy.
 - The notifier MUST wait at most 10 s for an answer (D-713).
 - Only a status of `2xx` MUST count as success. A redirect MUST count as failure.
@@ -244,7 +245,7 @@ notifier ──► Decrypt through the core ──► mail with the link ──�
 - The UI MUST keep showing the link to its creator. With a mail server it adds "Also sent by e-mail to <address>" (D-721).
 - Without a mail server, the notifier MUST finish the mail as "not sent: no mail server". The UI then shows that text.
 - After 10 failed attempts, the UI MUST show "not delivered" on the link. The link still works.
-- An answer `250` of the mail server MUST count as delivered. Version 0.1.0 reads no bounces.
+- An answer `250` of the mail server MUST count as delivered. Version 0.1.1 reads no bounces.
 
 | Mail | Sent to | Expires |
 | --- | --- | --- |
@@ -263,7 +264,7 @@ notifier ──► Decrypt through the core ──► mail with the link ──�
 - The HTML part MUST embed the logo of Konfidence as an inline PNG. It MUST NOT load anything remote.
 - A mail MUST NOT carry a tracking pixel or a tracked link.
 - Every link MUST start with `publicURL` (D-602).
-- Version 0.1.0 MUST send English only, from templates compiled into the binary.
+- Version 0.1.1 MUST send English only, from templates compiled into the binary.
 - The Figma page "Mails" shows each mail. The templates follow it.
 
 ### 10.2 The mail log holds no content
@@ -285,7 +286,7 @@ notifier ──► Decrypt through the core ──► mail with the link ──�
 - The core MUST pick the recipients in the transaction of the event, from the settings.
 - `GetMail` MUST check the right of the person again, because rights change between event and mail.
 - Without `project.read` on the project, the notifier MUST finish the notice as "skipped".
-- Version 0.1.0 sends each notice at once. It sends no digest.
+- Version 0.1.1 sends each notice at once. It sends no digest.
 
 ## 12. NotifierService serves the notifier only
 
@@ -298,13 +299,16 @@ service NotifierService {
   rpc GetDelivery(GetDeliveryRequest) returns (GetDeliveryResponse);
   rpc FinishDelivery(FinishDeliveryRequest) returns (FinishDeliveryResponse);
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
+  rpc SignDelivery(SignDeliveryRequest) returns (SignDeliveryResponse);
 }
 ```
 
 - Every method MUST take the lease token of the job (internal API spec §6).
 - `GetMail` MUST return the recipient, the template, its values, and the ciphertext of a link mail.
-- `GetDelivery` MUST return the URL, the body, and the ciphertext of the secret.
-- `Decrypt` MUST forward only the ciphertext of the mail or the endpoint of the job. Other ciphertexts MUST get `permission_denied`.
+- `GetDelivery` MUST return the URL and the body. It MUST NOT return the secret or its ciphertext.
+- `Decrypt` MUST forward only the ciphertext of the mail of the job. Other ciphertexts MUST get `permission_denied`.
+- `SignDelivery` MUST take a timestamp and return the header `webhook-signature` for the body of the job.
+- The core MUST sign through `HmacWithSecret` with the secret of the endpoint of the job (D-734).
 - `FinishMail` and `FinishDelivery` MUST write the log and complete the job in one transaction.
 
 | Component service | Finishing method | Job kind |
@@ -314,12 +318,12 @@ service NotifierService {
 
 The keyring gains two purposes of AES-256-GCM.
 
-| Purpose | Scopes | The core forwards `Decrypt` for |
+| Purpose | Scopes | The core calls for the notifier |
 | --- | --- | --- |
-| `LINK_MAIL` | the installation | the notifier, for the mail of its job |
-| `WEBHOOK_SECRET` | each organisation | the notifier, for the endpoint of its job |
+| `LINK_MAIL` | the installation | `Decrypt`, for the mail of its job |
+| `WEBHOOK_SECRET` | each organisation | `HmacWithSecret`, for the endpoint of its job |
 
-- `EncryptRequest` and `DecryptRequest` MUST gain the field `organisation_id` for `WEBHOOK_SECRET`.
+- `EncryptRequest` and `HmacWithSecret` MUST carry `organisation_id` for `WEBHOOK_SECRET`.
 
 Three other specs change in the slice that needs the change: keyring, internal API, and access model.
 P5c adds `LINK_MAIL` and the rows of `NotifierService`.
@@ -350,7 +354,7 @@ They use a local HTTPS receiver instead of a real endpoint.
 | change a mail template | yes | Change the template and its Figma frame together. |
 | change the mail server | yes | Change the configuration file and restart. A new `passwordFile` needs no restart. |
 
-## 15. Version 0.1.0 does not cover these cases
+## 15. Version 0.1.1 does not cover these cases
 
 - Chat. A team connects chat through an endpoint and an adapter of its own (D-139).
 - Proof of the sender through a token of the issuer on webhooks. It comes later, per endpoint.
