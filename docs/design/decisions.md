@@ -8381,7 +8381,8 @@ D-782 answers the open point of D-677.
 
 - Date: 2026-12-18
 - Stage: 4
-- Decision: The switch "Project owners may add people to their projects" sits on the Invites tab and is off by default.
+- Decision: The switch "Project owners may add people to their projects" sits on the Invites tab.
+  It is off by default.
   It covers new addresses and existing members of the organisation alike. Both use the invite dialog of the project.
   An existing member joins the project at once, without a link.
 - Rejected: A switch for new addresses only, while project owners add existing members freely.
@@ -8393,7 +8394,8 @@ D-784 refines D-779.
 
 - Date: 2026-12-18
 - Stage: 2
-- Decision: The page of a SCIM member disables the removal and says "Remove Jonas in your identity provider." Role changes stay possible.
+- Decision: The page of a SCIM member disables the removal. It says "Remove Jonas in your identity provider."
+  Role changes stay possible.
   The member page of the viewer offers no reset and no logout. It links to the account settings instead.
 - Rejected: A removal here that SCIM undoes at its next sync.
 - Replaces: none
