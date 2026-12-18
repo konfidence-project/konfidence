@@ -8283,3 +8283,96 @@ The tests of the binary create a database, and read the rows of `keyring.key`.
 - Replaces: D-734 in part, for the comparison
 
 A verifier still trusts the public key of the table. The check of the keyring shows a replaced key at its next use.
+
+## D-776 lists projects by name and description
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A project MAY carry a description. The project list shows the name and, when present, the description.
+  The project page shows the applications. Without applications, the page shows "No applications" in its centre, with a button below.
+- Rejected: Columns for role, people, and creation date. A note that applications come in a later slice.
+- Replaces: none
+
+The design owner chose this on 2026-12-18 for P4b.
+
+## D-777 gives the project settings the sections of D-401
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The project settings hold General and People in P4b. The later slices add Repositories and credentials, Values, Registries, Bundle store, and Workload identity.
+  General renames the project. Old links redirect after the access check (D-639). P4b deletes no project.
+- Rejected: A delete in P4b, before the page can name what goes with the project.
+- Replaces: none
+
+D-777 applies D-401.
+
+## D-778 shows the members of an organisation under Access
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The organisation settings show Members under Access, beside Roles, Sign-in, and Security. The list shows name, address, organisation role, number of projects, last login, and a SCIM mark.
+  It has a search and a filter. A tab lists open invites with address, role, scope, inviter, and expiry. An invite gets a new link or ends.
+  A page per member at `/<slug>/settings/members/<name>-<id>` shows the roles, the sessions, the SCIM data, and the actions.
+  The button that removes the last Administrator stays disabled.
+- Rejected: Members on the project only.
+- Replaces: none
+
+A new link ends the earlier one (issuer §8).
+
+## D-779 lets a project owner invite people only when the organisation allows it
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: An Administrator invites with an organisation role or with a role on one project. A Project owner invites to their project only when a setting of the organisation allows it.
+  Administrator exists only at organisation scope. A lower role MAY hold at organisation scope and then counts on every project.
+  The role picker shows the roles a person cannot grant as disabled, with the reason. A read-only page lists the permissions of each role (D-448).
+  The UI hides actions without permission and shows the role of the person in the header.
+- Rejected: Invites by every holder of `role.bind`. Hidden roles in the picker.
+- Replaces: none
+
+Custom roles, group bindings, and service accounts stay outside P4b.
+D-779 refines D-441 and D-571.
+
+## D-780 lets only a superadmin reset a person with several memberships
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: An Administrator resets a member who belongs to their organisation only. A person with several memberships gets a reset from a superadmin only.
+  The reset dialog names what the finished reset ends and shows the link. It needs sudo mode. A member from SCIM or single sign-on gets no reset offer.
+- Rejected: A reset by any Administrator of the person. A home organisation that owns the reset.
+- Replaces: none
+
+A reset ends every login of the person (D-679). An Administrator of one organisation would otherwise take over the access to another.
+D-780 answers the open point of D-672.
+
+## D-781 lets an Administrator log a member out everywhere
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: An Administrator ends all sessions of a member without sudo mode, also for a person with several memberships. The audit log records it.
+  Removing a member ends their sessions only when it was their last membership. Removing a member and granting or removing Administrator need sudo mode.
+- Rejected: Sudo mode for every role change.
+- Replaces: none
+
+Sessions belong to the person. The access check reads bindings on every request (D-439), so a removed membership loses access at once.
+D-781 applies D-440.
+
+## D-782 accepts that an Administrator learns whether an address has an account
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The invite link page of an Administrator reveals whether its address has an account, as in D-677. The invite dialog shows the same text for every address.
+  An invite for an address that already holds a membership ends in "Already a member".
+- Rejected: A neutral link page with both a login and a new account.
+- Replaces: none
+
+The design owner accepts that an Administrator knows this.
+D-782 answers the open point of D-677.
+
+## D-783 keeps the form when another person changed the data first
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A save with a stale etag (D-538) shows a banner "Changed by someone else" with a reload. The form keeps its input.
+- Rejected: A silent overwrite. A reload that drops the input.
+- Replaces: none

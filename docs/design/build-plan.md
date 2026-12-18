@@ -104,11 +104,11 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 - [x] P2: the first superadmin finishes the setup from a one-time link (D-598 to D-619).
 - [x] ui-foundation: the UI has one theme in light and dark, and the setup page uses it (D-620 to D-629). Plan 03.
 - [x] P3: a superadmin logs in with a passkey, creates an organisation, and copies the invite link (D-632 to D-669). The issuer serves the login, and the access table guards its calls (D-653). The keyring signs and applies the pepper with a key file (D-661 to D-663). The internal port takes calls over the network (D-664). Plan 04.
-- [ ] P4a: an administrator accepts the invite and logs in (D-568, D-670 to D-688). They use a passkey, or a password and a code. The slice is `member-login`. Plan 05.
-- [ ] P4b: an administrator creates a project, grants a role, and invites people (D-571, D-670). The slice is `projects-and-roles`. Plan 06.
+- [x] P4a: an administrator accepts the invite and logs in (D-568, D-670 to D-688). They use a passkey, or a password and a code. The slice is `member-login`. Plan 05.
+- [ ] P4b: an administrator creates a project, grants a role, and invites people (D-571, D-670, D-776 to D-783). The slice is `projects-and-roles`. Plan 06.
+  - [x] Decide who resets a person who belongs to several organisations (D-672): only a superadmin (D-780).
+  - [x] Decide what an invite reveals about an address that has an account (D-677): whether it has one (D-782).
 - [ ] P4c: a person manages their own login, sessions, and sudo mode. An organisation limits its sessions (D-747 to D-763). The slice is `account-settings`. Its plan follows the Figma drafts.
-  - [ ] Decide who resets a person who belongs to several organisations (D-672).
-  - [ ] Decide what an invite reveals about an address that has an account (D-677).
 - [ ] P5 runs as three slices (D-725). The notifier spec covers them, from `controlplane/notifier/SPEC.md`.
   - [ ] P5a: the internal port proves who calls it (D-277). It checks only calls toward the core (D-700).
   - [ ] P5b: the jobs broker hands out jobs, from `internal/jobs/SPEC.md`.
