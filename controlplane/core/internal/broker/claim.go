@@ -221,7 +221,7 @@ func (b *Broker) round(qs *queueState) {
 		if err != nil {
 			return err
 		}
-		// Fairness of D-852: the turn of an organisation moves in the transaction of its lease.
+		// Fairness of D-877: the turn of an organisation moves in the transaction of its lease.
 		if err := q.RecordTurns(ctx, ids); err != nil {
 			return err
 		}

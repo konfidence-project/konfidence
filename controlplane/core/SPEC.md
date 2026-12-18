@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799. Also D-831, D-843, D-847, D-854
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799. Also D-856, D-868, D-872, D-879
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -137,7 +137,7 @@ controlplane/core/internal/webui/
 | `core.setup.logLink` | boolean | `false` | `true` logs a setup link at each start while no superadmin exists (D-603). |
 | `core.sudo.length` | duration | `1h` | How long sudo mode lasts after a second factor, from `5m` to `12h` (D-451, D-793). |
 | `core.http.trustedProxies` | list of CIDRs | empty | Hops whose `X-Forwarded-For` entry names the client (login spec §5.2, D-795). |
-| `core.jobs.*` | durations and an integer | jobs spec §11 | The settings of the job broker. A value of zero or less stops the start (D-843). |
+| `core.jobs.*` | durations and an integer | jobs spec §11 | The settings of the job broker. A value of zero or less stops the start (D-868). |
 | `publicURL` | URL | empty | Top-level key of the runtime, runtime spec §11.3. Required by the core. |
 
 - The runtime owns `address`, `listen`, and `upstreams`, and strips them before it decodes the section (runtime §11).

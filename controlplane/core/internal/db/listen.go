@@ -15,7 +15,7 @@ import (
 // stall Close.
 const closeTimeout = 5 * time.Second
 
-// Listener holds one connection of the pool that listens on one channel (D-850).
+// Listener holds one connection of the pool that listens on one channel (D-875).
 type Listener struct {
 	conn *pgx.Conn
 
@@ -28,7 +28,7 @@ type Listener struct {
 
 // Listen takes one connection of the pool and runs LISTEN on channel. The
 // connection leaves the pool for good at Close, because a connection that
-// listened must not serve another caller (D-850).
+// listened must not serve another caller (D-875).
 func (p *Pool) Listen(ctx context.Context, channel string) (*Listener, error) {
 	if !validChannel(channel) {
 		return nil, fmt.Errorf("db: listen: channel %q is not one or more lowercase letters", channel)

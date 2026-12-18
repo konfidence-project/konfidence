@@ -22,7 +22,7 @@ var (
 	errDeadline  = errors.New("the handler ran past its deadline")
 )
 
-// panicError carries a recovered panic. Its stack stays in the log (D-838).
+// panicError carries a recovered panic. Its stack stays in the log (D-863).
 type panicError struct {
 	value any
 	stack []byte
@@ -129,7 +129,7 @@ func (s *service) heartbeat(ctx context.Context) {
 }
 
 // start runs the handler of one lease. The caller has already taken the slot,
-// which stays taken until the handler returns, also after a deadline (D-849).
+// which stays taken until the handler returns, also after a deadline (D-874).
 func (s *service) start(ctx context.Context, q *queueState, l *jobsv1.Lease, release func()) {
 	id := l.GetRef().GetJobId()
 	typeURL := l.GetArgs().GetTypeUrl()

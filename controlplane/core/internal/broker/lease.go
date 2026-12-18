@@ -13,7 +13,7 @@ import (
 	"konfidence.cloud/internal/runtime"
 )
 
-// leaseHeader carries `<job ID>:<token>` (D-836). The runtime owns the sender.
+// leaseHeader carries `<job ID>:<token>` (D-861). The runtime owns the sender.
 const leaseHeader = "Konfidence-Lease"
 
 const jobServicePrefix = "/konfidence.internal.jobs.v1.JobService/"

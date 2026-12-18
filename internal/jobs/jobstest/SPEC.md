@@ -1,6 +1,6 @@
 # Job conformance suite specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-274, D-830, D-834, D-837, D-840, D-848
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-274, D-855, D-859, D-862, D-865, D-873
 **Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 The package `konfidence.cloud/internal/jobs/jobstest` runs one outcome table against every implementation of the job queue.
@@ -17,8 +17,8 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 
 | Term | Meaning |
 | --- | --- |
-| Driver | The interface through which the suite drives one implementation (D-840). |
-| Test kind | A kind that only the suite declares. Its argument is a well-known wrapper message (D-830). |
+| Driver | The interface through which the suite drives one implementation (D-865). |
+| Test kind | A kind that only the suite declares. Its argument is a well-known wrapper message (D-855). |
 | Shared row | A row of jobs spec section 15 that runs on both implementations. |
 | Broker row | A row of jobs spec section 15 that runs only on the broker. |
 
@@ -64,7 +64,7 @@ func Queues() []jobs.Queue
 func Run(newDriver func(Config) Driver)
 ```
 
-- The suite MUST declare its test kinds in this package. The catalog MUST NOT hold them (D-830).
+- The suite MUST declare its test kinds in this package. The catalog MUST NOT hold them (D-855).
 - `Run` MUST fill every field of `Config` before it calls `newDriver`. A driver passes each value on as it is.
 - The fake job queue MAY ignore `Sweep`. It expires each lease on its own.
 - `Queues()` MUST return the queue `builds` of the component `builder`, and `scans` of `scanner`.
@@ -73,7 +73,7 @@ func Run(newDriver func(Config) Driver)
 - Every row MUST call `JobService` through `Env.Core`, either raw or through `jobs.Subscribe`.
 - Every row MUST create its own driver, so no row sees jobs of another.
 - `Get`, `Retry`, and `Enqueue` MUST fail the test on an error. A row then reads outcomes only.
-- Each implementation MUST hand its queues and schedules over from `Config` (D-837).
+- Each implementation MUST hand its queues and schedules over from `Config` (D-862).
 
 ## 5. Each row lives in exactly one place
 
@@ -86,7 +86,7 @@ func Run(newDriver func(Config) Driver)
 - The tests of the broker MUST call `Run` with the Postgres of `task postgres:start`.
 - The tests of runtimetest MUST call `Run` with the fake job queue (runtimetest spec section 8).
 - No row MUST appear twice. No test MUST exist that the table does not list (TC-39).
-- A row MUST NOT wait longer than 10 s. The timings of D-834 keep it short.
+- A row MUST NOT wait longer than 10 s. The timings of D-859 keep it short.
 
 ## 6. Conformance is tested by the suite itself
 
@@ -103,4 +103,4 @@ The suite has no tests of its own.
 
 ## 8. Version 0.2.0 does not cover these cases
 
-- The row on the scope of a lease. The first component service adds it (D-833).
+- The row on the scope of a lease. The first component service adds it (D-858).

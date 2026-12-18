@@ -60,7 +60,7 @@ func WithDrainTimeout(d time.Duration) Option {
 	return func(o *options) { o.drainTimeout = d }
 }
 
-// WithQueues sets the only queues that the fake job queue knows (D-837).
+// WithQueues sets the only queues that the fake job queue knows (D-862).
 // The default is catalog.Queues().
 func WithQueues(qs ...jobs.Queue) Option {
 	return func(o *options) { o.queues = qs }

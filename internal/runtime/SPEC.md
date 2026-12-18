@@ -1,6 +1,6 @@
 # Runtime specification
 
-**Version:** 0.13.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664, D-805–D-808, D-836, D-851
+**Version:** 0.13.0 · **Status:** draft · **Decisions:** D-170, D-177–D-179, D-183, D-186, D-209–D-215, D-218, D-221–D-281. Also D-300, D-587, D-593, D-597, D-600, D-602, D-645, D-653, D-664, D-805–D-808, D-861, D-876
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 The runtime starts the components of one control-plane process, connects them, and stops them.
@@ -68,11 +68,11 @@ func Run(ctx context.Context, configPath string, names []string, registry []Comp
 // DrainDeadline returns the time of the hard exit once the drain has started.
 func DrainDeadline(ctx context.Context) (time.Time, bool)
 
-// WithDrain returns a context whose drain starts when start runs (D-851).
+// WithDrain returns a context whose drain starts when start runs (D-876).
 // DrainDeadline of that context then returns the deadline.
 func WithDrain(parent context.Context) (ctx context.Context, start func(deadline time.Time))
 
-// WithLease returns a context that carries the lease of one job attempt (D-836).
+// WithLease returns a context that carries the lease of one job attempt (D-861).
 func WithLease(ctx context.Context, jobID, token string) context.Context
 
 // Lease returns the lease that a context carries.
@@ -225,7 +225,7 @@ Network clients and `Dial` over the network follow with split mode (D-587).
 - It MUST resolve again every 30 s, and drop an address that refuses connections until the next resolve.
 - `core.address` therefore names a headless service in Kubernetes.
 - Every client of the core MUST send the lease from its context (D-258).
-- It MUST send the lease in the header `Konfidence-Lease`, as `<job ID>:<token>` (D-836).
+- It MUST send the lease in the header `Konfidence-Lease`, as `<job ID>:<token>` (D-861).
 - A client MUST send no such header for a context without a lease.
 - A client MUST replace a `Konfidence-Lease` header that the caller set.
 - In single-binary mode the signer runs beside the core (D-177). D-079 and D-127 then do not hold.

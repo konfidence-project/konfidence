@@ -73,17 +73,17 @@ type options struct {
 	backoff      func(attempt int) time.Duration
 }
 
-// WithQueues replaces the queues of the catalog (D-837).
+// WithQueues replaces the queues of the catalog (D-862).
 func WithQueues(qs ...jobs.Queue) Option {
 	return func(o *options) { o.queues, o.queuesSet = qs, true }
 }
 
-// WithSchedules replaces the schedules of the catalog (D-837).
+// WithSchedules replaces the schedules of the catalog (D-862).
 func WithSchedules(ss ...jobs.Schedule) Option {
 	return func(o *options) { o.schedules, o.schedulesSet = ss, true }
 }
 
-// WithBackoff replaces attempt⁴ seconds, for tests only (D-837).
+// WithBackoff replaces attempt⁴ seconds, for tests only (D-862).
 func WithBackoff(fn func(attempt int) time.Duration) Option {
 	return func(o *options) { o.backoff = fn }
 }
@@ -103,7 +103,7 @@ type Broker struct {
 	bg      sync.WaitGroup                  // rounds that a notification started
 }
 
-// New builds a broker. Queues and schedules default to the catalog (D-837).
+// New builds a broker. Queues and schedules default to the catalog (D-862).
 func New(pool *db.Pool, logger *slog.Logger, cfg Config, opts ...Option) (*Broker, error) {
 	if err := cfg.validate(); err != nil {
 		return nil, fmt.Errorf("broker: %w", err)
@@ -181,7 +181,7 @@ func (b *Broker) Run(ctx context.Context) error {
 	return nil
 }
 
-// draining reports whether this replica answers claims empty (D-842).
+// draining reports whether this replica answers claims empty (D-867).
 func (b *Broker) draining() bool {
 	if b.stopped.Load() {
 		return true
@@ -203,7 +203,7 @@ func (b *Broker) detached() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(base, 15*time.Second)
 }
 
-// listen holds the one LISTEN jobs connection of the replica (D-850). A
+// listen holds the one LISTEN jobs connection of the replica (D-875). A
 // notification starts a round for its queue. After every reconnect it starts a
 // round for all queues, because notifications were lost meanwhile.
 func (b *Broker) listen(ctx context.Context) {
@@ -254,7 +254,7 @@ func (b *Broker) nudgeQueue(qs *queueState) {
 }
 
 // recheck finds jobs without a notification, and jobs whose run_at arrived.
-// It also ends the waiting claims of a drain (D-842).
+// It also ends the waiting claims of a drain (D-867).
 func (b *Broker) recheck(ctx context.Context) {
 	t := time.NewTicker(b.cfg.ClaimRecheck)
 	defer t.Stop()

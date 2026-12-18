@@ -11,7 +11,7 @@ import "konfidence/access/v1alpha1/access.proto";
 
 // BackgroundJobService shows and retries background jobs (jobs spec §12).
 // Each method carries OPEN_AUTHENTICATED. Its handler checks every job with access.Allowed,
-// on the right and the scope that the job stores (D-831, D-847).
+// on the right and the scope that the job stores (D-856, D-872).
 // A job that the caller may not see answers not_found.
 service BackgroundJobService {
   rpc ListJobs(ListJobsRequest) returns (ListJobsResponse) {

@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611, D-619, D-850
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611, D-619, D-875
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -89,7 +89,7 @@ func (p *Pool) InTx(ctx context.Context, opts TxOptions, fn func(ctx context.Con
 func (p *Pool) InReadTx(ctx context.Context, fn func(ctx context.Context, r Reader) error) error
 func Migrate(ctx context.Context, url string, migrations fs.FS) error
 
-// Listener holds one connection of the pool that listens on one channel (D-850).
+// Listener holds one connection of the pool that listens on one channel (D-875).
 type Listener struct{ /* unexported */ }
 
 func (p *Pool) Listen(ctx context.Context, channel string) (*Listener, error)
@@ -230,7 +230,7 @@ The ownership test creates roles idempotently, because roles span the whole Post
 | a capability without tables, such as `setup`, beside capabilities with tables | the ownership test passes, and the catalog finds no schema `setup` |
 | a foreign key across owners that cascades or targets a column other than `id` | the catalog check of the ownership test |
 | an `exports.sql` that grants a column that does not exist | the ownership test, when it applies the file |
-| SQL that sqlc did not generate, run in a test | the query tracer of the test pool (D-312). It allows `LISTEN` of a channel of lowercase letters (D-850) |
+| SQL that sqlc did not generate, run in a test | the query tracer of the test pool (D-312). It allows `LISTEN` of a channel of lowercase letters (D-875) |
 | stale generated code | `task generate` followed by `git diff --exit-code` in CI |
 | a migration that changes another schema | review, through CODEOWNERS (D-315) |
 

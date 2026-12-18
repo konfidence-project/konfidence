@@ -89,7 +89,7 @@ func (b *Broker) heartbeat(ctx context.Context, req *jobsv1.HeartbeatRequest) (*
 	return resp, nil
 }
 
-// complete reports an outcome without a result (jobs spec sections 8 and 14, D-835).
+// complete reports an outcome without a result (jobs spec sections 8 and 14, D-860).
 func (b *Broker) complete(ctx context.Context, req *jobsv1.CompleteRequest) (*jobsv1.CompleteResponse, error) {
 	id, token, err := parseRef(req.GetLease())
 	if err != nil {

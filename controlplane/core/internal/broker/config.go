@@ -7,7 +7,7 @@ import (
 )
 
 // Config holds the settings of jobs spec section 11. Every key of the core
-// section `jobs` is optional and falls back to DefaultConfig (D-843).
+// section `jobs` is optional and falls back to DefaultConfig (D-868).
 type Config struct {
 	LeaseTime    time.Duration `yaml:"leaseTime"`
 	ClaimWait    time.Duration `yaml:"claimWait"`

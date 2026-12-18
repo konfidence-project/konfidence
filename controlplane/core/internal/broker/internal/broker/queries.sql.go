@@ -61,7 +61,7 @@ type ClaimCandidatesRow struct {
 	Kind string
 }
 
-// Equal turns go first to the organisation served least recently (D-270, D-852).
+// Equal turns go first to the organisation served least recently (D-270, D-877).
 func (q *Queries) ClaimCandidates(ctx context.Context, arg ClaimCandidatesParams) ([]ClaimCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, claimCandidates, arg.MaxRows, arg.Queue, arg.Kinds)
 	if err != nil {
@@ -583,7 +583,7 @@ type ListJobScopesRow struct {
 	RequiredRight  string
 }
 
-// The API for background jobs. A job with an application stays hidden from everyone (D-841, D-854). Each list filter is an array that compares with = ALL, so an
+// The API for background jobs. A job with an application stays hidden from everyone (D-866, D-879). Each list filter is an array that compares with = ALL, so an
 // empty array filters nothing (listfilter spec §6). A job is visible when the caller sees
 // jobs without a scope and the job has none, or when its organisation, project, and right
 // are among the keys that the handler checked with access.Allowed. A key is the organisation,

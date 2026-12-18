@@ -13,7 +13,7 @@ import (
 )
 
 // Finish completes the job of the lease in ctx inside the transaction of a
-// result (jobs spec section 7.1, D-846). The update locks the job, so a stale
+// result (jobs spec section 7.1, D-871). The update locks the job, so a stale
 // subscriber never overwrites a newer result. It answers aborted when the token
 // no longer holds the lease, and succeeds again for a job that it completed.
 func (b *Broker) Finish(ctx context.Context, tx db.Tx) error {

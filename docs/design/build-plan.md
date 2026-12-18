@@ -111,7 +111,7 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 - [ ] P4c: a person manages their own login and sessions. An organisation limits its sessions (D-747 to D-763, D-801 to D-804). P4b builds sudo mode (D-793). The slice is `account-settings`. Its plan follows the Figma drafts.
 - [ ] P5 runs as three slices (D-725). The notifier spec covers them, from `controlplane/notifier/SPEC.md`.
   - [x] P5a: the internal port proves who calls it (D-277). It checks only calls toward the core (D-700). It opens only with an identity certificate (D-805 to D-808). Plan 08.
-  - [x] P5b: the jobs broker hands out jobs, from `internal/jobs/SPEC.md` (D-830 to D-854). The slice is `jobs-broker`. Plan 09.
+  - [x] P5b: the jobs broker hands out jobs, from `internal/jobs/SPEC.md` (D-855 to D-879). The slice is `jobs-broker`. Plan 09.
   - [ ] P5c: the notifier mails the links (D-568, D-719 to D-723), and `tools/mailsink` receives them (D-729).
   - [x] **Security risk, closed in P5a (D-805, D-806):** without `identity`, the core opens no internal port. No header names a caller.
 - [x] keyring-envelope: the keyring wraps every key with one KEK and runs in every core replica (D-730 to D-732, D-734, D-741). Plan 07. It merges after P4a.

@@ -52,7 +52,7 @@ type options struct {
 	queryTracer   pgx.QueryTracer  // nil in production
 	now           func() time.Time // nil in production; tests fix the clock of the login attempts
 
-	jobQueues     []jobs.Queue                   // nil means the catalog (D-837); tests bring queues because the catalog ships empty (D-830)
+	jobQueues     []jobs.Queue                   // nil means the catalog (D-862); tests bring queues because the catalog ships empty (D-855)
 	brokerCreated func(*broker.Broker, *db.Pool) // nil in production; tests enqueue through the broker of the core
 }
 

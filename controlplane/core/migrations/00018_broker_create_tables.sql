@@ -14,7 +14,7 @@ CREATE TABLE broker.job (
     run_at           timestamptz NOT NULL DEFAULT now(),
     lease_token      uuid,
     lease_expires_at timestamptz,
-    -- The outcome that the holder of lease_token reported, so a repeat of it succeeds and another fails (D-853).
+    -- The outcome that the holder of lease_token reported, so a repeat of it succeeds and another fails (D-878).
     outcome          text CHECK (outcome IN ('ack', 'fail', 'giveup', 'release')),
     deadline         timestamptz,
     errors           jsonb NOT NULL DEFAULT '[]',
@@ -49,7 +49,7 @@ CREATE UNIQUE INDEX job_schedule_idx ON broker.job (kind, period_start)
 CREATE INDEX job_listing_idx ON broker.job (organisation_id, project_id, application_id, created_at);
 
 -- Records when each organisation was last served in a queue and priority, so equal
--- turns go round-robin across claim rounds and replicas (D-270, D-852). A null
+-- turns go round-robin across claim rounds and replicas (D-270, D-877). A null
 -- organisation uses the zero UUID, so it counts as one organisation.
 CREATE TABLE broker.turn (
     id           uuid PRIMARY KEY DEFAULT uuidv7(),

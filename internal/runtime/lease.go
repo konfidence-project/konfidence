@@ -6,14 +6,14 @@ import (
 	"connectrpc.com/connect/v2"
 )
 
-// leaseHeader carries the lease of a job attempt to the core (§9, D-836).
+// leaseHeader carries the lease of a job attempt to the core (§9, D-861).
 const leaseHeader = "Konfidence-Lease"
 
 type leaseKey struct{}
 
 type lease struct{ jobID, token string }
 
-// WithLease returns a context that carries the lease of one job attempt (D-836).
+// WithLease returns a context that carries the lease of one job attempt (D-861).
 func WithLease(ctx context.Context, jobID, token string) context.Context {
 	return context.WithValue(ctx, leaseKey{}, lease{jobID, token})
 }

@@ -25,7 +25,7 @@ SELECT id, queue, kind, state, attempt, max_attempts, lease_token, lease_expires
 FROM broker.job
 WHERE id = @id;
 
--- Equal turns go first to the organisation served least recently (D-270, D-852).
+-- Equal turns go first to the organisation served least recently (D-270, D-877).
 -- name: ClaimCandidates :many
 WITH turns AS (
     SELECT cand.id, cand.priority, cand.run_at,
@@ -164,7 +164,7 @@ WHERE (
         )
   );
 
--- The API for background jobs. A job with an application stays hidden from everyone (D-841, D-854). Each list filter is an array that compares with = ALL, so an
+-- The API for background jobs. A job with an application stays hidden from everyone (D-866, D-879). Each list filter is an array that compares with = ALL, so an
 -- empty array filters nothing (listfilter spec §6). A job is visible when the caller sees
 -- jobs without a scope and the job has none, or when its organisation, project, and right
 -- are among the keys that the handler checked with access.Allowed. A key is the organisation,

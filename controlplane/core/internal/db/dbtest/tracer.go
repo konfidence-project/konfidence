@@ -62,7 +62,7 @@ func Tracer(tb testing.TB, roots ...string) pgx.QueryTracer {
 }
 
 // listenStatement is the LISTEN of db.Pool.Listen, which accepts only a channel
-// of lowercase letters (db spec section 4, D-850).
+// of lowercase letters (db spec section 4, D-875).
 var listenStatement = regexp.MustCompile(`^LISTEN [a-z]+$`)
 
 func normalise(sql string) string { return strings.Join(strings.Fields(sql), " ") }

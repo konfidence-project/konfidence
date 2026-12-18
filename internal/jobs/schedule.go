@@ -2,7 +2,7 @@ package jobs
 
 import "time"
 
-// minPeriod lets the suite of the broker use short periods (D-839). The catalog enforces a longer floor.
+// minPeriod lets the suite of the broker use short periods (D-864). The catalog enforces a longer floor.
 const minPeriod = time.Second
 
 // Schedule is a draft that the core enqueues once per period (D-254).

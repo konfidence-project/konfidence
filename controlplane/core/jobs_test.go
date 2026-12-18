@@ -29,11 +29,11 @@ const (
 )
 
 // jobsBuilds is the queue of the builder in these tests. The catalog holds no
-// queue yet (D-830).
+// queue yet (D-855).
 var jobsBuilds = jobs.Queue{Name: "builds", Owner: "builder"}
 
 // jobsPublicID is the prefix of the public ID of a job (jobs spec §12,
-// D-854).
+// D-879).
 const jobsPublicID publicid.Kind = "job"
 
 // jobsBuildRelease is a build of a release, which needs `release.create` on

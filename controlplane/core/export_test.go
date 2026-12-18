@@ -49,7 +49,7 @@ type TestJobs struct {
 }
 
 // NewTestComponentWithJobs builds the core with the given queues in place of
-// the catalog, which holds none yet (D-830). The returned TestJobs reaches the
+// the catalog, which holds none yet (D-855). The returned TestJobs reaches the
 // broker of the core once the core has started.
 func NewTestComponentWithJobs(queues ...jobs.Queue) (runtime.Component, *TestJobs) {
 	j := &TestJobs{ready: make(chan struct{})}

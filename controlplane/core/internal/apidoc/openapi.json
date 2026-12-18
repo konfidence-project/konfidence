@@ -6226,7 +6226,7 @@
     },
     {
       "name": "konfidence.jobs.v1alpha1.BackgroundJobService",
-      "description": "BackgroundJobService shows and retries background jobs (jobs spec §12).\n Each method carries OPEN_AUTHENTICATED. Its handler checks every job with access.Allowed,\n on the right and the scope that the job stores (D-831, D-847).\n A job that the caller may not see answers not_found."
+      "description": "BackgroundJobService shows and retries background jobs (jobs spec §12).\n Each method carries OPEN_AUTHENTICATED. Its handler checks every job with access.Allowed,\n on the right and the scope that the job stores (D-856, D-872).\n A job that the caller may not see answers not_found."
     },
     {
       "name": "konfidence.member.v1alpha1.MemberService",

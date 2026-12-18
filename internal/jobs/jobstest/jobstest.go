@@ -29,7 +29,7 @@ type Job struct {
 	Errors  []string // one public message per failed attempt
 }
 
-// Driver hides the implementation from the rows (D-840).
+// Driver hides the implementation from the rows (D-865).
 // Enqueue, Get, and Retry fail the test on an error.
 type Driver interface {
 	Enqueue(d jobs.Draft) string // stores one draft and returns the ID of its job
@@ -39,7 +39,7 @@ type Driver interface {
 	Start(svc runtime.Service) (stop func())
 }
 
-// The test kinds live here and never in the catalog (D-830). Each uses its own
+// The test kinds live here and never in the catalog (D-855). Each uses its own
 // well-known wrapper message, because the message names the kind.
 var (
 	builds = jobs.Queue{Name: "builds", Owner: "builder"}

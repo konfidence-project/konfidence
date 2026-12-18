@@ -8,16 +8,16 @@ import (
 	"konfidence.cloud/internal/jobs"
 )
 
-// minSchedulePeriod is the floor of the catalog. jobs.Every allows shorter periods only so the broker suite stays fast (D-839).
+// minSchedulePeriod is the floor of the catalog. jobs.Every allows shorter periods only so the broker suite stays fast (D-864).
 const minSchedulePeriod = time.Minute
 
-// Queues returns every queue of the catalog. Version 0.6.0 declares none (D-830).
+// Queues returns every queue of the catalog. Version 0.6.0 declares none (D-855).
 func Queues() []jobs.Queue {
 	return nil
 }
 
-// Schedules returns every schedule of the catalog. Version 0.6.0 declares none (D-830).
-// It panics when two schedules share a kind (D-269) and on a period below 1 min (D-839),
+// Schedules returns every schedule of the catalog. Version 0.6.0 declares none (D-855).
+// It panics when two schedules share a kind (D-269) and on a period below 1 min (D-864),
 // so a bad declaration fails at program start.
 func Schedules() []jobs.Schedule {
 	var all []jobs.Schedule

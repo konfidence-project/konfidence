@@ -101,7 +101,7 @@ func (d Draft) Record() (Record, error) {
 	if s.Application != "" && s.Project == "" {
 		return Record{}, errors.New("the scope has an application but no project")
 	}
-	// D-841: the core stores no applications yet.
+	// D-866: the core stores no applications yet.
 	if s.Application != "" {
 		return Record{}, errors.New("the scope names an application, which the core does not store yet")
 	}

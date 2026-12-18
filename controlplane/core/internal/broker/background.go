@@ -63,7 +63,7 @@ var (
 
 // BackgroundHandler returns BackgroundJobService of jobs spec section 12. The
 // method rules are OPEN_AUTHENTICATED, so each handler checks every job it
-// shows (D-831, D-847).
+// shows (D-856, D-872).
 func (b *Broker) BackgroundHandler() jobsv1alpha1connect.BackgroundJobServiceHandler {
 	return background{b: b}
 }
@@ -178,7 +178,7 @@ func hiddenByAccess(err error) bool {
 }
 
 // seesScope reports whether the caller holds right on the scope of a job
-// (D-831). A superadmin sees only a job without a scope, and a member never
+// (D-856). A superadmin sees only a job without a scope, and a member never
 // sees one.
 func seesScope(ctx context.Context, caller access.Caller, org, project uuid.NullUUID, right string) (bool, error) {
 	switch caller.Kind {
@@ -400,7 +400,7 @@ func (s background) visibleJob(ctx context.Context, id string) (uuid.UUID, broke
 	if err != nil {
 		return uuid.Nil, brokerdb.ReadJobRow{}, err
 	}
-	// A job with an application stays hidden until the core stores applications (D-841).
+	// A job with an application stays hidden until the core stores applications (D-866).
 	if !ok || row.ApplicationID.Valid {
 		return uuid.Nil, brokerdb.ReadJobRow{}, errJobNotFound()
 	}

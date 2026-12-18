@@ -217,7 +217,7 @@ func cut(s string) string {
 	return s
 }
 
-// take hands out up to n jobs in the order of the broker (jobs spec §9, D-852):
+// take hands out up to n jobs in the order of the broker (jobs spec §9, D-877):
 // priority, then the turn of the job within its organisation by start time,
 // then the organisation served least recently in that queue and priority.
 // The caller holds the lock.
@@ -329,7 +329,7 @@ func (s jobService) Claim(ctx context.Context, req *jobsv1.ClaimRequest) (*jobsv
 	}
 }
 
-// notOwner refuses a lease of a queue that the caller does not own (D-853).
+// notOwner refuses a lease of a queue that the caller does not own (D-878).
 func (j *Jobs) notOwner(ctx context.Context, jobID string) error {
 	jb, ok := j.jobs[jobID]
 	if !ok || slices.Contains(runtime.CallerComponents(ctx), j.owners[jb.rec.Queue]) {

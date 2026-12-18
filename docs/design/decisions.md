@@ -8550,7 +8550,7 @@ P4c uses the same sudo mode for the changes of the own login (D-752) and for lea
   The core writes the last activity at most once a minute. The account stores the time of its last login for the member list (D-778).
   The member page shows the live sessions of a member. The own Sessions page stays in P4c.
 - Rejected: The last login and the sessions as empty columns until P4c.
-## D-830 ships the job catalog empty in P5b
+## D-855 ships the job catalog empty in P5b
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8561,7 +8561,7 @@ P4c uses the same sudo mode for the changes of the own login (D-752) and for lea
 
 The retention of the job table runs inside the broker and needs no kind.
 
-## D-831 counts a superadmin as holding the right on the whole installation
+## D-856 counts a superadmin as holding the right on the whole installation
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8573,7 +8573,7 @@ The retention of the job table runs inside the broker and needs no kind.
 
 The handler check needs `access.Allowed` of P4b. The access spec lists `BackgroundJobService` among the RPCs whose handler checks its own permission, once P4b is on `v2`.
 
-## D-832 moves the job metrics to M1
+## D-857 moves the job metrics to M1
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8584,7 +8584,7 @@ The handler check needs `access.Allowed` of P4b. The access spec lists `Backgrou
 
 The core can export them through `CoreEnv.Meter` today. The runtime serves `/metrics` and pushes OTLP.
 
-## D-833 tests the scope of a lease with the first component service
+## D-858 tests the scope of a lease with the first component service
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8596,7 +8596,7 @@ The core can export them through `CoreEnv.Meter` today. The runtime serves `/met
 
 A task in the backlog tracks the row.
 
-## D-834 shortens three test rows of the job suite
+## D-859 shortens three test rows of the job suite
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8608,7 +8608,7 @@ A task in the backlog tracks the row.
 
 A Developer holds `release.create` (access spec §6), so a Developer could retry a dead build.
 
-## D-835 answers aborted only for a token that no longer matches
+## D-860 answers aborted only for a token that no longer matches
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8617,7 +8617,7 @@ A Developer holds `release.create` (access spec §6), so a Developer could retry
 - Rejected: `aborted` for both. Jobs spec 0.5.0 said so in section 14, against its own section 8.
 - Replaces: none
 
-## D-836 carries the lease in the header Konfidence-Lease
+## D-861 carries the lease in the header Konfidence-Lease
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8628,9 +8628,9 @@ A Developer holds `release.create` (access spec §6), so a Developer could retry
 - Rejected: A lease field in every request message of every component service.
 - Replaces: none
 
-D-836 fills the gap of D-258, which named no carrier.
+D-861 fills the gap of D-258, which named no carrier.
 
-## D-837 hands the queues and schedules to the broker and the fake
+## D-862 hands the queues and schedules to the broker and the fake
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8640,10 +8640,10 @@ D-836 fills the gap of D-258, which named no carrier.
 - Rejected: Test queues in the catalog of production.
 - Replaces: none
 
-The catalog is empty in P5b (D-830), so the suite needs queues of its own.
+The catalog is empty in P5b (D-855), so the suite needs queues of its own.
 A row that fails a job 10 times would wait hours with the backoff of D-247.
 
-## D-838 fixes the messages of a missed deadline and of an expired lease
+## D-863 fixes the messages of a missed deadline and of an expired lease
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8652,7 +8652,7 @@ A row that fails a job 10 times would wait hours with the backoff of D-247.
 - Rejected: The general text "the handler failed" for both. It hides that the handler hung.
 - Replaces: none
 
-## D-839 checks the minimum period of a schedule in the catalog
+## D-864 checks the minimum period of a schedule in the catalog
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8662,7 +8662,7 @@ A row that fails a job 10 times would wait hours with the backoff of D-247.
 
 A bad schedule of the catalog still stops the program at start.
 
-## D-840 runs the job suite through one driver
+## D-865 runs the job suite through one driver
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8671,7 +8671,7 @@ A bad schedule of the catalog still stops the program at start.
 - Rejected: Two copies of the table.
 - Replaces: none
 
-## D-841 stops the scope of a job at the project in P5b
+## D-866 stops the scope of a job at the project in P5b
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8681,7 +8681,7 @@ A bad schedule of the catalog still stops the program at start.
 
 The scope chain of P4b runs from the project to the organisation.
 
-## D-842 ends waiting claims at the next recheck after a drain starts
+## D-867 ends waiting claims at the next recheck after a drain starts
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8691,7 +8691,7 @@ The scope chain of P4b runs from the project to the organisation.
 - Rejected: A new drain channel in the runtime.
 - Replaces: none
 
-## D-843 names the keys of the jobs section
+## D-868 names the keys of the jobs section
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8703,7 +8703,7 @@ The scope chain of P4b runs from the project to the organisation.
 
 No job setting is secret, so no key reads a file of its own.
 
-## D-844 builds the API for background jobs after P4b
+## D-869 builds the API for background jobs after P4b
 
 - Date: 2026-12-18
 - Stage: 4
@@ -8714,7 +8714,7 @@ No job setting is secret, so no key reads a file of its own.
 
 Without P4b on `v2` at that point, the slice stops and asks the operator.
 
-## D-845 ships no job screens in P5b
+## D-870 ships no job screens in P5b
 
 - Date: 2026-12-18
 - Stage: 4
@@ -9192,7 +9192,7 @@ D-845 answers Q-554. Rule 9 of the access spec needs a change for it.
 - Replaces: none
 
 D-846 answers Q-555 and refines D-842.
-## D-846 lets a finishing method complete its job through broker.Finish
+## D-871 lets a finishing method complete its job through broker.Finish
 
 - Date: 2026-12-18
 - Stage: 4
@@ -9204,7 +9204,7 @@ D-846 answers Q-555 and refines D-842.
 
 Jobs spec section 7.1 asks for the check in the transaction that stores the result. No function offered it.
 
-## D-847 lets the API for background jobs filter each job in its handler
+## D-872 lets the API for background jobs filter each job in its handler
 
 - Date: 2026-12-18
 - Stage: 4
@@ -9216,7 +9216,7 @@ Jobs spec section 7.1 asks for the check in the transaction that stores the resu
 
 The access spec of P4b allows a handler check only beside a `Member` rule. Its next version adds these three RPCs as a second exception.
 
-## D-848 returns the IDs of enqueued jobs and lets the core read one job
+## D-873 returns the IDs of enqueued jobs and lets the core read one job
 
 - Date: 2026-12-18
 - Stage: 4
@@ -9225,9 +9225,9 @@ The access spec of P4b allows a handler check only beside a `Member` rule. Its n
 - Rejected: A test that reads `broker.job` with its own SQL. The query tracer of the database spec forbids it.
 - Replaces: none
 
-The suite of D-840 needs both. `GetJob` of the API for background jobs reuses `Get`.
+The suite of D-865 needs both. `GetJob` of the API for background jobs reuses `Get`.
 
-## D-849 fails a hung handler at its deadline and keeps its slot
+## D-874 fails a hung handler at its deadline and keeps its slot
 
 - Date: 2026-12-18
 - Stage: 4
@@ -9240,7 +9240,7 @@ The suite of D-840 needs both. `GetJob` of the API for background jobs reuses `G
 
 A hung build therefore never exceeds the capacity of its subscriber.
 
-## D-850 lets the database package hold one listening connection
+## D-875 lets the database package hold one listening connection
 
 - Date: 2026-12-18
 - Stage: 4
@@ -9252,7 +9252,7 @@ A hung build therefore never exceeds the capacity of its subscriber.
 
 The broker holds one `LISTEN jobs` connection per replica (jobs spec section 9). The database package offered none.
 
-## D-851 lets a test start the drain of a context
+## D-876 lets a test start the drain of a context
 
 - Date: 2026-12-18
 - Stage: 4
@@ -9261,7 +9261,7 @@ The broker holds one `LISTEN jobs` connection per replica (jobs spec section 9).
 - Rejected: A drain that only the process of the runtime can start. Runtimetest must set the deadline on `stop` (runtimetest spec section 5).
 - Replaces: none
 
-## D-852 breaks equal turns by the organisation served least recently
+## D-877 breaks equal turns by the organisation served least recently
 
 - Date: 2026-12-18
 - Stage: 4
@@ -9272,9 +9272,9 @@ The broker holds one `LISTEN jobs` connection per replica (jobs spec section 9).
   Rejected too: the last lease time read from the job table, which loses it once a job ends.
 - Replaces: none
 
-D-852 makes D-270 hold across claim rounds and across replicas. A fresh review answered the question during the build of jobs-broker.
+D-877 makes D-270 hold across claim rounds and across replicas. A fresh review answered the question during the build of jobs-broker.
 
-## D-853 binds a lease to its token, its deadline, and the owner of its queue
+## D-878 binds a lease to its token, its deadline, and the owner of its queue
 
 - Date: 2026-12-18
 - Stage: 4
@@ -9288,14 +9288,15 @@ D-852 makes D-270 hold across claim rounds and across replicas. A fresh review a
 
 The final review of jobs-broker found these gaps. The operator accepted the fixes at gate B.
 
-## D-854 shows a job under a public ID and hides jobs of an application
+## D-879 shows a job under a public ID and hides jobs of an application
 
 - Date: 2026-12-18
 - Stage: 4
 - Decision: The public API names a job by a public ID with the prefix `job`.
   A job with an application stays hidden from everyone until the core stores applications.
   `ListJobs` checks rights only on the scopes of organisations that the caller belongs to.
-  The core stores the message of a fail or a give-up as the component sends it, and trusts the component to keep it public.
+  The core stores the message of a fail or a give-up as the component sends it.
+  It trusts the component to keep that message public.
 - Rejected: A check of every scope of the installation on each `ListJobs`. Its cost then grows with every tenant.
 - Replaces: none
 

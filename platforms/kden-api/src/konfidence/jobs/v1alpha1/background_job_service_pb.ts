@@ -358,7 +358,7 @@ export const JobStateSchema: GenEnum<JobState> = /*@__PURE__*/
 /**
  * BackgroundJobService shows and retries background jobs (jobs spec §12).
  * Each method carries OPEN_AUTHENTICATED. Its handler checks every job with access.Allowed,
- * on the right and the scope that the job stores (D-831, D-847).
+ * on the right and the scope that the job stores (D-856, D-872).
  * A job that the caller may not see answers not_found.
  *
  * @generated from service konfidence.jobs.v1alpha1.BackgroundJobService

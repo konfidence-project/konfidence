@@ -37,7 +37,7 @@ func DrainDeadline(ctx context.Context) (time.Time, bool) {
 	return *t, true
 }
 
-// WithDrain returns a context whose drain starts when start runs (D-851).
+// WithDrain returns a context whose drain starts when start runs (D-876).
 // DrainDeadline of that context then returns the deadline.
 func WithDrain(parent context.Context) (ctx context.Context, start func(deadline time.Time)) {
 	s := &drainState{}

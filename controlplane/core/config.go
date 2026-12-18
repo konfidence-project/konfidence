@@ -32,7 +32,7 @@ type config struct {
 	Setup    setupConfig    `yaml:"setup"`
 	Sudo     sudoConfig     `yaml:"sudo"`
 	HTTP     httpConfig     `yaml:"http"`
-	Jobs     broker.Config  `yaml:"jobs"` // jobs spec §11, D-843
+	Jobs     broker.Config  `yaml:"jobs"` // jobs spec §11, D-868
 }
 
 type sudoConfig struct {

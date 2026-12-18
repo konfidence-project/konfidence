@@ -1,6 +1,6 @@
 # Runtimetest specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274, D-277, D-602, D-619, D-653, D-836, D-837, D-840, D-851
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274, D-277, D-602, D-619, D-653, D-861, D-862, D-865, D-876
 **Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 The package `konfidence.cloud/internal/runtime/runtimetest` runs one component against an in-process fake core.
@@ -66,7 +66,7 @@ func (c *Core) Jobs() *Jobs
 - A test MUST register fake services with the generated `Register<Service>Handler(c.Server(), svc)`.
 - `Env` MUST set `Name`, and MUST build `Core` with `connectinprocess.New` on `Server`.
 - Every call through `Env.Core` MUST carry `name` as the caller, as `runtime.CallerComponents` returns it (D-277, D-619, D-653).
-- `Env.Core` MUST send the lease of its context, as the client of the runtime does (D-836).
+- `Env.Core` MUST send the lease of its context, as the client of the runtime does (D-861).
 - The in-process transport MUST keep its default `ProtoCopy`, as in the runtime (runtime section 9).
 - `Env` MUST give a logger that writes to `tb.Output()` and carries the attribute `component`.
 - `Env` MUST give a meter that drops every value.
@@ -95,8 +95,8 @@ func WithQueues(qs ...jobs.Queue) Option                       // default catalo
 - The defaults MUST keep a test below 5 s. D-253 holds in production only.
 - A test of a retry MAY set a backoff, and a test of a crash MAY shorten the lease.
 - `stop` MUST set the drain deadline that `runtime.DrainDeadline` returns to now plus the drain timeout (D-262).
-- `Start` MUST give the service a context of `runtime.WithDrain`, and `stop` MUST start its drain (D-851).
-- The fake job queue MUST know only the queues of `WithQueues` (D-837).
+- `Start` MUST give the service a context of `runtime.WithDrain`, and `stop` MUST start its drain (D-876).
+- The fake job queue MUST know only the queues of `WithQueues` (D-862).
 
 ## 6. The fake job queue follows the jobs spec in memory
 
@@ -148,7 +148,7 @@ func (j *Jobs) Retry(id string)             // as RetryJob does for a dead job
 A fake job queue that differs from the broker lets a component test pass on code that fails in production.
 
 - The tests of runtimetest MUST run `internal/jobs/jobstest` against the fake job queue (D-274).
-- They MUST pass a driver of the fake to `jobstest.Run` (D-840).
+- They MUST pass a driver of the fake to `jobstest.Run` (D-865).
 - They MUST run every row that section 15 of the jobs spec marks for both implementations.
 - Runtimetest MUST NOT add tests of its own beyond that suite (TC-39).
 
