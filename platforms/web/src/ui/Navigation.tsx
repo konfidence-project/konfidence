@@ -44,7 +44,7 @@ function Entry(props: { entry: NavEntry; currentHref: string }) {
   );
 }
 
-function Group(props: { title?: string; entries: NavEntry[]; currentHref: string }) {
+export function Group(props: { title?: string; entries: NavEntry[]; currentHref: string }) {
   // A group without entries stays hidden, so the caller decides what a person may see.
   if (props.entries.length === 0) return null;
   return (

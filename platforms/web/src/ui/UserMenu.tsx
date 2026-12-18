@@ -17,6 +17,10 @@ export type UserMenuProps = {
   person: { name: string };
   organisations: { name: string; href: string; isCurrent: boolean }[];
   onLogout: () => void;
+  // Set only for an Administrator of the current organisation (web spec §5c).
+  organisationSettingsHref?: string;
+  // /account/overview, with the organisation the person comes from (web spec §5e).
+  accountHref?: string;
 };
 
 function initials(name: string): string {
@@ -45,7 +49,13 @@ function Check() {
   );
 }
 
-export function UserMenu({ person, organisations, onLogout }: UserMenuProps) {
+export function UserMenu({
+  person,
+  organisations,
+  onLogout,
+  organisationSettingsHref,
+  accountHref,
+}: UserMenuProps) {
   const { t } = useLingui();
   const [theme, setTheme] = useState<ThemeChoice>(currentTheme);
 
@@ -103,6 +113,27 @@ export function UserMenu({ person, organisations, onLogout }: UserMenuProps) {
                     )}
                   </MenuItem>
                 ))}
+              </MenuSection>
+            </>
+          )}
+          {(organisationSettingsHref !== undefined || accountHref !== undefined) && (
+            <>
+              <Separator className={lineClass} />
+              <MenuSection>
+                {organisationSettingsHref !== undefined && (
+                  <MenuItem
+                    id="organisation-settings"
+                    href={organisationSettingsHref}
+                    className={plain}
+                  >
+                    {t`Organisation settings`}
+                  </MenuItem>
+                )}
+                {accountHref !== undefined && (
+                  <MenuItem id="account-settings" href={accountHref} className={plain}>
+                    {t`Account settings`}
+                  </MenuItem>
+                )}
               </MenuSection>
             </>
           )}

@@ -29,3 +29,13 @@ export function reasonOf(err: unknown): string | undefined {
 export function isNotFound(err: unknown): boolean {
   return ConnectError.from(err).code === Code.NotFound;
 }
+
+// A protected call ran outside sudo mode (web spec §9h).
+export function isSudoRequired(err: unknown): boolean {
+  return reasonOf(err) === "SUDO_REQUIRED";
+}
+
+// The save used an etag that another save has replaced (web spec §9j).
+export function isStaleEtag(err: unknown): boolean {
+  return reasonOf(err) === "STALE_ETAG";
+}
