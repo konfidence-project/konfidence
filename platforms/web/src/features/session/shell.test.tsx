@@ -174,6 +174,20 @@ async function wait(ms: number): Promise<void> {
   });
 }
 
+// The text of the canvas below the heading and the breadcrumbs. An inactive page has none.
+function canvasText(): string | undefined {
+  const main = document.querySelector("main");
+  if (!main) return undefined;
+  const canvas = main.cloneNode(true) as HTMLElement;
+  for (const frame of canvas.querySelectorAll('h1, nav, [aria-label="Breadcrumbs"]'))
+    frame.remove();
+  return (canvas.textContent ?? "").trim();
+}
+
+function heading(): string | undefined {
+  return document.querySelector("main h1")?.textContent?.trim();
+}
+
 function pageText(): string {
   return document.body.textContent ?? "";
 }
@@ -201,33 +215,35 @@ describe("the shell of an organisation", () => {
   });
 
   it.each([
-    "fleet/overview",
-    "fleet/landscapes",
-    "fleet/landscape-groups",
-    "insights/metrics",
-    "insights/audit",
+    ["fleet/overview", "Overview"],
+    ["fleet/landscapes", "Landscapes"],
+    ["fleet/landscape-groups", "Landscape groups"],
+    ["insights/metrics", "Metrics"],
+    ["insights/audit", "Audit"],
   ])(
     "shows a person who opens %s of a project an empty canvas in the project layout, and sends no request beyond the shell",
-    async (section) => {
+    async (section, title) => {
       const { transport, sent } = installation("project owner");
       open(`/acme/projects/checkout-api-01kcp5w0g0e8r9v2m4t6x8z0p1/${section}`, transport);
 
       await eventually(() => expect(actions()).toContain("Project settings"));
       await wait(300);
 
+      expect(heading()).toBe(title);
+      expect(canvasText()).toBe("");
       expect(sent.filter((method) => !shellCalls.includes(method))).toEqual([]);
     },
   );
 
   it.each([
-    "settings/repositories",
-    "settings/values",
-    "settings/registries",
-    "settings/bundle-store",
-    "settings/workload-identity",
+    ["settings/repositories", "Repositories and credentials"],
+    ["settings/values", "Values"],
+    ["settings/registries", "Registries"],
+    ["settings/bundle-store", "Bundle store"],
+    ["settings/workload-identity", "Workload identity"],
   ])(
     "shows a person who opens %s of a project an empty canvas in the project settings, and sends no request beyond the shell",
-    async (section) => {
+    async (section, title) => {
       const { transport, sent } = installation("project owner");
       open(`/acme/projects/checkout-api-01kcp5w0g0e8r9v2m4t6x8z0p1/${section}`, transport);
 
@@ -235,6 +251,8 @@ describe("the shell of an organisation", () => {
       await eventually(() => expect(actions()).toContain("People"));
       await wait(300);
 
+      expect(heading()).toBe(title);
+      expect(canvasText()).toBe("");
       expect(sent.filter((method) => !shellCalls.includes(method))).toEqual([]);
     },
   );
