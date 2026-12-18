@@ -8,7 +8,7 @@ linters:
   settings:
     depguard:
       rules:
-        # Layout spec §7, D-058, D-757: a Postgres driver belongs to the core,
+        # Layout spec §7, D-058, D-773: a Postgres driver belongs to the core,
         # and to the tests of the binary, which read stored rows.
         postgres-driver:
           list-mode: lax

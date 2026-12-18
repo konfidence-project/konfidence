@@ -1,6 +1,6 @@
 # Keyring specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-669, D-673, D-675, D-684, D-711, D-730 to D-732, D-734, D-741, D-747 to D-754, D-756
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-669, D-673, D-675, D-684, D-711, D-730 to D-732, D-734, D-741, D-763 to D-770, D-772
 **Implementation plan:** `docs/plans/07-keyring-envelope.md`
 
 The keyring uses every secret key of an installation for the core, and holds only the key that wraps them.
@@ -58,7 +58,7 @@ issuer ── Sign, Hmac, Encrypt, Decrypt ──► core ── access table, w
 | `WEBHOOK_SECRET` | each organisation | AES-256-GCM | not yet: section 10 |
 
 `LOGIN_ADDRESS` hashes the addresses behind the count of failed logins (D-675). `RECOVERY_CODE` hashes recovery codes (D-684).
-`AUTHENTICATOR` encrypts authenticator secrets (D-673). `WEBHOOK_SECRET` encrypts the secret of a webhook endpoint (D-711, D-753).
+`AUTHENTICATOR` encrypts authenticator secrets (D-673). `WEBHOOK_SECRET` encrypts the secret of a webhook endpoint (D-711, D-769).
 
 - Two scopes MUST NOT share a key, and two purposes MUST NOT share one (D-079, D-663).
 - A key MUST come from `crypto/rand`.
@@ -132,7 +132,7 @@ keyring:
 
 - The keyring MUST use a wrapped key only for the purpose, the scope, and the key ID of its wrapping.
   So the core cannot move a key to another organisation or another purpose (D-079, D-730).
-- The keyring MAY keep unwrapped keys in memory. It MUST keep at most 1024, and drop the one that it used least recently (D-754).
+- The keyring MAY keep unwrapped keys in memory. It MUST keep at most 1024, and drop the one that it used least recently (D-770).
 - A key in memory MUST serve only a request that equals its wrapping. Purpose, scope, key ID, KEK ID, and wrapped bytes count.
 
 ### 5.4 The keyring reads the key file of version 0.2.0 once
@@ -312,7 +312,7 @@ message VerifyWithSecretResponse { bool matches = 1; }
 - `Decrypt` MUST return the plaintext only when the purpose, the key, and the context match those of `Encrypt`.
 - `Decrypt` MUST serve only `AUTHENTICATOR`. The secret of a webhook never leaves the keyring (D-734).
 - The keyring MUST check each field itself, because no interceptor validates an internal call.
-- The protobuf file MUST NOT hold `PublicKeys` or its messages. Nothing calls them (D-751, D-756).
+- The protobuf file MUST NOT hold `PublicKeys` or its messages. Nothing calls them (D-767, D-772).
 
 ### 6.1 Unlock checks the KEK against the stored keys
 
@@ -324,7 +324,7 @@ message VerifyWithSecretResponse { bool matches = 1; }
 | any | none | missing | false | creates a missing KEK |
 | any | none | missing | true | fails, and creates nothing |
 
-- `Unlock` MUST unwrap every key of `keys` with the purpose and the scope that the request names (D-731, D-748).
+- `Unlock` MUST unwrap every key of `keys` with the purpose and the scope that the request names (D-731, D-764).
 - An error for a key that does not unwrap MUST name the key ID.
 - It MUST also name the KEK ID of the key, and the KEK ID of the keyring.
 - An error for a missing KEK file MUST name the path of the file.
@@ -332,7 +332,7 @@ message VerifyWithSecretResponse { bool matches = 1; }
 - A keyring that holds a KEK MUST use that KEK, and reads the file no more.
 - `Unlock` MUST refuse an ML-DSA-65 key whose `public_key` is not the public key of the unwrapped key.
 - `Unlock` MUST check the form of a key ID and a KEK ID before it names one in an error.
-- The last row keeps a replica without the key file from a new pepper. A new pepper ends every stored password (D-750).
+- The last row keeps a replica without the key file from a new pepper. A new pepper ends every stored password (D-766).
 - `Unlock` MAY run again. It MUST then name the same KEK ID and the same keys. The wrapped bytes differ, because each wrapping has a new nonce.
 - `Unlock` MUST refuse more than 64 keys.
 
@@ -384,7 +384,7 @@ CREATE TABLE keyring.key (
 );
 ```
 
-- Only `konfidence.cloud/controlplane/core/internal/keyring` MUST write the table `keyring.key` (D-749).
+- Only `konfidence.cloud/controlplane/core/internal/keyring` MUST write the table `keyring.key` (D-765).
 - A row never changes, so the table has no `version` (database spec §7).
 - `purpose` and `algorithm` MUST hold the texts of section 5.4.
 - The core MUST reach the keyring only through `CoreEnv.Dial("keyring")`, outside every transaction (D-300).
@@ -392,7 +392,7 @@ CREATE TABLE keyring.key (
 - Until the start steps of section 7.1 passed, that package MUST refuse every other call with `unavailable`.
   A replica with a wrong KEK then stores no key.
 - A call to the keyring MUST carry a deadline of 5 s, and the core MUST NOT retry it (D-557).
-- The package MUST offer the public keys of a scope from the table. The core never asks the keyring for them (D-751).
+- The package MUST offer the public keys of a scope from the table. The core never asks the keyring for them (D-767).
 - It MUST return an empty list for a scope without a key.
 
 ### 7.1 The start of the core unlocks the keyring
@@ -402,7 +402,7 @@ The core MUST run these steps at each start, before it turns ready:
 1. Read every key of the installation from the table, and whether an account exists.
 2. Call `Unlock` with both.
 3. Store the keys of `imported` in one transaction, each with its creation time.
-   Store none of them when the table refuses one (D-750).
+   Store none of them when the table refuses one (D-766).
 4. Create each missing key of the installation that section 4 creates at a start, through `CreateKey`.
    Store these keys in one transaction, and store none of them when the table refuses one.
    Never create a pepper while an account exists. The start fails instead.
@@ -420,8 +420,8 @@ The core MUST run these steps at each start, before it turns ready:
 
 - For a scope without a key, the core MUST call `CreateKey`, and insert the answer with `ON CONFLICT DO NOTHING`.
 - It MUST then read the row of the purpose and the scope, and use only that row.
-- Two replicas that create a key of one scope at the same time therefore end with one key (D-749).
-- The replica whose row the table took MUST log `keyring key created` at WARN, with the attributes `purpose` and `key_id` (D-740, D-752).
+- Two replicas that create a key of one scope at the same time therefore end with one key (D-765).
+- The replica whose row the table took MUST log `keyring key created` at WARN, with the attributes `purpose` and `key_id` (D-740, D-768).
   `purpose` holds the text of section 5.4, such as `login-address` (D-689).
 - The core MUST NOT log a wrapped key.
 
@@ -429,7 +429,7 @@ The core MUST run these steps at each start, before it turns ready:
 
 - The core MUST serve `KeyringService` on the internal port and forward `Sign`, `Hmac`, `Encrypt`, and `Decrypt`, after the access table.
 - The table MUST allow these four calls to `issuer`, and `Unlock`, `CreateKey`, `HmacWithSecret`, and `VerifyWithSecret` to nobody.
-- The forwarder MUST answer `invalid_argument` to a request of a component that carries `key` (D-754).
+- The forwarder MUST answer `invalid_argument` to a request of a component that carries `key` (D-770).
 - The forwarder MUST fill `key` from the table: the key of the purpose and the scope, or the key of `key_id`.
 - `Hmac` or `Decrypt` with a `key_id` that the purpose does not have MUST answer `not_found`, before any call to the keyring.
 - The forwarder MUST pass `Hmac` on only for `PEPPER` and `RECOVERY_CODE`. It answers `invalid_argument` for `LOGIN_ADDRESS`.

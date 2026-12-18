@@ -162,7 +162,7 @@ type PublicKey struct {
 
 // PublicKeys returns the public keys of a scope, oldest first. A scope
 // without a key gives an empty list (keyring spec §7). The core reads them
-// itself and never asks the keyring (D-751).
+// itself and never asks the keyring (D-767).
 func PublicKeys(ctx context.Context, r db.Reader, organisationID uuid.NullUUID) ([]PublicKey, error) {
 	rows, err := New(r).ListPublicKeys(ctx, organisationID)
 	if err != nil {

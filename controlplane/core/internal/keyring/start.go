@@ -65,7 +65,7 @@ func (c *Client) unlock(ctx context.Context, keys []KeyringKey, accountsExist bo
 }
 
 // storeImported stores the keys of the key file in one transaction. A key that
-// exists already is skipped (D-750).
+// exists already is skipped (D-766).
 func (c *Client) storeImported(ctx context.Context, imported []*keyringv1.StoredKey) error {
 	if len(imported) == 0 {
 		return nil
