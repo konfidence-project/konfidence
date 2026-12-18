@@ -50,6 +50,16 @@ type Job struct {
 	PeriodStart    time.Time // zero for a job that no schedule made
 	CreatedAt      time.Time
 	FinishedAt     time.Time // zero until the job is completed or dead
+	UpdatedAt      time.Time
+	Version        int64
+	Failures       []Failure // one entry per failed attempt, oldest first
+}
+
+// Failure is one entry of the errors of a job (jobs spec section 9).
+type Failure struct {
+	Attempt int
+	Time    time.Time
+	Message string
 }
 
 // Option changes how New builds a broker.
@@ -282,7 +292,7 @@ func (b *Broker) Get(ctx context.Context, r db.Reader, id uuid.UUID) (Job, error
 	if err != nil {
 		return Job{}, fmt.Errorf("broker: get job %s: %w", id, err)
 	}
-	msgs, err := errorMessages(row.Errors)
+	failures, err := failuresOf(row.Errors)
 	if err != nil {
 		return Job{}, fmt.Errorf("broker: read the errors of job %s: %w", id, err)
 	}
@@ -298,7 +308,8 @@ func (b *Broker) Get(ctx context.Context, r db.Reader, id uuid.UUID) (Job, error
 		RunAt:          row.RunAt.Time,
 		LeaseExpiresAt: row.LeaseExpiresAt.Time,
 		Deadline:       row.Deadline.Time,
-		Errors:         msgs,
+		Errors:         messagesOf(failures),
+		Failures:       failures,
 		Scope: jobs.Scope{
 			Organisation: nullUUIDString(row.OrganisationID),
 			Project:      nullUUIDString(row.ProjectID),
@@ -308,24 +319,36 @@ func (b *Broker) Get(ctx context.Context, r db.Reader, id uuid.UUID) (Job, error
 		PeriodStart:   row.PeriodStart.Time,
 		CreatedAt:     row.CreatedAt.Time,
 		FinishedAt:    row.FinishedAt.Time,
+		UpdatedAt:     row.UpdatedAt.Time,
+		Version:       row.Version,
 	}, nil
 }
 
-func errorMessages(raw []byte) ([]string, error) {
+func failuresOf(raw []byte) ([]Failure, error) {
 	if len(raw) == 0 {
 		return nil, nil
 	}
 	var entries []struct {
-		Message string `json:"message"`
+		Attempt int       `json:"attempt"`
+		Time    time.Time `json:"time"`
+		Message string    `json:"message"`
 	}
 	if err := json.Unmarshal(raw, &entries); err != nil {
 		return nil, err
 	}
-	var msgs []string
+	var out []Failure
 	for _, e := range entries {
-		msgs = append(msgs, e.Message)
+		out = append(out, Failure{Attempt: e.Attempt, Time: e.Time, Message: e.Message})
 	}
-	return msgs, nil
+	return out, nil
+}
+
+func messagesOf(fs []Failure) []string {
+	var msgs []string
+	for _, f := range fs {
+		msgs = append(msgs, f.Message)
+	}
+	return msgs
 }
 
 func intervalDuration(i pgtype.Interval) time.Duration {

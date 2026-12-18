@@ -322,6 +322,7 @@ type BrokerJob struct {
 	RunAt          pgtype.Timestamptz
 	LeaseToken     uuid.NullUUID
 	LeaseExpiresAt pgtype.Timestamptz
+	Outcome        pgtype.Text
 	Deadline       pgtype.Timestamptz
 	Errors         []byte
 	OrganisationID uuid.NullUUID

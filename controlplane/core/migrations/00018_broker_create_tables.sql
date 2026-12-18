@@ -14,6 +14,8 @@ CREATE TABLE broker.job (
     run_at           timestamptz NOT NULL DEFAULT now(),
     lease_token      uuid,
     lease_expires_at timestamptz,
+    -- The outcome that the holder of lease_token reported, so a repeat of it succeeds and another fails (D-853).
+    outcome          text CHECK (outcome IN ('ack', 'fail', 'giveup', 'release')),
     deadline         timestamptz,
     errors           jsonb NOT NULL DEFAULT '[]',
     organisation_id  uuid,

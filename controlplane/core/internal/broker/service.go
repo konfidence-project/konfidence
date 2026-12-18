@@ -53,13 +53,25 @@ func parseLease(jobID, token string) (uuid.UUID, uuid.NullUUID, error) {
 
 // heartbeat extends every lease whose token matches and whose job is leased,
 // also after its expiry that no sweep has acted on (D-271). It never extends a
-// lease past its deadline.
+// lease past its deadline. A caller that does not own the queue of a job gets
+// permission_denied.
 func (b *Broker) heartbeat(ctx context.Context, req *jobsv1.HeartbeatRequest) (*jobsv1.HeartbeatResponse, error) {
 	q := queries(b.pool)
 	resp := &jobsv1.HeartbeatResponse{LeaseTime: durationpb.New(b.cfg.LeaseTime)}
 	for _, ref := range req.GetLeases() {
 		id, token, err := parseRef(ref)
 		if err != nil {
+			return nil, err
+		}
+		job, err := q.GetLeasedJob(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			resp.Lost = append(resp.Lost, ref)
+			continue
+		}
+		if err != nil {
+			return nil, storeError(err)
+		}
+		if err := b.checkOwner(ctx, job.Queue); err != nil {
 			return nil, err
 		}
 		row, err := q.HeartbeatJob(ctx, brokerdb.HeartbeatJobParams{LeaseSeconds: b.cfg.LeaseTime.Seconds(), ID: id, LeaseToken: token})
@@ -70,9 +82,7 @@ func (b *Broker) heartbeat(ctx context.Context, req *jobsv1.HeartbeatRequest) (*
 		if err != nil {
 			return nil, storeError(err)
 		}
-		// The new expiry minus the lease time is now() of the database.
-		now := row.LeaseExpiresAt.Time.Add(-b.cfg.LeaseTime)
-		if row.Deadline.Valid && !row.Deadline.Time.After(now) {
+		if row.Deadline.Valid && !row.Deadline.Time.After(row.DbNow.Time) {
 			resp.Lost = append(resp.Lost, ref)
 		}
 	}
@@ -112,12 +122,15 @@ func (b *Broker) complete(ctx context.Context, req *jobsv1.CompleteRequest) (*jo
 		if err != nil {
 			return nil, storeError(err)
 		}
+		if err := b.checkOwner(ctx, job.Queue); err != nil {
+			return nil, err
+		}
 		if job.LeaseToken != token {
 			return nil, connect.NewError(connect.CodeAborted, "the lease no longer holds the job")
 		}
 		if job.State != "leased" {
 			// The same outcome again succeeds, so a subscriber may retry.
-			if outcomeHolds(outcome, job.State) {
+			if job.Outcome.Valid && job.Outcome.String == outcome {
 				return &jobsv1.CompleteResponse{}, nil
 			}
 			return nil, connect.NewError(connect.CodeFailedPrecondition, "the job holds another outcome under this lease")
@@ -153,21 +166,6 @@ func (b *Broker) complete(ctx context.Context, req *jobsv1.CompleteRequest) (*jo
 		}
 	}
 	return nil, connect.NewError(connect.CodeAborted, "the lease no longer holds the job")
-}
-
-// outcomeHolds reports whether a job in state already holds the outcome.
-func outcomeHolds(outcome, state string) bool {
-	switch outcome {
-	case "ack":
-		return state == "completed"
-	case "fail":
-		return state == "available" || state == "dead"
-	case "giveup":
-		return state == "dead"
-	case "release":
-		return state == "available"
-	}
-	return false
 }
 
 // truncate cuts s at limit bytes without splitting a character.

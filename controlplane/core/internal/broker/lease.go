@@ -3,6 +3,8 @@ package broker
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5"
@@ -13,6 +15,8 @@ import (
 
 // leaseHeader carries `<job ID>:<token>` (D-836). The runtime owns the sender.
 const leaseHeader = "Konfidence-Lease"
+
+const jobServicePrefix = "/konfidence.internal.jobs.v1.JobService/"
 
 type scopeKey struct{}
 
@@ -47,11 +51,21 @@ func (b *Broker) Lease(next connect.ServerFunc) connect.ServerFunc {
 			return err
 		}
 		job, err := queries(b.pool).GetLeasedJob(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) || err == nil && (job.State != "leased" || job.LeaseToken != tok) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return connect.NewError(connect.CodeAborted, "the lease no longer holds the job")
 		}
 		if err != nil {
 			return storeError(err)
+		}
+		if err := b.checkOwner(ctx, job.Queue); err != nil {
+			return err
+		}
+		if job.LeaseToken != tok {
+			return connect.NewError(connect.CodeAborted, "the lease no longer holds the job")
+		}
+		// Finish and Complete judge the state, so a retry after a lost answer still succeeds.
+		if job.DeadlinePassed && !strings.HasPrefix(spec.Procedure, jobServicePrefix) {
+			return connect.NewError(connect.CodeAborted, "the deadline of the job has passed")
 		}
 		ctx = runtime.WithLease(ctx, jobID, token)
 		ctx = context.WithValue(ctx, scopeKey{}, jobs.Scope{
@@ -61,6 +75,14 @@ func (b *Broker) Lease(next connect.ServerFunc) connect.ServerFunc {
 		})
 		return next(ctx, spec, stream)
 	}
+}
+
+// checkOwner answers permission_denied unless a component of the caller owns the queue.
+func (b *Broker) checkOwner(ctx context.Context, queue string) error {
+	if q, ok := b.queues[queue]; ok && slices.Contains(runtime.CallerComponents(ctx), q.Owner) {
+		return nil
+	}
+	return connect.NewError(connect.CodePermissionDenied, "the caller does not own the queue "+queue)
 }
 
 func splitLease(h string) (jobID, token string, ok bool) {

@@ -232,7 +232,7 @@ func (b *Broker) round(qs *queueState) {
 				return err
 			}
 			// The database clock set both times, so their difference is the time left.
-			start := row.LeaseExpiresAt.Time.Add(-b.cfg.LeaseTime)
+			start := row.DbNow.Time
 			w := owner[row.ID]
 			delivered[w] = append(delivered[w], &jobsv1.Lease{
 				Ref:         &jobsv1.LeaseRef{JobId: row.ID.String(), Token: row.LeaseToken.UUID.String()},

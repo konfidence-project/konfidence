@@ -14,12 +14,13 @@ SELECT pg_notify('jobs', @queue::text);
 
 -- name: GetJob :one
 SELECT id, queue, kind, priority, state, attempt, max_attempts, timeout, run_at, lease_expires_at, deadline, errors,
-       organisation_id, project_id, application_id, required_right, period_start, created_at, finished_at
+       organisation_id, project_id, application_id, required_right, period_start, created_at, finished_at, updated_at, version
 FROM broker.job
 WHERE id = @id;
 
 -- name: GetLeasedJob :one
-SELECT id, queue, kind, state, attempt, max_attempts, lease_token, lease_expires_at, deadline,
+SELECT id, queue, kind, state, attempt, max_attempts, lease_token, lease_expires_at, deadline, outcome,
+       COALESCE(deadline <= now(), false)::bool AS deadline_passed,
        organisation_id, project_id, application_id, required_right
 FROM broker.job
 WHERE id = @id;
@@ -47,13 +48,14 @@ UPDATE broker.job AS job
 SET state = 'leased',
     attempt = job.attempt + 1,
     lease_token = leased.token,
-    lease_expires_at = now() + make_interval(secs => @lease_seconds::float8),
+    lease_expires_at = LEAST(now() + make_interval(secs => @lease_seconds::float8), now() + job.timeout),
     deadline = now() + job.timeout,
+    outcome = NULL,
     updated_at = now(),
     version = job.version + 1
 FROM (SELECT unnest(@ids::uuid[]) AS id, unnest(@tokens::uuid[]) AS token) AS leased
 WHERE job.id = leased.id AND job.state = 'available'
-RETURNING job.id, job.kind, job.args, job.attempt, job.lease_token, job.lease_expires_at, job.deadline,
+RETURNING job.id, job.kind, job.args, job.attempt, job.lease_token, job.lease_expires_at, job.deadline, now()::timestamptz AS db_now,
           job.organisation_id, job.project_id, job.application_id, job.required_right;
 
 -- Runs in the transaction of LeaseJobs. The order keeps two rounds from deadlocking.
@@ -72,28 +74,29 @@ WHERE turn.served_at < now() - make_interval(secs => @idle_seconds::float8);
 
 -- name: HeartbeatJob :one
 UPDATE broker.job
-SET lease_expires_at = now() + make_interval(secs => @lease_seconds::float8),
+SET lease_expires_at = LEAST(now() + make_interval(secs => @lease_seconds::float8), COALESCE(deadline, now() + make_interval(secs => @lease_seconds::float8))),
     updated_at = now(),
     version = version + 1
 WHERE id = @id AND lease_token = @lease_token AND state = 'leased'
-RETURNING lease_expires_at, deadline;
+RETURNING lease_expires_at, deadline, now()::timestamptz AS db_now;
 
 -- name: AckJob :execrows
 UPDATE broker.job
-SET state = 'completed', finished_at = now(), lease_expires_at = NULL, deadline = NULL,
+SET outcome = 'ack', state = 'completed', finished_at = now(), lease_expires_at = NULL, deadline = NULL,
     updated_at = now(), version = version + 1
 WHERE id = @id AND lease_token = @lease_token AND state = 'leased';
 
 -- name: FinishJob :execrows
 UPDATE broker.job
-SET state = 'completed', finished_at = now(), lease_expires_at = NULL, deadline = NULL,
+SET outcome = 'ack', state = 'completed', finished_at = now(), lease_expires_at = NULL, deadline = NULL,
     updated_at = now(), version = version + 1
 WHERE id = @id AND lease_token = @lease_token AND state = 'leased';
 
 -- A null lease token matches any lease, for the sweep.
 -- name: FailJob :one
 UPDATE broker.job
-SET state = CASE WHEN attempt >= max_attempts THEN 'dead' ELSE 'available' END,
+SET outcome = 'fail',
+    state = CASE WHEN attempt >= max_attempts THEN 'dead' ELSE 'available' END,
     run_at = CASE WHEN attempt >= max_attempts THEN run_at ELSE now() + make_interval(secs => @backoff_seconds::float8) END,
     finished_at = CASE WHEN attempt >= max_attempts THEN now() ELSE NULL END,
     lease_expires_at = NULL,
@@ -106,20 +109,20 @@ RETURNING state, attempt;
 
 -- name: GiveUpJob :execrows
 UPDATE broker.job
-SET state = 'dead', finished_at = now(), lease_expires_at = NULL, deadline = NULL,
+SET outcome = 'giveup', state = 'dead', finished_at = now(), lease_expires_at = NULL, deadline = NULL,
     errors = errors || jsonb_build_array(jsonb_build_object('attempt', attempt, 'time', now(), 'message', @message::text)),
     updated_at = now(), version = version + 1
 WHERE id = @id AND lease_token = @lease_token AND state = 'leased';
 
 -- name: ReleaseJob :execrows
 UPDATE broker.job
-SET state = 'available', attempt = attempt - 1, lease_expires_at = NULL, deadline = NULL,
+SET outcome = 'release', state = 'available', attempt = attempt - 1, lease_expires_at = NULL, deadline = NULL,
     updated_at = now(), version = version + 1
 WHERE id = @id AND lease_token = @lease_token AND state = 'leased';
 
 -- name: RetryDeadJob :execrows
 UPDATE broker.job
-SET state = 'available', attempt = 0, run_at = now(), finished_at = NULL,
+SET outcome = NULL, state = 'available', attempt = 0, run_at = now(), finished_at = NULL,
     updated_at = now(), version = version + 1
 WHERE id = @id AND state = 'dead';
 
@@ -161,7 +164,7 @@ WHERE (
         )
   );
 
--- The API for background jobs. Each list filter is an array that compares with = ALL, so an
+-- The API for background jobs. A job with an application stays hidden from everyone (D-841, D-854). Each list filter is an array that compares with = ALL, so an
 -- empty array filters nothing (listfilter spec §6). A job is visible when the caller sees
 -- jobs without a scope and the job has none, or when its organisation, project, and right
 -- are among the keys that the handler checked with access.Allowed. A key is the organisation,
@@ -170,12 +173,13 @@ WHERE (
 -- name: ListJobScopes :many
 SELECT DISTINCT organisation_id, project_id, required_right
 FROM broker.job
-WHERE queue = ALL(@queues::text[])
+WHERE application_id IS NULL
+  AND organisation_id = ANY(@member_organisation_ids::uuid[])
+  AND queue = ALL(@queues::text[])
   AND kind = ALL(@kinds::text[])
   AND state = ALL(@states::text[])
   AND organisation_id = ALL(@organisation_ids::uuid[])
-  AND project_id = ALL(@project_ids::uuid[])
-  AND application_id = ALL(@application_ids::uuid[]);
+  AND project_id = ALL(@project_ids::uuid[]);
 
 -- name: ListVisibleJobs :many
 SELECT job.id, job.queue, job.kind, job.priority, job.state, job.attempt, job.max_attempts, job.timeout, job.run_at,
@@ -187,9 +191,9 @@ WHERE job.queue = ALL(@queues::text[])
   AND job.state = ALL(@states::text[])
   AND job.organisation_id = ALL(@organisation_ids::uuid[])
   AND job.project_id = ALL(@project_ids::uuid[])
-  AND job.application_id = ALL(@application_ids::uuid[])
+  AND job.application_id IS NULL
   AND (
-        (@include_unscoped::bool AND job.organisation_id IS NULL AND job.project_id IS NULL AND job.application_id IS NULL)
+        (@include_unscoped::bool AND job.organisation_id IS NULL AND job.project_id IS NULL)
      OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY(@visible_keys::text[])
   )
   AND (
@@ -207,9 +211,9 @@ WHERE job.queue = ALL(@queues::text[])
   AND job.state = ALL(@states::text[])
   AND job.organisation_id = ALL(@organisation_ids::uuid[])
   AND job.project_id = ALL(@project_ids::uuid[])
-  AND job.application_id = ALL(@application_ids::uuid[])
+  AND job.application_id IS NULL
   AND (
-        (@include_unscoped::bool AND job.organisation_id IS NULL AND job.project_id IS NULL AND job.application_id IS NULL)
+        (@include_unscoped::bool AND job.organisation_id IS NULL AND job.project_id IS NULL)
      OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY(@visible_keys::text[])
   );
 
