@@ -16,4 +16,6 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `member` serves the invite and the reset of a member. `binding` owns the role bindings.
 - Build and read public IDs only with `internal/publicid`.
 - The issuer and the keyring run in the process of the core. Reach them only through `CoreEnv.Dial`, never inside a transaction.
+- `internal/keyring` owns the table `keyring.key` and fills the wrapped key of every keyring call. Call the keyring only through it.
+- The core calls `Unlock` of the keyring before it turns ready, and refuses keyring calls until then.
 - Test outcomes through the binary and the public port, as section 10 lists.
