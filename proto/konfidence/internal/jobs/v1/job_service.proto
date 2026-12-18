@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package konfidence.internal.jobs.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+
+// JobService is served by the core on its internal port and called by the components that handle jobs.
+service JobService {
+  // Claim returns up to `capacity` leases. It waits up to the claim wait for the first job.
+  rpc Claim(ClaimRequest) returns (ClaimResponse);
+  // Heartbeat extends every lease of the caller and names the lost ones.
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  // Complete reports an outcome without a result. A finishing method reports the rest (D-555).
+  rpc Complete(CompleteRequest) returns (CompleteResponse);
+}
+
+message ClaimRequest {
+  string queue = 1;
+  repeated string kinds = 2; // full names the caller handles
+  uint32 capacity = 3; // free capacity, at least 1
+}
+
+message ClaimResponse {
+  repeated Lease leases = 1; // empty after the claim wait
+}
+
+message Lease {
+  LeaseRef ref = 1;
+  google.protobuf.Any args = 2; // the type URL names the kind
+  uint32 attempt = 3;
+  uint32 max_attempts = 4;
+  google.protobuf.Duration lease_time = 5; // until the lease expires
+  google.protobuf.Duration time_left = 6; // until the attempt deadline
+}
+
+message LeaseRef {
+  string job_id = 1;
+  string token = 2;
+}
+
+message HeartbeatRequest {
+  repeated LeaseRef leases = 1;
+}
+
+message HeartbeatResponse {
+  repeated LeaseRef lost = 1; // stop these handlers
+  google.protobuf.Duration lease_time = 2; // the new lease time of every other lease
+}
+
+message CompleteRequest {
+  LeaseRef lease = 1;
+  oneof outcome {
+    Ack ack = 2;
+    Fail fail = 3;
+    GiveUp give_up = 4;
+    Release release = 5;
+  }
+}
+
+message Ack {}
+
+message Fail {
+  string message = 1; // a public message (D-267)
+}
+
+message GiveUp {
+  string message = 1; // a public message (D-267)
+}
+
+message Release {}
+
+message CompleteResponse {}
