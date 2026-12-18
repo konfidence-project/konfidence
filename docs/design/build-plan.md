@@ -108,7 +108,7 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 - [ ] P4b: an administrator creates a project, grants a role, and invites people (D-571, D-670, D-776 to D-792). It also builds sudo mode and the session data (D-793, D-795). The slice is `projects-and-roles`. Plan 06.
   - [x] Decide who resets a person who belongs to several organisations (D-672): only a superadmin (D-780).
   - [x] Decide what an invite reveals about an address that has an account (D-677): whether it has one (D-782).
-- [ ] P4c: a person manages their own login and sessions. An organisation limits its sessions (D-747 to D-763). P4b builds sudo mode (D-793). The slice is `account-settings`. Its plan follows the Figma drafts.
+- [ ] P4c: a person manages their own login and sessions. An organisation limits its sessions (D-747 to D-763, D-801 to D-804). P4b builds sudo mode (D-793). The slice is `account-settings`. Its plan follows the Figma drafts.
 - [ ] P5 runs as three slices (D-725). The notifier spec covers them, from `controlplane/notifier/SPEC.md`.
   - [x] P5a: the internal port proves who calls it (D-277). It checks only calls toward the core (D-700). It opens only with an identity certificate (D-805 to D-808). Plan 08.
   - [ ] P5b: the jobs broker hands out jobs, from `internal/jobs/SPEC.md`.

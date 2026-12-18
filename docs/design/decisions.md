@@ -8603,3 +8603,43 @@ Ordering stays fixed per method.
   None of these pages sends a request beyond the shell.
 - Rejected: Hidden entries, because D-787 and D-790 draw them all. A note that names a later slice (D-776).
 - Replaces: none
+
+## D-801 offers fixed steps for the session length and the idle limit
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The session length offers 1, 2, 4, 8, 12, and 24 h. The idle limit offers off, 15 min, 30 min, 1 h, 2 h, 4 h, and 8 h.
+- Rejected: Free input of a duration.
+- Replaces: none
+
+D-801 refines D-758 and answers R3-1 of the P4c drafts.
+
+## D-802 restores each notice setting when "Turn off all" ends
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: When a person turns "Turn off all" off again, each event type returns to the setting it had before.
+- Rejected: Every event type on after "Turn off all" ends.
+- Replaces: none
+
+D-802 refines D-754 and answers R3-2.
+
+## D-803 shows the new address partly hidden in the mail to the old address
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The mail "Address change started" shows the new address partly hidden.
+- Rejected: The full new address. No new address at all.
+- Replaces: none
+
+D-803 refines D-763 and answers R3-3.
+
+## D-804 offers no cancel for a pending address change
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The page of a pending address change has no button "Cancel change".
+- Rejected: A button "Cancel change", which the operator found not needed.
+- Replaces: none
+
+D-804 refines D-760 and answers R3-4.
