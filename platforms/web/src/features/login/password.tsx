@@ -119,7 +119,8 @@ export function PasswordStep(props: {
   return (
     <EntryLayout title={t`Log in`}>
       <ProblemAlert problem={problem} secondsLeft={secondsLeft} />
-      <div className="flex items-center justify-between gap-3">
+      {/* The button wraps below a long address, so the address never breaks inside a word. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="min-w-0 break-words text-body-strong text-text-primary">{props.email}</p>
         <Button variant="plain" type="button" onPress={props.onOtherAddress}>
           {t`Use another address`}
