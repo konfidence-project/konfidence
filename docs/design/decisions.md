@@ -8159,8 +8159,7 @@ D-762 refines D-755.
 
 A person who did not ask for the change then learns of it at once.
 D-763 refines D-760.
-## D-746 reads the KEK from one file and names it by a hash
-## D-747 reads the KEK from one file and names it by a hash
+
 ## D-764 reads the KEK from one file and names it by a hash
 
 - Date: 2026-12-18
