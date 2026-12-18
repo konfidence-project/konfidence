@@ -8722,3 +8722,41 @@ D-814 answers a finding of the final review of P4b. The code follows in a later 
 - Replaces: none
 
 D-815 answers a finding of the final review of P4b. D-815 refines D-789.
+
+## D-816 makes the Figma frame the visual spec of a page
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The web spec names the Figma frame of each layout and control. Gate B of a slice compares a screenshot of each built page with its frame.
+- Rejected: Specs that list controls and behaviour only, which let P4b ship a shell unlike its drafts.
+- Replaces: none
+
+D-816 follows a review of the shell after P4b. The skill `feature-delivery` carries the check.
+
+## D-817 gives every navigation entry its icon from one Figma set
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Every entry of a sidebar, a settings section list, and the user menu shows its 16 px icon. The icons come from the Figma components "Icon/…". One `Icon` component in the UI holds them.
+- Rejected: Icons drawn per component, and entries without icons.
+- Replaces: none
+
+## D-818 draws the top bar of frame P2 with disabled search and approvals
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The search is a wide disabled field "Search applications, landscapes, releases" with the hint ⌘K. The disabled "Approvals" button sits on the right beside the avatar and shows no count until approvals exist.
+- Rejected: A count on the disabled button, which would count nothing.
+- Replaces: none
+
+D-818 refines D-787 and D-800.
+
+## D-819 shows the description of each project in the project menu
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: Each row of the project menu shows the name and, when set, the description. The current project carries the selection colour and a check mark. "New project" carries a plus.
+- Rejected: Names only.
+- Replaces: none
+
+D-819 follows frame P2a and refines D-788.

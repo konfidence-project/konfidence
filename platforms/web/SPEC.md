@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-819
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The web UI is the browser client of the control plane.
@@ -156,14 +156,26 @@ The admin shell keeps its navigation:
 | Avatar | opens the user menu | D-787 |
 
 - The top bar MUST draw every control of this table, also the inactive ones (D-787).
+- The top bar MUST look like Figma frame P2 `223:1746` (D-816).
+- Logo, project switcher, and search MUST sit on the left. Approvals and the avatar MUST sit on the right.
+- The search MUST be a field of up to 420 px with the hint ⌘K (D-818).
+- Its placeholder MUST read "Search applications, landscapes, releases".
+- "Approvals" MUST be an outlined button without a count while it is disabled (D-818).
+- Below 640 px, the switcher and the search MUST move to a second row.
+- Below 640 px, "Approvals" MUST show its icon only.
 - The user menu MUST hold the name, the organisations, the theme, "Account settings", and the logout.
 - The user menu MUST hold "Organisation settings" for an Administrator of the organisation (D-787).
+- The user menu MUST follow frame P2b `223:1926`, top to bottom:
+  name and address, "Account settings", organisations, "Organisation settings", theme, and "Log out".
 - The user menu MUST be the only place that switches the organisation (D-083, D-787).
 - "Account settings" MUST open `/account/overview` (D-800).
 
 The project switcher opens a menu (D-788):
 
 - The menu MUST hold a search field, the list of readable projects, and "New project" apart below the list.
+- The menu MUST look like Figma frame P2a `223:1822`, 340 px wide (D-816).
+- Each row MUST show the name and, when set, the description below it (D-819).
+- The current project MUST carry the selection colour and a check mark. "New project" MUST carry a plus.
 - The list MUST call `ListProjects` with pages of 50, and search through the filter `text : "…"`.
 - "New project" MUST show only with `project.create` on the organisation.
 - It MUST open a dialog with name and description. After the create, the Applications page of the new project opens.
@@ -195,6 +207,21 @@ Project settings                       (pinned to the bottom)
 - The sections of the project settings follow Figma frame T14, which is provisional. The plan revisits it at gate B.
 - Security of the organisation, and every project section after People, MUST be an inactive page (D-786, D-800).
 - The account settings MUST show only Overview, as an inactive page. P4c adds the sections of D-749.
+
+### 5f. Every navigation entry carries its icon from Figma
+
+| Place | Entry and icon |
+| --- | --- |
+| Project sidebar | Applications: Applications, Overview: Fleet, Landscapes: Server, Landscape groups: ClusterGroup, Metrics: Chart, Audit: Audit, Project settings: Settings |
+| Project settings | General: Sliders, People: People, Repositories and credentials: Branch, Values: Braces, Registries: Box, Bundle store: Archive, Workload identity: Key |
+| Organisation settings | Members: People, Roles: IdCard, Sign-in: LogIn, Security: Shield, Webhooks: Webhook |
+| Account settings | Overview: Overview, Personal info: Person, Security: Shield, Sessions: Monitor, Notifications: Bell, Organisations: Organisations, Keys: Key |
+| User menu | Account settings: Person, Organisation settings: Settings, Log out: LogOut |
+| Admin shell | Organisations: Organisations, Settings: Settings, Superadmins: People |
+
+- Every entry of a sidebar, a section list, and the user menu MUST show its 16 px icon (D-817).
+- The icon names follow the Figma components "Icon/…". `ui/Icon.tsx` MUST hold every icon of the UI.
+- A new icon MUST exist in Figma before the UI uses it.
 
 ## 6. Every path starts with the organisation or with admin
 
