@@ -1,7 +1,7 @@
 # Public API specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682
-**Implementation plan:** `docs/design/build-plan.md`: phase 5
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682. Also D-757, D-793, D-797, D-798
+**Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The public API is the one contract that the UI, `kden`, the Terraform provider, and CI systems call.
 This spec fixes the shape that every service of it shares: packages, methods, IDs, pages, errors, and compatibility.
@@ -56,11 +56,11 @@ service <Resource>Service { … }
 | `organisation` | organisations, sign-in settings, verified domains | organisation spec, web spec, issuer spec |
 | `superadmin` | superadmins, their links, and the flows behind these links | superadmin spec |
 | `member` | invites, resets, and memberships | member spec |
-| `access` | roles, bindings, service accounts, claim rules | access spec |
+| `access` | roles, bindings, service accounts, claim rules. `RoleService` and `BindingService` | access spec, binding spec |
 | `auth` | discovery, built-in login, and the session of the caller | issuer spec |
 | `setup` | the state of the setup and the first superadmin | setup spec |
 | `api` | reasons that no single area owns | this spec, §10 |
-| `project` | projects, repositories, credentials, grants | to come |
+| `project` | projects, the last project of a person, later repositories and credentials | [project spec](../../../controlplane/core/internal/project/SPEC.md) |
 | `application` | applications, values, dependencies, rollout graphs | to come |
 | `release` | releases and their manifests | builder spec |
 | `promotion` | promotions, gates, approvals | to come |
@@ -111,7 +111,9 @@ service <Resource>Service { … }
 | service account | `sva_` |
 | role | `rol_` |
 | binding | `bnd_` |
+| invite | `inv_` |
 
+- An invite ID MUST carry the UUID of its link row in `account.link`.
 - An ID MUST be its prefix plus the UUIDv7 of the row, in 26 lowercase Crockford base32 characters (D-302, D-536).
 - The core MUST answer `invalid_argument` for an ID with a wrong prefix, before any lookup.
 - The API MUST take IDs only. `GetOrganisationBySlug` is the one call that takes a slug.
@@ -125,6 +127,25 @@ service <Resource>Service { … }
 - `total_size` MUST count every match at the time of the call (D-537).
 - An empty `next_page_token` MUST mean the last page.
 - `ListMyOrganisations` MAY answer without pages, because a person belongs to few organisations (member spec §4).
+- `ListRoles` MAY answer without pages, because it returns the five built-in roles.
+
+## 7a. Lists filter with one expression language
+
+```text
+filter = term { "AND" term }
+term   = field ( "=" | ":" ) string
+```
+
+- A list method MAY take a `filter` string (D-798). Its spec MUST name its fields and the operator of each.
+- `=` MUST match exactly. `:` MUST match a substring without regard to case.
+- An expression MUST hold at most 8 terms and 512 bytes.
+- An unknown field, a wrong operator, or a broken expression MUST end in `invalid_argument` with `INVALID_REQUEST`.
+  Its `BadRequest` detail names the field `filter`.
+- A page token MUST bind the filter, as §7 states for every input.
+- The package `listfilter` MUST be the only parser. No package builds SQL from the text.
+- Ordering MUST stay fixed per method. A client cannot choose it.
+
+The grammar and its edge cases live in the [listfilter spec](../../../controlplane/core/internal/listfilter/SPEC.md).
 
 ## 8. Updates name their fields and prove their version
 
@@ -138,6 +159,7 @@ service <Resource>Service { … }
 - Every `Create<R>` and every named method that starts something MUST take a `request_id` (D-541).
 - A `request_id` MUST be a UUID that the client generates.
 - The core MUST keep each request ID with its caller, its method, and its response for 24 hours.
+  The capability `request` of the core stores them in the transaction of the change (D-797).
 - A repeated request ID with the same request MUST return the first response and change nothing.
 - A repeated request ID with a different request MUST end in `failed_precondition` with the reason `REQUEST_ID_REUSED`.
 - `BeginSetup` and `FinishSetup` MUST NOT take a `request_id` (D-609). A retry after a success answers `SETUP_CLOSED`.
@@ -162,7 +184,9 @@ service <Resource>Service { … }
 - Every error MUST carry an `ErrorInfo` detail with the domain `konfidence.cloud` and a reason (D-539).
 - Each area MUST declare its reasons as an enum `<Area>ErrorReason`. The reason string is the name of the value.
 - A reason that no single area owns MUST live in the enum `ApiErrorReason` of `konfidence.api.v1alpha1` (D-578).
-- `ApiErrorReason` holds `INVALID_REQUEST`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `NOT_FOUND`, `STALE_ETAG`, `REQUEST_ID_REUSED`, `CLIENT_TOO_OLD`, and `INTERNAL`.
+- `ApiErrorReason` holds `INVALID_REQUEST`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `NOT_FOUND`, `STALE_ETAG`, `REQUEST_ID_REUSED`, `CLIENT_TOO_OLD`, `SUDO_REQUIRED`, and `INTERNAL`.
+- A protected action outside sudo mode MUST end in `failed_precondition` with `SUDO_REQUIRED` (D-757, D-793).
+  Members, bindings, and later approvals share the reason, so no single area owns it.
 - An `internal` error MUST NOT show its cause to the client. The core MUST log the cause with the procedure (D-596).
 - An area MUST NOT declare a reason that `ApiErrorReason` already holds.
 - A reason MUST NOT change its meaning or its name once its package is stable.
@@ -213,6 +237,7 @@ These tests guard outcomes that a client notices (D-551, TC-39):
 | `kden` three minor versions older lists promotions | the call works |
 | `kden` four minor versions older calls | `failed_precondition` with `CLIENT_TOO_OLD` |
 | A request that breaks a validation rule | `invalid_argument` names the field, and no handler runs |
+| A list call with a filter on an unknown field | `invalid_argument` names `filter`, and no row returns |
 
 Each area tests its own features in its own spec.
 
@@ -227,9 +252,9 @@ Each area tests its own features in its own spec.
 | Turn a package stable | no | Copy it to `v1`, serve both, then deprecate `v1alpha1`. |
 | Tighten a validation rule | no | Accept old values on read, refuse them on write, and announce the change first. |
 
-## 16. Version 0.6.0 does not cover these cases
+## 16. Version 0.7.0 does not cover these cases
 
-- The syntax of filters and orderings for lists.
+- Orderings that a client chooses for lists.
 - Streaming methods for live changes (D-542).
 - Rate limits and quotas (D-545).
 - Bulk methods that change many resources in one call.
