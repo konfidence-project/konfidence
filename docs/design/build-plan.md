@@ -108,7 +108,10 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
 - [ ] P4b: an administrator creates a project, grants a role, and invites people (D-571, D-670). The slice is `projects-and-roles`. Plan 06.
   - [ ] Decide who resets a person who belongs to several organisations (D-672).
   - [ ] Decide what an invite reveals about an address that has an account (D-677).
-- [ ] P5: the notifier sends the links (D-568), and the internal port proves who calls it (D-277).
+- [ ] P5 runs as three slices (D-725). The notifier spec covers them, from `controlplane/notifier/SPEC.md`.
+  - [ ] P5a: the internal port proves who calls it (D-277). It checks only calls toward the core (D-700).
+  - [ ] P5b: the jobs broker hands out jobs, from `internal/jobs/SPEC.md`.
+  - [ ] P5c: the notifier mails the links (D-568, D-719 to D-723), and `tools/mailsink` receives them (D-729).
   - [ ] **Security risk, MUST change in P5 (D-664, D-671):** with `identity: disabled`, the core trusts the header `Konfidence-Component`.
     The port listens on loopback only. Any process on the same host can still claim to be the issuer.
     It can then create a session, read password hashes, and decrypt authenticator secrets.
