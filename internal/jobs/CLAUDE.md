@@ -9,10 +9,11 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Periodic work goes into `catalog.Schedules()` with `jobs.Every`. Every core replica enqueues it, and a unique index admits one job per period.
 - A subscriber builds its service with `jobs.Subscribe(env).Queue(q, capacity).Handle(kind.With(fn)).Build()`.
 - A handler stores its result through the finishing method of its component service, then returns nil. That method completes the job. `jobs.GiveUp(err)` skips the retries.
-- Pass the handler's `ctx` to every core call. It carries the lease, and the core checks scope and token with it.
+- Pass the handler's `ctx` to every core call. It carries the lease in the header `Konfidence-Lease`, and the core checks scope and token with it.
 - Only `jobs.Public(text, err)` reaches the UI. Never put a secret or another system's error text into it.
 - Storing a result accepts the same result twice, because a job may run twice.
 - Subscribers claim through any core replica and report outcomes with the lease token through any replica.
 - The broker shares each priority round-robin across organisations. Only Interactive jobs send a notification.
-- Only the broker in `controlplane/core` touches the job table.
+- Only the broker in `controlplane/core` touches the job table. It takes its queues and schedules at construction, by default from the catalog.
+- A job with an empty scope is visible only to a superadmin. Scopes stop at the project until the core stores applications.
 - `jobstest` runs one outcome table against the broker and the fake job queue. Add no tests beside it.
