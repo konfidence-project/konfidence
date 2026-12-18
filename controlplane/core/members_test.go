@@ -84,7 +84,8 @@ var _ = Describe("the members of an organisation", func() {
 
 		Expect(admin.b.confirmWithCode(admin)).To(Succeed())
 		Expect(admin.membersRemove(person)).To(Succeed())
-		Expect(outcome(admin.membersGet(person))).To(Equal(membersNotFound), "the member is gone")
+		_, err := admin.membersGet(person)
+		Expect(outcome(err)).To(Equal(membersNotFound), "the member is gone")
 	})
 
 	It("lets an Administrator log a member out everywhere without sudo mode", func() {
