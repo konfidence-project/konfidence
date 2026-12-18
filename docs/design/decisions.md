@@ -8475,3 +8475,40 @@ D-786 refines D-777.
   Every empty state sits on the canvas, without a card.
 - Rejected: Inline role selects in the table. Empty states in a card.
 - Replaces: none
+
+## D-805 opens the internal port only with an identity certificate
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: The core opens the internal port only when `identity` names a certificate, a key, and a CA.
+  Without `identity`, every internal call stays in the process, and no internal port opens.
+- Rejected: A secret file per installation or component, which any process of the same user reads.
+  A Unix socket with a check of the peer user, which proves a user and not a component.
+  Development certificates from the core, which add machinery and stay files of the same user.
+- Replaces: D-664 in part, for the header, and D-671
+
+P5a closes the gap of D-664 and D-671 this way.
+Until split mode, every process runs the core and the issuer together, so no call needs the port without a certificate.
+A process of the same user still reads the KEK file and the database URL. No proof on the port closes that.
+
+## D-806 drops `identity: disabled` and the header `Konfidence-Component`
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A configuration without `identity` runs as a single binary. The value `identity: disabled` and the header `Konfidence-Component` no longer exist.
+  The runtime names a network caller only by the URI SAN of its client certificate.
+  `core.listen.internal` without `identity` stops the start, and the error names both keys.
+  The default address of the internal port is `:8445` again.
+- Rejected: A flag that selects the mode. An operator would have to choose a setting without a reason to choose it.
+- Replaces: D-278, D-742, D-743
+
+The checks of D-742 and D-743 guarded a port that no longer opens without a certificate.
+
+## D-807 tests only that the internal port stays closed without a certificate
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: P5a adds one conformance test: a process without `identity` opens no internal port.
+  Tests that named their caller by the header call with a certificate of a test CA instead, and keep their outcomes.
+- Rejected: New tests of the mTLS port with forged certificates. The TLS stack of the Go standard library checks the chain.
+- Replaces: none
