@@ -44,6 +44,9 @@ type Link struct {
 	AccountID      uuid.UUID // zero unless Kind is LinkReset or LinkMemberReset
 	OrganisationID uuid.UUID // zero unless Kind is LinkInvite
 	Email          string    // empty unless Kind is LinkInvite
+	Role           string    // a value of binding.role, empty unless Kind is LinkInvite
+	ProjectID      uuid.UUID // zero unless Kind is LinkInvite and the scope is a project
+	CreatedBy      uuid.UUID // zero unless an account sent the invite
 	ExpiresAt      time.Time
 }
 
@@ -64,13 +67,16 @@ func interval(d time.Duration) pgtype.Interval {
 	return pgtype.Interval{Microseconds: d.Microseconds(), Valid: true}
 }
 
-func toLink(id uuid.UUID, kind AccountLinkKind, accountID, organisationID uuid.NullUUID, email pgtype.Text, expires pgtype.Timestamptz) Link {
+func toLink(id uuid.UUID, kind AccountLinkKind, accountID, organisationID uuid.NullUUID, email, role pgtype.Text, projectID, createdBy uuid.NullUUID, expires pgtype.Timestamptz) Link {
 	return Link{
 		ID:             id,
 		Kind:           LinkKind(kind),
 		AccountID:      accountID.UUID,
 		OrganisationID: organisationID.UUID,
 		Email:          email.String,
+		Role:           role.String,
+		ProjectID:      projectID.UUID,
+		CreatedBy:      createdBy.UUID,
 		ExpiresAt:      expires.Time,
 	}
 }
@@ -95,7 +101,7 @@ func insertLink(ctx context.Context, tx db.Tx, p CreateLinkParams) (Token, Link,
 	if err != nil {
 		return "", Link{}, fmt.Errorf("account: create link: %w", err)
 	}
-	return Token(tokenEnc.EncodeToString(raw)), toLink(row.ID, row.Kind, row.AccountID, row.OrganisationID, row.Email, row.ExpiresAt), nil
+	return Token(tokenEnc.EncodeToString(raw)), toLink(row.ID, row.Kind, row.AccountID, row.OrganisationID, row.Email, row.Role, row.ProjectID, row.CreatedBy, row.ExpiresAt), nil
 }
 
 // CreateResetLink locks the account, ends its earlier reset links, and creates
@@ -130,21 +136,6 @@ func CreateMemberResetLink(ctx context.Context, tx db.Tx, accountID uuid.UUID) (
 	return insertLink(ctx, tx, CreateLinkParams{Kind: AccountLinkKind(LinkMemberReset), Lifetime: interval(shortLifetime), AccountID: acc})
 }
 
-// CreateInvite ends the earlier invites of the organisation and the address,
-// and creates a new one. The caller holds the lock on the organisation row.
-func CreateInvite(ctx context.Context, tx db.Tx, organisationID uuid.UUID, email string) (Token, Link, error) {
-	org := uuid.NullUUID{UUID: organisationID, Valid: true}
-	if err := New(tx).EndInvites(ctx, EndInvitesParams{OrganisationID: org, Email: email}); err != nil {
-		return "", Link{}, fmt.Errorf("account: end invites: %w", err)
-	}
-	return insertLink(ctx, tx, CreateLinkParams{
-		Kind:           AccountLinkKind(LinkInvite),
-		Lifetime:       interval(inviteLife),
-		OrganisationID: org,
-		Email:          pgtype.Text{String: email, Valid: true},
-	})
-}
-
 // FindLink returns the live link of kind that token opens, or ErrLinkInvalid.
 func FindLink(ctx context.Context, r db.Reader, kind LinkKind, token Token) (Link, error) {
 	raw, err := tokenEnc.DecodeString(string(token))
@@ -161,7 +152,7 @@ func FindLink(ctx context.Context, r db.Reader, kind LinkKind, token Token) (Lin
 	if err != nil {
 		return Link{}, fmt.Errorf("account: find link: %w", err)
 	}
-	return toLink(row.ID, row.Kind, row.AccountID, row.OrganisationID, row.Email, row.ExpiresAt), nil
+	return toLink(row.ID, row.Kind, row.AccountID, row.OrganisationID, row.Email, row.Role, row.ProjectID, row.CreatedBy, row.ExpiresAt), nil
 }
 
 // UseLink marks a live link used and ended. Of two calls at once, one succeeds.

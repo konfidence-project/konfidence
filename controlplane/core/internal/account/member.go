@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"konfidence.cloud/controlplane/core/internal/db"
 )
@@ -120,7 +122,10 @@ func ReplaceLoginData(ctx context.Context, tx db.Tx, accountID uuid.UUID, d Logi
 		{"authenticator", q.DeleteAuthenticator},
 		{"recovery codes", q.DeleteRecoveryCodes},
 		{"password logins", q.DeletePasswordLogins},
-		{"sessions", q.DeleteAccountSessions},
+		{"sessions", func(ctx context.Context, id uuid.UUID) error {
+			_, err := q.DeleteAccountSessions(ctx, id)
+			return err
+		}},
 	}
 	for _, s := range steps {
 		if err := s.do(ctx, accountID); err != nil {
@@ -170,6 +175,10 @@ func CreateMembership(ctx context.Context, tx db.Tx, accountID, organisationID u
 		return fmt.Errorf("account: create membership: %w", err)
 	}
 	if n > 0 {
+		// A reset link of the member must not outlive the new membership (D-805).
+		if err := New(tx).EndMemberResetLinks(ctx, uuid.NullUUID{UUID: accountID, Valid: true}); err != nil {
+			return fmt.Errorf("account: end member reset links: %w", err)
+		}
 		return nil
 	}
 	// No new row: the account is no member, or the membership exists already.
@@ -185,4 +194,114 @@ func CreateMembership(ctx context.Context, tx db.Tx, accountID, organisationID u
 
 func toSecret(ciphertext []byte, keyID string) Secret {
 	return Secret{Ciphertext: ciphertext, KeyID: keyID}
+}
+
+// Member is one member of one organisation, for the member list and the member page.
+type Member struct {
+	AccountID        uuid.UUID
+	Name             string
+	Email            string
+	OrganisationRole string // a value of binding.role, empty without a binding on the organisation
+	ProjectCount     int    // projects with a binding of the member
+	LastLoginAt      *time.Time
+}
+
+// MemberFilter holds the terms of a listfilter.Filter. Every entry MUST hold.
+type MemberFilter struct {
+	TextPatterns []string // LIKE patterns on the name or the address
+	Roles        []string // a value of binding.role, or "none" for no role on the organisation
+}
+
+// MemberCursor is the last member of the previous page.
+type MemberCursor struct {
+	Name string
+	ID   uuid.UUID
+}
+
+func toMember(id uuid.UUID, name, email string, lastLogin pgtype.Timestamptz, role string, projects int32) Member {
+	m := Member{AccountID: id, Name: name, Email: email, OrganisationRole: role, ProjectCount: int(projects)}
+	if lastLogin.Valid {
+		t := lastLogin.Time
+		m.LastLoginAt = &t
+	}
+	return m
+}
+
+// nonNil keeps an empty filter an empty array: "= ALL (NULL)" matches nothing,
+// "= ALL ('{}')" matches everything.
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}
+
+// DeleteMembership deletes the membership and returns how many the account
+// still holds. The caller deletes the bindings first and calls EndSessions at
+// zero (D-781).
+func DeleteMembership(ctx context.Context, tx db.Tx, accountID, organisationID uuid.UUID) (int, error) {
+	q := New(tx)
+	n, err := q.DeleteMembership(ctx, DeleteMembershipParams{AccountID: accountID, OrganisationID: organisationID})
+	if err != nil {
+		return 0, fmt.Errorf("account: delete membership: %w", err)
+	}
+	if n == 0 {
+		return 0, ErrMembershipNotFound
+	}
+	remaining, err := q.CountMemberships(ctx, accountID)
+	if err != nil {
+		return 0, fmt.Errorf("account: count memberships: %w", err)
+	}
+	return int(remaining), nil
+}
+
+// CountMemberships counts the memberships of the account at the time of the call.
+func CountMemberships(ctx context.Context, r db.Reader, accountID uuid.UUID) (int, error) {
+	n, err := New(r).CountMemberships(ctx, accountID)
+	if err != nil {
+		return 0, fmt.Errorf("account: count memberships: %w", err)
+	}
+	return int(n), nil
+}
+
+// FindMembership returns the member of one organisation, or ErrMembershipNotFound.
+func FindMembership(ctx context.Context, r db.Reader, accountID, organisationID uuid.UUID) (Member, error) {
+	row, err := New(r).FindMembership(ctx, FindMembershipParams{AccountID: accountID, OrganisationID: organisationID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Member{}, ErrMembershipNotFound
+	}
+	if err != nil {
+		return Member{}, fmt.Errorf("account: find membership: %w", err)
+	}
+	return toMember(row.ID, row.Name, row.Email, row.LastLoginAt, row.OrganisationRole, row.ProjectCount), nil
+}
+
+// ListMembers returns up to limit members ordered by name, then ID, after the
+// cursor, and the number of all matches.
+func ListMembers(ctx context.Context, r db.Reader, organisationID uuid.UUID, f MemberFilter, after MemberCursor, limit int) ([]Member, int, error) {
+	q := New(r)
+	rows, err := q.ListMembers(ctx, ListMembersParams{
+		OrganisationID: organisationID,
+		TextPatterns:   nonNil(f.TextPatterns),
+		Roles:          nonNil(f.Roles),
+		AfterName:      after.Name,
+		AfterID:        after.ID,
+		N:              int32(limit), //nolint:gosec // callers bound the page size
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("account: list members: %w", err)
+	}
+	total, err := q.CountMembers(ctx, CountMembersParams{
+		OrganisationID: organisationID,
+		TextPatterns:   nonNil(f.TextPatterns),
+		Roles:          nonNil(f.Roles),
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("account: count members: %w", err)
+	}
+	page := make([]Member, len(rows))
+	for i, row := range rows {
+		page[i] = toMember(row.ID, row.Name, row.Email, row.LastLoginAt, row.OrganisationRole, row.ProjectCount)
+	}
+	return page, int(total), nil
 }

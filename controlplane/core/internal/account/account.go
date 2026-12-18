@@ -63,6 +63,8 @@ var (
 	ErrAccountNotFound = errors.New("account: no such account")
 	// ErrPasskeyNotFound means no passkey matches.
 	ErrPasskeyNotFound = errors.New("account: no such passkey")
+	// ErrMembershipNotFound means the account holds no membership in the organisation.
+	ErrMembershipNotFound = errors.New("account: no such membership")
 )
 
 const (
