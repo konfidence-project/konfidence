@@ -1,7 +1,7 @@
 # Login specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-300, D-391, D-473. Also D-632, D-644, D-645, D-652 to D-655, D-672, D-673, D-675, D-680, D-684, D-688, D-806
-**Implementation plan:** `docs/plans/05-member-login.md`
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-300, D-391, D-451, D-473. Also D-632, D-644, D-645, D-652 to D-655, D-672, D-673, D-675, D-680, D-684, D-688, D-806. And D-753, D-759, D-793, D-795
+**Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The capability `login` is the side of the core in a login. The issuer decides who may log in.
 `login` forwards `AuthService` to the issuer, serves `IssuerService`, and owns the session cookie.
@@ -24,6 +24,9 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Address hash | The keyed hash of a login address (account spec §2). |
 | Password login | A login whose password was correct and whose second factor is open (account spec §2). |
 | Replaced session | The session that the same browser held before a login (D-645). |
+| Client data | The user agent and the IP address of the browser that opens a session (D-795). |
+| Trusted proxy | A hop in `core.http.trustedProxies` whose `X-Forwarded-For` entry the core believes (core spec §7). |
+| Sudo mode | The time after a second factor in which protected actions pass (issuer spec §7.1). |
 
 ## 3. A login crosses the issuer and comes back to the core
 
@@ -38,7 +41,10 @@ browser ── AuthService ──► core: chain ──► login: forward ──
 
 - Internal API spec §7b fixes the messages, the headers, and the errors of both hops.
 - `login` MUST forward a call outside every transaction (D-300).
-- `login` MUST send the issuer nothing of the request but its message and the session ID.
+- `login` MUST send the issuer nothing of the request but its message, the session ID, and the client data.
+- `login` MUST carry the client data in the headers `Konfidence-Client-Agent` and `Konfidence-Client-Address` (section 5.2).
+- `login` MUST build both headers itself. It MUST drop headers of the same names that the client sent.
+- `login` MUST leave out `Konfidence-Client-Address` when the address is unknown.
 
 ## 4. login serves IssuerService on the internal port
 
@@ -46,6 +52,23 @@ browser ── AuthService ──► core: chain ──► login: forward ──
 - Every call MUST pass the access table of access spec §14 before its handler.
 - `CreateSession` MUST call `account.UsePasskey` and `account.CreateSession` in one transaction.
 - `CreateSession` MUST refuse a `credential_id` that does not belong to `account_id`, with `failed_precondition`.
+- `CreateSession`, `FinishCodeLogin`, and `FinishNewAuthenticator` each create a session.
+- Each of them MUST store the client data of its request, and start sudo mode (issuer spec §7.1).
+- The end of sudo mode MUST be the time of the database plus `core.sudo.length`.
+- An `ip_address` that does not parse as an IP address MUST be stored as unknown.
+
+### 4.3 login keeps sudo mode for the issuer
+
+- `BeginSudo` MUST return the passkeys of the account of the session, and whether it has an authenticator.
+- `FindSudoAuthenticator` MUST count an attempt for the address hash of the account, as section 4.2 counts a code.
+  It MUST commit the attempt before it answers, and answer `LOGIN_DELAYED` while the address waits.
+- `RenewSudo` MUST call `account.RenewSudo` in one transaction with the use of its proof.
+- For a passkey, that transaction MUST also call `account.UsePasskey`.
+- `RenewSudo` MUST refuse a passkey of another account with `failed_precondition`.
+- For a code, `RenewSudo` MUST use the time step and reset the count, as `FinishCodeLogin` does.
+- `RenewSudo` MUST refuse a used step or a changed authenticator with `failed_precondition`.
+- `EndSudo` MUST call `account.EndSudo`, and MUST succeed when sudo mode has already ended.
+- Each of the four MUST answer `not_found` for a session that has ended.
 
 ### 4.1 A failed login keeps its reason on the way to the client
 
@@ -86,8 +109,17 @@ func EndedCookie(publicURL *url.URL) string
 // Sessions finds the caller behind a cookie for the access chain (access spec §4.1).
 type Sessions struct { /* unexported */ }
 
-func NewSessions(r db.Reader) *Sessions
+func NewSessions(p *db.Pool) *Sessions
 func (s *Sessions) FindCaller(ctx context.Context, value string) (access.Caller, error)
+
+// Client is the client data of a request. Address is the zero value when it is unknown.
+type Client struct {
+	UserAgent string
+	Address   netip.Addr
+}
+
+// ClientOf reads the client data of a request. peer is the remote address of the connection.
+func ClientOf(header http.Header, peer string, trusted []netip.Prefix) Client
 ```
 
 | `publicURL` | Name | `Secure` |
@@ -97,6 +129,12 @@ func (s *Sessions) FindCaller(ctx context.Context, value string) (access.Caller,
 
 - No other package MUST build or parse the cookie.
 - `FindCaller` MUST return the kind of the account: `Superadmin` or `Member`.
+- `FindCaller` MUST fill `SessionID` and `SudoUntil` of the caller from the session (access spec §4.1).
+- `FindCaller` MUST call `account.TouchSession` after it found the session. The core writes the last activity at most once a minute (D-753).
+- A failed `TouchSession` MUST NOT fail the request. `FindCaller` logs `session touch failed` at WARN with `session_id`.
+- `RenewSudo` MUST return `SessionCookie` with the new session value and the unchanged expiry of the session.
+- `login` MUST hand the cookie to the issuer only after the commit. The old value then opens nothing.
+- `EndSudo` MUST NOT set a cookie, because the session value stays.
 - `setup`, `superadmin`, and `member` MUST create their session through `account.CreateSession`, and set `SessionCookie` only after the commit.
 
 ### 5.1 Setup, superadmin, and member register passkeys through login
@@ -116,6 +154,17 @@ func FinishRegistration(ctx context.Context, c issuerv1connect.PasskeyServiceCli
 - `FinishRegistration` MUST return `ErrRegistrationRefused` when the issuer answers `invalid_argument`.
 - Any other failure MUST reach the client as `internal`, without the code of the issuer.
 
+### 5.2 The core reads the client data from the request
+
+- The user agent MUST be the header `User-Agent`, cut to 512 bytes at a UTF-8 boundary.
+- Without a trusted proxy, the address MUST be the address of the connection.
+- When the connection comes from a trusted proxy, `ClientOf` MUST read `X-Forwarded-For` from the right.
+  It MUST skip each entry inside `core.http.trustedProxies`, and take the first other entry.
+- An entry that does not parse as an IP address MUST end the walk with an unknown address.
+- A list of trusted entries only MUST yield its leftmost entry.
+- `setup`, `superadmin`, and `member` MUST take the client data of their own request through `ClientOf`.
+- The core MUST store the raw user agent. The UI derives the browser and the system for display (D-795).
+
 ## 6. The log holds IDs only
 
 | Line at INFO | Attributes |
@@ -123,10 +172,12 @@ func FinishRegistration(ctx context.Context, c issuerv1connect.PasskeyServiceCli
 | `login` | `account_id` |
 | `logout` | `account_id` |
 | `recovery code used` | `account_id` |
+| `sudo started` | `account_id` |
+| `sudo ended` | `account_id` |
 
 - The issuer logs a failed login, because only it knows the cause (issuer spec §5.2).
 - No line and no error MUST hold a cookie, a session value, a name, or an address (D-652).
-- The same holds for a hash, a secret, and an address hash.
+- The same holds for a hash, a secret, an address hash, a user agent, and an IP address.
 
 ## 7. Conformance is tested through the public API
 
@@ -156,7 +207,16 @@ The tests of the password login act as the issuer. They call `IssuerService` on 
 | a complete login clears the count | fail 4 times, finish a login, expect 4 more attempts without a wait |
 | a superadmin has no password login | call `StartPasswordLogin` with the address of a superadmin, expect the answer for an unknown address |
 | a copy of the database names no failed address | start a login for an unknown address, expect the address in no table |
-| the log names no person | log in and out, expect no name, address, or cookie in the log |
+| the log names no person | log in, enter and end sudo mode, and log out, expect no name, address, user agent, IP address, or cookie in the log |
+| a login records the browser and its address | log in with a `User-Agent`, read the member through `GetMember`, expect that user agent and the client address |
+| a client cannot set its own address | send `Konfidence-Client-Address` with a login, expect the address of the connection on the session |
+| a trusted proxy names the client | set `core.http.trustedProxies` to the test client, send `X-Forwarded-For`, expect its address on the session |
+| an untrusted proxy names nobody | send `X-Forwarded-For` without a trusted proxy, expect the address of the connection |
+| the last activity follows use, but not every request | move the last activity 2 minutes back, call twice, expect one new time for both calls |
+| a login starts sudo mode | log in, call `GetSession`, expect `sudo_expire_time` one `core.sudo.length` after the login |
+| a renewed sudo mode replaces the cookie | finish `RenewSudo`, expect a new cookie, and `unauthenticated` for the old one |
+| a code for sudo mode counts as an attempt | fail 5 codes in the sudo dialog, expect `LOGIN_DELAYED` for the next login of that address |
+| "End now" keeps the person logged in | call `EndSudo`, expect `GetSession` to work without `sudo_expire_time` |
 
 ## 8. The login changes safely in these steps
 
@@ -164,10 +224,13 @@ The tests of the password login act as the issuer. They call `IssuerService` on 
 | --- | --- | --- |
 | Rename the cookie | no | Read both names for 12 hours, then drop the old one. |
 | Add a method to `AuthService` | yes | Forward it, and give it an access rule. |
+| Add a trusted proxy | yes | Add its CIDR to `core.http.trustedProxies`. New sessions record the client behind it. |
 
-## 9. Version 0.2.0 does not cover these cases
+## 9. Version 0.3.0 does not cover these cases
 
 - Single sign-on and tokens. Later slices add them.
 - The new hash of a password after a change of its parameters (issuer spec §18).
 - The routes under `/auth/`. They follow with single sign-on.
-- A page that lists or ends the other sessions of a person.
+- A page that lists or ends the own sessions of a person (D-753). It follows in P4c (D-795).
+- The header `Forwarded` of RFC 7239. Only `X-Forwarded-For` names a client.
+- A location from a GeoIP database (D-753).
