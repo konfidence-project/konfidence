@@ -40,7 +40,7 @@ issuer ─────── IssuerService ────────────�
 - A component MUST NOT call another component. It asks the core, and the core calls on (D-117).
 - A worker MUST call only `JobService` and its own component service (D-553).
 - A request-path component MUST accept calls only from the core (D-221).
-- Every internal service MUST listen on the internal port, through connect-go v2 (D-170).
+- Every internal service MUST be served through connect-go v2 (D-170). It answers on the internal port when the process sets `identity`, and only in the process otherwise (D-805).
 
 ## 4. Each package carries a stable version
 

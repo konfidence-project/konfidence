@@ -127,7 +127,7 @@ controlplane/core/internal/webui/
 | `core.address` | host and port | empty | Runtime §9. Read only by processes without the core. |
 | `core.listen.public` | listener | `:8443`, TLS required | Runtime §7 and §10. |
 | `core.listen.bridge` | listener | `:8444`, TLS required | Runtime §7 and §10. |
-| `core.listen.internal` | listener | `127.0.0.1:8445` | Runtime §7. TLS follows `identity`. Without identities, only loopback (runtime §10). |
+| `core.listen.internal` | listener | `:8445` | Runtime §7 and §10. Opens only with `identity`, always with mTLS. Refused without `identity` (D-805, D-806). |
 | `core.upstreams.<name>.address` | host and port | none | Runtime §8. Refused in single-binary mode. |
 | `core.database.url` | PostgreSQL URL | none | Required. The start stops while it is empty. |
 | `core.database.maxConns` | integer | `0` | `0` keeps the pgxpool default. A negative value stops the start. |
