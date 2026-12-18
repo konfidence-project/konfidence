@@ -1,6 +1,6 @@
 # Plan 07: two core replicas use the same keys, and a backup is the database plus one KEK
 
-**Slice:** keyring-envelope · **Branch:** `nirnanaaa/keyring-envelope` (D-771) · **Status:** approved
+**Slice:** keyring-envelope · **Branch:** `nirnanaaa/keyring-envelope` (D-771) · **Status:** built
 **Specs:** the five of the table below. **Decisions:** D-730 to D-732, D-734, D-740, D-741, D-763 to D-773
 
 Status values: draft, approved, built, merged.
@@ -61,6 +61,9 @@ Each case is one row of keyring spec §8, in the order of the spec.
 | T-K16 | a right webhook signature passes, and a wrong one fails | keyring §8, table 1 | G-keyring |
 | T-K17 | a webhook secret of one organisation signs nothing for another | keyring §8, table 1 | G-keyring |
 | T-K18 | the log holds no key | keyring §8, table 1 | G-keyring |
+| T-K19 | a replaced public key signs nothing | keyring §8, table 1 | gate B |
+| T-K20 | a key file with two peppers stops the upgrade | keyring §8, table 1 | gate B |
+| T-K21 | a keyring with a KEK file starts without a home folder | keyring §8, table 1 | gate B |
 | T-C1 | the issuer gets a signature through the core | keyring §8, table 2 | G-core |
 | T-C2 | an unknown organisation gets no key | keyring §8, table 2 | G-core |
 | T-C3 | two first signatures of an organisation end with one key | keyring §8, table 2 | G-core |
@@ -68,6 +71,9 @@ Each case is one row of keyring spec §8, in the order of the spec.
 | T-C4 | the issuer cannot bring a key of its own | keyring §8, table 2 | G-core |
 | T-C5 | a component cannot create a key or call `Unlock` | keyring §8, table 2 | G-core |
 | T-C6 | a component that signs nothing gets no signature | keyring §8, table 2 | G-core |
+| T-C8 | an installation with many organisations starts | keyring §8, table 2 | gate B |
+| T-C9 | the core signs nothing before its start passed | keyring §8, table 2 | gate B |
+| T-C10 | a missing pepper is never replaced while accounts exist | keyring §8, table 2 | gate B |
 | T-R1 | a token that one replica signs verifies at the other | keyring §8, table 3 | G-replicas |
 | T-R2 | a password that one replica hashed passes at the other | keyring §8, table 3 | G-replicas |
 | T-R3 | two replicas that sign first at the same time end with one key | keyring §8, table 3 | G-replicas |
@@ -219,3 +225,9 @@ Step 4 passes this JSON to the workflow verbatim.
 3. `PublicKeys` leaves the protobuf file at once. Nothing stays compatible before the first released version (D-772).
 4. A Secret of Kubernetes mounts with the mode `0644` by default, which keyring spec §5.2 refuses.
    The slice of the Helm chart sets `defaultMode: 0440`. No issue exists for it yet.
+
+## The operator accepted the findings of gate B
+
+- The three final reviews found 20 defects. The operator had all of them fixed (D-774).
+- Three fixes have no test. They are the import that stores all keys or none, and two cleanups around the KEK file.
+- A verifier still trusts the public key of the table. Keyring spec §10 names that case.

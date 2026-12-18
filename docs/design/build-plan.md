@@ -116,7 +116,7 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
   - [ ] **Security risk, MUST change in P5 (D-664, D-671):** with `identity: disabled`, the core trusts the header `Konfidence-Component`.
     The port listens on loopback only. Any process on the same host can still claim to be the issuer.
     It can then create a session, read password hashes, and decrypt authenticator secrets.
-- [ ] keyring-envelope: the keyring wraps every key with one KEK and runs in every core replica (D-730 to D-732, D-734, D-741). Plan 07. It merges after P4a.
+- [x] keyring-envelope: the keyring wraps every key with one KEK and runs in every core replica (D-730 to D-732, D-734, D-741). Plan 07. It merges after P4a.
 - [ ] Split mode: components run in processes of their own and call over the network (D-587). It has no slice yet.
 
 Exit check: one end-to-end test runs these steps against a local Postgres in CI.
