@@ -353,7 +353,9 @@ The link card shows a new link once (D-657):
 - `/invite` and `/reset` MUST handle the token as section 9a states for `/setup`: read once, memory only, no fragment left in the history.
 - The page MUST name the organisation and the address: `Join <organisation>`. A reset MUST name the address.
 - The password MUST have 15 to 128 characters after NFC. Otherwise the field shows `Use at least 15 characters.` or `Use at most 128 characters.`
-- The authenticator step MUST show the QR code of `otpauth_uri`, and the key in groups of 4 characters.
+- The authenticator step MUST show the QR code of `otpauth_uri`, and the key.
+  The key shows in groups of 4 characters with a space between them.
+- The QR code MUST carry the accessible name `QR code for your authenticator app` (D-689).
 - The browser MUST draw the QR code itself. The key MUST NOT reach another host, the history, storage, or a log.
 - The last step MUST show the 10 recovery codes once, with `Copy codes` and `I saved the codes`.
 - `I saved the codes` MUST open the organisation. The person is logged in from the moment the codes show (D-676).

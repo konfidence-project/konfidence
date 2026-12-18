@@ -477,7 +477,7 @@ func EndSession(ctx context.Context, tx db.Tx, id uuid.UUID) error
 - `AddPasskey` MUST keep every earlier passkey and every session of the account (D-646).
 - `UsePasskey` MUST store the sign count and the backup state that its caller passes.
 - The sign count MUST NOT fall. For a count that does not grow, the issuer passes the stored one again (D-667).
-- `FindSuperadminByEmail` MUST compare with `lower(email)`.
+- `FindSuperadminByEmail` and `FindMemberByEmail` MUST compare with `lower(email)` (D-689).
 - `ListSuperadmins` MUST order by `id`, which grows with time, and start after the ID `after`.
 - No function MUST delete an account or a passkey of a superadmin (D-646, D-651).
 - No error of this package MUST carry a name, an address, or a token (D-652).

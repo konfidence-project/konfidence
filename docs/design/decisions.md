@@ -7498,3 +7498,14 @@ An administrator who accepted shows as `Active`, and `New link` disappears for t
 - Replaces: none
 
 D-688 completes D-652.
+
+## D-689 settles four details that the tests of P4a asked about
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The key of an authenticator shows in groups of 4 characters with a space between them.
+  The QR code carries the accessible name `QR code for your authenticator app`.
+  The WARN line of a new key names its purpose as the key file does, such as `login-address`.
+  `FindMemberByEmail` ignores letter case, so an invite for `Lin.Chen@…` finds the member `lin.chen@…`.
+- Rejected: A key without spaces, because people type it from the screen. A check of letter case only at the finish.
+- Replaces: none

@@ -107,6 +107,7 @@ keyring:
 - It MUST then log `keyring file created` at WARN with the attribute `path`, because the operator has to back the file up.
 - The start MUST add a missing `login-address`, `recovery-code`, or `authenticator` key to an existing file (D-673).
   It MUST log `keyring key created` at WARN with the attributes `purpose` and `key_id` for each, because the backup is then out of date.
+  `purpose` holds the name of the file, such as `login-address` (D-689).
 - A start that cannot store such a key MUST fail.
 - The start MUST log `keyring file opened` at INFO with the attribute `path` for an existing file.
 - Every write MUST go to a new file in the same folder and sync it. The new file MUST have the mode `0600` from its creation.
