@@ -431,7 +431,7 @@ A component test plays the core: it keeps the wrapped keys that `CreateKey` and 
 | a broken key file stops the upgrade | unlock with a key file without a pepper, expect an error that names the path, and no KEK file |
 | a secret of one account is useless for another | encrypt with one context, decrypt with another, expect `invalid_argument` |
 | the keyring signs a webhook without showing the secret | encrypt a secret, call `HmacWithSecret`, expect the HMAC-SHA-256 that the secret gives |
-| the keyring tells a right webhook signature from a wrong one | call `HmacWithSecret` with the right MAC and with a wrong one, expect `matches` and no MAC in both answers |
+| a right webhook signature passes, and a wrong one fails | call `HmacWithSecret` with the right MAC and with a wrong one, expect `matches` and no MAC in both answers |
 | a webhook secret of one organisation signs nothing for another | call `HmacWithSecret` with the key and the ciphertext of another organisation, expect `failed_precondition` |
 | the log holds no key | start, unlock, create, sign, compute both MACs, and encrypt. Expect no KEK, no key, no wrapped key, no secret, and no plaintext in the log |
 
@@ -443,7 +443,7 @@ The tests of the core run a test keyring that answers as section 6 states (layou
 | an unknown organisation gets no key | call `Sign` as the issuer for an unknown organisation, expect `not_found`, and no key of it afterwards |
 | two first signatures of an organisation end with one key | call `Sign` as the issuer for a new organisation 8 times at once, expect one key ID in every answer |
 | the issuer cannot bring a key of its own | call `Sign` as the issuer with a `key`, expect `invalid_argument` |
-| a component cannot create or unlock keys | call `Unlock`, `CreateKey`, and `HmacWithSecret` as the issuer, expect `permission_denied` |
+| a component cannot create a key or call `Unlock` | call `Unlock`, `CreateKey`, and `HmacWithSecret` as the issuer, expect `permission_denied` |
 | a component that signs nothing gets no signature | call `Sign` on the internal port as `builder`, expect `permission_denied` |
 
 The tests of `cmd/konfidence` start `konfidence run all` as two processes on one database, with the real keyring.
@@ -455,7 +455,7 @@ The tests of `cmd/konfidence` start `konfidence run all` as two processes on one
 | two replicas that sign first at the same time end with one key | start both replicas, call `Sign` for the installation at both at once, expect one stored key that verifies both signatures |
 | an upgraded installation keeps passwords, recovery codes, and authenticators | start on an empty database with a key file. Expect the stored key IDs of the file. Expect the MACs of the pepper and the recovery code key of the file. Expect `Decrypt` to return a secret that the authenticator key of the file encrypted |
 | a wrong or missing KEK stops the start and changes nothing | start once, stop, then start with another KEK and without one. Expect an exit that names the reason, and the same rows in `keyring.key` |
-| an operator sees the settings without the folder of a person | run `config defaults`, expect `keyring` with an empty `kek.file` and an empty `file` |
+| the printed defaults name no folder of a person | run `config defaults`, expect `keyring` with an empty `kek.file` and an empty `file` |
 
 ## 9. The keyring changes safely in these steps
 
