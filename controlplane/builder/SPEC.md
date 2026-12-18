@@ -1,6 +1,6 @@
 # Builder specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The builder turns the commits of one build into a bundle: one chart and its images, each pinned by digest.
@@ -176,8 +176,8 @@ The release hash is the SHA-256 over one canonical list:
 - `FinishBuild` MUST confirm the uploads as blob spec §8 states.
 - It MUST store the digests, complete the job `BuildRelease`, and enqueue the signing job in one transaction (D-555).
 - The ack that the jobs library sends after `FinishBuild` MUST succeed without a change (jobs spec).
-- The signer MUST read the chart and the release manifest from the store and recompute their digests (D-527).
-- It MUST check that both belong to this build: organisation, application, release number, and hash.
+- The signer MUST read the chart and the source values through download links, and recompute their digests (D-884).
+- It MUST recompute the release hash, and then compose and sign the release manifest (signer spec §9, D-905).
 - The signer signs the release manifest with the manifest key (D-383). No key signs the chart itself (D-899).
 - The release exists once the core has stored the signature of the manifest. Only then MUST the core send "bundle done" (D-528).
 
