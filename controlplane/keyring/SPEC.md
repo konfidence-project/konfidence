@@ -90,6 +90,7 @@ keyring:
 
 - With a KEK file, the start MUST read it, and log `keyring kek opened` at INFO with the attributes `path` and `kek_id`.
 - Without a KEK file, the keyring MUST start without a KEK. Only `Unlock` creates one, as section 6.1 states.
+- A keyring without a KEK MUST look for the KEK file again in each `Unlock`. It MUST read a file that exists by then.
 - The keyring MUST create the KEK file with the mode `0600`, and missing folders with `0700`.
 - It MUST write a new file in the same folder and sync it.
 - It MUST then link the new file to the name of the KEK file, and sync the folder.
@@ -312,6 +313,8 @@ message HmacWithSecretResponse {
 - `Unlock` MUST unwrap every key of `keys` with the purpose and the scope that the request names (D-731, D-748).
 - An error for a key that does not unwrap MUST name the key ID.
 - It MUST also name the KEK ID of the key, and the KEK ID of the keyring.
+- An error for a missing KEK file MUST name the path of the file.
+- The column "KEK file" means the file at the time of the call.
 - The last row keeps a replica without the key file from a new pepper. A new pepper ends every stored password (D-750).
 - `Unlock` MAY run again. It MUST then name the same KEK ID and the same keys. The wrapped bytes differ, because each wrapping has a new nonce.
 - `Unlock` MUST refuse more than 64 keys.
@@ -427,8 +430,8 @@ A component test plays the core: it keeps the wrapped keys that `CreateKey` and 
 | two keyrings share one KEK | start two keyrings on one KEK file, create a key at the first, expect the second to sign with it |
 | an organisation cannot pass as another one | sign for two organisations, expect each signature to fail with the public key of the other |
 | a key that moved to another organisation signs nothing | create a key for one organisation, sign with it for another, expect `failed_precondition` |
-| a token key signs no statement | sign a statement with a `TOKEN` key, expect an error, with the purpose `TOKEN` and with the purpose `STATEMENT` |
-| a database without its KEK is useless | create keys, restart with another KEK, expect `Unlock` and `Sign` to fail, and the error to name both KEK IDs |
+| a token key signs no statement | sign a statement with a `TOKEN` key. Expect `invalid_argument` with the purpose `TOKEN`, and `failed_precondition` with the purpose `STATEMENT` |
+| a database without its KEK is useless | create keys, restart with another KEK, expect `Unlock` and `Sign` to fail, and the error of `Unlock` to name both KEK IDs |
 | a missing KEK stops the start and creates nothing | start without a KEK file, call `Unlock` with stored keys, expect an error and no KEK file |
 | a doubtful KEK file stops the start and stays as it is | start with broken content, and with a file that others can read, expect an error that names the path, and the same bytes |
 | an installation of version 0.2.0 keeps its keys | unlock with a key file, expect the same key IDs. Expect the MAC, the signature, and the plaintext that the keys of the file give. Expect the same bytes in the key file |
@@ -460,7 +463,7 @@ The tests of `cmd/konfidence` start `konfidence run all` as two processes on one
 | a password that one replica hashed passes at the other | compute the `PEPPER` MAC of one value as the issuer at both replicas, expect the same MAC and key ID |
 | two replicas that sign first at the same time end with one key | start both replicas, call `Sign` for the installation at both at once, expect one stored key that verifies both signatures |
 | an upgraded installation keeps passwords, recovery codes, and authenticators | start on an empty database with a key file. Expect the stored key IDs of the file. Expect the MACs of the pepper and the recovery code key of the file. Expect `Decrypt` to return a secret that the authenticator key of the file encrypted |
-| a wrong or missing KEK stops the start and changes nothing | start once, stop, then start with another KEK and without one. Expect an exit that names the reason, and the same rows in `keyring.key` |
+| a wrong or missing KEK stops the start and changes nothing | start once, stop, then start with another KEK and without one. Expect an exit that names both KEK IDs, or the path of the missing file. Expect the same rows in `keyring.key` |
 | the printed defaults name no folder of a person | run `config defaults`, expect `keyring` with an empty `kek.file` and an empty `file` |
 
 ## 9. The keyring changes safely in these steps
