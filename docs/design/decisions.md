@@ -8148,3 +8148,14 @@ The mark comes with the builder of slice M2. The project rule comes later.
 - Replaces: none
 
 D-762 refines D-755.
+
+## D-763 warns the old address when an address change starts and when it ends
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The old address gets a mail when a person asks for a new address. It gets a second mail when the new address takes effect. Neither mail carries a link.
+- Rejected: A silent change.
+- Replaces: none
+
+A person who did not ask for the change then learns of it at once.
+D-763 refines D-760.
