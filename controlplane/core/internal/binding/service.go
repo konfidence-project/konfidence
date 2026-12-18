@@ -342,7 +342,7 @@ func (s *Service) UpdateBinding(ctx context.Context, req *accessv1alpha1.UpdateB
 	return &accessv1alpha1.UpdateBindingResponse{Binding: toProto(changed, m.Name, m.Email, false)}, nil
 }
 
-// DeleteBinding removes one binding. Without an etag it removes the current version.
+// DeleteBinding removes one binding. Without an etag it removes the version that its checks read.
 func (s *Service) DeleteBinding(ctx context.Context, req *accessv1alpha1.DeleteBindingRequest) (*accessv1alpha1.DeleteBindingResponse, error) {
 	path, err := scopeOf(req.GetOrganisationId(), req.GetProjectId())
 	if err != nil {
@@ -364,6 +364,11 @@ func (s *Service) DeleteBinding(ctx context.Context, req *accessv1alpha1.DeleteB
 	}
 	if err := s.authorise(ctx, scopeOfBinding(old), old.Role, ""); err != nil {
 		return nil, err
+	}
+	// The checks above judged this version. A role that changed since then,
+	// such as a new Administrator, would skip sudo mode (binding spec §6).
+	if version == 0 {
+		version = old.Version
 	}
 
 	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.ReadCommitted}, func(ctx context.Context, tx db.Tx) error {
