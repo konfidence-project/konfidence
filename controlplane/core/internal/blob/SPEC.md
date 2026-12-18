@@ -1,6 +1,6 @@
 # Bundle store specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906
+**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911
 **Implementation plan:** none yet
 
 The bundle store keeps the charts, images, and source values of every release in one S3 bucket.
@@ -209,7 +209,7 @@ A release keeps its bundle when one of these holds:
 - With `maxAge` above zero, the job MUST also remove the bundle of a release older than `maxAge`.
 - `maxAge` MUST NOT remove a release that a reason of the table keeps, except the first reason.
 - A project MAY override `keep` and `maxAge` for all its applications. Without an override, the configuration file counts.
-- A removal MUST delete the reference rows of the release, and mark its bundle as removed in the capability `release`.
+- A removal MUST delete the reference rows of the release. It marks the bundle removed through the capability `release` (D-911).
 - In the same transaction, the job MUST set `collect_after = now() + collection.grace` on each blob that lost its last reference.
 - That time is only a hint. The collection checks for references again (section 10).
 - The release MUST stay in the history, with its commits and its signature. It MUST NOT be promoted again.
@@ -329,7 +329,6 @@ The package `blobtest` MUST offer a store on MinIO for tests of other packages, 
 - Uploads in several parts, for a blob above 5 GiB.
 - The deletion of every blob of an organisation after its grace period (KR-10). The slice of organisation deletion adds it.
 - A rebuild of a release whose bundle the store removed.
-- The capability `release`, which owns the release row and the flag of a removed bundle. Its spec adds the export.
-- The owner of the slot table, whose export the lifecycle job reads.
+- The specs of the capabilities `release` and `slot`. They add the exports and the write function that this spec uses (D-911).
 - Quotas per organisation or per project (D-891).
 - Client-side encryption of value blobs. The bucket encrypts them at rest (D-890).
