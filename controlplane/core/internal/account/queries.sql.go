@@ -12,6 +12,68 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addAttempt = `-- name: AddAttempt :one
+INSERT INTO account.login_attempt (address_hash, attempts, last_attempt_id, wait_until, expires_at)
+VALUES ($1, 1, $2, now(), now() + interval '24 hours')
+ON CONFLICT (address_hash) DO UPDATE SET
+    attempts = CASE WHEN login_attempt.expires_at <= now() THEN 1 ELSE login_attempt.attempts + 1 END,
+    last_attempt_id = EXCLUDED.last_attempt_id,
+    wait_until = now() + CASE
+        WHEN (CASE WHEN login_attempt.expires_at <= now() THEN 1 ELSE login_attempt.attempts + 1 END) < 5
+            THEN interval '0'
+        ELSE make_interval(secs => least(
+            300,
+            power(2, least(
+                (CASE WHEN login_attempt.expires_at <= now() THEN 1 ELSE login_attempt.attempts + 1 END) - 5,
+                20
+            ))
+        ))
+    END,
+    expires_at = now() + interval '24 hours',
+    updated_at = now(),
+    version = login_attempt.version + 1
+WHERE login_attempt.expires_at <= now() OR login_attempt.wait_until <= now()
+RETURNING last_attempt_id, attempts
+`
+
+type AddAttemptParams struct {
+	AddressHash []byte
+	AttemptID   uuid.UUID
+}
+
+type AddAttemptRow struct {
+	LastAttemptID uuid.UUID
+	Attempts      int32
+}
+
+// The row of an address without attempts is created here, so the next call has a row to lock.
+// An expired row counts as no row. A row that waits changes nothing and returns no row.
+func (q *Queries) AddAttempt(ctx context.Context, arg AddAttemptParams) (AddAttemptRow, error) {
+	row := q.db.QueryRow(ctx, addAttempt, arg.AddressHash, arg.AttemptID)
+	var i AddAttemptRow
+	err := row.Scan(&i.LastAttemptID, &i.Attempts)
+	return i, err
+}
+
+const advanceAuthenticatorStep = `-- name: AdvanceAuthenticatorStep :execrows
+UPDATE account.authenticator
+SET last_step = $1, updated_at = now(), version = version + 1
+WHERE account_id = $2 AND last_step < $1
+`
+
+type AdvanceAuthenticatorStepParams struct {
+	Step      int64
+	AccountID uuid.UUID
+}
+
+func (q *Queries) AdvanceAuthenticatorStep(ctx context.Context, arg AdvanceAuthenticatorStepParams) (int64, error) {
+	result, err := q.db.Exec(ctx, advanceAuthenticatorStep, arg.Step, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countSuperadmins = `-- name: CountSuperadmins :one
 SELECT count(*) FROM account.account WHERE kind = 'superadmin'
 `
@@ -46,6 +108,28 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (u
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const createAuthenticator = `-- name: CreateAuthenticator :exec
+INSERT INTO account.authenticator (account_id, secret, key_id, last_step)
+VALUES ($1, $2, $3, $4)
+`
+
+type CreateAuthenticatorParams struct {
+	AccountID uuid.UUID
+	Secret    []byte
+	KeyID     string
+	LastStep  int64
+}
+
+func (q *Queries) CreateAuthenticator(ctx context.Context, arg CreateAuthenticatorParams) error {
+	_, err := q.db.Exec(ctx, createAuthenticator,
+		arg.AccountID,
+		arg.Secret,
+		arg.KeyID,
+		arg.LastStep,
+	)
+	return err
 }
 
 const createChallenge = `-- name: CreateChallenge :one
@@ -105,7 +189,7 @@ func (q *Queries) CreateChallenge(ctx context.Context, arg CreateChallengeParams
 const createLink = `-- name: CreateLink :one
 INSERT INTO account.link (kind, token_hash, expires_at, account_id, organisation_id, email)
 VALUES ($1, $2, now() + $3::interval, $4, $5, $6)
-RETURNING id, kind, account_id, expires_at
+RETURNING id, kind, account_id, organisation_id, email, expires_at
 `
 
 type CreateLinkParams struct {
@@ -118,10 +202,12 @@ type CreateLinkParams struct {
 }
 
 type CreateLinkRow struct {
-	ID        uuid.UUID
-	Kind      AccountLinkKind
-	AccountID uuid.NullUUID
-	ExpiresAt pgtype.Timestamptz
+	ID             uuid.UUID
+	Kind           AccountLinkKind
+	AccountID      uuid.NullUUID
+	OrganisationID uuid.NullUUID
+	Email          pgtype.Text
+	ExpiresAt      pgtype.Timestamptz
 }
 
 func (q *Queries) CreateLink(ctx context.Context, arg CreateLinkParams) (CreateLinkRow, error) {
@@ -138,6 +224,8 @@ func (q *Queries) CreateLink(ctx context.Context, arg CreateLinkParams) (CreateL
 		&i.ID,
 		&i.Kind,
 		&i.AccountID,
+		&i.OrganisationID,
+		&i.Email,
 		&i.ExpiresAt,
 	)
 	return i, err
@@ -154,6 +242,50 @@ func (q *Queries) CreateLoginChallenge(ctx context.Context, ceremony []byte) (uu
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const createMemberAccount = `-- name: CreateMemberAccount :exec
+INSERT INTO account.account (id, kind, name, email, user_handle)
+VALUES ($1, 'member', $2, $3, $4)
+`
+
+type CreateMemberAccountParams struct {
+	ID         uuid.UUID
+	Name       string
+	Email      string
+	UserHandle []byte
+}
+
+func (q *Queries) CreateMemberAccount(ctx context.Context, arg CreateMemberAccountParams) error {
+	_, err := q.db.Exec(ctx, createMemberAccount,
+		arg.ID,
+		arg.Name,
+		arg.Email,
+		arg.UserHandle,
+	)
+	return err
+}
+
+const createMembership = `-- name: CreateMembership :execrows
+INSERT INTO account.membership (account_id, organisation_id)
+SELECT a.id, $1
+FROM account.account AS a
+WHERE a.id = $2 AND a.kind = 'member'
+ON CONFLICT (account_id, organisation_id) DO UPDATE SET updated_at = account.membership.updated_at
+`
+
+type CreateMembershipParams struct {
+	OrganisationID uuid.UUID
+	AccountID      uuid.UUID
+}
+
+// A superadmin matches no row, so the caller sees zero rows. An existing membership counts as a success.
+func (q *Queries) CreateMembership(ctx context.Context, arg CreateMembershipParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createMembership, arg.OrganisationID, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const createPasskey = `-- name: CreatePasskey :exec
@@ -186,6 +318,95 @@ func (q *Queries) CreatePasskey(ctx context.Context, arg CreatePasskeyParams) er
 	return err
 }
 
+const createPassword = `-- name: CreatePassword :exec
+INSERT INTO account.password (account_id, password_hash)
+VALUES ($1, $2)
+`
+
+type CreatePasswordParams struct {
+	AccountID    uuid.UUID
+	PasswordHash string
+}
+
+func (q *Queries) CreatePassword(ctx context.Context, arg CreatePasswordParams) error {
+	_, err := q.db.Exec(ctx, createPassword, arg.AccountID, arg.PasswordHash)
+	return err
+}
+
+const createPasswordLogin = `-- name: CreatePasswordLogin :one
+INSERT INTO account.password_login (account_id, address_hash, expires_at)
+VALUES ($1, $2, now() + interval '5 minutes')
+RETURNING id
+`
+
+type CreatePasswordLoginParams struct {
+	AccountID   uuid.UUID
+	AddressHash []byte
+}
+
+func (q *Queries) CreatePasswordLogin(ctx context.Context, arg CreatePasswordLoginParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createPasswordLogin, arg.AccountID, arg.AddressHash)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const createPasswordSetup = `-- name: CreatePasswordSetup :one
+INSERT INTO account.password_setup (link_id, account_id, name, password_hash, secret, key_id, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, now() + interval '1 hour')
+ON CONFLICT (link_id) DO UPDATE SET
+    id = uuidv7(),
+    created_at = now(),
+    updated_at = now(),
+    account_id = EXCLUDED.account_id,
+    name = EXCLUDED.name,
+    password_hash = EXCLUDED.password_hash,
+    secret = EXCLUDED.secret,
+    key_id = EXCLUDED.key_id,
+    expires_at = EXCLUDED.expires_at
+RETURNING id
+`
+
+type CreatePasswordSetupParams struct {
+	LinkID       uuid.UUID
+	AccountID    uuid.UUID
+	Name         string
+	PasswordHash string
+	Secret       []byte
+	KeyID        string
+}
+
+func (q *Queries) CreatePasswordSetup(ctx context.Context, arg CreatePasswordSetupParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createPasswordSetup,
+		arg.LinkID,
+		arg.AccountID,
+		arg.Name,
+		arg.PasswordHash,
+		arg.Secret,
+		arg.KeyID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const createRecoveryCodes = `-- name: CreateRecoveryCodes :exec
+INSERT INTO account.recovery_code (account_id, code_hash, key_id)
+SELECT $1::uuid, ($2::bytea[])[i], ($3::text[])[i]
+FROM generate_series(1, cardinality($2::bytea[])) AS i
+`
+
+type CreateRecoveryCodesParams struct {
+	AccountID  uuid.UUID
+	CodeHashes [][]byte
+	KeyIds     []string
+}
+
+func (q *Queries) CreateRecoveryCodes(ctx context.Context, arg CreateRecoveryCodesParams) error {
+	_, err := q.db.Exec(ctx, createRecoveryCodes, arg.AccountID, arg.CodeHashes, arg.KeyIds)
+	return err
+}
+
 const createSession = `-- name: CreateSession :one
 INSERT INTO account.session (account_id, value_hash, expires_at)
 VALUES ($1, $2, now() + interval '12 hours')
@@ -209,6 +430,24 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (C
 	return i, err
 }
 
+const deleteAccountSessions = `-- name: DeleteAccountSessions :exec
+DELETE FROM account.session WHERE account_id = $1
+`
+
+func (q *Queries) DeleteAccountSessions(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAccountSessions, accountID)
+	return err
+}
+
+const deleteAuthenticator = `-- name: DeleteAuthenticator :exec
+DELETE FROM account.authenticator WHERE account_id = $1
+`
+
+func (q *Queries) DeleteAuthenticator(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAuthenticator, accountID)
+	return err
+}
+
 const deleteChallenge = `-- name: DeleteChallenge :exec
 DELETE FROM account.passkey_challenge
 WHERE link_id = $1
@@ -229,6 +468,23 @@ func (q *Queries) DeleteChallenges(ctx context.Context, kind AccountLinkKind) er
 	return err
 }
 
+const deleteExpiredAttempts = `-- name: DeleteExpiredAttempts :exec
+DELETE FROM account.login_attempt
+WHERE id IN (
+    SELECT t.id
+    FROM account.login_attempt AS t
+    WHERE t.expires_at <= now()
+    ORDER BY t.expires_at
+    LIMIT 100
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+func (q *Queries) DeleteExpiredAttempts(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredAttempts)
+	return err
+}
+
 const deleteExpiredLoginChallenges = `-- name: DeleteExpiredLoginChallenges :exec
 DELETE FROM account.login_challenge
 WHERE id IN (
@@ -246,6 +502,40 @@ func (q *Queries) DeleteExpiredLoginChallenges(ctx context.Context) error {
 	return err
 }
 
+const deleteExpiredPasswordLogins = `-- name: DeleteExpiredPasswordLogins :exec
+DELETE FROM account.password_login
+WHERE id IN (
+    SELECT l.id
+    FROM account.password_login AS l
+    WHERE l.expires_at <= now()
+    ORDER BY l.expires_at
+    LIMIT 100
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+func (q *Queries) DeleteExpiredPasswordLogins(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredPasswordLogins)
+	return err
+}
+
+const deleteExpiredPasswordSetups = `-- name: DeleteExpiredPasswordSetups :exec
+DELETE FROM account.password_setup
+WHERE id IN (
+    SELECT s.id
+    FROM account.password_setup AS s
+    WHERE s.expires_at <= now()
+    ORDER BY s.expires_at
+    LIMIT 100
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+func (q *Queries) DeleteExpiredPasswordSetups(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredPasswordSetups)
+	return err
+}
+
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
 DELETE FROM account.session
 WHERE id IN (
@@ -260,6 +550,69 @@ WHERE id IN (
 
 func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, deleteExpiredSessions)
+	return err
+}
+
+const deletePasskeys = `-- name: DeletePasskeys :exec
+DELETE FROM account.passkey WHERE account_id = $1
+`
+
+func (q *Queries) DeletePasskeys(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deletePasskeys, accountID)
+	return err
+}
+
+const deletePassword = `-- name: DeletePassword :exec
+DELETE FROM account.password WHERE account_id = $1
+`
+
+func (q *Queries) DeletePassword(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deletePassword, accountID)
+	return err
+}
+
+const deletePasswordLogins = `-- name: DeletePasswordLogins :exec
+DELETE FROM account.password_login WHERE account_id = $1
+`
+
+func (q *Queries) DeletePasswordLogins(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deletePasswordLogins, accountID)
+	return err
+}
+
+const deletePasswordSetup = `-- name: DeletePasswordSetup :exec
+DELETE FROM account.password_setup WHERE link_id = $1
+`
+
+func (q *Queries) DeletePasswordSetup(ctx context.Context, linkID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deletePasswordSetup, linkID)
+	return err
+}
+
+const deleteRecoveryCode = `-- name: DeleteRecoveryCode :execrows
+DELETE FROM account.recovery_code
+WHERE account_id = $1 AND code_hash = $2
+`
+
+type DeleteRecoveryCodeParams struct {
+	AccountID uuid.UUID
+	CodeHash  []byte
+}
+
+func (q *Queries) DeleteRecoveryCode(ctx context.Context, arg DeleteRecoveryCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRecoveryCode, arg.AccountID, arg.CodeHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteRecoveryCodes = `-- name: DeleteRecoveryCodes :exec
+DELETE FROM account.recovery_code WHERE account_id = $1
+`
+
+func (q *Queries) DeleteRecoveryCodes(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRecoveryCodes, accountID)
 	return err
 }
 
@@ -302,6 +655,17 @@ type EndInvitesParams struct {
 
 func (q *Queries) EndInvites(ctx context.Context, arg EndInvitesParams) error {
 	_, err := q.db.Exec(ctx, endInvites, arg.OrganisationID, arg.Email)
+	return err
+}
+
+const endMemberResetLinks = `-- name: EndMemberResetLinks :exec
+UPDATE account.link
+SET ended_at = now(), updated_at = now(), version = version + 1
+WHERE kind = 'member_reset' AND account_id = $1 AND ended_at IS NULL
+`
+
+func (q *Queries) EndMemberResetLinks(ctx context.Context, accountID uuid.NullUUID) error {
+	_, err := q.db.Exec(ctx, endMemberResetLinks, accountID)
 	return err
 }
 
@@ -348,6 +712,19 @@ func (q *Queries) EndUsedLink(ctx context.Context, arg EndUsedLinkParams) error 
 	return err
 }
 
+const findAttemptWait = `-- name: FindAttemptWait :one
+SELECT EXTRACT(EPOCH FROM wait_until - now())::float8 AS remaining
+FROM account.login_attempt
+WHERE address_hash = $1 AND expires_at > now()
+`
+
+func (q *Queries) FindAttemptWait(ctx context.Context, addressHash []byte) (float64, error) {
+	row := q.db.QueryRow(ctx, findAttemptWait, addressHash)
+	var remaining float64
+	err := row.Scan(&remaining)
+	return remaining, err
+}
+
 const findChallenge = `-- name: FindChallenge :one
 SELECT id, link_id, user_handle, ceremony, name, email, expires_at
 FROM account.passkey_challenge
@@ -380,7 +757,7 @@ func (q *Queries) FindChallenge(ctx context.Context, linkID uuid.UUID) (FindChal
 }
 
 const findLink = `-- name: FindLink :one
-SELECT id, kind, account_id, expires_at
+SELECT id, kind, account_id, organisation_id, email, expires_at
 FROM account.link
 WHERE token_hash = $1
   AND kind = $2
@@ -394,10 +771,12 @@ type FindLinkParams struct {
 }
 
 type FindLinkRow struct {
-	ID        uuid.UUID
-	Kind      AccountLinkKind
-	AccountID uuid.NullUUID
-	ExpiresAt pgtype.Timestamptz
+	ID             uuid.UUID
+	Kind           AccountLinkKind
+	AccountID      uuid.NullUUID
+	OrganisationID uuid.NullUUID
+	Email          pgtype.Text
+	ExpiresAt      pgtype.Timestamptz
 }
 
 func (q *Queries) FindLink(ctx context.Context, arg FindLinkParams) (FindLinkRow, error) {
@@ -407,6 +786,8 @@ func (q *Queries) FindLink(ctx context.Context, arg FindLinkParams) (FindLinkRow
 		&i.ID,
 		&i.Kind,
 		&i.AccountID,
+		&i.OrganisationID,
+		&i.Email,
 		&i.ExpiresAt,
 	)
 	return i, err
@@ -425,12 +806,66 @@ func (q *Queries) FindLinkKind(ctx context.Context, tokenHash []byte) (AccountLi
 	return kind, err
 }
 
+const findMember = `-- name: FindMember :one
+SELECT id, name, email, user_handle, created_at
+FROM account.account
+WHERE id = $1 AND kind = 'member'
+`
+
+type FindMemberRow struct {
+	ID         uuid.UUID
+	Name       string
+	Email      string
+	UserHandle []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) FindMember(ctx context.Context, id uuid.UUID) (FindMemberRow, error) {
+	row := q.db.QueryRow(ctx, findMember, id)
+	var i FindMemberRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.UserHandle,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const findMemberByEmail = `-- name: FindMemberByEmail :one
+SELECT id, name, email, user_handle, created_at
+FROM account.account
+WHERE kind = 'member' AND lower(email) = lower($1::text)
+`
+
+type FindMemberByEmailRow struct {
+	ID         uuid.UUID
+	Name       string
+	Email      string
+	UserHandle []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) FindMemberByEmail(ctx context.Context, email string) (FindMemberByEmailRow, error) {
+	row := q.db.QueryRow(ctx, findMemberByEmail, email)
+	var i FindMemberByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.UserHandle,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const findPasskey = `-- name: FindPasskey :one
 SELECT p.credential_id, p.public_key, p.sign_count, p.aaguid, p.transports, p.backup_eligible, p.backup_state,
-       a.id AS account_id, a.name, a.email, a.user_handle, a.created_at
+       a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
 FROM account.passkey AS p
 JOIN account.account AS a ON a.id = p.account_id
-WHERE p.credential_id = $1 AND a.kind = 'superadmin'
+WHERE p.credential_id = $1
 `
 
 type FindPasskeyRow struct {
@@ -442,6 +877,7 @@ type FindPasskeyRow struct {
 	BackupEligible bool
 	BackupState    bool
 	AccountID      uuid.UUID
+	Kind           AccountAccountKind
 	Name           string
 	Email          string
 	UserHandle     []byte
@@ -460,6 +896,7 @@ func (q *Queries) FindPasskey(ctx context.Context, credentialID []byte) (FindPas
 		&i.BackupEligible,
 		&i.BackupState,
 		&i.AccountID,
+		&i.Kind,
 		&i.Name,
 		&i.Email,
 		&i.UserHandle,
@@ -468,17 +905,113 @@ func (q *Queries) FindPasskey(ctx context.Context, credentialID []byte) (FindPas
 	return i, err
 }
 
+const findPasswordHash = `-- name: FindPasswordHash :one
+SELECT a.id, p.password_hash
+FROM account.account AS a
+JOIN account.password AS p ON p.account_id = a.id
+WHERE a.kind = 'member' AND lower(a.email) = lower($1::text)
+`
+
+type FindPasswordHashRow struct {
+	ID           uuid.UUID
+	PasswordHash string
+}
+
+func (q *Queries) FindPasswordHash(ctx context.Context, email string) (FindPasswordHashRow, error) {
+	row := q.db.QueryRow(ctx, findPasswordHash, email)
+	var i FindPasswordHashRow
+	err := row.Scan(&i.ID, &i.PasswordHash)
+	return i, err
+}
+
+const findPasswordLogin = `-- name: FindPasswordLogin :one
+SELECT l.id, l.address_hash, l.new_secret, l.new_key_id,
+       a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at,
+       u.secret, u.key_id
+FROM account.password_login AS l
+JOIN account.account AS a ON a.id = l.account_id
+JOIN account.authenticator AS u ON u.account_id = l.account_id
+WHERE l.id = $1 AND l.expires_at > now()
+`
+
+type FindPasswordLoginRow struct {
+	ID          uuid.UUID
+	AddressHash []byte
+	NewSecret   []byte
+	NewKeyID    pgtype.Text
+	AccountID   uuid.UUID
+	Kind        AccountAccountKind
+	Name        string
+	Email       string
+	UserHandle  []byte
+	CreatedAt   pgtype.Timestamptz
+	Secret      []byte
+	KeyID       string
+}
+
+func (q *Queries) FindPasswordLogin(ctx context.Context, id uuid.UUID) (FindPasswordLoginRow, error) {
+	row := q.db.QueryRow(ctx, findPasswordLogin, id)
+	var i FindPasswordLoginRow
+	err := row.Scan(
+		&i.ID,
+		&i.AddressHash,
+		&i.NewSecret,
+		&i.NewKeyID,
+		&i.AccountID,
+		&i.Kind,
+		&i.Name,
+		&i.Email,
+		&i.UserHandle,
+		&i.CreatedAt,
+		&i.Secret,
+		&i.KeyID,
+	)
+	return i, err
+}
+
+const findPasswordSetup = `-- name: FindPasswordSetup :one
+SELECT id, link_id, account_id, name, password_hash, secret, key_id
+FROM account.password_setup
+WHERE link_id = $1 AND expires_at > now()
+`
+
+type FindPasswordSetupRow struct {
+	ID           uuid.UUID
+	LinkID       uuid.UUID
+	AccountID    uuid.UUID
+	Name         string
+	PasswordHash string
+	Secret       []byte
+	KeyID        string
+}
+
+func (q *Queries) FindPasswordSetup(ctx context.Context, linkID uuid.UUID) (FindPasswordSetupRow, error) {
+	row := q.db.QueryRow(ctx, findPasswordSetup, linkID)
+	var i FindPasswordSetupRow
+	err := row.Scan(
+		&i.ID,
+		&i.LinkID,
+		&i.AccountID,
+		&i.Name,
+		&i.PasswordHash,
+		&i.Secret,
+		&i.KeyID,
+	)
+	return i, err
+}
+
 const findSession = `-- name: FindSession :one
-SELECT s.id, s.expires_at, a.id AS account_id, a.name, a.email, a.user_handle, a.created_at
+SELECT s.id, s.expires_at, a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
 FROM account.session AS s
 JOIN account.account AS a ON a.id = s.account_id
-WHERE s.value_hash = $1 AND s.expires_at > now() AND a.kind = 'superadmin'
+WHERE s.value_hash = $1 AND s.expires_at > now()
 `
 
 type FindSessionRow struct {
 	ID         uuid.UUID
 	ExpiresAt  pgtype.Timestamptz
 	AccountID  uuid.UUID
+	Kind       AccountAccountKind
 	Name       string
 	Email      string
 	UserHandle []byte
@@ -492,6 +1025,7 @@ func (q *Queries) FindSession(ctx context.Context, valueHash []byte) (FindSessio
 		&i.ID,
 		&i.ExpiresAt,
 		&i.AccountID,
+		&i.Kind,
 		&i.Name,
 		&i.Email,
 		&i.UserHandle,
@@ -501,16 +1035,17 @@ func (q *Queries) FindSession(ctx context.Context, valueHash []byte) (FindSessio
 }
 
 const findSessionByID = `-- name: FindSessionByID :one
-SELECT s.id, s.expires_at, a.id AS account_id, a.name, a.email, a.user_handle, a.created_at
+SELECT s.id, s.expires_at, a.id AS account_id, a.kind, a.name, a.email, a.user_handle, a.created_at
 FROM account.session AS s
 JOIN account.account AS a ON a.id = s.account_id
-WHERE s.id = $1 AND s.expires_at > now() AND a.kind = 'superadmin'
+WHERE s.id = $1 AND s.expires_at > now()
 `
 
 type FindSessionByIDRow struct {
 	ID         uuid.UUID
 	ExpiresAt  pgtype.Timestamptz
 	AccountID  uuid.UUID
+	Kind       AccountAccountKind
 	Name       string
 	Email      string
 	UserHandle []byte
@@ -524,6 +1059,7 @@ func (q *Queries) FindSessionByID(ctx context.Context, id uuid.UUID) (FindSessio
 		&i.ID,
 		&i.ExpiresAt,
 		&i.AccountID,
+		&i.Kind,
 		&i.Name,
 		&i.Email,
 		&i.UserHandle,
@@ -647,6 +1183,20 @@ func (q *Queries) LockAccount(ctx context.Context, id uuid.UUID) (uuid.UUID, err
 	return id_2, err
 }
 
+const lockMember = `-- name: LockMember :one
+SELECT id
+FROM account.account
+WHERE id = $1 AND kind = 'member'
+FOR UPDATE
+`
+
+func (q *Queries) LockMember(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockMember, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockSetup = `-- name: LockSetup :exec
 SELECT pg_advisory_xact_lock(hashtextextended('konfidence.account.setup', 0))
 `
@@ -654,6 +1204,62 @@ SELECT pg_advisory_xact_lock(hashtextextended('konfidence.account.setup', 0))
 func (q *Queries) LockSetup(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockSetup)
 	return err
+}
+
+const replaceAuthenticator = `-- name: ReplaceAuthenticator :execrows
+UPDATE account.authenticator
+SET secret = $1, key_id = $2, last_step = $3, updated_at = now(), version = version + 1
+WHERE account_id = $4
+`
+
+type ReplaceAuthenticatorParams struct {
+	Secret    []byte
+	KeyID     string
+	Step      int64
+	AccountID uuid.UUID
+}
+
+func (q *Queries) ReplaceAuthenticator(ctx context.Context, arg ReplaceAuthenticatorParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replaceAuthenticator,
+		arg.Secret,
+		arg.KeyID,
+		arg.Step,
+		arg.AccountID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const resetAttempts = `-- name: ResetAttempts :exec
+DELETE FROM account.login_attempt WHERE address_hash = $1
+`
+
+func (q *Queries) ResetAttempts(ctx context.Context, addressHash []byte) error {
+	_, err := q.db.Exec(ctx, resetAttempts, addressHash)
+	return err
+}
+
+const storeNewSecret = `-- name: StoreNewSecret :execrows
+UPDATE account.password_login
+SET new_secret = $1, new_key_id = $2, expires_at = now() + interval '1 hour',
+    updated_at = now(), version = version + 1
+WHERE id = $3 AND expires_at > now() AND new_secret IS NULL
+`
+
+type StoreNewSecretParams struct {
+	NewSecret []byte
+	NewKeyID  pgtype.Text
+	ID        uuid.UUID
+}
+
+func (q *Queries) StoreNewSecret(ctx context.Context, arg StoreNewSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, storeNewSecret, arg.NewSecret, arg.NewKeyID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const superadminExists = `-- name: SuperadminExists :one
@@ -667,6 +1273,25 @@ func (q *Queries) SuperadminExists(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const takeBackAttempt = `-- name: TakeBackAttempt :exec
+UPDATE account.login_attempt
+SET attempts = greatest(attempts - 1, 0),
+    wait_until = CASE WHEN last_attempt_id = $1 THEN now() ELSE wait_until END,
+    updated_at = now(),
+    version = version + 1
+WHERE address_hash = $2
+`
+
+type TakeBackAttemptParams struct {
+	AttemptID   uuid.UUID
+	AddressHash []byte
+}
+
+func (q *Queries) TakeBackAttempt(ctx context.Context, arg TakeBackAttemptParams) error {
+	_, err := q.db.Exec(ctx, takeBackAttempt, arg.AttemptID, arg.AddressHash)
+	return err
+}
+
 const takeLoginChallenge = `-- name: TakeLoginChallenge :one
 DELETE FROM account.login_challenge
 WHERE id = $1 AND expires_at > now()
@@ -678,6 +1303,50 @@ func (q *Queries) TakeLoginChallenge(ctx context.Context, id uuid.UUID) ([]byte,
 	var ceremony []byte
 	err := row.Scan(&ceremony)
 	return ceremony, err
+}
+
+const takePasswordLoginWithCode = `-- name: TakePasswordLoginWithCode :one
+DELETE FROM account.password_login
+WHERE id = $1 AND expires_at > now() AND new_secret IS NULL
+RETURNING account_id, address_hash
+`
+
+type TakePasswordLoginWithCodeRow struct {
+	AccountID   uuid.UUID
+	AddressHash []byte
+}
+
+// A delete before every other write, so of two calls with one login exactly one gets the row.
+func (q *Queries) TakePasswordLoginWithCode(ctx context.Context, id uuid.UUID) (TakePasswordLoginWithCodeRow, error) {
+	row := q.db.QueryRow(ctx, takePasswordLoginWithCode, id)
+	var i TakePasswordLoginWithCodeRow
+	err := row.Scan(&i.AccountID, &i.AddressHash)
+	return i, err
+}
+
+const takePasswordLoginWithNewSecret = `-- name: TakePasswordLoginWithNewSecret :one
+DELETE FROM account.password_login
+WHERE id = $1 AND expires_at > now() AND new_secret IS NOT NULL
+RETURNING account_id, address_hash, new_secret, new_key_id
+`
+
+type TakePasswordLoginWithNewSecretRow struct {
+	AccountID   uuid.UUID
+	AddressHash []byte
+	NewSecret   []byte
+	NewKeyID    pgtype.Text
+}
+
+func (q *Queries) TakePasswordLoginWithNewSecret(ctx context.Context, id uuid.UUID) (TakePasswordLoginWithNewSecretRow, error) {
+	row := q.db.QueryRow(ctx, takePasswordLoginWithNewSecret, id)
+	var i TakePasswordLoginWithNewSecretRow
+	err := row.Scan(
+		&i.AccountID,
+		&i.AddressHash,
+		&i.NewSecret,
+		&i.NewKeyID,
+	)
+	return i, err
 }
 
 const useLink = `-- name: UseLink :execrows

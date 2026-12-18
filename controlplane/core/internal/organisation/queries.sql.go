@@ -123,6 +123,41 @@ func (q *Queries) FindOrganisationBySlug(ctx context.Context, slug string) (Find
 	return i, err
 }
 
+const listActiveAdministrators = `-- name: ListActiveAdministrators :many
+SELECT b.organisation_id, b.account_id, a.email
+FROM binding.binding AS b
+JOIN account.account AS a ON a.id = b.account_id
+WHERE b.role = 'administrator'
+  AND b.organisation_id = ANY($1::uuid[])
+ORDER BY b.organisation_id, a.email, a.id
+`
+
+type ListActiveAdministratorsRow struct {
+	OrganisationID uuid.UUID
+	AccountID      uuid.UUID
+	Email          string
+}
+
+func (q *Queries) ListActiveAdministrators(ctx context.Context, organisationIds []uuid.UUID) ([]ListActiveAdministratorsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveAdministrators, organisationIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveAdministratorsRow
+	for rows.Next() {
+		var i ListActiveAdministratorsRow
+		if err := rows.Scan(&i.OrganisationID, &i.AccountID, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listInvites = `-- name: ListInvites :many
 SELECT l.organisation_id, l.email, l.expires_at, (l.expires_at <= now())::boolean AS expired
 FROM account.link AS l
@@ -192,6 +227,46 @@ func (q *Queries) ListOrganisations(ctx context.Context, arg ListOrganisationsPa
 	var items []ListOrganisationsRow
 	for rows.Next() {
 		var i ListOrganisationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Slug,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrganisationsOfMember = `-- name: ListOrganisationsOfMember :many
+SELECT o.id, o.name, o.slug, o.created_at
+FROM organisation.organisation AS o
+JOIN account.membership AS m ON m.organisation_id = o.id
+WHERE m.account_id = $1
+ORDER BY o.name, o.id
+`
+
+type ListOrganisationsOfMemberRow struct {
+	ID        uuid.UUID
+	Name      string
+	Slug      string
+	CreatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListOrganisationsOfMember(ctx context.Context, accountID uuid.UUID) ([]ListOrganisationsOfMemberRow, error) {
+	rows, err := q.db.Query(ctx, listOrganisationsOfMember, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOrganisationsOfMemberRow
+	for rows.Next() {
+		var i ListOrganisationsOfMemberRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,

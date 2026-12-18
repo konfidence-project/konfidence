@@ -16,6 +16,7 @@ type AccountAccountKind string
 
 const (
 	AccountAccountKindSuperadmin AccountAccountKind = "superadmin"
+	AccountAccountKindMember     AccountAccountKind = "member"
 )
 
 func (e *AccountAccountKind) Scan(src interface{}) error {
@@ -56,10 +57,11 @@ func (ns NullAccountAccountKind) Value() (driver.Value, error) {
 type AccountLinkKind string
 
 const (
-	AccountLinkKindSetup      AccountLinkKind = "setup"
-	AccountLinkKindSuperadmin AccountLinkKind = "superadmin"
-	AccountLinkKindReset      AccountLinkKind = "reset"
-	AccountLinkKindInvite     AccountLinkKind = "invite"
+	AccountLinkKindSetup       AccountLinkKind = "setup"
+	AccountLinkKindSuperadmin  AccountLinkKind = "superadmin"
+	AccountLinkKindReset       AccountLinkKind = "reset"
+	AccountLinkKindInvite      AccountLinkKind = "invite"
+	AccountLinkKindMemberReset AccountLinkKind = "member_reset"
 )
 
 func (e *AccountLinkKind) Scan(src interface{}) error {
@@ -97,6 +99,47 @@ func (ns NullAccountLinkKind) Value() (driver.Value, error) {
 	return string(ns.AccountLinkKind), nil
 }
 
+type BindingRole string
+
+const (
+	BindingRoleAdministrator BindingRole = "administrator"
+)
+
+func (e *BindingRole) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = BindingRole(s)
+	case string:
+		*e = BindingRole(s)
+	default:
+		return fmt.Errorf("unsupported scan type for BindingRole: %T", src)
+	}
+	return nil
+}
+
+type NullBindingRole struct {
+	BindingRole BindingRole
+	Valid       bool // Valid is true if BindingRole is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullBindingRole) Scan(value interface{}) error {
+	if value == nil {
+		ns.BindingRole, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.BindingRole.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullBindingRole) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.BindingRole), nil
+}
+
 type AccountAccount struct {
 	ID         uuid.UUID
 	CreatedAt  pgtype.Timestamptz
@@ -106,6 +149,17 @@ type AccountAccount struct {
 	Name       string
 	Email      string
 	UserHandle []byte
+}
+
+type AccountAuthenticator struct {
+	ID        uuid.UUID
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+	Version   int64
+	AccountID uuid.UUID
+	Secret    []byte
+	KeyID     string
+	LastStep  int64
 }
 
 type AccountLink struct {
@@ -123,12 +177,32 @@ type AccountLink struct {
 	Email          pgtype.Text
 }
 
+type AccountLoginAttempt struct {
+	ID            uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	Version       int64
+	AddressHash   []byte
+	Attempts      int32
+	LastAttemptID uuid.UUID
+	WaitUntil     pgtype.Timestamptz
+	ExpiresAt     pgtype.Timestamptz
+}
+
 type AccountLoginChallenge struct {
 	ID        uuid.UUID
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
 	Ceremony  []byte
 	ExpiresAt pgtype.Timestamptz
+}
+
+type AccountMembership struct {
+	ID             uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
 }
 
 type AccountPasskey struct {
@@ -158,6 +232,49 @@ type AccountPasskeyChallenge struct {
 	ExpiresAt  pgtype.Timestamptz
 }
 
+type AccountPassword struct {
+	ID           uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+	Version      int64
+	AccountID    uuid.UUID
+	PasswordHash string
+}
+
+type AccountPasswordLogin struct {
+	ID          uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	Version     int64
+	AccountID   uuid.UUID
+	AddressHash []byte
+	NewSecret   []byte
+	NewKeyID    pgtype.Text
+	ExpiresAt   pgtype.Timestamptz
+}
+
+type AccountPasswordSetup struct {
+	ID           uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+	LinkID       uuid.UUID
+	AccountID    uuid.UUID
+	Name         string
+	PasswordHash string
+	Secret       []byte
+	KeyID        string
+	ExpiresAt    pgtype.Timestamptz
+}
+
+type AccountRecoveryCode struct {
+	ID        uuid.UUID
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+	AccountID uuid.UUID
+	CodeHash  []byte
+	KeyID     string
+}
+
 type AccountSession struct {
 	ID        uuid.UUID
 	CreatedAt pgtype.Timestamptz
@@ -165,6 +282,15 @@ type AccountSession struct {
 	AccountID uuid.UUID
 	ValueHash []byte
 	ExpiresAt pgtype.Timestamptz
+}
+
+type BindingBinding struct {
+	ID             uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	AccountID      uuid.UUID
+	OrganisationID uuid.UUID
+	Role           BindingRole
 }
 
 type OrganisationOrganisation struct {
