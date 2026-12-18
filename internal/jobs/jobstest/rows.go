@@ -109,7 +109,7 @@ func declareOrderRows(newDriver func() Driver) {
 	})
 
 	ginkgo.Context("when one organisation has a backlog of 50 builds and another organisation starts one", func() {
-		ginkgo.It("leases the build of the other organisation among the first two", func(ctx ginkgo.SpecContext) {
+		ginkgo.It("leases the build of the other organisation among two builds that a builder claims at once", func(ctx ginkgo.SpecContext) {
 			d := newDriver()
 			builder := jobService(d, "builder")
 			for i := range 50 {
@@ -119,16 +119,16 @@ func declareOrderRows(newDriver func() Driver) {
 			other := d.Enqueue(buildRelease.Job(wrapperspb.String("billing-api 2.0.1")).
 				Scope(jobs.Scope{Organisation: globex}))
 
-			first := claimUntilLeased(ctx, builder, builds, 1, buildRelease.Name())
-			second := claimUntilLeased(ctx, builder, builds, 1, buildRelease.Name())
-			gomega.Expect(leasedIDs(append(first, second...))).To(gomega.ContainElement(other))
+			leases := claimUntilLeased(ctx, builder, builds, 2, buildRelease.Name())
+			gomega.Expect(leases).To(gomega.HaveLen(2))
+			gomega.Expect(leasedIDs(leases)).To(gomega.ContainElement(other))
 		}, ginkgo.NodeTimeout(rowTimeout))
 	})
 }
 
 func declareFailureRows(newDriver func() Driver) {
 	ginkgo.Context("when a build fails on each of its 10 attempts", func() {
-		ginkgo.It("shows the build among the dead jobs, and runs it again after an operator retries it", func(ctx ginkgo.SpecContext) {
+		ginkgo.It("shows the build among the dead jobs, and runs it again as attempt 1 after an operator retries it, keeping its 10 errors", func(ctx ginkgo.SpecContext) {
 			d := newDriver()
 			builder := jobService(d, "builder")
 			id := d.Enqueue(buildRelease.Job(wrapperspb.String("checkout-api 1.4.2")))
@@ -148,6 +148,33 @@ func declareFailureRows(newDriver func() Driver) {
 			d.Retry(id)
 			leases := claimUntilLeased(ctx, builder, builds, 1, buildRelease.Name())
 			gomega.Expect(leases[0].GetRef().GetJobId()).To(gomega.Equal(id))
+			gomega.Expect(leases[0].GetAttempt()).To(gomega.BeEquivalentTo(1))
+			gomega.Expect(d.Get(id).Errors).To(gomega.Equal(dead.Errors))
+		}, ginkgo.NodeTimeout(rowTimeout))
+	})
+
+	ginkgo.Context("when a builder hands back a build and then reports it as failed under the same lease", func() {
+		ginkgo.It("refuses the failure with failed precondition, and the build keeps its place without an attempt or an error", func(ctx ginkgo.SpecContext) {
+			d := newDriver()
+			builder := jobService(d, "builder")
+			id := d.Enqueue(buildRelease.Job(wrapperspb.String("checkout-api 1.4.2")))
+
+			leases := claimUntilLeased(ctx, builder, builds, 1, buildRelease.Name())
+			_, err := builder.Complete(ctx, &jobsv1.CompleteRequest{
+				Lease:   leases[0].GetRef(),
+				Outcome: &jobsv1.CompleteRequest_Release{Release: &jobsv1.Release{}},
+			})
+			gomega.Expect(err).NotTo(gomega.HaveOccurred())
+
+			_, err = builder.Complete(ctx, &jobsv1.CompleteRequest{
+				Lease:   leases[0].GetRef(),
+				Outcome: &jobsv1.CompleteRequest_Fail{Fail: &jobsv1.Fail{Message: "the chart repository answered 503"}},
+			})
+			gomega.Expect(connect.CodeOf(err)).To(gomega.Equal(connect.CodeFailedPrecondition), "the answer was %v", err)
+			handedBack := d.Get(id)
+			gomega.Expect(handedBack.State).To(gomega.Equal("available"))
+			gomega.Expect(handedBack.Attempt).To(gomega.BeZero())
+			gomega.Expect(handedBack.Errors).To(gomega.BeEmpty())
 		}, ginkgo.NodeTimeout(rowTimeout))
 	})
 

@@ -32,6 +32,10 @@ const (
 // queue yet (D-830).
 var jobsBuilds = jobs.Queue{Name: "builds", Owner: "builder"}
 
+// jobsPublicID is the prefix of the public ID of a job (jobs spec §12,
+// D-854).
+const jobsPublicID publicid.Kind = "job"
+
 // jobsBuildRelease is a build of a release, which needs `release.create` on
 // its project, as the build of the catalog example does (jobs spec §5).
 var jobsBuildRelease = jobs.NewKind[*wrapperspb.StringValue](jobsBuilds).
@@ -60,15 +64,20 @@ var _ = Describe("the background jobs that a person sees", func() {
 		billing = admin.b.createProject(admin.organisationID, "Billing")
 	})
 
-	It("shows a Developer of another project none of the builds of a project", func() {
+	It("shows a Developer of another project none of the builds of a project, neither listed nor read", func() {
 		jobsEnqueueBuild(stored, admin, payments)
 		developer := p.memberWith(admin, jobsDeveloperEmail, accessv1alpha1.Role_ROLE_DEVELOPER, payments.GetId())
-		Expect(jobsListed(developer)).To(HaveLen(1), "a Developer of Payments sees its build")
+		seen := jobsListed(developer)
+		Expect(seen).To(HaveLen(1), "a Developer of Payments sees its build")
+		_, err := publicid.Parse(jobsPublicID, seen[0].GetId())
+		Expect(err).NotTo(HaveOccurred(), "the build carries a public job ID")
 		outsider := p.memberWith(admin, jobsOutsiderEmail, accessv1alpha1.Role_ROLE_DEVELOPER, billing.GetId())
 
 		listed := jobsListed(outsider)
+		_, err = jobsOf(outsider).GetJob(context.Background(), &jobsv1alpha1.GetJobRequest{JobId: seen[0].GetId()})
 
 		Expect(listed).To(BeEmpty())
+		Expect(outcome(err)).To(HavePrefix("not_found"))
 	})
 
 	It("does not let a Viewer of the project retry a dead build, and the build stays dead", func() {

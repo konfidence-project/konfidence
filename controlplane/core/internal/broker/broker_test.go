@@ -61,24 +61,34 @@ var _ = Describe("The job broker of the core", func() {
 		proxy, proxied := startProxy(url)
 		direct := openPool(url)
 		replica := startReplica(openPool(proxied))
+		builder := replica.jobs("builder")
 		id := enqueue(direct, replica.broker, buildRelease.Job(wrapperspb.String("bld-checkout-api-1.4.2")))
-		lease := claimOne(replica.jobs("builder"), buildRelease.Queue(), buildRelease.Name())
+		lease := claimOne(builder, buildRelease.Queue(), buildRelease.Name())
 
 		proxy.cut()
 		// The outage itself is the input: it lasts longer than one lease of 2 s.
 		time.Sleep(3 * time.Second)
 		proxy.restore()
 
-		builder := replica.jobs("builder")
-		var heartbeat *jobsv1.HeartbeatResponse
+		// The replica hands out another build once it reaches the database again.
+		enqueue(direct, replica.broker, buildRelease.Job(wrapperspb.String("bld-checkout-api-1.4.3")))
 		Eventually(func(g Gomega) {
-			resp, err := builder.Heartbeat(context.Background(), &jobsv1.HeartbeatRequest{Leases: []*jobsv1.LeaseRef{lease.GetRef()}})
+			resp, err := builder.Claim(context.Background(), &jobsv1.ClaimRequest{
+				Queue: buildRelease.Queue().Name, Kinds: []string{buildRelease.Name()}, Capacity: 1,
+			})
 			g.Expect(err).NotTo(HaveOccurred())
-			heartbeat = resp
+			g.Expect(resp.GetLeases()).To(HaveLen(1))
 		}).WithTimeout(5 * time.Second).WithPolling(100 * time.Millisecond).Should(Succeed())
+
+		// The builder of the first build heartbeats only after the replica has
+		// swept several times since it reached the database again, as a
+		// subscriber whose heartbeats failed during the outage does.
+		time.Sleep(800 * time.Millisecond)
+		heartbeat, err := builder.Heartbeat(context.Background(), &jobsv1.HeartbeatRequest{Leases: []*jobsv1.LeaseRef{lease.GetRef()}})
+		Expect(err).NotTo(HaveOccurred())
 		Expect(heartbeat.GetLost()).To(BeEmpty())
 
-		_, err := builder.Complete(context.Background(), ack(lease))
+		_, err = builder.Complete(context.Background(), ack(lease))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(get(direct, replica.broker, id)).To(SatisfyAll(
 			HaveField("State", "completed"),
@@ -115,11 +125,23 @@ var _ = Describe("The job broker of the core", func() {
 		first := startReplica(pool, schedule)
 		startReplica(pool, schedule)
 		startReplica(pool, schedule)
+		scanner := first.jobs("scanner")
 
-		// The elapsed period is the input: every replica tries to enqueue it.
-		time.Sleep(time.Second + 200*time.Millisecond)
+		// The scanner finishes each sweep at once, so no waiting sweep holds
+		// back the sweep of another replica. The elapsed periods are the input.
+		sweepsPerPeriod := map[int64]int{}
+		end := time.Now().Add(3*time.Second + 500*time.Millisecond)
+		for time.Now().Before(end) {
+			for _, l := range claim(scanner, sweepRepositories.Queue(), 10, sweepRepositories.Name()) {
+				job := get(pool, first.broker, uuid.MustParse(l.GetRef().GetJobId()))
+				sweepsPerPeriod[job.PeriodStart.Unix()]++
+				_, err := scanner.Complete(context.Background(), ack(l))
+				Expect(err).NotTo(HaveOccurred())
+			}
+		}
 
-		Expect(claim(first.jobs("scanner"), sweepRepositories.Queue(), 10, sweepRepositories.Name())).To(HaveLen(1))
+		Expect(len(sweepsPerPeriod)).To(BeNumerically(">=", 3), "a sweep starts in every period")
+		Expect(sweepsPerPeriod).To(HaveEach(1), "no period starts a second sweep")
 	})
 
 	It("does not pile up repository sweeps while the scanner is stopped", func() {
