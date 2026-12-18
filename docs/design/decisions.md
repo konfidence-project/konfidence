@@ -8770,3 +8770,254 @@ D-819 follows frame P2a and refines D-788.
 - Replaces: none
 
 D-820 follows frame P13 `213:877` and refines D-779.
+
+## D-821 gives applications, landscapes, and grants a core spec each
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: `controlplane/core/internal/application/SPEC.md` holds applications, their sources, and the value levels. `landscape/SPEC.md` holds landscapes and the approval of their enrolment. `grant/SPEC.md` holds grants.
+- Rejected: One spec for all three, because one package writes each table.
+- Replaces: none
+
+The specs and the Figma page of the application flow grow together, before any plan.
+
+## D-822 creates an application through a wizard
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: A person creates an application in a wizard. Its steps cover the repositories, the values, the target landscapes, and the rollout graph.
+- Rejected: Normal pages with empty states, as D-635 chose for the installation. One application needs several repositories, values, landscapes, and a graph before it works.
+- Replaces: none
+
+D-635 keeps holding for the steps after the setup of an installation.
+D-829 keeps a draft when a person leaves the wizard halfway. D-830 drops the values step.
+
+## D-823 shows every source kind and enables Git only
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: A source picks its kind from Git, OCI, and HTTP from the first version. Version 0.1.0 enables Git only and shows OCI and HTTP disabled.
+- Rejected: A Git-only form that gains a kind field later.
+- Replaces: none
+
+D-823 refines D-491 and D-504.
+
+## D-824 gives an application one chart source and ranked values sources
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: An application has exactly one chart source and zero or more values sources. Each source names a repository, a branch or a tag pattern, and its configured paths.
+- Rejected: Sources without a role, which leave the chart ambiguous.
+- Replaces: none
+
+D-824 applies D-506 and D-501. D-077 ranks the values sources.
+
+## D-825 creates a credential inside the wizard
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The source step of the wizard creates a new credential in place. It also offers the existing credentials of the project.
+- Rejected: A link to the project settings, which breaks the wizard.
+- Replaces: none
+
+## D-826 shows the whole rollout graph from the first moment
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The wizard defines the rings, so the overview of a new application shows its whole graph. Each ring that no rollout has reached shows the state "never used".
+- Rejected: An overview that hides the graph until the first release.
+- Replaces: none
+
+D-826 refines D-100. D-103 keeps the editor of the graph in the settings.
+
+## D-827 lets every project deploy to a landscape in open-deploy mode
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A landscape runs in open-deploy mode by default. Every project of its organisation then deploys to it without a grant. A landscape admin MAY switch to grant mode, where D-040 and D-443 apply.
+- Rejected: A grant for every pair of project and landscape. The approval of the enrolment already admitted the landscape to the organisation (D-344).
+- Replaces: D-040 in part, for landscapes in open-deploy mode
+
+D-827 also narrows D-078: a grant limits a project only on a landscape in grant mode.
+
+## D-828 draws the application flow on the Figma page "Applications · 2026-12"
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The frames of the flow carry the IDs A1 and up, and their states AT1 and up. Each frame has a caption with its decisions, as on the page "Projects and roles · 2026-12".
+- Rejected: Continuing the P series of the projects slice.
+- Replaces: none
+
+The section list of the application settings is a first draft for a joint review.
+
+## D-829 keeps a draft of the application wizard for its author
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The application wizard keeps a draft for the person who started it. The Applications page lists the draft until that person finishes or discards it.
+- Rejected: A wizard that loses its input when the person leaves, which D-635 feared.
+- Replaces: none
+
+D-829 answers Q-547.
+
+## D-830 leaves the values out of the wizard of version 0.1.0
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The wizard has five steps: application, sources, landscapes, rollout graph, and review. A person sets values in the application settings after the create.
+- Rejected: A values step with a preview of the merged values. The preview needs the chart and the values sources, which no scan has read yet.
+- Replaces: D-822 in part, for the values step
+
+## D-831 sends the approval request of a grant-mode landscape on the first deploy
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The wizard lets a person pick a landscape or group in grant mode. Its landscape administrator receives a request to approve the application on its first deploy there. Nobody requests it by hand.
+- Rejected: A "Request grant" button that a Project owner presses before the wizard can go on.
+- Replaces: D-443 in part, for landscapes that an application targets
+
+D-831 refines D-827. D-833 lets the approval cover the whole project.
+
+## D-832 names the HTTPS token a Personal Access Token in the UI
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The credential form offers GitHub App, Personal Access Token, and SSH key.
+- Rejected: "HTTPS token", which GitHub users do not recognise.
+- Replaces: none
+
+D-832 names the credential of D-504.
+
+## D-833 lets one approval of a grant-mode landscape cover the whole project
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The approval that D-831 requests creates the grant between the project and the landscape. Every later application of that project deploys there without a new request.
+- Rejected: One approval per application.
+- Replaces: none
+
+D-833 answers Q-548. D-040 keeps one grant per project and landscape.
+
+## D-834 gives project repositories and credentials a spec of their own
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: `controlplane/core/internal/repository/SPEC.md` holds the repositories of a project and the metadata of their credentials. The keyring keeps every secret. A source names a repository by its ID.
+- Rejected: Repositories inside the application spec. The scanner scans a repository once per project (D-520).
+- Replaces: D-821 in part, for repositories and credentials
+
+## D-835 puts the rollout graph into the application spec
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: The package `application` writes the rings and the edges of each application. The promoter only reads them.
+- Rejected: A spec of its own for the graph. The wizard would then need a second call besides the create.
+- Replaces: D-821 in part, for rings and edges
+
+D-835 applies D-418.
+
+## D-836 creates an application with its whole body in one transaction
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: The wizard keeps its draft as one JSON document per author and project. `CreateApplication` takes the application, its sources, its rings, and its edges. It carries a `request_id`, writes everything in one transaction, and deletes the draft.
+- Rejected: One call per part, which leaves half an application after a failure.
+- Replaces: none
+
+D-836 implements D-829 and applies D-541.
+
+## D-837 keeps every secret out of a draft
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: "Create credential" in the wizard hands the secret to the keyring at once. The draft keeps only the ID of the credential.
+- Rejected: A secret inside the draft until the create.
+- Replaces: none
+
+D-837 applies D-825 and D-079.
+
+## D-838 counts open-deploy mode as a grant to every project
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A landscape in open-deploy mode counts as granted to every project of its organisation. A landscape in grant mode counts as granted only after an approval (D-833). Only an Administrator switches the mode.
+- Rejected: A rule for open deploy beside the grant, which would change the access spec in two places.
+- Replaces: none
+
+D-838 keeps rule 9 of the access spec unchanged, and implements D-827.
+
+## D-839 stores no landscape selection apart from the rings
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: The rings of an application hold its landscape groups and single landscapes (D-118). The draft keeps the landscapes that no ring holds yet. A create fails while one is left over.
+- Rejected: A stored selection beside the rings, which could disagree with them.
+- Replaces: none
+
+## D-840 keeps values as immutable versions per level and scope
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: Each save of values on a level and scope adds a version and changes no earlier one. The package `application` owns them.
+- Rejected: Values that change in place. A change of values makes a release (D-032), and the values rollout needs history (D-511, D-513).
+- Replaces: none
+
+## D-841 keeps the name of an application unique in its project
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: Two applications of one project MUST NOT share a name. `kden` names an application by its name.
+- Rejected: Free names as for projects (D-638), which would make a name in `kden` ambiguous.
+- Replaces: none
+
+D-841 answers Q-549.
+
+## D-842 lets whoever manages landscapes create them and set their labels
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: The permission `landscape.manage` creates a landscape, opens its pairing screen, sets its labels, and switches its deploy mode. An Administrator holds it. The landscape operator on the cluster needs none of it.
+- Rejected: Labels that the bridge reports. A landscape operator role in the control plane.
+- Replaces: D-838 in part, for who switches the deploy mode. `landscape.manage` replaces `landscape.enrol` of the access spec
+
+D-842 answers Q-550 and Q-552. Q-555 asks which bindings besides the Administrator may carry it.
+
+## D-843 puts each landscape and group into one ring of an application at most
+
+- Date: 2026-12-18
+- Stage: 3
+- Decision: One landscape or landscape group appears in at most one ring of one application. A create or a graph change that breaks this fails.
+- Rejected: A landscape in two rings, which would deploy it twice in one rollout.
+- Replaces: none
+
+D-843 answers Q-551.
+
+## D-844 keeps projects running when a landscape switches to grant mode
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: A switch to grant mode approves a grant for every project with a slot on the landscape. Nothing that runs stops.
+- Rejected: Requests for every project, which would hold back their next deploy.
+- Replaces: none
+
+D-844 answers Q-553.
+
+## D-845 lists every landscape in the wizard and marks grant-mode ones inactive
+
+- Date: 2026-12-18
+- Stage: 8
+- Decision: The wizard lists every landscape and group of the organisation with name and labels. A landscape in grant mode without an approved grant shows as inactive and stays selectable (D-831).
+- Rejected: A wizard that hides landscapes without a grant.
+- Replaces: none
+
+D-845 answers Q-554. Rule 9 of the access spec needs a change for it.
+
+## D-846 gives landscape.manage to Administrators and custom roles only
+
+- Date: 2026-12-18
+- Stage: 2
+- Decision: Only the Administrator role carries `landscape.manage` among the built-in roles. A custom role on the organisation MAY carry it too.
+- Rejected: A built-in role "Landscape manager". A binding on a project that reaches landscapes.
+- Replaces: none
+
+D-846 answers Q-555 and refines D-842.
