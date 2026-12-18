@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"konfidence.cloud/controlplane/core/internal/db"
 )
@@ -18,18 +19,29 @@ type Attempt struct {
 	Wait time.Duration // above zero: the address waits, and nothing was counted
 }
 
+// attemptNow is the time that the attempt queries use. A nil now keeps the
+// database clock, which is the only clock across core replicas; tests pass a
+// clock that they control.
+func attemptNow(now func() time.Time) pgtype.Timestamptz {
+	if now == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: now(), Valid: true}
+}
+
 // AddAttempt counts an attempt before its check. It locks the row of the
 // address hash, so parallel attempts count one after the other (D-675).
-func AddAttempt(ctx context.Context, tx db.Tx, addressHash []byte) (Attempt, error) {
+func AddAttempt(ctx context.Context, tx db.Tx, addressHash []byte, now func() time.Time) (Attempt, error) {
 	q := New(tx)
-	if err := q.DeleteExpiredAttempts(ctx); err != nil {
+	at := attemptNow(now)
+	if err := q.DeleteExpiredAttempts(ctx, at); err != nil {
 		return Attempt{}, fmt.Errorf("account: delete expired attempts: %w", err)
 	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Attempt{}, fmt.Errorf("account: draw attempt id: %w", err)
 	}
-	row, err := q.AddAttempt(ctx, AddAttemptParams{AddressHash: addressHash, AttemptID: id})
+	row, err := q.AddAttempt(ctx, AddAttemptParams{AddressHash: addressHash, AttemptID: id, Now: at})
 	if err == nil {
 		return Attempt{ID: row.LastAttemptID}, nil
 	}
@@ -37,7 +49,7 @@ func AddAttempt(ctx context.Context, tx db.Tx, addressHash []byte) (Attempt, err
 		return Attempt{}, fmt.Errorf("account: add attempt: %w", err)
 	}
 	// The row waits and nothing was counted.
-	secs, err := q.FindAttemptWait(ctx, addressHash)
+	secs, err := q.FindAttemptWait(ctx, FindAttemptWaitParams{AddressHash: addressHash, Now: at})
 	if err != nil {
 		return Attempt{}, fmt.Errorf("account: read attempt wait: %w", err)
 	}
@@ -50,8 +62,8 @@ func AddAttempt(ctx context.Context, tx db.Tx, addressHash []byte) (Attempt, err
 
 // TakeBackAttempt subtracts one attempt. The wait ends only when attemptID is
 // still the last attempt.
-func TakeBackAttempt(ctx context.Context, tx db.Tx, addressHash []byte, attemptID uuid.UUID) error {
-	err := New(tx).TakeBackAttempt(ctx, TakeBackAttemptParams{AddressHash: addressHash, AttemptID: attemptID})
+func TakeBackAttempt(ctx context.Context, tx db.Tx, addressHash []byte, attemptID uuid.UUID, now func() time.Time) error {
+	err := New(tx).TakeBackAttempt(ctx, TakeBackAttemptParams{AddressHash: addressHash, AttemptID: attemptID, Now: attemptNow(now)})
 	if err != nil {
 		return fmt.Errorf("account: take back attempt: %w", err)
 	}

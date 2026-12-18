@@ -54,7 +54,7 @@ func (s *IssuerService) addressHash(ctx context.Context, email string) ([]byte, 
 func (s *IssuerService) addAttempt(ctx context.Context, hash []byte) (account.Attempt, error) {
 	var attempt account.Attempt
 	err := s.pool.InTx(ctx, db.TxOptions{}, func(ctx context.Context, tx db.Tx) (err error) {
-		attempt, err = account.AddAttempt(ctx, tx, hash)
+		attempt, err = account.AddAttempt(ctx, tx, hash, s.now)
 		return err
 	})
 	if err != nil {
@@ -168,7 +168,7 @@ func (s *IssuerService) AcceptPassword(ctx context.Context, req *issuerv1.Accept
 		if err := account.LockPassword(ctx, tx, req.GetEmail(), accountID, password); err != nil {
 			return err
 		}
-		if err := account.TakeBackAttempt(ctx, tx, hash, attemptID); err != nil {
+		if err := account.TakeBackAttempt(ctx, tx, hash, attemptID, s.now); err != nil {
 			return err
 		}
 		challengeID, err = account.CreatePasswordLogin(ctx, tx, accountID, hash)
@@ -277,7 +277,7 @@ func (s *IssuerService) UseRecoveryCode(ctx context.Context, req *issuerv1.UseRe
 			return err
 		}
 		owner = l.Account.ID
-		return account.TakeBackAttempt(ctx, tx, l.AddressHash, attemptID)
+		return account.TakeBackAttempt(ctx, tx, l.AddressHash, attemptID, s.now)
 	})
 	if err != nil {
 		return nil, passwordLoginError(err)

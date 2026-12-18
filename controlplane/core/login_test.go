@@ -245,7 +245,7 @@ var _ = Describe("the login of a member", func() {
 	})
 
 	It("logs a password login and a logout without the name, the e-mail address, the secrets, or the session cookie", func() {
-		p, saved := loginMemberWithPassword()
+		p, saved := loginMemberWithPassword(nil)
 		b := p.newBrowser()
 		Expect(b.passwordLogin(saved)).To(Succeed())
 		cookie := b.cookie()

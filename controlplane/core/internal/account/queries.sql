@@ -284,42 +284,43 @@ WHERE link_id = @link_id AND expires_at > now();
 -- name: DeletePasswordSetup :exec
 DELETE FROM account.password_setup WHERE link_id = @link_id;
 
+-- now is NULL in production, so the database clock stays the only clock across replicas; tests pass a fixed time.
 -- The row of an address without attempts is created here, so the next call has a row to lock.
 -- An expired row counts as no row. A row that waits changes nothing and returns no row.
 -- name: AddAttempt :one
 INSERT INTO account.login_attempt (address_hash, attempts, last_attempt_id, wait_until, expires_at)
-VALUES (@address_hash, 1, @attempt_id, now(), now() + interval '24 hours')
+VALUES (@address_hash, 1, @attempt_id, coalesce(sqlc.narg(now)::timestamptz, now()), coalesce(sqlc.narg(now)::timestamptz, now()) + interval '24 hours')
 ON CONFLICT (address_hash) DO UPDATE SET
-    attempts = CASE WHEN login_attempt.expires_at <= now() THEN 1 ELSE login_attempt.attempts + 1 END,
+    attempts = CASE WHEN login_attempt.expires_at <= coalesce(sqlc.narg(now)::timestamptz, now()) THEN 1 ELSE login_attempt.attempts + 1 END,
     last_attempt_id = EXCLUDED.last_attempt_id,
-    wait_until = now() + CASE
-        WHEN (CASE WHEN login_attempt.expires_at <= now() THEN 1 ELSE login_attempt.attempts + 1 END) < 5
+    wait_until = coalesce(sqlc.narg(now)::timestamptz, now()) + CASE
+        WHEN (CASE WHEN login_attempt.expires_at <= coalesce(sqlc.narg(now)::timestamptz, now()) THEN 1 ELSE login_attempt.attempts + 1 END) < 5
             THEN interval '0'
         ELSE make_interval(secs => least(
             300,
             power(2, least(
-                (CASE WHEN login_attempt.expires_at <= now() THEN 1 ELSE login_attempt.attempts + 1 END) - 5,
+                (CASE WHEN login_attempt.expires_at <= coalesce(sqlc.narg(now)::timestamptz, now()) THEN 1 ELSE login_attempt.attempts + 1 END) - 5,
                 20
             ))
         ))
     END,
-    expires_at = now() + interval '24 hours',
-    updated_at = now(),
+    expires_at = coalesce(sqlc.narg(now)::timestamptz, now()) + interval '24 hours',
+    updated_at = coalesce(sqlc.narg(now)::timestamptz, now()),
     version = login_attempt.version + 1
-WHERE login_attempt.expires_at <= now() OR login_attempt.wait_until <= now()
+WHERE login_attempt.expires_at <= coalesce(sqlc.narg(now)::timestamptz, now()) OR login_attempt.wait_until <= coalesce(sqlc.narg(now)::timestamptz, now())
 RETURNING last_attempt_id, attempts;
 
 -- name: FindAttemptWait :one
-SELECT EXTRACT(EPOCH FROM wait_until - now())::float8 AS remaining
+SELECT EXTRACT(EPOCH FROM wait_until - coalesce(sqlc.narg(now)::timestamptz, now()))::float8 AS remaining
 FROM account.login_attempt
-WHERE address_hash = @address_hash AND expires_at > now();
+WHERE address_hash = @address_hash AND expires_at > coalesce(sqlc.narg(now)::timestamptz, now());
 
 -- name: DeleteExpiredAttempts :exec
 DELETE FROM account.login_attempt
 WHERE id IN (
     SELECT t.id
     FROM account.login_attempt AS t
-    WHERE t.expires_at <= now()
+    WHERE t.expires_at <= coalesce(sqlc.narg(now)::timestamptz, now())
     ORDER BY t.expires_at
     LIMIT 100
     FOR UPDATE SKIP LOCKED
@@ -328,8 +329,8 @@ WHERE id IN (
 -- name: TakeBackAttempt :exec
 UPDATE account.login_attempt
 SET attempts = greatest(attempts - 1, 0),
-    wait_until = CASE WHEN last_attempt_id = @attempt_id THEN now() ELSE wait_until END,
-    updated_at = now(),
+    wait_until = CASE WHEN last_attempt_id = @attempt_id THEN coalesce(sqlc.narg(now)::timestamptz, now()) ELSE wait_until END,
+    updated_at = coalesce(sqlc.narg(now)::timestamptz, now()),
     version = version + 1
 WHERE address_hash = @address_hash;
 

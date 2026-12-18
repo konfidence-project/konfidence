@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/url"
+	"time"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -27,13 +28,14 @@ type IssuerService struct {
 	keyring   keyringv1connect.KeyringServiceClient
 	publicURL *url.URL
 	log       *slog.Logger
+	now       func() time.Time // nil in production: the attempt queries use the database clock
 }
 
 var _ issuerv1connect.IssuerServiceHandler = (*IssuerService)(nil)
 
 // NewIssuerService returns the service.
-func NewIssuerService(pool *db.Pool, keyring keyringv1connect.KeyringServiceClient, publicURL *url.URL, log *slog.Logger) *IssuerService {
-	return &IssuerService{pool: pool, keyring: keyring, publicURL: publicURL, log: log}
+func NewIssuerService(pool *db.Pool, keyring keyringv1connect.KeyringServiceClient, publicURL *url.URL, log *slog.Logger, now func() time.Time) *IssuerService {
+	return &IssuerService{pool: pool, keyring: keyring, publicURL: publicURL, log: log, now: now}
 }
 
 func errInvalid(message string) error {

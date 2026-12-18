@@ -14,31 +14,32 @@ import (
 
 const addAttempt = `-- name: AddAttempt :one
 INSERT INTO account.login_attempt (address_hash, attempts, last_attempt_id, wait_until, expires_at)
-VALUES ($1, 1, $2, now(), now() + interval '24 hours')
+VALUES ($1, 1, $2, coalesce($3::timestamptz, now()), coalesce($3::timestamptz, now()) + interval '24 hours')
 ON CONFLICT (address_hash) DO UPDATE SET
-    attempts = CASE WHEN login_attempt.expires_at <= now() THEN 1 ELSE login_attempt.attempts + 1 END,
+    attempts = CASE WHEN login_attempt.expires_at <= coalesce($3::timestamptz, now()) THEN 1 ELSE login_attempt.attempts + 1 END,
     last_attempt_id = EXCLUDED.last_attempt_id,
-    wait_until = now() + CASE
-        WHEN (CASE WHEN login_attempt.expires_at <= now() THEN 1 ELSE login_attempt.attempts + 1 END) < 5
+    wait_until = coalesce($3::timestamptz, now()) + CASE
+        WHEN (CASE WHEN login_attempt.expires_at <= coalesce($3::timestamptz, now()) THEN 1 ELSE login_attempt.attempts + 1 END) < 5
             THEN interval '0'
         ELSE make_interval(secs => least(
             300,
             power(2, least(
-                (CASE WHEN login_attempt.expires_at <= now() THEN 1 ELSE login_attempt.attempts + 1 END) - 5,
+                (CASE WHEN login_attempt.expires_at <= coalesce($3::timestamptz, now()) THEN 1 ELSE login_attempt.attempts + 1 END) - 5,
                 20
             ))
         ))
     END,
-    expires_at = now() + interval '24 hours',
-    updated_at = now(),
+    expires_at = coalesce($3::timestamptz, now()) + interval '24 hours',
+    updated_at = coalesce($3::timestamptz, now()),
     version = login_attempt.version + 1
-WHERE login_attempt.expires_at <= now() OR login_attempt.wait_until <= now()
+WHERE login_attempt.expires_at <= coalesce($3::timestamptz, now()) OR login_attempt.wait_until <= coalesce($3::timestamptz, now())
 RETURNING last_attempt_id, attempts
 `
 
 type AddAttemptParams struct {
 	AddressHash []byte
 	AttemptID   uuid.UUID
+	Now         pgtype.Timestamptz
 }
 
 type AddAttemptRow struct {
@@ -46,10 +47,11 @@ type AddAttemptRow struct {
 	Attempts      int32
 }
 
+// now is NULL in production, so the database clock stays the only clock across replicas; tests pass a fixed time.
 // The row of an address without attempts is created here, so the next call has a row to lock.
 // An expired row counts as no row. A row that waits changes nothing and returns no row.
 func (q *Queries) AddAttempt(ctx context.Context, arg AddAttemptParams) (AddAttemptRow, error) {
-	row := q.db.QueryRow(ctx, addAttempt, arg.AddressHash, arg.AttemptID)
+	row := q.db.QueryRow(ctx, addAttempt, arg.AddressHash, arg.AttemptID, arg.Now)
 	var i AddAttemptRow
 	err := row.Scan(&i.LastAttemptID, &i.Attempts)
 	return i, err
@@ -481,15 +483,15 @@ DELETE FROM account.login_attempt
 WHERE id IN (
     SELECT t.id
     FROM account.login_attempt AS t
-    WHERE t.expires_at <= now()
+    WHERE t.expires_at <= coalesce($1::timestamptz, now())
     ORDER BY t.expires_at
     LIMIT 100
     FOR UPDATE SKIP LOCKED
 )
 `
 
-func (q *Queries) DeleteExpiredAttempts(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, deleteExpiredAttempts)
+func (q *Queries) DeleteExpiredAttempts(ctx context.Context, now pgtype.Timestamptz) error {
+	_, err := q.db.Exec(ctx, deleteExpiredAttempts, now)
 	return err
 }
 
@@ -721,13 +723,18 @@ func (q *Queries) EndUsedLink(ctx context.Context, arg EndUsedLinkParams) error 
 }
 
 const findAttemptWait = `-- name: FindAttemptWait :one
-SELECT EXTRACT(EPOCH FROM wait_until - now())::float8 AS remaining
+SELECT EXTRACT(EPOCH FROM wait_until - coalesce($1::timestamptz, now()))::float8 AS remaining
 FROM account.login_attempt
-WHERE address_hash = $1 AND expires_at > now()
+WHERE address_hash = $2 AND expires_at > coalesce($1::timestamptz, now())
 `
 
-func (q *Queries) FindAttemptWait(ctx context.Context, addressHash []byte) (float64, error) {
-	row := q.db.QueryRow(ctx, findAttemptWait, addressHash)
+type FindAttemptWaitParams struct {
+	Now         pgtype.Timestamptz
+	AddressHash []byte
+}
+
+func (q *Queries) FindAttemptWait(ctx context.Context, arg FindAttemptWaitParams) (float64, error) {
+	row := q.db.QueryRow(ctx, findAttemptWait, arg.Now, arg.AddressHash)
 	var remaining float64
 	err := row.Scan(&remaining)
 	return remaining, err
@@ -1335,19 +1342,20 @@ func (q *Queries) SuperadminExists(ctx context.Context) (bool, error) {
 const takeBackAttempt = `-- name: TakeBackAttempt :exec
 UPDATE account.login_attempt
 SET attempts = greatest(attempts - 1, 0),
-    wait_until = CASE WHEN last_attempt_id = $1 THEN now() ELSE wait_until END,
-    updated_at = now(),
+    wait_until = CASE WHEN last_attempt_id = $1 THEN coalesce($2::timestamptz, now()) ELSE wait_until END,
+    updated_at = coalesce($2::timestamptz, now()),
     version = version + 1
-WHERE address_hash = $2
+WHERE address_hash = $3
 `
 
 type TakeBackAttemptParams struct {
 	AttemptID   uuid.UUID
+	Now         pgtype.Timestamptz
 	AddressHash []byte
 }
 
 func (q *Queries) TakeBackAttempt(ctx context.Context, arg TakeBackAttemptParams) error {
-	_, err := q.db.Exec(ctx, takeBackAttempt, arg.AttemptID, arg.AddressHash)
+	_, err := q.db.Exec(ctx, takeBackAttempt, arg.AttemptID, arg.Now, arg.AddressHash)
 	return err
 }
 

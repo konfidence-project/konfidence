@@ -25,6 +25,18 @@ func NewTestComponent(publicMethods []connect.Method, ui fs.FS) runtime.Componen
 	})
 }
 
+// NewTestComponentWithClock is NewTestComponent with a clock for the login
+// attempts. A clock that stands still keeps a wait from running out while a
+// test runs.
+func NewTestComponentWithClock(publicMethods []connect.Method, ui fs.FS, now func() time.Time) runtime.Component {
+	return newComponent(options{
+		publicMethods: publicMethods,
+		ui:            ui,
+		queryTracer:   dbtest.Tracer(GinkgoTB(), "."),
+		now:           now,
+	})
+}
+
 // InviteSuperadminTraced creates a setup link as InviteSuperadmin does, with
 // every statement under the query tracer of db spec §12 (D-619).
 func InviteSuperadminTraced(ctx context.Context, configPath string) (link string, expiresAt time.Time, err error) {

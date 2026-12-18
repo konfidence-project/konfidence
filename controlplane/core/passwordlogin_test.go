@@ -37,8 +37,10 @@ const loginDelayed = "resource_exhausted LOGIN_DELAYED"
 
 // loginMemberWithPassword starts an installation in which the invited first
 // administrator of an organisation joined with a password.
-func loginMemberWithPassword() (*process, *savedPassword) {
-	p := startReady(core.NewTestComponent(nil, nil), settings{})
+//
+// A non-nil now is the clock of the login attempts; nil keeps the database clock.
+func loginMemberWithPassword(now func() time.Time) (*process, *savedPassword) {
+	p := startReady(core.NewTestComponentWithClock(nil, nil, now), settings{})
 	superadmin := p.newBrowser()
 	superadmin.setUp()
 	_, token := p.inviteTo(superadmin, loginOrganisationName, loginOrganisationSlug, loginMemberEmail)
@@ -134,7 +136,10 @@ var _ = Describe("the password login of a member", func() {
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		p, saved = loginMemberWithPassword()
+		// The clock stands still, so the wait of the 5th attempt cannot run
+		// out between two calls of a test, however slow the machine is.
+		frozen := time.Now()
+		p, saved = loginMemberWithPassword(func() time.Time { return frozen })
 	})
 
 	It("opens no session for a correct password without the second factor", func() {

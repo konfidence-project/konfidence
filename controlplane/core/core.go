@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/url"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5"
@@ -39,6 +40,7 @@ type options struct {
 	publicMethods []connect.Method // wrapped and registered like setup, before the start check of D-580
 	ui            fs.FS            // nil means webui.Files()
 	queryTracer   pgx.QueryTracer  // nil in production
+	now           func() time.Time // nil in production; tests fix the clock of the login attempts
 }
 
 // Component returns the registry entry of the core.
@@ -140,7 +142,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	// Calls reach these methods in the process and over the network (D-664), so
 	// each method checks the component against the access table.
 	for _, m := range internalMethods(
-		login.NewIssuerService(pool, keyringClient, env.PublicURL, env.Logger),
+		login.NewIssuerService(pool, keyringClient, env.PublicURL, env.Logger, opts.now),
 		keyring.NewForwarder(pool, keyringClient),
 	) {
 		m.Handler = hideCauses(access.Internal(m.Handler))
