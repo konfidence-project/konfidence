@@ -1,7 +1,7 @@
 # Runtimetest specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274, D-277, D-602, D-619, D-653
-**Implementation plan:** `docs/design/build-plan.md`: phases 2 and 6
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-225, D-226, D-228, D-238–D-274, D-277, D-602, D-619, D-653, D-836, D-837, D-840
+**Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 The package `konfidence.cloud/internal/runtime/runtimetest` runs one component against an in-process fake core.
 Engineers and AI agents read this spec before they write the tests of a component.
@@ -66,6 +66,7 @@ func (c *Core) Jobs() *Jobs
 - A test MUST register fake services with the generated `Register<Service>Handler(c.Server(), svc)`.
 - `Env` MUST set `Name`, and MUST build `Core` with `connectinprocess.New` on `Server`.
 - Every call through `Env.Core` MUST carry `name` as the caller, as `runtime.CallerComponents` returns it (D-277, D-619, D-653).
+- `Env.Core` MUST send the lease of its context, as the client of the runtime does (D-836).
 - The in-process transport MUST keep its default `ProtoCopy`, as in the runtime (runtime section 9).
 - `Env` MUST give a logger that writes to `tb.Output()` and carries the attribute `component`.
 - `Env` MUST give a meter that drops every value.
@@ -87,12 +88,14 @@ func WithClaimWait(d time.Duration) Option                    // default 100 ms
 func WithBackoff(fn func(attempt int) time.Duration) Option   // default: no delay
 func WithDrainTimeout(d time.Duration) Option                 // default 100 ms
 func WithPublicURL(u *url.URL) Option                          // default http://localhost
+func WithQueues(qs ...jobs.Queue) Option                       // default catalog.Queues()
 ```
 
 - The fake job queue MUST use real time. A handler sees a real deadline in its context.
 - The defaults MUST keep a test below 5 s. D-253 holds in production only.
 - A test of a retry MAY set a backoff, and a test of a crash MAY shorten the lease.
 - `stop` MUST set the drain deadline that `runtime.DrainDeadline` returns to now plus the drain timeout (D-262).
+- The fake job queue MUST know only the queues of `WithQueues` (D-837).
 
 ## 6. The fake job queue follows the jobs spec in memory
 
@@ -129,6 +132,7 @@ func (j *Jobs) Retry(id string)             // as RetryJob does for a dead job
 - `Jobs` MUST allow calls from many goroutines. A test reads states with Gomega `Eventually`.
 - The fake job queue MUST NOT run schedules. A test enqueues the draft of a schedule itself.
 - The fake job queue MUST refuse a claim on a queue that the caller does not own.
+- It MUST answer `invalid_argument` to a claim on an unknown queue, and `Enqueue` MUST fail the test for one.
 - The fake job queue MUST NOT check scopes or rights. Broker tests cover them.
 
 ## 7. Tests reach runtimetest through GinkgoTB
@@ -143,6 +147,7 @@ func (j *Jobs) Retry(id string)             // as RetryJob does for a dead job
 A fake job queue that differs from the broker lets a component test pass on code that fails in production.
 
 - The tests of runtimetest MUST run `internal/jobs/jobstest` against the fake job queue (D-274).
+- They MUST pass a driver of the fake to `jobstest.Run` (D-840).
 - They MUST run every row that section 15 of the jobs spec marks for both implementations.
 - Runtimetest MUST NOT add tests of its own beyond that suite (TC-39).
 
@@ -155,9 +160,9 @@ A fake job queue that differs from the broker lets a component test pass on code
 | Change a default of section 5 | yes | Run every component test once. |
 | Remove a method | no | Change the tests of every component first. |
 
-## 10. Version 0.5.0 does not cover these cases
+## 10. Version 0.6.0 does not cover these cases
 
-- The client interceptors of the runtime. Runtimetest MUST apply them once the runtime spec names them (D-225).
+- Client interceptors of the runtime other than the lease and the caller.
 - Tests of the configuration file. They start `konfidence run` or `runtime.Run`, as the runtime spec states.
 - Metric assertions. The meter of runtimetest drops every value.
 - Certificates. Runtime tests cover them through the binary.
