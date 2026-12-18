@@ -8682,3 +8682,13 @@ The operator chose this on 2026-12-18.
 
 An address without a membership in that organisation answers like a missing member.
 The operator approved this at gate A of P4b on 2026-12-18.
+
+## D-808 applies the switch for project owners to role changes too
+
+- Date: 2026-12-18
+- Stage: 4
+- Decision: A Project owner changes the roles of their project only while the switch of D-784 is on. The switch holds for the binding calls as for invites.
+- Rejected: Binding calls that bypass the switch, because D-784 covers existing members of the organisation.
+- Replaces: none
+
+D-808 answers a question of the test agents of P4b. D-808 refines D-784.
