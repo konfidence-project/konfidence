@@ -152,17 +152,32 @@ function Guarded(props: { value: GuardContextValue; missingNow: boolean }) {
   );
 }
 
-const emptyNavigation = (t: ReturnType<typeof useLingui>["t"], settingsHref: string) => ({
+// The Lingui macro translates only a `t` from useLingui in the same function. A helper below
+// gets its texts from this hook, because a `t` passed in returns empty strings.
+function useLabels() {
+  const { t } = useLingui();
+  return {
+    projects: t`Projects`,
+    settings: t`Settings`,
+    loading: t`Loading`,
+    failed: t`Something went wrong. Try again.`,
+    tryAgain: t`Try again`,
+  };
+}
+type Labels = ReturnType<typeof useLabels>;
+
+const emptyNavigation = (labels: Labels, settingsHref: string) => ({
   deliver: [],
   observe: [],
   insight: [],
-  settings: { label: t`Settings`, href: settingsHref },
+  settings: { label: labels.settings, href: settingsHref },
 });
 
 // The guard of /admin (web spec §6). A superadmin sees the installation. A member sees the page
 // that does not exist, which names no detail.
 export function AdminGuard() {
   const { t } = useLingui();
+  const labels = useLabels();
   const state = useSessionState();
   const mine = useQuery(MemberService.method.listMyOrganisations, undefined, {
     enabled: "person" in state && state.member,
@@ -218,9 +233,16 @@ export function AdminGuard() {
     );
   }
 
-  const waiting = memberWaiting(mine, t);
+  const waiting = memberWaiting(mine, labels);
   if (waiting) return waiting;
-  const shell = memberShell(t, person.name, pathname, onLogout, mine.data?.organisations ?? [], "");
+  const shell = memberShell(
+    labels,
+    person.name,
+    pathname,
+    onLogout,
+    mine.data?.organisations ?? [],
+    "",
+  );
   return (
     <Guarded
       missingNow
@@ -231,11 +253,11 @@ export function AdminGuard() {
 
 type MyOrganisations = UseQueryResult<ListMyOrganisationsResponse, ConnectError>;
 
-function memberWaiting(mine: MyOrganisations, t: ReturnType<typeof useLingui>["t"]) {
+function memberWaiting(mine: MyOrganisations, labels: Labels) {
   if (mine.isPending) {
     return (
       <EntryLayout>
-        <Progress label={t`Loading`} />
+        <Progress label={labels.loading} />
       </EntryLayout>
     );
   }
@@ -243,8 +265,8 @@ function memberWaiting(mine: MyOrganisations, t: ReturnType<typeof useLingui>["t
     // An ended session sends the person to the login through the effect of the session.
     return (
       <EntryLayout>
-        <Alert>{t`Something went wrong. Try again.`}</Alert>
-        <Button onPress={() => void mine.refetch()}>{t`Try again`}</Button>
+        <Alert>{labels.failed}</Alert>
+        <Button onPress={() => void mine.refetch()}>{labels.tryAgain}</Button>
       </EntryLayout>
     );
   }
@@ -252,7 +274,7 @@ function memberWaiting(mine: MyOrganisations, t: ReturnType<typeof useLingui>["t
 }
 
 function memberShell(
-  t: ReturnType<typeof useLingui>["t"],
+  labels: Labels,
   name: string,
   pathname: string,
   onLogout: () => void,
@@ -271,14 +293,14 @@ function memberShell(
     currentHref: pathname,
     navigation:
       base === undefined
-        ? emptyNavigation(t, "/")
+        ? emptyNavigation(labels, "/")
         : {
-            ...emptyNavigation(t, `${base}/settings`),
-            deliver: [{ label: t`Projects`, href: base }],
+            ...emptyNavigation(labels, `${base}/settings`),
+            deliver: [{ label: labels.projects, href: base }],
           },
     settingsNavigation: {
-      back: { label: t`Projects`, href: base ?? "/" },
-      title: t`Settings`,
+      back: { label: labels.projects, href: base ?? "/" },
+      title: labels.settings,
       groups: [],
     },
   };
@@ -289,6 +311,7 @@ function memberShell(
 // organisation at all.
 export function OrganisationGuard() {
   const { t } = useLingui();
+  const labels = useLabels();
   const params: { slug?: string } = useParams({ strict: false });
   const slug = params.slug ?? "";
   const state = useSessionState();
@@ -312,7 +335,7 @@ export function OrganisationGuard() {
             icon: <NavIcon name="organisations" />,
           },
         ],
-        ...emptyNavigation(t, "/admin/settings"),
+        ...emptyNavigation(labels, "/admin/settings"),
       },
       settingsNavigation: {
         back: { label: t`Organisations`, href: "/admin/organisations" },
@@ -333,12 +356,12 @@ export function OrganisationGuard() {
     );
   }
 
-  const waiting = memberWaiting(mine, t);
+  const waiting = memberWaiting(mine, labels);
   if (waiting) return waiting;
   const organisations = mine.data?.organisations ?? [];
   const organisation = organisations.find((candidate) => candidate.slug === slug);
   if (organisation === undefined) {
-    const shell = memberShell(t, person.name, pathname, onLogout, organisations, "");
+    const shell = memberShell(labels, person.name, pathname, onLogout, organisations, "");
     return (
       <Guarded
         missingNow
@@ -346,7 +369,7 @@ export function OrganisationGuard() {
       />
     );
   }
-  const shell = memberShell(t, person.name, pathname, onLogout, organisations, slug);
+  const shell = memberShell(labels, person.name, pathname, onLogout, organisations, slug);
   return (
     <Guarded
       missingNow={false}
