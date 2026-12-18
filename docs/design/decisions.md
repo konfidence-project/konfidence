@@ -8443,14 +8443,16 @@ D-786 refines D-777.
 - Rejected: The last organisation as the context of an address (D-639 stays).
 - Replaces: none
 
-## D-790 gives a project four entries and pins its settings to the bottom
+## D-790 gives a project Applications, Fleet, and Insights, and pins its settings to the bottom
 
 - Date: 2026-12-18
 - Stage: 2
-- Decision: The sidebar of a project holds Applications, Fleet, Insights, and Approvals. "Project settings" sits at its bottom.
-  An entry without its slice shows an empty page, as in D-786.
+- Decision: The sidebar of a project starts with the entry Applications. Releases and rollouts live inside each application.
+  The section Fleet holds Overview, Landscapes, and Landscape groups. The section Insights holds Metrics and Audit.
+  "Project settings" sits at the bottom. An entry without its slice shows an empty page, as in D-786.
   Settings of the organisation, the project, and the account keep the settings layout with a back link.
-- Rejected: A sidebar with Projects only.
+- Rejected: A sidebar with Projects only. Approvals in the sidebar, because the top bar leads to them.
+  Releases and rollouts as entries of their own.
 - Replaces: none
 
 ## D-791 shows a full screen when a person has no project
