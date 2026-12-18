@@ -34,9 +34,10 @@ If the start folder is no checkout of `konfidence-project/konfidence`, ask the o
 
 1. List every spec the slice implements, with its version.
 2. List every rule the slice needs that no spec holds yet.
-3. Ask the operator each open point as a numbered list, with one recommendation per item.
-4. Record the answers in `docs/design/decisions.md`.
-5. Write each missing spec from `docs/specs/TEMPLATE.md`, and commit it on `v2` on its own.
+3. List the Figma frame of every page and state the slice builds or changes (D-816). A page without a frame goes to the operator.
+4. Ask the operator each open point as a numbered list, with one recommendation per item.
+5. Record the answers in `docs/design/decisions.md`.
+6. Write each missing spec from `docs/specs/TEMPLATE.md`, and commit it on `v2` on its own.
 
 A plan MUST NOT start while a rule it needs lives in no spec.
 
@@ -119,6 +120,14 @@ Each gets one lens:
 
 Each agent reports findings with a file and line, a failure scenario, and a recommendation.
 It reports nothing it cannot point to.
+
+A slice that changes the UI also runs the design check (D-816):
+
+1. Run the slice. Take a screenshot of each page and state of the spec gate, at 1440 px and 320 px.
+2. Take a screenshot of the matching Figma frame.
+3. List every difference in layout, controls, icons, text, and colour as a finding.
+
+A difference that the spec allows needs the rule that allows it. Every other difference is a finding of gate B.
 
 ## 6. The pull request goes into v2
 
