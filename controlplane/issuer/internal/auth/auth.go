@@ -23,7 +23,9 @@ import (
 	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
 	issuerv1 "konfidence.cloud/api/konfidence/internalapi/issuer/v1"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
+	"konfidence.cloud/controlplane/issuer/internal/authenticator"
 	"konfidence.cloud/controlplane/issuer/internal/passkey"
+	"konfidence.cloud/controlplane/issuer/internal/password"
 )
 
 const (
@@ -38,17 +40,19 @@ type Service struct {
 	authv1alpha1connect.UnimplementedAuthServiceHandler
 	webauthn *webauthn.WebAuthn
 	core     issuerv1connect.IssuerServiceClient
+	hasher   *password.Hasher
+	auths    *authenticator.Authenticators
 	log      *slog.Logger
 	now      func() time.Time
 }
 
 // New builds the service. The relying party comes only from publicURL.
-func New(publicURL *url.URL, core *connect.Client, log *slog.Logger, now func() time.Time) (*Service, error) {
+func New(publicURL *url.URL, core *connect.Client, hasher *password.Hasher, auths *authenticator.Authenticators, log *slog.Logger, now func() time.Time) (*Service, error) {
 	w, err := passkey.NewWebAuthn(publicURL)
 	if err != nil {
 		return nil, err
 	}
-	return &Service{webauthn: w, core: issuerv1connect.NewIssuerServiceClient(core), log: log, now: now}, nil
+	return &Service{webauthn: w, core: issuerv1connect.NewIssuerServiceClient(core), hasher: hasher, auths: auths, log: log, now: now}, nil
 }
 
 // BeginPasskey answers discoverable login options and stores the ceremony.
@@ -159,9 +163,8 @@ func (s *Service) GetSession(ctx context.Context, _ *authv1alpha1.GetSessionRequ
 		return nil, connect.NewError(connect.CodeInternal, "read session")
 	}
 	return &authv1alpha1.GetSessionResponse{Session: &authv1alpha1.Session{
-		AccountId: res.GetAccountId(),
-		// Only superadmins hold a passkey in version 0.3.0 (issuer spec §5.2).
-		AccountKind: authv1alpha1.AccountKind_ACCOUNT_KIND_SUPERADMIN,
+		AccountId:   res.GetAccountId(),
+		AccountKind: kindOf(res.GetAccountKind()),
 		Name:        res.GetName(),
 		Email:       res.GetEmail(),
 		ExpireTime:  res.GetExpiresAt(),
@@ -190,6 +193,16 @@ func (s *Service) failed(err error, cause string) error {
 	}
 	s.log.Info("login failed", "cause", cause)
 	return unauthenticated(authv1alpha1.AuthErrorReason_LOGIN_FAILED.String(), "the login failed")
+}
+
+func kindOf(k issuerv1.AccountKind) authv1alpha1.AccountKind {
+	switch k {
+	case issuerv1.AccountKind_ACCOUNT_KIND_SUPERADMIN:
+		return authv1alpha1.AccountKind_ACCOUNT_KIND_SUPERADMIN
+	case issuerv1.AccountKind_ACCOUNT_KIND_MEMBER:
+		return authv1alpha1.AccountKind_ACCOUNT_KIND_MEMBER
+	}
+	return authv1alpha1.AccountKind_ACCOUNT_KIND_UNSPECIFIED
 }
 
 func unauthenticated(reason, message string) error {
