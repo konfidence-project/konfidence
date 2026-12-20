@@ -1,6 +1,6 @@
 # Keyring specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-669, D-673, D-675, D-684, D-711, D-730 to D-732, D-734, D-741, D-764 to D-771, D-773
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-669, D-673, D-675, D-684, D-711, D-730 to D-732, D-734, D-741, D-764 to D-771, D-773, D-913
 **Implementation plan:** `docs/plans/07-keyring-envelope.md`
 
 The keyring uses every secret key of an installation for the core, and holds only the key that wraps them.
@@ -56,15 +56,18 @@ issuer ── Sign, Hmac, Encrypt, Decrypt ──► core ── access table, w
 | `RECOVERY_CODE` | the installation | HMAC-SHA-256, 256 bits | at the first start that knows the purpose |
 | `AUTHENTICATOR` | the installation | AES-256-GCM | at the first start that knows the purpose |
 | `WEBHOOK_SECRET` | each organisation | AES-256-GCM | not yet: section 10 |
+| `GIT_CREDENTIAL` | each organisation | AES-256-GCM | at the first `Encrypt` of the scope |
 
 `LOGIN_ADDRESS` hashes the addresses behind the count of failed logins (D-675). `RECOVERY_CODE` hashes recovery codes (D-684).
 `AUTHENTICATOR` encrypts authenticator secrets (D-673). `WEBHOOK_SECRET` encrypts the secret of a webhook endpoint (D-711, D-770).
+`GIT_CREDENTIAL` encrypts the secret of a Git credential of a project (D-913, repository spec §3).
 
 - Two scopes MUST NOT share a key, and two purposes MUST NOT share one (D-079, D-663).
 - A key MUST come from `crypto/rand`.
 - The database MUST hold a wrapped key before any call uses it. Otherwise a restart loses a key that already signed.
 - Two first calls of one scope at the same time MUST end with one key (section 7.2).
 - Only `Sign` MUST create a `TOKEN` or `STATEMENT` key of an organisation.
+- Only `Encrypt` MUST create a `GIT_CREDENTIAL` key of an organisation.
 - A key ID MUST be `key_` plus a UUIDv7, in the encoding of public API spec §6.
 
 ## 5. One file holds the KEK, and the database holds every other key
@@ -162,12 +165,13 @@ keyring:
 | `recovery-code` | `HMAC-SHA-256` |
 | `authenticator` | `AES-256-GCM` |
 | `webhook-secret` | `AES-256-GCM` |
+| `git-credential` | `AES-256-GCM` |
 
 - `Unlock` for a database without keys MUST return every key of the key file as a wrapped key (D-732).
 - Each returned key MUST keep its key ID, its purpose, its scope, and its creation time.
 - The keyring MUST only read the key file. It MUST NOT write, lock, rename, or delete it.
 - `secret` MUST hold 32 bytes in standard base64 with padding. A key of the installation MUST have no `organisation_id`.
-- The key file MUST hold version 1, valid pairs of the table, and one pepper key. It never holds a `webhook-secret` key.
+- The key file MUST hold version 1, valid pairs of the table, and one pepper key. It never holds a `webhook-secret` or a `git-credential` key.
 - The key file MUST hold at most one key per purpose and scope.
 - The keyring MUST read the key file only in an `Unlock` without keys. A database with keys never needs the file.
 - A key file that breaks one of these rules, or cannot be read, MUST fail that `Unlock`. The error names the path and the reason.
@@ -200,6 +204,7 @@ enum KeyPurpose {
   KEY_PURPOSE_RECOVERY_CODE = 5;
   KEY_PURPOSE_AUTHENTICATOR = 6;
   KEY_PURPOSE_WEBHOOK_SECRET = 7;
+  KEY_PURPOSE_GIT_CREDENTIAL = 8;
 }
 
 message WrappedKey {
@@ -252,10 +257,10 @@ message HmacRequest {
 message HmacResponse { bytes mac = 1; string key_id = 2; }
 
 message EncryptRequest {
-  KeyPurpose purpose = 1;          // AUTHENTICATOR or WEBHOOK_SECRET
+  KeyPurpose purpose = 1;          // AUTHENTICATOR, WEBHOOK_SECRET, or GIT_CREDENTIAL
   string context = 2;              // 1 to 256 bytes, such as acc_…
-  bytes plaintext = 3;             // 1 byte to 1 KiB
-  string organisation_id = 4;      // org_… for WEBHOOK_SECRET, otherwise empty
+  bytes plaintext = 3;             // 1 byte to 1 KiB, to 8 KiB for GIT_CREDENTIAL
+  string organisation_id = 4;      // org_… for WEBHOOK_SECRET and GIT_CREDENTIAL, otherwise empty
   WrappedKey key = 5;
 }
 message EncryptResponse { bytes ciphertext = 1; string key_id = 2; }
@@ -311,6 +316,7 @@ message VerifyWithSecretResponse { bool matches = 1; }
 - The ciphertext MUST be the nonce, then the encrypted bytes, then the tag of 16 bytes.
 - `Decrypt` MUST return the plaintext only when the purpose, the key, and the context match those of `Encrypt`.
 - `Decrypt` MUST serve only `AUTHENTICATOR`. The secret of a webhook never leaves the keyring (D-734).
+  Neither does the secret of a Git credential, until the hand-over to a worker of D-735 (D-913).
 - The keyring MUST check each field itself, because no interceptor validates an internal call.
 - The protobuf file MUST NOT hold `PublicKeys` or its messages. Nothing calls them (D-768, D-773).
 
@@ -342,7 +348,7 @@ message VerifyWithSecretResponse { bool matches = 1; }
 - It MUST return the key wrapped for the scope of the request.
 - `CreateKey` MUST return the public key of an ML-DSA-65 key, and none for another key.
 - `CreateKey` MUST accept an `organisation_id` only for a purpose that section 4 gives to organisations.
-- `CreateKey` MUST require an `organisation_id` for `WEBHOOK_SECRET`.
+- `CreateKey` MUST require an `organisation_id` for `WEBHOOK_SECRET` and `GIT_CREDENTIAL`.
 - `CreateKey` MUST keep no state. The key exists only when the core stores it (section 7.2).
 
 ### 6.3 Two calls compute a MAC with a secret that stays in the keyring
@@ -466,6 +472,8 @@ A component test plays the core: it keeps the wrapped keys that `CreateKey` and 
 | a replaced public key signs nothing | create a signing key, call `Sign` and `Unlock` with the public key of another key, expect `failed_precondition` |
 | a key file with two peppers stops the upgrade | unlock with a key file that holds two pepper keys, expect an error that names the path, and no KEK file |
 | a keyring with a KEK file starts without a home folder | start with a set `kek.file`, an empty `file`, and neither `HOME` nor `XDG_CONFIG_HOME`. Expect a start and a signature |
+| a GitHub App key fits | encrypt 8 KiB with `GIT_CREDENTIAL`, expect a ciphertext. Encrypt 8 KiB and one byte, expect `invalid_argument` |
+| a Git secret never comes back | encrypt with `GIT_CREDENTIAL`, call `Decrypt` with the ciphertext, expect `invalid_argument` |
 | the log holds no key | start, unlock, create, sign, compute both MACs, and encrypt. Expect no KEK, no key, no wrapped key, no secret, and no plaintext in the log |
 
 The tests of the core run a test keyring that answers as section 6 states (layout spec).
@@ -506,11 +514,11 @@ The tests of `cmd/konfidence` start `konfidence run all` as two processes on one
 | Go back to version 0.2.0 | no | The key file lacks every key that the database got later. Restore the backup from before the upgrade. |
 | Change the wrapping | no | Use a new first line of the additional data, and read the old one for one minor version. |
 
-## 10. Version 0.3.0 does not cover these cases
+## 10. Version 0.4.0 does not cover these cases
 
 - The caller of `WEBHOOK_SECRET`, `HmacWithSecret`, and `VerifyWithSecret` in the core, and their rows of the access table.
   The slice of webhook endpoints and the scanner add them (notifier spec §12, scanner spec §8).
-- `Encrypt` and `Decrypt` for Git and registry credentials, and the hand-over to a worker (D-735).
+- Registry credentials, and the hand-over of a Git credential to a worker (D-735). The scanner slice adds it.
 - A KEK in a KMS (D-736).
 - The rotation of a key and of the KEK (D-733). Each row already names its KEK, so a second KEK can follow.
 - Keys of a project (D-737), and ES256 for the purpose `OIDC` (D-738).
