@@ -1,6 +1,6 @@
 # Repository specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735, D-825, D-832, D-834, D-837
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735, D-825, D-832, D-834, D-837, D-913, D-917, D-918
 **Implementation plan:** none
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.
@@ -27,9 +27,10 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 
 ```text
 UI ── CreateCredential(project, kind, metadata, secret) ──► core chain (application.edit on project)
+                                     handler ── request.Find ── stored? ─► same credential, no keyring call
                                      handler ── Encrypt(GIT_CREDENTIAL, context = credential ID) ──► keyring
                                               ◄── ciphertext ──────────────────────────────────────────┘
-                                     InTx: repository.credential INSERT (metadata, ciphertext)
+                                     InTx: request.Do ── repository.credential INSERT (metadata, ciphertext)
 UI ◄── credential ID, never the secret
 
 scan job ── credential for one job ──► core ── Decrypt to the worker key (D-735) ──► keyring
@@ -38,7 +39,7 @@ scan job ── credential for one job ──► core ── Decrypt to the work
 - `CreateCredential` MUST call the keyring before it opens its transaction (core rules: never inside a transaction).
 - The core MUST store only the ciphertext. It MUST NOT hold the secret after the call returns (D-079, D-735).
 - A method MUST NOT return a secret or a ciphertext. A credential answers with its metadata only.
-- The keyring spec MUST add the purpose `GIT_CREDENTIAL` before this capability ships (keyring spec §10).
+- `Encrypt` MUST use the `GIT_CREDENTIAL` key of the organisation of the project (keyring spec §4, D-913).
 
 ## 4. Two tables hold repositories and credentials
 
@@ -101,12 +102,11 @@ message CreateCredentialRequest {
 | Method | Access rule | Extra rule |
 | --- | --- | --- |
 | `ListRepositories`, `ListCredentials` | `Permission{project.read, project_id}` | |
-| `CreateRepository` | `Permission{application.edit, project_id}` | returns the existing row for a known URL |
+| `CreateRepository` | `Permission{application.edit, project_id}` | returns the existing row for a known URL, no `request_id` (D-918) |
 | `UpdateRepository` | `Permission{application.edit, project_id}` | etag, mask `credential_id` only |
-| `CreateCredential` | `Permission{application.edit, project_id}` | `request_id` (D-541) |
+| `CreateCredential` | `Permission{application.edit, project_id}` | `request_id`, `request.Find` before the keyring (D-541, D-917) |
 
 - A Developer creates credentials and repositories, because the wizard creates them in place (D-825).
-- The public API spec MUST add the prefixes `rep_` and `crd_` to its table of IDs before this capability ships.
 - The core MUST NOT log a URL, a credential name, or a secret. It logs IDs only (D-652).
 
 ## 6. A repository lives on github.com and is known once per project
@@ -123,7 +123,10 @@ message CreateCredentialRequest {
 - A GitHub App MUST carry a PEM private key, an App ID, and an installation ID.
 - An SSH key MUST be an OpenSSH or PEM private key without a passphrase.
 - A Personal Access Token MUST be 1 to 255 printable characters.
+- A secret MUST hold at most 8 KiB, the limit of the keyring (D-913).
 - A retry with the same `request_id` MUST return the first credential and call the keyring no second time.
+  The handler calls `request.Find` before the keyring (request spec §5.1, D-917).
+- Two retries at the same moment MAY both call the keyring. Only the first credential MUST remain.
 - No method changes a secret in version 0.1.0. A person creates a new credential and points the repository at it.
 
 | Failure | Code | Reason |
