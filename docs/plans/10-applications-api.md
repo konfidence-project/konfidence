@@ -244,3 +244,35 @@ Step 4 passes this JSON to the workflow verbatim.
 None.
 
 Gate A confirmed that K-2 owns every query.
+
+## Four findings of gate B follow later
+
+### F-1: the request hash covers a credential secret without a key
+
+- **Due:** before the first released version.
+- **Problem:** `hashRequest` in `controlplane/core/internal/request/request.go` uses plain SHA-256 over the whole request. With a database dump, someone can test guesses for a weak secret offline. This weakens D-079.
+- **Proposal:** change request spec §6, then use a keyed MAC for requests that carry a secret. Keep the secret in the hash. Otherwise a retry with another secret returns the first credential.
+
+### F-2: the group list shows the enrolled count without `landscape.read`
+
+- **Due:** with the enrolment of M3. Every count is 0 until then.
+- **Problem:** `ListLandscapeGroups` returns `enrolled_member_count` to every member. A group over one landscape shows the enrolment state that `ListLandscapes` hides. The access spec and the landscape spec disagree.
+- **Proposal:** return the count only to a caller with `landscape.read` on any project.
+
+### F-3: some input rules exist only in Go
+
+- **Due:** with the wizard, plan 11.
+- **Problem:** public API spec §11 wants every input rule in the schema. The wizard cannot check these rules in its form:
+  - one chart source with one path, and YAML files for values sources;
+  - unique ring names, one ring per target, and edges that name existing rings;
+  - the host and the form of a repository URL;
+  - the App IDs of a GitHub App credential;
+  - the level and scope of values;
+  - the fields of an update mask.
+- **Proposal:** add CEL rules where CEL can express them. Record an exemption in §11 for the cycle check, the YAML parse, and the shape of secrets.
+
+### F-4: two inputs get a wrong answer
+
+- **Due:** with the wizard, plan 11.
+- **Partial update:** an update of only the description fails without a name, because the schema checks the whole resource. `UpdateApplication`, `UpdateLandscapeGroup`, and `UpdateProject` share this. Set `IGNORE_IF_ZERO_VALUE` on these fields, after a check that the handlers validate them on create.
+- **NUL in a draft:** it probably ends in `internal`, because PostgreSQL rejects it in `jsonb`. Nobody reproduced this yet. Reproduce it, then refuse it with `INVALID_REQUEST`. Check the `text` columns too.

@@ -116,7 +116,7 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
   - [x] **Security risk, closed in P5a (D-805, D-806):** without `identity`, the core opens no internal port. No header names a caller.
 - [x] keyring-envelope: the keyring wraps every key with one KEK and runs in every core replica (D-730 to D-732, D-734, D-741). Plan 07. It merges after P4a.
 - [ ] M1 runs as three slices (D-848). The specs of application, repository, landscape, and grant cover them (D-821 to D-847).
-  - [x] M1a: a client creates an application with its sources and rings over the public API. Repositories, credentials, landscapes, and groups come with it (D-847). The slice is `applications-api`. Plan 10.
+  - [x] M1a: a client creates an application with its sources and rings over the public API. Repositories, credentials, landscapes, and groups come with it (D-847). The slice is `applications-api`. Plan 10. Its findings F-1 to F-4 are open.
   - [ ] M1b: a Developer creates an application in the wizard A1 to A6 and keeps a draft (A10). The overview A7 shows it. The slice is `application-wizard`. Plan 11.
   - [ ] M1c: the scanner sweeps and scans the repositories, and a credential reaches the worker through HPKE (D-735). The slice is `scanner`. Plan 12.
 - [ ] Split mode: components run in processes of their own and call over the network (D-587). It has no slice yet.
