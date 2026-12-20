@@ -9745,3 +9745,19 @@ Two retries at the same moment can both call the keyring. `Do` keeps the first, 
 - Replaces: none
 
 D-919 applies D-838. M3 adds approved grants.
+
+## D-920 keeps the organisation in the request of a method on one landscape
+
+- Date: 2026-12-20
+- Stage: 2
+- Decision: A method on one landscape names `landscape_id` as its scope field. Its request also carries `organisation_id`, which the REST path needs (D-543). A landscape of another organisation ends in `not_found`.
+- Rejected: An exception from D-543 for landscapes, which gives one resource another path form.
+- Replaces: D-915 in part, where it rejects the `organisation_id`
+
+## D-921 lets a Developer draw the first rollout graph only
+
+- Date: 2026-12-20
+- Stage: 2
+- Decision: `ReplaceGraph` needs `rollout.edit`. `CreateApplication` needs only `application.edit`, although it writes the first graph.
+- Rejected: `application.edit` on `ReplaceGraph`, which lets a Developer redraw the graph against D-416. `rollout.edit` on the create, which stops a Developer in the wizard.
+- Replaces: none
