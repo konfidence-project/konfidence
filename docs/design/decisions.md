@@ -9678,3 +9678,70 @@ A later decision gives each release its own lists (D-035, D-061).
 - Replaces: none
 
 The API slice tests every rule through the public API before a page exists.
+
+## D-913 encrypts Git credentials with an organisation key of the purpose GIT_CREDENTIAL
+
+- Date: 2026-12-20
+- Stage: 4
+- Decision: The keyring encrypts the secret of a Git credential with a key of the purpose `GIT_CREDENTIAL`. Each organisation has one, with AES-256-GCM. The core creates it at the first `Encrypt` of the organisation. `Encrypt` takes up to 8 KiB for this purpose, and `Decrypt` never serves it.
+- Rejected: One key of the installation, which lets a ciphertext move to another organisation (D-079). The limit of 1 KiB, which refuses a GitHub App key and an RSA SSH key.
+- Replaces: none
+
+The scanner slice adds the hand-over to a worker (D-735).
+
+## D-914 creates a landscape without a bridge in slice M1a
+
+- Date: 2026-12-20
+- Stage: 9
+- Decision: In M1a, `CreateLandscape` writes a landscape in the state `PENDING`, without a fingerprint and without a one-time code, and calls no bridge. M3 builds the enrolment over the bridge port. Its tests enrol through a mock bridge that runs as a binary of its own.
+- Rejected: A mocked enrolment inside the core. The mock bridge in M1a, which pulls the bridge port into the API slice.
+- Replaces: D-847 in part, for the mocked enrolment
+
+Until M3 no landscape is enrolled, so every group counts zero members. The test "a group follows its labels" moves to M3.
+M3 also decides how the create returns the one-time code, because the request spec stores no answer that holds a secret.
+
+## D-915 extends the scope chain to applications and landscapes
+
+- Date: 2026-12-20
+- Stage: 2
+- Decision: The scope chain of an application is the application, its project, and its organisation. The chain of a landscape is the landscape and its organisation. A method on one landscape names `landscape_id` as its scope field.
+- Rejected: An `organisation_id` in every request on one landscape, which a client repeats and the core checks against the landscape.
+- Replaces: none
+
+Landscape groups join the chain of a landscape together with bindings on groups (D-432).
+
+## D-916 checks the permission of SaveValues in its handler
+
+- Date: 2026-12-20
+- Stage: 2
+- Decision: `SaveValues` carries `Member{project_id}`. Its handler checks `values.edit` with `access.Allowed` before any write: on the application, or on the project for the level `PROJECT`.
+- Rejected: `values.edit` on the project for every level, which ignores a later binding on an application. Two methods for one save.
+- Replaces: none
+
+## D-917 lets a handler find a stored answer before it calls another component
+
+- Date: 2026-12-20
+- Stage: 3
+- Decision: `request.Find` reads the live record of a key and fills the response, without a lock. A handler that calls another component before its transaction calls `Find` first, then the component, then `Do`. `CreateCredential` works this way.
+- Rejected: The keyring call inside `run`, which the request spec forbids. A credential ID derived from the request ID.
+- Replaces: none
+
+Two retries at the same moment can both call the keyring. `Do` keeps the first, and the second ciphertext is dropped.
+
+## D-918 creates a repository without a request ID and a landscape group with one
+
+- Date: 2026-12-20
+- Stage: 3
+- Decision: `CreateRepository` takes no `request_id`, because a known URL already returns the first repository. `CreateLandscapeGroup` takes a `request_id` and calls `request.Do`.
+- Rejected: A request ID on `CreateRepository`, whose record would change nothing.
+- Replaces: none
+
+## D-919 counts an open-deploy landscape as granted until grants exist
+
+- Date: 2026-12-20
+- Stage: 2
+- Decision: Until slice M3 builds grants, every landscape runs in open-deploy mode. "Granted to a project" then means `deploy_mode` is `OPEN_DEPLOY`. `landscape.read` on any project of the organisation reads the full state of every landscape.
+- Rejected: Hiding the full state of every landscape until grants exist.
+- Replaces: none
+
+D-919 applies D-838. M3 adds approved grants.
