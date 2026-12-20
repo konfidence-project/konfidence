@@ -1,6 +1,6 @@
 # Repository specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918
 **Implementation plan:** none
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.
@@ -96,6 +96,7 @@ message CreateCredentialRequest {
   Credential credential = 2;
   string secret = 3;                // input only, never stored as plaintext, never returned
   string request_id = 4;
+  string organisation_id = 5;       // for the REST path (D-543)
 }
 ```
 
@@ -106,6 +107,7 @@ message CreateCredentialRequest {
 | `UpdateRepository` | `Permission{application.edit, project_id}` | etag, mask `credential_id` only |
 | `CreateCredential` | `Permission{application.edit, project_id}` | `request_id`, `request.Find` before the keyring (D-541, D-917) |
 
+- Every request MUST carry `organisation_id` beside `project_id`, because the REST path names both (D-543).
 - A Developer creates credentials and repositories, because the wizard creates them in place (D-825).
 - The core MUST NOT log a URL, a credential name, or a secret. It logs IDs only (D-652).
 
