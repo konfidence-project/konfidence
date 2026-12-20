@@ -280,3 +280,14 @@ The design owner opened this topic on 2026-12-18.
 D-841 to D-846 answered Q-549 to Q-555 on the same day.
 
 D-922 answered Q-556 on 2026-12-20.
+
+## The application wizard has four open questions
+
+The test agents of plan 11 raised them on 2026-12-20. The build uses each recommendation, and gate B asks the design owner.
+
+| ID | Question | Answer as | Recommendation |
+|----|----------|-----------|----------------|
+| Q-557 | When does the wizard save the draft again after a create that failed? | pick | After a refusal of the core, at once. After a lost answer, with the next edit. |
+| Q-558 | What does the error at the files of a values source say? | prose | "Enter files that end in .yaml or .yml." |
+| Q-559 | Does the review name every ring in its order? | yes/no | Yes. A row "Order" below the summary lists every ring in rollout order. |
+| Q-560 | What does the rollout graph step say about a target that is left over? | prose | An alert: "<names> sit in no ring. Put each one into a ring, or remove it in step 3." |
