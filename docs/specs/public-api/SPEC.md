@@ -205,7 +205,7 @@ The grammar and its edge cases live in the [listfilter spec](../../../controlpla
 - A rule that only a create needs MUST sit on the create request, such as a required name (D-932).
 - `buf.lock` MUST pin `buf.build/bufbuild/protovalidate` by commit and digest, as for the Google annotations (D-173).
 
-Five rules live in Go, because the schema cannot express them at a bounded cost (D-930, D-931):
+These rules live in Go, because the schema cannot express them at a bounded cost (D-930, D-931):
 
 | Rule | Place |
 | --- | --- |
@@ -214,6 +214,9 @@ Five rules live in Go, because the schema cannot express them at a bounded cost 
 | A landscape or landscape group sits in one ring only | `application` |
 | Values are one YAML document with a mapping | `application` |
 | A secret has the shape of its credential kind | `repository` |
+| A draft holds at most 256 KiB | `application` |
+| An etag or a page token has the form that the core returned | the capability that owns the rows |
+| A filter follows the grammar of its spec | `listfilter` |
 
 - The validation step MUST refuse a request with U+0000 in any string, with `INVALID_REQUEST`, before any handler runs (D-931).
   Map keys and the strings inside a `google.protobuf.Struct` count too.

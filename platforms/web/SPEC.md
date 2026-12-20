@@ -98,7 +98,7 @@ platforms/web/
 ```
 
 - A route MUST only load its data and render the screen of one feature.
-- A feature MUST NOT import from another feature. Shared code moves to `ui/`.
+- A feature MUST NOT import from another feature, except from `features/session` (D-940). Other shared code moves to `ui/`.
 - A component in `ui/` MUST NOT call the API, and MUST NOT know a route. It takes links and actions from its caller.
 - Every string that a person reads MUST come from the translation catalogue (D-407).
 

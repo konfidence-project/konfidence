@@ -10,7 +10,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The Figma frame named in the spec is the visual spec of a page. Compare the built page with it before gate B.
 - Every navigation entry and user menu entry shows its 16 px icon from `ui/Icon.tsx`. A new icon exists in Figma first.
 - Call the API only through the clients that buf generates. Never call `fetch` for the API.
-- A route loads data and renders one feature. Features never import each other. Components in `ui/` never call the API.
+- A route loads data and renders one feature. Features never import each other, except `features/session` (D-940). Components in `ui/` never call the API.
 - Every path after login starts with the organisation slug, or with `/admin` for superadmins. A new path at the root needs a reserved slug first. Settings are full pages with breadcrumbs. Pages before login need none.
 - Every string a person reads comes from the translation catalogue.
 - The login page asks for the e-mail address first. Discovery, once it exists, answers from the verified domain only, never from a user record.
