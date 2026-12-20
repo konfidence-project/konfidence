@@ -7,6 +7,41 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. placeholder {0}: edges.length
+#: src/features/applications/stepReview.tsx:103
+msgid "{0, plural, one {# edge} other {# edges}}"
+msgstr "{0, plural, one {# edge} other {# edges}}"
+
+#. placeholder {0}: source.paths.length
+#: src/features/applications/stepReview.tsx:86
+msgid "{0, plural, one {# file} other {# files}}"
+msgstr "{0, plural, one {# file} other {# files}}"
+
+#. placeholder {0}: count([target])
+#. placeholder {0}: count(inRings)
+#. placeholder {0}: counts.get(p.name) ?? 0
+#: src/features/applications/stepGraph.tsx:79
+#: src/features/applications/stepGraph.tsx:151
+#: src/ui/RingGraph.tsx:73
+#: src/ui/RingGraph.tsx:285
+msgid "{0, plural, one {# landscape} other {# landscapes}}"
+msgstr "{0, plural, one {# landscape} other {# landscapes}}"
+
+#. placeholder {0}: rings.length
+#: src/features/applications/stepGraph.tsx:78
+msgid "{0, plural, one {# ring holds} other {# rings hold}}"
+msgstr "{0, plural, one {# ring holds} other {# rings hold}}"
+
+#. placeholder {0}: rings.length
+#: src/features/applications/stepReview.tsx:102
+msgid "{0, plural, one {# ring} other {# rings}}"
+msgstr "{0, plural, one {# ring} other {# rings}}"
+
+#. placeholder {0}: left.length
+#: src/features/applications/stepGraph.tsx:80
+msgid "{0, plural, one {# target is left over.} other {# targets are left over.}}"
+msgstr "{0, plural, one {# target is left over.} other {# targets are left over.}}"
+
 #. placeholder {0}: roleName(row.role)
 #: src/features/members/people.tsx:232
 msgid "{0} (inherited from the organisation)"
@@ -21,6 +56,17 @@ msgstr "{0} is logged out everywhere."
 #: src/features/members/member.tsx:417
 msgid "{0} loses every role in {name} and every login."
 msgstr "{0} loses every role in {name} and every login."
+
+#. placeholder {0}: starts.length
+#. placeholder {1}: list(starts)
+#: src/features/applications/stepReview.tsx:162
+msgid "{0} rings start at the same time: {1}"
+msgstr "{0} rings start at the same time: {1}"
+
+#. placeholder {0}: ring.name
+#: src/ui/RingGraph.tsx:79
+msgid "{0}, {count}, never used, {order}"
+msgstr "{0}, {count}, never used, {order}"
 
 #. placeholder {0}: administrator.email
 #: src/features/organisations/organisation.tsx:120
@@ -37,18 +83,65 @@ msgstr "{0}, invite expired"
 msgid "{0}, invited"
 msgstr "{0}, invited"
 
+#: src/features/applications/stepLandscapes.tsx:77
+msgid "{count, plural, one {# landscape} other {# landscapes}}"
+msgstr "{count, plural, one {# landscape} other {# landscapes}}"
+
 #: src/features/invite/invite.tsx:170
 msgid "{email} already has an account."
 msgstr "{email} already has an account."
+
+#: src/features/applications/stepLandscapes.tsx:100
+msgid "{groupCount, plural, one {# group} other {# groups}}"
+msgstr "{groupCount, plural, one {# group} other {# groups}}"
 
 #. placeholder {0}: pager.total
 #: src/ui/Table.tsx:62
 msgid "{range} of {0}"
 msgstr "{range} of {0}"
 
+#: src/features/applications/stepGraph.tsx:87
+msgid "{ringsText} {heldText}. {leftText}"
+msgstr "{ringsText} {heldText}. {leftText}"
+
+#: src/features/applications/stepGraph.tsx:86
+msgid "{ringsText} {heldText}. None is left over."
+msgstr "{ringsText} {heldText}. None is left over."
+
+#. placeholder {0}: list(starts)
+#. placeholder {1}: list(ends)
+#: src/features/applications/stepReview.tsx:108
+msgid "{ringsText}, from {0} to {1}"
+msgstr "{ringsText}, from {0} to {1}"
+
 #: src/features/login/password.tsx:51
 msgid "{seconds, plural, one {Too many attempts. Try again in # second.} other {Too many attempts. Try again in # seconds.}}"
 msgstr "{seconds, plural, one {Too many attempts. Try again in # second.} other {Too many attempts. Try again in # seconds.}}"
+
+#: src/features/applications/stepLandscapes.tsx:101
+msgid "{singleCount, plural, one {# single landscape} other {# single landscapes}}"
+msgstr "{singleCount, plural, one {# single landscape} other {# single landscapes}}"
+
+#: src/features/applications/stepLandscapes.tsx:102
+#: src/features/applications/stepReview.tsx:142
+msgid "{total, plural, one {# landscape} other {# landscapes}}"
+msgstr "{total, plural, one {# landscape} other {# landscapes}}"
+
+#: src/features/applications/credentialForm.tsx:184
+msgid "A deploy key of one repository. Konfidence ships the host keys of GitHub."
+msgstr "A deploy key of one repository. Konfidence ships the host keys of GitHub."
+
+#: src/features/applications/credentialForm.tsx:179
+msgid "A fine-grained token with read access to the repository."
+msgstr "A fine-grained token with read access to the repository."
+
+#: src/features/applications/settingsSources.tsx:131
+msgid "A repository no longer exists. Check the sources."
+msgstr "A repository no longer exists. Check the sources."
+
+#: src/features/applications/wizard.tsx:327
+msgid "A repository or a landscape no longer exists. Check the sources and the landscapes."
+msgstr "A repository or a landscape no longer exists. Check the sources and the landscapes."
 
 #: src/features/setup/setup.tsx:156
 msgid "A setup link is needed"
@@ -62,6 +155,7 @@ msgstr "A superadmin resets this member, because they belong to more than one or
 msgid "A superadmin with this address exists."
 msgstr "A superadmin with this address exists."
 
+#: src/features/applications/settingsShell.tsx:134
 #: src/features/session/shell.tsx:38
 msgid "Access"
 msgstr "Access"
@@ -91,10 +185,31 @@ msgstr "Actions for {0}"
 msgid "Active"
 msgstr "Active"
 
+#: src/features/applications/stepLandscapes.tsx:201
+msgid "Add"
+msgstr "Add"
+
+#: src/features/applications/applications.tsx:78
+msgid "Add an application"
+msgstr "Add an application"
+
 #: src/features/invite/passwordSteps.tsx:309
 #: src/ui/AuthenticatorStep.tsx:42
 msgid "Add an authenticator app"
 msgstr "Add an authenticator app"
+
+#: src/features/applications/stepLandscapes.tsx:125
+#: src/features/applications/stepLandscapes.tsx:193
+msgid "Add landscape"
+msgstr "Add landscape"
+
+#: src/features/applications/stepGraph.tsx:114
+msgid "Add ring"
+msgstr "Add ring"
+
+#: src/features/applications/sourceFields.tsx:305
+msgid "Add values source"
+msgstr "Add values source"
 
 #: src/features/organisations/create.tsx:156
 #: src/features/organisations/organisation.tsx:130
@@ -122,6 +237,10 @@ msgstr "Already a member"
 msgid "Already has a role on this project"
 msgstr "Already has a role on this project"
 
+#: src/features/applications/stepLandscapes.tsx:58
+msgid "An Administrator of {organisation} adds them."
+msgstr "An Administrator of {organisation} adds them."
+
 #: src/features/organisations/organisations.tsx:81
 msgid "An organisation holds its own projects, landscapes, and people."
 msgstr "An organisation holds its own projects, landscapes, and people."
@@ -134,8 +253,24 @@ msgstr "Any role"
 msgid "Any scope"
 msgstr "Any scope"
 
-#: src/features/projects/applications.tsx:10
-#: src/features/projects/applications.tsx:10
+#: src/features/applications/credentialForm.tsx:192
+msgid "App ID"
+msgstr "App ID"
+
+#: src/features/applications/overview.tsx:26
+#: src/features/applications/settingsShell.tsx:118
+#: src/features/applications/stepReview.tsx:112
+#: src/features/applications/stepReview.tsx:112
+#: src/features/applications/wizard.tsx:476
+msgid "Application"
+msgstr "Application"
+
+#: src/features/applications/applications.tsx:42
+#: src/features/applications/applications.tsx:103
+#: src/features/applications/applications.tsx:159
+#: src/features/applications/settingsShell.tsx:91
+#: src/features/applications/settingsShell.tsx:109
+#: src/features/applications/wizard.tsx:519
 #: src/ui/ProjectSidebar.tsx:27
 msgid "Applications"
 msgstr "Applications"
@@ -144,8 +279,8 @@ msgstr "Applications"
 msgid "Applications, values, releases, and promotions"
 msgstr "Applications, values, releases, and promotions"
 
-#: src/ui/AppShell.tsx:147
-#: src/ui/AppShell.tsx:151
+#: src/ui/AppShell.tsx:150
+#: src/ui/AppShell.tsx:154
 msgid "Approvals"
 msgstr "Approvals"
 
@@ -167,6 +302,7 @@ msgstr "Audit"
 msgid "Authenticator code"
 msgstr "Authenticator code"
 
+#: src/features/applications/wizard.tsx:541
 #: src/features/invite/passwordSteps.tsx:237
 #: src/features/settings/account.tsx:19
 msgid "Back"
@@ -181,6 +317,22 @@ msgstr "Back to {0}"
 msgid "Back to {name}"
 msgstr "Back to {name}"
 
+#: src/features/applications/sourceFields.tsx:357
+msgid "branch"
+msgstr "branch"
+
+#: src/features/applications/sourceFields.tsx:124
+#: src/features/applications/sourceFields.tsx:194
+msgid "Branch"
+msgstr "Branch"
+
+#. placeholder {0}: source.ref.case === "branch" ? source.ref.value : ""
+#. placeholder {0}: source.ref.value
+#: src/features/applications/overview.tsx:67
+#: src/features/applications/stepReview.tsx:82
+msgid "branch {0}"
+msgstr "branch {0}"
+
 #: src/ui/Breadcrumbs.tsx:14
 msgid "Breadcrumbs"
 msgstr "Breadcrumbs"
@@ -194,12 +346,15 @@ msgstr "Browser and system"
 msgid "Bundle store"
 msgstr "Bundle store"
 
+#: src/features/applications/credentialForm.tsx:231
+#: src/features/applications/stepLandscapes.tsx:198
 #: src/features/members/inviteDialog.tsx:152
 #: src/features/members/inviteDialog.tsx:217
 #: src/features/members/member.tsx:421
 #: src/features/members/member.tsx:449
 #: src/features/organisations/create.tsx:218
 #: src/features/organisations/organisation.tsx:222
+#: src/ui/ConfirmDialog.tsx:21
 #: src/ui/ProjectSwitcher.tsx:105
 #: src/ui/SudoDialog.tsx:42
 msgid "Cancel"
@@ -226,6 +381,19 @@ msgstr "Change the role of {0}"
 msgid "Changed by someone else"
 msgstr "Changed by someone else"
 
+#: src/features/applications/overview.tsx:60
+#: src/features/applications/stepReview.tsx:124
+msgid "Chart"
+msgstr "Chart"
+
+#: src/features/applications/sourceFields.tsx:208
+msgid "Chart path"
+msgstr "Chart path"
+
+#: src/features/applications/sourceFields.tsx:231
+msgid "Chart source"
+msgstr "Chart source"
+
 #: src/features/invite/passwordSteps.tsx:207
 msgid "Choose a password"
 msgstr "Choose a password"
@@ -238,7 +406,7 @@ msgstr "Choose an organisation"
 msgid "Close"
 msgstr "Close"
 
-#: src/ui/AppShell.tsx:98
+#: src/ui/AppShell.tsx:101
 msgid "Close navigation"
 msgstr "Close navigation"
 
@@ -260,6 +428,8 @@ msgstr "Confirm it's you"
 msgid "Confirmed · {minutes} min"
 msgstr "Confirmed · {minutes} min"
 
+#: src/features/applications/applications.tsx:205
+#: src/features/applications/wizard.tsx:549
 #: src/features/invite/passwordSteps.tsx:234
 #: src/features/invite/passwordSteps.tsx:336
 #: src/features/login/login.tsx:296
@@ -280,6 +450,10 @@ msgstr "Copy codes"
 msgid "Copy link"
 msgstr "Copy link"
 
+#: src/features/applications/wizard.tsx:474
+msgid "Create {name}"
+msgstr "Create {name}"
+
 #: src/features/invite/memberReset.tsx:58
 msgid "Create a new login"
 msgstr "Create a new login"
@@ -289,6 +463,14 @@ msgstr "Create a new login"
 #: src/features/setup/reset.tsx:102
 msgid "Create a new passkey"
 msgstr "Create a new passkey"
+
+#: src/features/applications/stepReview.tsx:174
+msgid "Create application"
+msgstr "Create application"
+
+#: src/features/applications/credentialForm.tsx:228
+msgid "Create credential"
+msgstr "Create credential"
 
 #: src/features/members/member.tsx:451
 msgid "Create link"
@@ -305,7 +487,7 @@ msgstr "Create organisation"
 msgid "Create passkey"
 msgstr "Create passkey"
 
-#: src/features/projects/projects.tsx:193
+#: src/features/projects/projects.tsx:174
 #: src/ui/ProjectSwitcher.tsx:112
 msgid "Create project"
 msgstr "Create project"
@@ -321,7 +503,7 @@ msgid "Create the first organisation"
 msgstr "Create the first organisation"
 
 #. placeholder {0}: organisation.name
-#: src/features/projects/projects.tsx:172
+#: src/features/projects/projects.tsx:153
 msgid "Create the first project of {0}"
 msgstr "Create the first project of {0}"
 
@@ -333,13 +515,28 @@ msgstr "Create the first superadmin with a passkey."
 msgid "Create your superadmin account with a passkey."
 msgstr "Create your superadmin account with a passkey."
 
+#: src/features/applications/applications.tsx:127
 #: src/features/organisations/organisation.tsx:147
 msgid "Created"
 msgstr "Created"
 
+#: src/features/applications/overview.tsx:147
+msgid "created {created}"
+msgstr "created {created}"
+
+#: src/features/applications/sourceFields.tsx:160
+#: src/features/applications/stepReview.tsx:131
+msgid "Credential"
+msgstr "Credential"
+
 #: src/ui/UserMenu.tsx:124
 msgid "Current organisation"
 msgstr "Current organisation"
+
+#: src/features/applications/settingsShell.tsx:137
+#: src/routes/$slug/projects.$project.applications.$application.settings.danger-zone.tsx:7
+msgid "Danger zone"
+msgstr "Danger zone"
 
 #: src/ui/UserMenu.tsx:61
 msgid "Dark"
@@ -349,15 +546,80 @@ msgstr "Dark"
 msgid "Deliver"
 msgstr "Deliver"
 
+#: src/features/applications/settingsShell.tsx:126
+msgid "Delivery"
+msgstr "Delivery"
+
+#: src/features/applications/stepGraph.tsx:170
+msgid "Deploys after"
+msgstr "Deploys after"
+
+#. placeholder {0}: new Intl.ListFormat("en", { type: "conjunction" }).format(after)
+#: src/ui/RingGraph.tsx:78
+msgid "deploys after {0}"
+msgstr "deploys after {0}"
+
+#. placeholder {0}: after.join(", ")
+#: src/ui/RingGraph.tsx:102
+msgid "Deploys after {0}"
+msgstr "Deploys after {0}"
+
+#: src/ui/RingGraph.tsx:77
+msgid "deploys first"
+msgstr "deploys first"
+
+#: src/ui/RingGraph.tsx:102
+msgid "Deploys first"
+msgstr "Deploys first"
+
+#: src/features/applications/applications.tsx:120
+#: src/features/applications/settingsGeneral.tsx:97
+#: src/features/applications/stepReview.tsx:115
 #: src/features/projects/general.tsx:110
-#: src/features/projects/projects.tsx:186
+#: src/features/projects/projects.tsx:167
 #: src/ui/ProjectSwitcher.tsx:92
 msgid "Description"
 msgstr "Description"
 
+#: src/features/applications/stepApplication.tsx:25
+msgid "Description (optional)"
+msgstr "Description (optional)"
+
 #: src/features/members/roles.tsx:59
 msgid "Developer"
 msgstr "Developer"
+
+#: src/features/applications/applications.tsx:198
+#: src/features/applications/settingsSources.tsx:182
+msgid "Discard"
+msgstr "Discard"
+
+#: src/features/applications/applications.tsx:169
+#: src/features/applications/wizard.tsx:431
+#: src/features/applications/wizard.tsx:436
+msgid "Discard draft"
+msgstr "Discard draft"
+
+#: src/features/applications/applications.tsx:168
+#: src/features/applications/wizard.tsx:435
+msgid "Discard draft?"
+msgstr "Discard draft?"
+
+#: src/features/applications/sourceFields.tsx:340
+msgid "Done"
+msgstr "Done"
+
+#: src/features/applications/applications.tsx:193
+msgid "Draft · step {step} of 5 · only you see it"
+msgstr "Draft · step {step} of 5 · only you see it"
+
+#: src/features/applications/wizard.tsx:529
+msgid "Draft not saved"
+msgstr "Draft not saved"
+
+#: src/features/applications/wizard.tsx:490
+msgid "Draft saved {time}"
+msgstr "Draft saved {time}"
 
 #: src/features/login/login.tsx:288
 #: src/features/members/inviteDialog.tsx:116
@@ -379,6 +641,15 @@ msgstr "Each code logs you in once if you lose your authenticator app. You see t
 #~ msgid "Each code works once if you lose your authenticator app. You see them only now."
 #~ msgstr "Each code works once if you lose your authenticator app. You see them only now."
 
+#: src/features/applications/sourceFields.tsx:361
+#: src/features/applications/stepReview.tsx:62
+msgid "Edit"
+msgstr "Edit"
+
+#: src/features/applications/stepReview.tsx:61
+msgid "Edit {card}"
+msgstr "Edit {card}"
+
 #: src/features/members/invites.tsx:256
 msgid "End invite"
 msgstr "End invite"
@@ -388,20 +659,28 @@ msgid "End now"
 msgstr "End now"
 
 #: src/features/projects/general.tsx:42
-#: src/features/projects/projects.tsx:127
+#: src/features/projects/projects.tsx:108
 msgid "Enter a description of at most 500 characters."
 msgstr "Enter a description of at most 500 characters."
 
 #: src/features/projects/general.tsx:38
-#: src/features/projects/projects.tsx:123
+#: src/features/projects/projects.tsx:104
 msgid "Enter a name of 1 to 100 characters."
 msgstr "Enter a name of 1 to 100 characters."
+
+#: src/features/applications/credentialForm.tsx:85
+msgid "Enter a name of 1 to 63 characters."
+msgstr "Enter a name of 1 to 63 characters."
 
 #: src/features/invite/passwordSteps.tsx:92
 #: src/features/organisations/create.tsx:121
 #: src/features/setup/superadmin.tsx:115
 msgid "Enter a name of up to 100 characters."
 msgstr "Enter a name of up to 100 characters."
+
+#: src/features/applications/settingsGeneral.tsx:46
+msgid "Enter a name."
+msgstr "Enter a name."
 
 #: src/features/login/login.tsx:222
 msgid "Enter a recovery code"
@@ -412,6 +691,22 @@ msgstr "Enter a recovery code"
 #: src/features/setup/superadmin.tsx:136
 msgid "Enter a valid e-mail address."
 msgstr "Enter a valid e-mail address."
+
+#: src/features/applications/credentialForm.tsx:66
+msgid "Enter the App ID of the GitHub App."
+msgstr "Enter the App ID of the GitHub App."
+
+#: src/features/applications/credentialForm.tsx:68
+msgid "Enter the installation ID of the GitHub App."
+msgstr "Enter the installation ID of the GitHub App."
+
+#: src/features/applications/credentialForm.tsx:91
+msgid "Enter the private key."
+msgstr "Enter the private key."
+
+#: src/features/applications/credentialForm.tsx:90
+msgid "Enter the token."
+msgstr "Enter the token."
 
 #: src/features/login/login.tsx:205
 msgid "Enter your code"
@@ -425,13 +720,29 @@ msgstr "Expired"
 msgid "Expires"
 msgstr "Expires"
 
+#: src/features/applications/sourceFields.tsx:74
+msgid "Files"
+msgstr "Files"
+
+#: src/features/applications/stepLandscapes.tsx:108
+msgid "Filter"
+msgstr "Filter"
+
 #: src/features/organisations/create.tsx:182
 msgid "First administrator"
 msgstr "First administrator"
 
+#: src/ui/RingGraph.tsx:211
+msgid "Fit"
+msgstr "Fit"
+
 #: src/ui/ProjectSidebar.tsx:32
 msgid "Fleet"
 msgstr "Fleet"
+
+#: src/features/applications/sourceFields.tsx:188
+msgid "Follows"
+msgstr "Follows"
 
 #. placeholder {0}: props.email
 #: src/features/invite/passwordSteps.tsx:206
@@ -447,11 +758,23 @@ msgstr "For {email}. Your old password, passkeys, and codes stop working."
 msgid "For the superadmin {0}."
 msgstr "For the superadmin {0}."
 
+#: src/features/applications/settingsGeneral.tsx:114
+#: src/features/applications/settingsShell.tsx:120
 #: src/features/projects/general.tsx:27
 #: src/features/projects/general.tsx:96
 #: src/features/session/shell.tsx:43
 msgid "General"
 msgstr "General"
+
+#: src/features/applications/sourceFields.tsx:145
+msgid "Git"
+msgstr "Git"
+
+#: src/features/applications/credentialForm.tsx:173
+#: src/features/applications/sourceFields.tsx:101
+#: src/features/applications/stepReview.tsx:72
+msgid "GitHub App"
+msgstr "GitHub App"
 
 #: src/ui/MissingPage.tsx:17
 msgid "Go to organisations"
@@ -465,9 +788,29 @@ msgstr "Go to projects"
 msgid "Go to your organisation"
 msgstr "Go to your organisation"
 
+#: src/features/applications/stepGraph.tsx:159
+msgid "Group {name} · {size}"
+msgstr "Group {name} · {size}"
+
+#: src/features/applications/stepReview.tsx:137
+msgid "Groups"
+msgstr "Groups"
+
 #: src/ui/PasswordField.tsx:49
 msgid "Hide"
 msgstr "Hide"
+
+#: src/features/applications/stepGraph.tsx:147
+msgid "Holds"
+msgstr "Holds"
+
+#: src/features/applications/wizard.tsx:473
+msgid "How a release of {name} rolls out"
+msgstr "How a release of {name} rolls out"
+
+#: src/features/applications/sourceFields.tsx:147
+msgid "HTTP"
+msgstr "HTTP"
 
 #: src/ui/RecoveryCodes.tsx:31
 msgid "I saved the codes"
@@ -481,10 +824,18 @@ msgstr "Insight"
 msgid "Insights"
 msgstr "Insights"
 
-#: src/features/session/session.tsx:279
+#: src/features/session/session.tsx:287
 #: src/ui/Navigation.tsx:108
 msgid "Installation"
 msgstr "Installation"
+
+#: src/features/applications/credentialForm.tsx:199
+msgid "Installation ID"
+msgstr "Installation ID"
+
+#: src/features/applications/credentialForm.tsx:174
+msgid "Installed on the GitHub organisation. Reads every repository it may see."
+msgstr "Installed on the GitHub organisation. Reads every repository it may see."
 
 #: src/features/members/inviteDialog.tsx:155
 #: src/features/members/members.tsx:201
@@ -535,14 +886,31 @@ msgstr "Join"
 msgid "Join {organisationName}"
 msgstr "Join {organisationName}"
 
+#: src/features/applications/sourceFields.tsx:141
+msgid "Kind"
+msgstr "Kind"
+
+#: src/features/applications/credentialForm.tsx:163
+msgid "Kind of credential"
+msgstr "Kind of credential"
+
 #: src/ui/Logo.tsx:8
 msgid "Konfidence"
 msgstr "Konfidence"
+
+#: src/features/applications/stepReview.tsx:168
+msgid "Konfidence creates the application. Its rings stay unused until the first release."
+msgstr "Konfidence creates the application. Its rings stay unused until the first release."
 
 #: src/features/setup/setup.tsx:29
 msgid "Konfidence is set up"
 msgstr "Konfidence is set up"
 
+#: src/features/applications/stepGraph.tsx:160
+msgid "Landscape {name} · {size}"
+msgstr "Landscape {name} · {size}"
+
+#: src/features/applications/stepLandscapes.tsx:115
 #: src/routes/$slug/projects.$project.fleet.landscape-groups.tsx:7
 #: src/ui/ProjectSidebar.tsx:37
 msgid "Landscape groups"
@@ -552,6 +920,12 @@ msgstr "Landscape groups"
 msgid "Landscape groups and enrolments"
 msgstr "Landscape groups and enrolments"
 
+#: src/features/applications/settingsShell.tsx:128
+#: src/features/applications/stepLandscapes.tsx:195
+#: src/features/applications/stepReview.tsx:134
+#: src/features/applications/stepReview.tsx:134
+#: src/features/applications/wizard.tsx:476
+#: src/routes/$slug/projects.$project.applications.$application.settings.landscapes.tsx:7
 #: src/routes/$slug/projects.$project.fleet.landscapes.tsx:7
 #: src/ui/ProjectSidebar.tsx:35
 msgid "Landscapes"
@@ -569,6 +943,15 @@ msgstr "Last login"
 msgid "Light"
 msgstr "Light"
 
+#: src/features/applications/applications.tsx:91
+#: src/features/applications/overview.tsx:90
+#: src/features/applications/settingsShell.tsx:72
+#: src/features/applications/settingsSources.tsx:85
+#: src/features/applications/stepGraph.tsx:57
+#: src/features/applications/stepLandscapes.tsx:45
+#: src/features/applications/stepSources.tsx:45
+#: src/features/applications/wizard.tsx:369
+#: src/features/applications/wizard.tsx:404
 #: src/features/invite/invite.tsx:82
 #: src/features/invite/invite.tsx:101
 #: src/features/invite/memberReset.tsx:46
@@ -579,7 +962,7 @@ msgstr "Light"
 #: src/features/members/roles.tsx:285
 #: src/features/organisations/organisation.tsx:56
 #: src/features/organisations/organisations.tsx:76
-#: src/features/projects/projects.tsx:107
+#: src/features/projects/projects.tsx:88
 #: src/features/session/session.tsx:104
 #: src/features/session/shell.tsx:35
 #: src/features/setup/reset.tsx:91
@@ -652,26 +1035,59 @@ msgstr "Members and invites"
 msgid "Metrics"
 msgstr "Metrics"
 
+#: src/features/applications/applications.tsx:107
+#: src/features/applications/credentialForm.tsx:188
+#: src/features/applications/settingsGeneral.tsx:90
+#: src/features/applications/stepApplication.tsx:15
+#: src/features/applications/stepGraph.tsx:138
+#: src/features/applications/stepReview.tsx:114
 #: src/features/invite/passwordSteps.tsx:252
 #: src/features/members/members.tsx:86
 #: src/features/members/people.tsx:214
 #: src/features/organisations/create.tsx:127
 #: src/features/organisations/organisations.tsx:92
 #: src/features/projects/general.tsx:104
-#: src/features/projects/projects.tsx:179
+#: src/features/projects/projects.tsx:160
 #: src/features/setup/superadmin.tsx:121
 #: src/features/superadmins/superadmins.tsx:85
 #: src/ui/ProjectSwitcher.tsx:83
 msgid "Name"
 msgstr "Name"
 
-#: src/ui/AppShell.tsx:94
+#: src/features/applications/stepLandscapes.tsx:109
+msgid "Name or label"
+msgstr "Name or label"
+
+#: src/features/applications/wizard.tsx:470
+msgid "Name the application"
+msgstr "Name the application"
+
+#: src/ui/AppShell.tsx:97
 msgid "Navigation"
 msgstr "Navigation"
 
 #: src/features/members/members.tsx:125
 msgid "Never"
 msgstr "Never"
+
+#: src/ui/RingGraph.tsx:288
+msgid "never used"
+msgstr "never used"
+
+#: src/features/applications/wizard.tsx:105
+#: src/features/applications/wizard.tsx:368
+#: src/features/applications/wizard.tsx:375
+#: src/features/applications/wizard.tsx:403
+#: src/features/applications/wizard.tsx:464
+#: src/features/applications/wizard.tsx:522
+msgid "New application"
+msgstr "New application"
+
+#: src/features/applications/credentialForm.tsx:157
+#: src/features/applications/credentialForm.tsx:160
+#: src/features/applications/sourceFields.tsx:116
+msgid "New credential"
+msgstr "New credential"
 
 #: src/features/members/invites.tsx:255
 #: src/features/organisations/organisations.tsx:122
@@ -705,9 +1121,13 @@ msgstr "New reset link"
 msgid "Next"
 msgstr "Next"
 
-#: src/features/projects/applications.tsx:11
+#: src/features/applications/applications.tsx:99
 msgid "No applications"
 msgstr "No applications"
+
+#: src/features/applications/stepLandscapes.tsx:57
+msgid "No landscapes yet"
+msgstr "No landscapes yet"
 
 #: src/features/members/members.tsx:79
 msgid "No member matches"
@@ -742,6 +1162,10 @@ msgstr "No project found"
 #~ msgid "No projects yet"
 #~ msgstr "No projects yet"
 
+#: src/features/applications/overview.tsx:153
+msgid "No releases yet"
+msgstr "No releases yet"
+
 #: src/features/members/roles.tsx:63
 #: src/features/members/roles.tsx:154
 msgid "No role"
@@ -752,6 +1176,10 @@ msgstr "No role"
 msgid "No roles"
 msgstr "No roles"
 
+#: src/features/applications/overview.tsx:115
+msgid "No rollout has reached a ring yet"
+msgstr "No rollout has reached a ring yet"
+
 #: src/features/members/member.tsx:327
 msgid "No sessions"
 msgstr "No sessions"
@@ -760,11 +1188,24 @@ msgstr "No sessions"
 #~ msgid "No settings yet"
 #~ msgstr "No settings yet"
 
+#: src/features/applications/settingsSources.tsx:185
+msgid "No unsaved changes"
+msgstr "No unsaved changes"
+
 #: src/features/members/people.tsx:207
 msgid "Nobody matches"
 msgstr "Nobody matches"
 
-#: src/features/projects/projects.tsx:116
+#: src/features/applications/stepLandscapes.tsx:130
+msgid "None"
+msgstr "None"
+
+#: src/features/applications/stepGraph.tsx:148
+#: src/features/applications/stepGraph.tsx:171
+msgid "Nothing"
+msgstr "Nothing"
+
+#: src/features/projects/projects.tsx:97
 msgid "Nothing is shared with you yet"
 msgstr "Nothing is shared with you yet"
 
@@ -772,11 +1213,23 @@ msgstr "Nothing is shared with you yet"
 msgid "Observe"
 msgstr "Observe"
 
+#: src/features/applications/sourceFields.tsx:146
+msgid "OCI"
+msgstr "OCI"
+
+#: src/features/applications/sourceFields.tsx:81
+msgid "One file per line. The last one wins."
+msgstr "One file per line. The last one wins."
+
+#: src/features/applications/stepLandscapes.tsx:78
+msgid "open deploy"
+msgstr "open deploy"
+
 #: src/features/members/members.tsx:138
 msgid "Open member"
 msgstr "Open member"
 
-#: src/ui/AppShell.tsx:89
+#: src/ui/AppShell.tsx:92
 msgid "Open navigation"
 msgstr "Open navigation"
 
@@ -785,9 +1238,13 @@ msgstr "Open navigation"
 msgid "Or you have no access to it."
 msgstr "Or you have no access to it."
 
+#: src/features/applications/stepReview.tsx:148
+msgid "Order"
+msgstr "Order"
+
 #: src/features/members/invites.tsx:226
 #: src/features/members/member.tsx:297
-#: src/features/members/roles.tsx:311
+#: src/features/members/roles.tsx:312
 msgid "Organisation"
 msgstr "Organisation"
 
@@ -816,10 +1273,10 @@ msgstr "Organisation settings and sign-in"
 #: src/features/organisations/organisations.tsx:88
 #: src/features/organisations/organisations.tsx:132
 #: src/features/organisations/organisations.tsx:133
-#: src/features/session/session.tsx:260
-#: src/features/session/session.tsx:275
-#: src/features/session/session.tsx:371
-#: src/features/session/session.tsx:386
+#: src/features/session/session.tsx:268
+#: src/features/session/session.tsx:283
+#: src/features/session/session.tsx:379
+#: src/features/session/session.tsx:394
 #: src/ui/UserMenu.tsx:111
 msgid "Organisations"
 msgstr "Organisations"
@@ -828,6 +1285,7 @@ msgstr "Organisations"
 msgid "Override a failed gate"
 msgstr "Override a failed gate"
 
+#: src/features/applications/overview.tsx:34
 #: src/features/settings/account.tsx:32
 #: src/features/settings/account.tsx:40
 #: src/features/settings/account.tsx:41
@@ -836,7 +1294,7 @@ msgstr "Override a failed gate"
 msgid "Overview"
 msgstr "Overview"
 
-#: src/features/members/roles.tsx:312
+#: src/features/members/roles.tsx:313
 msgid "Own projects"
 msgstr "Own projects"
 
@@ -854,8 +1312,13 @@ msgstr "Password"
 #: src/features/members/people.tsx:166
 #: src/features/members/people.tsx:210
 #: src/features/session/shell.tsx:44
+#: src/routes/$slug/projects.$project.applications.$application.settings.people.tsx:7
 msgid "People"
 msgstr "People"
+
+#: src/features/applications/settingsShell.tsx:136
+msgid "People and roles"
+msgstr "People and roles"
 
 #: src/features/members/roles.tsx:297
 msgid "Permission"
@@ -865,6 +1328,12 @@ msgstr "Permission"
 #~ msgid "Permissions"
 #~ msgstr "Permissions"
 
+#: src/features/applications/credentialForm.tsx:178
+#: src/features/applications/sourceFields.tsx:103
+#: src/features/applications/stepReview.tsx:74
+msgid "Personal Access Token"
+msgstr "Personal Access Token"
+
 #: src/features/members/inviteDialog.tsx:130
 msgid "Pick a role."
 msgstr "Pick a role."
@@ -872,6 +1341,10 @@ msgstr "Pick a role."
 #: src/ui/Table.tsx:65
 msgid "Previous"
 msgstr "Previous"
+
+#: src/features/applications/credentialForm.tsx:61
+msgid "Private key"
+msgstr "Private key"
 
 #: src/features/members/roles.tsx:57
 msgid "Product manager"
@@ -903,10 +1376,15 @@ msgid "Project settings and landscape grants"
 msgstr "Project settings and landscape grants"
 
 #: src/features/members/members.tsx:113
-#: src/features/session/session.tsx:469
+#: src/features/session/session.tsx:477
 #: src/features/session/shell.tsx:33
 msgid "Projects"
 msgstr "Projects"
+
+#: src/features/applications/sourceFields.tsx:111
+#: src/features/applications/stepReview.tsx:67
+msgid "Public repository"
+msgstr "Public repository"
 
 #: src/ui/QrCode.tsx:17
 msgid "QR code for your authenticator app"
@@ -925,16 +1403,25 @@ msgstr "Recovery code"
 msgid "Registries"
 msgstr "Registries"
 
+#: src/features/applications/overview.tsx:42
+#: src/features/applications/overview.tsx:152
+msgid "Releases"
+msgstr "Releases"
+
 #: src/ui/StaleBanner.tsx:13
 msgid "Reload"
 msgstr "Reload"
 
+#: src/features/applications/sourceFields.tsx:364
+#: src/features/applications/stepLandscapes.tsx:141
 #: src/features/members/member.tsx:384
 #: src/features/members/member.tsx:429
 msgid "Remove"
 msgstr "Remove"
 
 #. placeholder {0}: found.name
+#. placeholder {0}: nameOf(target)
+#: src/features/applications/stepLandscapes.tsx:138
 #: src/features/members/member.tsx:415
 msgid "Remove {0}"
 msgstr "Remove {0}"
@@ -942,6 +1429,10 @@ msgstr "Remove {0}"
 #: src/features/members/people.tsx:249
 msgid "Remove from project"
 msgstr "Remove from project"
+
+#: src/features/applications/stepGraph.tsx:133
+msgid "Remove ring"
+msgstr "Remove ring"
 
 #: src/features/members/member.tsx:313
 msgid "Remove role"
@@ -952,10 +1443,33 @@ msgstr "Remove role"
 msgid "Repositories and credentials"
 msgstr "Repositories and credentials"
 
+#: src/features/applications/sourceFields.tsx:153
+msgid "Repository"
+msgstr "Repository"
+
 #: src/features/organisations/organisation.tsx:181
 #: src/features/organisations/organisation.tsx:186
 msgid "Reset a member"
 msgstr "Reset a member"
+
+#: src/features/applications/wizard.tsx:476
+msgid "Review"
+msgstr "Review"
+
+#. placeholder {0}: ring.name
+#: src/features/applications/stepGraph.tsx:123
+#: src/features/applications/stepGraph.tsx:125
+msgid "Ring {0}"
+msgstr "Ring {0}"
+
+#: src/features/applications/overview.tsx:89
+#: src/features/applications/overview.tsx:114
+#: src/features/applications/settingsShell.tsx:129
+#: src/features/applications/stepGraph.tsx:103
+#: src/features/applications/stepReview.tsx:147
+#: src/routes/$slug/projects.$project.applications.$application.settings.rings.tsx:7
+msgid "Rings"
+msgstr "Rings"
 
 #: src/features/members/invites.tsx:220
 #: src/features/members/member.tsx:299
@@ -982,7 +1496,16 @@ msgstr "Roles"
 msgid "Roles of {0}"
 msgstr "Roles of {0}"
 
+#: src/features/applications/stepReview.tsx:145
+#: src/features/applications/stepReview.tsx:145
+#: src/features/applications/wizard.tsx:476
+#: src/ui/RingGraph.tsx:219
+msgid "Rollout graph"
+msgstr "Rollout graph"
+
+#: src/features/applications/settingsShell.tsx:130
 #: src/features/members/roles.tsx:238
+#: src/routes/$slug/projects.$project.applications.$application.settings.rollout-rules.tsx:7
 msgid "Rollout rules"
 msgstr "Rollout rules"
 
@@ -995,9 +1518,14 @@ msgstr "Run konfidence superadmin invite on the server to print a new setup link
 msgid "Runs the organisation and invites everyone else. You cannot open it yourself."
 msgstr "Runs the organisation and invites everyone else. You cannot open it yourself."
 
+#: src/features/applications/settingsGeneral.tsx:104
 #: src/features/projects/general.tsx:117
 msgid "Save"
 msgstr "Save"
+
+#: src/features/applications/settingsSources.tsx:179
+msgid "Save changes"
+msgstr "Save changes"
 
 #: src/ui/RecoveryCodes.tsx:22
 msgid "Save your recovery codes"
@@ -1020,13 +1548,14 @@ msgstr "Scan the QR code with your authenticator app, or type the key. Then ente
 msgid "Scope"
 msgstr "Scope"
 
+#: src/features/applications/stepLandscapes.tsx:194
 #: src/features/members/invites.tsx:170
 #: src/features/members/roles.tsx:136
-#: src/ui/AppShell.tsx:129
+#: src/ui/AppShell.tsx:132
 msgid "Search"
 msgstr "Search"
 
-#: src/ui/AppShell.tsx:130
+#: src/ui/AppShell.tsx:133
 msgid "Search applications, landscapes, releases"
 msgstr "Search applications, landscapes, releases"
 
@@ -1043,6 +1572,10 @@ msgstr "Security"
 #: src/features/projects/projects.tsx:136
 #~ msgid "Select project"
 #~ msgstr "Select project"
+
+#: src/ui/RingGraph.tsx:127
+msgid "Select ring"
+msgstr "Select ring"
 
 #. placeholder {0}: link.email
 #. placeholder {0}: result.email
@@ -1078,14 +1611,16 @@ msgstr "Sessions"
 msgid "Set up Konfidence"
 msgstr "Set up Konfidence"
 
+#: src/features/applications/overview.tsx:138
+#: src/features/applications/settingsShell.tsx:115
 #: src/features/members/member.tsx:136
 #: src/features/members/members.tsx:196
 #: src/features/members/people.tsx:88
 #: src/features/members/roles.tsx:278
-#: src/features/session/session.tsx:269
-#: src/features/session/session.tsx:276
-#: src/features/session/session.tsx:380
-#: src/features/session/session.tsx:387
+#: src/features/session/session.tsx:277
+#: src/features/session/session.tsx:284
+#: src/features/session/session.tsx:388
+#: src/features/session/session.tsx:395
 #: src/features/session/shell.tsx:34
 #: src/features/settings/settings.tsx:18
 #: src/features/superadmins/superadmins.tsx:59
@@ -1113,6 +1648,16 @@ msgstr "Sign-in"
 msgid "Signing keys"
 msgstr "Signing keys"
 
+#: src/features/applications/stepLandscapes.tsx:122
+#: src/features/applications/stepReview.tsx:140
+msgid "Single landscapes"
+msgstr "Single landscapes"
+
+#: src/features/applications/applications.tsx:94
+#: src/features/applications/applications.tsx:164
+#: src/features/applications/settingsShell.tsx:69
+#: src/features/applications/settingsSources.tsx:82
+#: src/features/applications/wizard.tsx:376
 #: src/features/invite/invite.tsx:74
 #: src/features/invite/invite.tsx:93
 #: src/features/invite/invite.tsx:156
@@ -1131,7 +1676,7 @@ msgstr "Signing keys"
 #: src/features/organisations/organisation.tsx:62
 #: src/features/organisations/organisation.tsx:156
 #: src/features/organisations/organisations.tsx:138
-#: src/features/projects/projects.tsx:94
+#: src/features/projects/projects.tsx:75
 #: src/features/session/session.tsx:114
 #: src/features/session/shell.tsx:36
 #: src/features/setup/reset.tsx:63
@@ -1145,12 +1690,35 @@ msgstr "Signing keys"
 msgid "Something went wrong. Try again."
 msgstr "Something went wrong. Try again."
 
+#: src/features/applications/overview.tsx:53
+#: src/features/applications/settingsShell.tsx:121
+#: src/features/applications/settingsSources.tsx:196
+#: src/features/applications/stepReview.tsx:118
+#: src/features/applications/stepReview.tsx:118
+#: src/features/applications/wizard.tsx:476
+msgid "Sources"
+msgstr "Sources"
+
+#: src/features/applications/credentialForm.tsx:183
+#: src/features/applications/sourceFields.tsx:105
+#: src/features/applications/stepReview.tsx:75
+msgid "SSH key"
+msgstr "SSH key"
+
 #: src/features/organisations/organisations.tsx:109
 #: src/features/superadmins/superadmins.tsx:99
 msgid "Status"
 msgstr "Status"
 
-#: src/features/session/session.tsx:282
+#: src/features/applications/wizard.tsx:514
+msgid "Step {step} of {lastStep}"
+msgstr "Step {step} of {lastStep}"
+
+#: src/ui/Steps.tsx:48
+msgid "Steps"
+msgstr "Steps"
+
+#: src/features/session/session.tsx:290
 #: src/features/superadmins/superadmins.tsx:58
 #: src/features/superadmins/superadmins.tsx:59
 #: src/features/superadmins/superadmins.tsx:81
@@ -1165,9 +1733,69 @@ msgstr "Switch project"
 msgid "System"
 msgstr "System"
 
+#. placeholder {0}: source.ref.value
+#: src/features/applications/stepReview.tsx:82
+msgid "tag {0}"
+msgstr "tag {0}"
+
+#: src/features/applications/sourceFields.tsx:357
+msgid "tag pattern"
+msgstr "tag pattern"
+
+#: src/features/applications/sourceFields.tsx:124
+#: src/features/applications/sourceFields.tsx:195
+msgid "Tag pattern"
+msgstr "Tag pattern"
+
+#. placeholder {0}: source.ref.value
+#: src/features/applications/overview.tsx:66
+msgid "tag pattern {0}"
+msgstr "tag pattern {0}"
+
 #: src/ui/SudoDialog.tsx:23
 msgid "That did not confirm you. Try again."
 msgstr "That did not confirm you. Try again."
+
+#: src/features/applications/wizard.tsx:468
+msgid "the application"
+msgstr "the application"
+
+#: src/features/applications/wizard.tsx:330
+msgid "The application was not created. Check your input."
+msgstr "The application was not created. Check your input."
+
+#: src/features/applications/wizard.tsx:333
+msgid "The application was not created. Try again."
+msgstr "The application was not created. Try again."
+
+#: src/features/applications/settingsGeneral.tsx:88
+msgid "The application was not saved. Try again."
+msgstr "The application was not saved. Try again."
+
+#: src/features/applications/credentialForm.tsx:161
+msgid "The credential was not created. Try again."
+msgstr "The credential was not created. Try again."
+
+#: src/features/applications/wizard.tsx:429
+msgid "The draft was not discarded. Try again."
+msgstr "The draft was not discarded. Try again."
+
+#: src/features/applications/wizard.tsx:393
+msgid "The draft was written by another version of Konfidence. Discard it to start again."
+msgstr "The draft was written by another version of Konfidence. Discard it to start again."
+
+#: src/features/applications/applications.tsx:175
+msgid "The input of the draft is lost."
+msgstr "The input of the draft is lost."
+
+#: src/features/applications/wizard.tsx:442
+msgid "The input of this draft is lost."
+msgstr "The input of this draft is lost."
+
+#: src/features/applications/stepGraph.tsx:50
+#: src/features/applications/stepLandscapes.tsx:38
+msgid "The landscapes could not be loaded. Reload the page to try again."
+msgstr "The landscapes could not be loaded. Reload the page to try again."
 
 #: src/features/members/member.tsx:397
 msgid "The last Administrator cannot be removed."
@@ -1208,7 +1836,7 @@ msgstr "The organisation needs at least one Administrator."
 msgid "The passkey was not created. Try again."
 msgstr "The passkey was not created. Try again."
 
-#: src/features/projects/projects.tsx:191
+#: src/features/projects/projects.tsx:172
 #: src/features/session/shell.tsx:300
 msgid "The project was not created. Try again."
 msgstr "The project was not created. Try again."
@@ -1217,9 +1845,21 @@ msgstr "The project was not created. Try again."
 msgid "The project was not saved. Try again."
 msgstr "The project was not saved. Try again."
 
+#: src/features/applications/stepSources.tsx:38
+msgid "The repositories could not be loaded. Reload the page to try again."
+msgstr "The repositories could not be loaded. Reload the page to try again."
+
+#: src/features/applications/stepSources.tsx:91
+msgid "The repositories were not saved. Try again."
+msgstr "The repositories were not saved. Try again."
+
 #: src/features/invite/passwordSteps.tsx:211
 msgid "The setup took too long and ended. Choose a password again."
 msgstr "The setup took too long and ended. Choose a password again."
+
+#: src/features/applications/settingsSources.tsx:132
+msgid "The sources were not saved. Try again."
+msgstr "The sources were not saved. Try again."
 
 #: src/ui/UserMenu.tsx:150
 msgid "Theme"
@@ -1238,11 +1878,19 @@ msgstr "This browser cannot create a passkey. Open the setup link in a current b
 msgid "This browser cannot use a passkey. Open this page in a current browser."
 msgstr "This browser cannot use a passkey. Open this page in a current browser."
 
+#: src/features/applications/sourceFields.tsx:184
+msgid "This changes the credential for every application that reads this repository."
+msgstr "This changes the credential for every application that reads this repository."
+
 #: src/features/invite/passwordSteps.tsx:173
 #: src/features/invite/passwordSteps.tsx:180
 #: src/features/login/login.tsx:257
 msgid "This code is not valid. Enter the code that the app shows now."
 msgstr "This code is not valid. Enter the code that the app shows now."
+
+#: src/features/applications/wizard.tsx:391
+msgid "This draft cannot be opened"
+msgstr "This draft cannot be opened"
 
 #: src/features/invite/invite.tsx:169
 msgid "This invite is for {email}. Log in with that address to join."
@@ -1259,6 +1907,15 @@ msgstr "This link does not work"
 #: src/features/members/member.tsx:144
 msgid "This member does not exist"
 msgstr "This member does not exist"
+
+#: src/features/applications/credentialForm.tsx:137
+msgid "This name is taken"
+msgstr "This name is taken"
+
+#: src/features/applications/settingsGeneral.tsx:49
+#: src/features/applications/wizard.tsx:324
+msgid "This name is taken in the project"
+msgstr "This name is taken in the project"
 
 #: src/features/organisations/organisation.tsx:61
 msgid "This organisation does not exist."
@@ -1277,9 +1934,17 @@ msgstr "This page does not exist"
 msgid "This reset link does not work"
 msgstr "This reset link does not work"
 
+#: src/features/applications/credentialForm.tsx:139
+msgid "This secret does not fit the kind"
+msgstr "This secret does not fit the kind"
+
 #: src/features/setup/setup.tsx:38
 msgid "This setup link does not work"
 msgstr "This setup link does not work"
+
+#: src/features/applications/credentialForm.tsx:61
+msgid "Token"
+msgstr "Token"
 
 #. placeholder {0}: props.secondsLeft
 #: src/features/login/password.tsx:47
@@ -1290,12 +1955,19 @@ msgstr "This setup link does not work"
 msgid "Too many logins right now. Try again."
 msgstr "Too many logins right now. Try again."
 
+#: src/features/applications/stepReview.tsx:142
+msgid "Total"
+msgstr "Total"
+
+#: src/features/applications/applications.tsx:95
+#: src/features/applications/wizard.tsx:383
+#: src/features/applications/wizard.tsx:531
 #: src/features/invite/invite.tsx:75
 #: src/features/invite/invite.tsx:94
 #: src/features/invite/memberReset.tsx:39
 #: src/features/members/roles.tsx:205
 #: src/features/organisations/organisation.tsx:64
-#: src/features/projects/projects.tsx:95
+#: src/features/projects/projects.tsx:76
 #: src/features/session/session.tsx:115
 #: src/features/session/shell.tsx:37
 #: src/features/setup/reset.tsx:104
@@ -1304,6 +1976,10 @@ msgstr "Too many logins right now. Try again."
 #: src/features/start/start.tsx:73
 msgid "Try again"
 msgstr "Try again"
+
+#: src/features/applications/applications.tsx:186
+msgid "Unnamed application"
+msgstr "Unnamed application"
 
 #: src/features/organisations/create.tsx:148
 msgid "Use 3 to 63 lowercase letters, digits, and hyphens. Start and end with a letter or a digit."
@@ -1333,6 +2009,18 @@ msgstr "Use at least {minPassword} characters."
 msgid "Use at most {maxPassword} characters."
 msgstr "Use at most {maxPassword} characters."
 
+#: src/features/applications/settingsGeneral.tsx:52
+msgid "Use at most 500 characters."
+msgstr "Use at most 500 characters."
+
+#: src/features/applications/credentialForm.tsx:92
+msgid "Use at most 8192 bytes."
+msgstr "Use at most 8192 bytes."
+
+#: src/features/applications/settingsGeneral.tsx:47
+msgid "Use lowercase letters, digits, and hyphens, and start with a letter. At most 63 characters."
+msgstr "Use lowercase letters, digits, and hyphens, and start with a letter. At most 63 characters."
+
 #: src/ui/SudoDialog.tsx:46
 msgid "Use passkey"
 msgstr "Use passkey"
@@ -1345,10 +2033,26 @@ msgstr "Use your authenticator app"
 msgid "User menu"
 msgstr "User menu"
 
+#: src/features/applications/settingsShell.tsx:122
 #: src/features/session/shell.tsx:46
+#: src/routes/$slug/projects.$project.applications.$application.settings.values.tsx:7
 #: src/routes/$slug/projects.$project.settings.values.tsx:7
 msgid "Values"
 msgstr "Values"
+
+#: src/features/applications/overview.tsx:60
+#: src/features/applications/stepReview.tsx:124
+msgid "Values {rank}"
+msgstr "Values {rank}"
+
+#. placeholder {0}: rank + 1
+#: src/features/applications/sourceFields.tsx:319
+msgid "Values source {0}"
+msgstr "Values source {0}"
+
+#: src/features/applications/sourceFields.tsx:296
+msgid "Values sources"
+msgstr "Values sources"
 
 #: src/features/members/roles.tsx:61
 msgid "Viewer"
@@ -1358,11 +2062,23 @@ msgstr "Viewer"
 msgid "Webhooks"
 msgstr "Webhooks"
 
+#: src/features/applications/stepReview.tsx:166
+msgid "What happens next"
+msgstr "What happens next"
+
 #. placeholder {0}: found.name
 #. placeholder {1}: found.name
 #: src/features/members/member.tsx:444
 msgid "When {0} finishes the reset, every login of {1} ends."
 msgstr "When {0} finishes the reset, every login of {1} ends."
+
+#: src/features/applications/wizard.tsx:472
+msgid "Where {name} runs"
+msgstr "Where {name} runs"
+
+#: src/features/applications/wizard.tsx:471
+msgid "Where Konfidence reads {name}"
+msgstr "Where Konfidence reads {name}"
 
 #: src/features/session/shell.tsx:49
 #: src/routes/$slug/projects.$project.settings.workload-identity.tsx:7
@@ -1405,3 +2121,15 @@ msgstr "You join as {email}."
 #: src/ui/LinkCard.tsx:36
 msgid "You see this link only now. You can always create a new one."
 msgstr "You see this link only now. You can always create a new one."
+
+#: src/ui/RingGraph.tsx:190
+msgid "Zoom"
+msgstr "Zoom"
+
+#: src/ui/RingGraph.tsx:204
+msgid "Zoom in"
+msgstr "Zoom in"
+
+#: src/ui/RingGraph.tsx:195
+msgid "Zoom out"
+msgstr "Zoom out"

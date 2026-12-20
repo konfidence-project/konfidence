@@ -35,6 +35,9 @@ import { Route as SlugProjectsProjectIndexRouteImport } from './routes/$slug/pro
 import { Route as SlugProjectsProjectApplicationsRouteImport } from './routes/$slug/projects.$project.applications'
 import { Route as SlugSettingsMembersIndexRouteImport } from './routes/$slug/settings.members.index'
 import { Route as SlugSettingsMembersMemberRouteImport } from './routes/$slug/settings.members.$member'
+import { Route as SlugProjectsProjectApplicationsIndexRouteImport } from './routes/$slug/projects.$project.applications.index'
+import { Route as SlugProjectsProjectApplicationsApplicationRouteImport } from './routes/$slug/projects.$project.applications.$application'
+import { Route as SlugProjectsProjectApplicationsNewRouteImport } from './routes/$slug/projects.$project.applications.new'
 import { Route as SlugProjectsProjectFleetLandscapeGroupsRouteImport } from './routes/$slug/projects.$project.fleet.landscape-groups'
 import { Route as SlugProjectsProjectFleetLandscapesRouteImport } from './routes/$slug/projects.$project.fleet.landscapes'
 import { Route as SlugProjectsProjectFleetOverviewRouteImport } from './routes/$slug/projects.$project.fleet.overview'
@@ -48,6 +51,22 @@ import { Route as SlugProjectsProjectSettingsRegistriesRouteImport } from './rou
 import { Route as SlugProjectsProjectSettingsRepositoriesRouteImport } from './routes/$slug/projects.$project.settings.repositories'
 import { Route as SlugProjectsProjectSettingsValuesRouteImport } from './routes/$slug/projects.$project.settings.values'
 import { Route as SlugProjectsProjectSettingsWorkloadIdentityRouteImport } from './routes/$slug/projects.$project.settings.workload-identity'
+import { Route as SlugProjectsProjectApplicationsApplicationIndexRouteImport } from './routes/$slug/projects.$project.applications.$application.index'
+import { Route as SlugProjectsProjectApplicationsNewIndexRouteImport } from './routes/$slug/projects.$project.applications.new.index'
+import { Route as SlugProjectsProjectApplicationsNewApplicationRouteImport } from './routes/$slug/projects.$project.applications.new.application'
+import { Route as SlugProjectsProjectApplicationsNewLandscapesRouteImport } from './routes/$slug/projects.$project.applications.new.landscapes'
+import { Route as SlugProjectsProjectApplicationsNewReviewRouteImport } from './routes/$slug/projects.$project.applications.new.review'
+import { Route as SlugProjectsProjectApplicationsNewRolloutGraphRouteImport } from './routes/$slug/projects.$project.applications.new.rollout-graph'
+import { Route as SlugProjectsProjectApplicationsNewSourcesRouteImport } from './routes/$slug/projects.$project.applications.new.sources'
+import { Route as SlugProjectsProjectApplicationsApplicationSettingsIndexRouteImport } from './routes/$slug/projects.$project.applications.$application.settings.index'
+import { Route as SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRouteImport } from './routes/$slug/projects.$project.applications.$application.settings.danger-zone'
+import { Route as SlugProjectsProjectApplicationsApplicationSettingsGeneralRouteImport } from './routes/$slug/projects.$project.applications.$application.settings.general'
+import { Route as SlugProjectsProjectApplicationsApplicationSettingsLandscapesRouteImport } from './routes/$slug/projects.$project.applications.$application.settings.landscapes'
+import { Route as SlugProjectsProjectApplicationsApplicationSettingsPeopleRouteImport } from './routes/$slug/projects.$project.applications.$application.settings.people'
+import { Route as SlugProjectsProjectApplicationsApplicationSettingsRingsRouteImport } from './routes/$slug/projects.$project.applications.$application.settings.rings'
+import { Route as SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRouteImport } from './routes/$slug/projects.$project.applications.$application.settings.rollout-rules'
+import { Route as SlugProjectsProjectApplicationsApplicationSettingsSourcesRouteImport } from './routes/$slug/projects.$project.applications.$application.settings.sources'
+import { Route as SlugProjectsProjectApplicationsApplicationSettingsValuesRouteImport } from './routes/$slug/projects.$project.applications.$application.settings.values'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -184,6 +203,24 @@ const SlugSettingsMembersMemberRoute =
     path: '/settings/members/$member',
     getParentRoute: () => SlugRouteRoute,
   } as any)
+const SlugProjectsProjectApplicationsIndexRoute =
+  SlugProjectsProjectApplicationsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => SlugProjectsProjectApplicationsRoute,
+  } as any)
+const SlugProjectsProjectApplicationsApplicationRoute =
+  SlugProjectsProjectApplicationsApplicationRouteImport.update({
+    id: '/$application',
+    path: '/$application',
+    getParentRoute: () => SlugProjectsProjectApplicationsRoute,
+  } as any)
+const SlugProjectsProjectApplicationsNewRoute =
+  SlugProjectsProjectApplicationsNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => SlugProjectsProjectApplicationsRoute,
+  } as any)
 const SlugProjectsProjectFleetLandscapeGroupsRoute =
   SlugProjectsProjectFleetLandscapeGroupsRouteImport.update({
     id: '/projects/$project/fleet/landscape-groups',
@@ -262,6 +299,108 @@ const SlugProjectsProjectSettingsWorkloadIdentityRoute =
     path: '/projects/$project/settings/workload-identity',
     getParentRoute: () => SlugRouteRoute,
   } as any)
+const SlugProjectsProjectApplicationsApplicationIndexRoute =
+  SlugProjectsProjectApplicationsApplicationIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => SlugProjectsProjectApplicationsApplicationRoute,
+  } as any)
+const SlugProjectsProjectApplicationsNewIndexRoute =
+  SlugProjectsProjectApplicationsNewIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => SlugProjectsProjectApplicationsNewRoute,
+  } as any)
+const SlugProjectsProjectApplicationsNewApplicationRoute =
+  SlugProjectsProjectApplicationsNewApplicationRouteImport.update({
+    id: '/application',
+    path: '/application',
+    getParentRoute: () => SlugProjectsProjectApplicationsNewRoute,
+  } as any)
+const SlugProjectsProjectApplicationsNewLandscapesRoute =
+  SlugProjectsProjectApplicationsNewLandscapesRouteImport.update({
+    id: '/landscapes',
+    path: '/landscapes',
+    getParentRoute: () => SlugProjectsProjectApplicationsNewRoute,
+  } as any)
+const SlugProjectsProjectApplicationsNewReviewRoute =
+  SlugProjectsProjectApplicationsNewReviewRouteImport.update({
+    id: '/review',
+    path: '/review',
+    getParentRoute: () => SlugProjectsProjectApplicationsNewRoute,
+  } as any)
+const SlugProjectsProjectApplicationsNewRolloutGraphRoute =
+  SlugProjectsProjectApplicationsNewRolloutGraphRouteImport.update({
+    id: '/rollout-graph',
+    path: '/rollout-graph',
+    getParentRoute: () => SlugProjectsProjectApplicationsNewRoute,
+  } as any)
+const SlugProjectsProjectApplicationsNewSourcesRoute =
+  SlugProjectsProjectApplicationsNewSourcesRouteImport.update({
+    id: '/sources',
+    path: '/sources',
+    getParentRoute: () => SlugProjectsProjectApplicationsNewRoute,
+  } as any)
+const SlugProjectsProjectApplicationsApplicationSettingsIndexRoute =
+  SlugProjectsProjectApplicationsApplicationSettingsIndexRouteImport.update({
+    id: '/settings/',
+    path: '/settings/',
+    getParentRoute: () => SlugProjectsProjectApplicationsApplicationRoute,
+  } as any)
+const SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRoute =
+  SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRouteImport.update(
+    {
+      id: '/settings/danger-zone',
+      path: '/settings/danger-zone',
+      getParentRoute: () => SlugProjectsProjectApplicationsApplicationRoute,
+    } as any,
+  )
+const SlugProjectsProjectApplicationsApplicationSettingsGeneralRoute =
+  SlugProjectsProjectApplicationsApplicationSettingsGeneralRouteImport.update({
+    id: '/settings/general',
+    path: '/settings/general',
+    getParentRoute: () => SlugProjectsProjectApplicationsApplicationRoute,
+  } as any)
+const SlugProjectsProjectApplicationsApplicationSettingsLandscapesRoute =
+  SlugProjectsProjectApplicationsApplicationSettingsLandscapesRouteImport.update(
+    {
+      id: '/settings/landscapes',
+      path: '/settings/landscapes',
+      getParentRoute: () => SlugProjectsProjectApplicationsApplicationRoute,
+    } as any,
+  )
+const SlugProjectsProjectApplicationsApplicationSettingsPeopleRoute =
+  SlugProjectsProjectApplicationsApplicationSettingsPeopleRouteImport.update({
+    id: '/settings/people',
+    path: '/settings/people',
+    getParentRoute: () => SlugProjectsProjectApplicationsApplicationRoute,
+  } as any)
+const SlugProjectsProjectApplicationsApplicationSettingsRingsRoute =
+  SlugProjectsProjectApplicationsApplicationSettingsRingsRouteImport.update({
+    id: '/settings/rings',
+    path: '/settings/rings',
+    getParentRoute: () => SlugProjectsProjectApplicationsApplicationRoute,
+  } as any)
+const SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRoute =
+  SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRouteImport.update(
+    {
+      id: '/settings/rollout-rules',
+      path: '/settings/rollout-rules',
+      getParentRoute: () => SlugProjectsProjectApplicationsApplicationRoute,
+    } as any,
+  )
+const SlugProjectsProjectApplicationsApplicationSettingsSourcesRoute =
+  SlugProjectsProjectApplicationsApplicationSettingsSourcesRouteImport.update({
+    id: '/settings/sources',
+    path: '/settings/sources',
+    getParentRoute: () => SlugProjectsProjectApplicationsApplicationRoute,
+  } as any)
+const SlugProjectsProjectApplicationsApplicationSettingsValuesRoute =
+  SlugProjectsProjectApplicationsApplicationSettingsValuesRouteImport.update({
+    id: '/settings/values',
+    path: '/settings/values',
+    getParentRoute: () => SlugProjectsProjectApplicationsApplicationRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -286,10 +425,12 @@ export interface FileRoutesByFullPath {
   '/$slug/settings/': typeof SlugSettingsIndexRoute
   '/admin/organisations/': typeof AdminOrganisationsIndexRoute
   '/admin/settings/': typeof AdminSettingsIndexRoute
-  '/$slug/projects/$project/applications': typeof SlugProjectsProjectApplicationsRoute
+  '/$slug/projects/$project/applications': typeof SlugProjectsProjectApplicationsRouteWithChildren
   '/$slug/settings/members/$member': typeof SlugSettingsMembersMemberRoute
   '/$slug/projects/$project/': typeof SlugProjectsProjectIndexRoute
   '/$slug/settings/members/': typeof SlugSettingsMembersIndexRoute
+  '/$slug/projects/$project/applications/$application': typeof SlugProjectsProjectApplicationsApplicationRouteWithChildren
+  '/$slug/projects/$project/applications/new': typeof SlugProjectsProjectApplicationsNewRouteWithChildren
   '/$slug/projects/$project/fleet/landscape-groups': typeof SlugProjectsProjectFleetLandscapeGroupsRoute
   '/$slug/projects/$project/fleet/landscapes': typeof SlugProjectsProjectFleetLandscapesRoute
   '/$slug/projects/$project/fleet/overview': typeof SlugProjectsProjectFleetOverviewRoute
@@ -302,7 +443,24 @@ export interface FileRoutesByFullPath {
   '/$slug/projects/$project/settings/repositories': typeof SlugProjectsProjectSettingsRepositoriesRoute
   '/$slug/projects/$project/settings/values': typeof SlugProjectsProjectSettingsValuesRoute
   '/$slug/projects/$project/settings/workload-identity': typeof SlugProjectsProjectSettingsWorkloadIdentityRoute
+  '/$slug/projects/$project/applications/': typeof SlugProjectsProjectApplicationsIndexRoute
   '/$slug/projects/$project/settings/': typeof SlugProjectsProjectSettingsIndexRoute
+  '/$slug/projects/$project/applications/new/application': typeof SlugProjectsProjectApplicationsNewApplicationRoute
+  '/$slug/projects/$project/applications/new/landscapes': typeof SlugProjectsProjectApplicationsNewLandscapesRoute
+  '/$slug/projects/$project/applications/new/review': typeof SlugProjectsProjectApplicationsNewReviewRoute
+  '/$slug/projects/$project/applications/new/rollout-graph': typeof SlugProjectsProjectApplicationsNewRolloutGraphRoute
+  '/$slug/projects/$project/applications/new/sources': typeof SlugProjectsProjectApplicationsNewSourcesRoute
+  '/$slug/projects/$project/applications/$application/': typeof SlugProjectsProjectApplicationsApplicationIndexRoute
+  '/$slug/projects/$project/applications/new/': typeof SlugProjectsProjectApplicationsNewIndexRoute
+  '/$slug/projects/$project/applications/$application/settings/danger-zone': typeof SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRoute
+  '/$slug/projects/$project/applications/$application/settings/general': typeof SlugProjectsProjectApplicationsApplicationSettingsGeneralRoute
+  '/$slug/projects/$project/applications/$application/settings/landscapes': typeof SlugProjectsProjectApplicationsApplicationSettingsLandscapesRoute
+  '/$slug/projects/$project/applications/$application/settings/people': typeof SlugProjectsProjectApplicationsApplicationSettingsPeopleRoute
+  '/$slug/projects/$project/applications/$application/settings/rings': typeof SlugProjectsProjectApplicationsApplicationSettingsRingsRoute
+  '/$slug/projects/$project/applications/$application/settings/rollout-rules': typeof SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRoute
+  '/$slug/projects/$project/applications/$application/settings/sources': typeof SlugProjectsProjectApplicationsApplicationSettingsSourcesRoute
+  '/$slug/projects/$project/applications/$application/settings/values': typeof SlugProjectsProjectApplicationsApplicationSettingsValuesRoute
+  '/$slug/projects/$project/applications/$application/settings/': typeof SlugProjectsProjectApplicationsApplicationSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -325,7 +483,6 @@ export interface FileRoutesByTo {
   '/$slug/settings': typeof SlugSettingsIndexRoute
   '/admin/organisations': typeof AdminOrganisationsIndexRoute
   '/admin/settings': typeof AdminSettingsIndexRoute
-  '/$slug/projects/$project/applications': typeof SlugProjectsProjectApplicationsRoute
   '/$slug/settings/members/$member': typeof SlugSettingsMembersMemberRoute
   '/$slug/projects/$project': typeof SlugProjectsProjectIndexRoute
   '/$slug/settings/members': typeof SlugSettingsMembersIndexRoute
@@ -341,7 +498,24 @@ export interface FileRoutesByTo {
   '/$slug/projects/$project/settings/repositories': typeof SlugProjectsProjectSettingsRepositoriesRoute
   '/$slug/projects/$project/settings/values': typeof SlugProjectsProjectSettingsValuesRoute
   '/$slug/projects/$project/settings/workload-identity': typeof SlugProjectsProjectSettingsWorkloadIdentityRoute
+  '/$slug/projects/$project/applications': typeof SlugProjectsProjectApplicationsIndexRoute
   '/$slug/projects/$project/settings': typeof SlugProjectsProjectSettingsIndexRoute
+  '/$slug/projects/$project/applications/new/application': typeof SlugProjectsProjectApplicationsNewApplicationRoute
+  '/$slug/projects/$project/applications/new/landscapes': typeof SlugProjectsProjectApplicationsNewLandscapesRoute
+  '/$slug/projects/$project/applications/new/review': typeof SlugProjectsProjectApplicationsNewReviewRoute
+  '/$slug/projects/$project/applications/new/rollout-graph': typeof SlugProjectsProjectApplicationsNewRolloutGraphRoute
+  '/$slug/projects/$project/applications/new/sources': typeof SlugProjectsProjectApplicationsNewSourcesRoute
+  '/$slug/projects/$project/applications/$application': typeof SlugProjectsProjectApplicationsApplicationIndexRoute
+  '/$slug/projects/$project/applications/new': typeof SlugProjectsProjectApplicationsNewIndexRoute
+  '/$slug/projects/$project/applications/$application/settings/danger-zone': typeof SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRoute
+  '/$slug/projects/$project/applications/$application/settings/general': typeof SlugProjectsProjectApplicationsApplicationSettingsGeneralRoute
+  '/$slug/projects/$project/applications/$application/settings/landscapes': typeof SlugProjectsProjectApplicationsApplicationSettingsLandscapesRoute
+  '/$slug/projects/$project/applications/$application/settings/people': typeof SlugProjectsProjectApplicationsApplicationSettingsPeopleRoute
+  '/$slug/projects/$project/applications/$application/settings/rings': typeof SlugProjectsProjectApplicationsApplicationSettingsRingsRoute
+  '/$slug/projects/$project/applications/$application/settings/rollout-rules': typeof SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRoute
+  '/$slug/projects/$project/applications/$application/settings/sources': typeof SlugProjectsProjectApplicationsApplicationSettingsSourcesRoute
+  '/$slug/projects/$project/applications/$application/settings/values': typeof SlugProjectsProjectApplicationsApplicationSettingsValuesRoute
+  '/$slug/projects/$project/applications/$application/settings': typeof SlugProjectsProjectApplicationsApplicationSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -367,10 +541,12 @@ export interface FileRoutesById {
   '/$slug/settings/': typeof SlugSettingsIndexRoute
   '/admin/organisations/': typeof AdminOrganisationsIndexRoute
   '/admin/settings/': typeof AdminSettingsIndexRoute
-  '/$slug/projects/$project/applications': typeof SlugProjectsProjectApplicationsRoute
+  '/$slug/projects/$project/applications': typeof SlugProjectsProjectApplicationsRouteWithChildren
   '/$slug/settings/members/$member': typeof SlugSettingsMembersMemberRoute
   '/$slug/projects/$project/': typeof SlugProjectsProjectIndexRoute
   '/$slug/settings/members/': typeof SlugSettingsMembersIndexRoute
+  '/$slug/projects/$project/applications/$application': typeof SlugProjectsProjectApplicationsApplicationRouteWithChildren
+  '/$slug/projects/$project/applications/new': typeof SlugProjectsProjectApplicationsNewRouteWithChildren
   '/$slug/projects/$project/fleet/landscape-groups': typeof SlugProjectsProjectFleetLandscapeGroupsRoute
   '/$slug/projects/$project/fleet/landscapes': typeof SlugProjectsProjectFleetLandscapesRoute
   '/$slug/projects/$project/fleet/overview': typeof SlugProjectsProjectFleetOverviewRoute
@@ -383,7 +559,24 @@ export interface FileRoutesById {
   '/$slug/projects/$project/settings/repositories': typeof SlugProjectsProjectSettingsRepositoriesRoute
   '/$slug/projects/$project/settings/values': typeof SlugProjectsProjectSettingsValuesRoute
   '/$slug/projects/$project/settings/workload-identity': typeof SlugProjectsProjectSettingsWorkloadIdentityRoute
+  '/$slug/projects/$project/applications/': typeof SlugProjectsProjectApplicationsIndexRoute
   '/$slug/projects/$project/settings/': typeof SlugProjectsProjectSettingsIndexRoute
+  '/$slug/projects/$project/applications/new/application': typeof SlugProjectsProjectApplicationsNewApplicationRoute
+  '/$slug/projects/$project/applications/new/landscapes': typeof SlugProjectsProjectApplicationsNewLandscapesRoute
+  '/$slug/projects/$project/applications/new/review': typeof SlugProjectsProjectApplicationsNewReviewRoute
+  '/$slug/projects/$project/applications/new/rollout-graph': typeof SlugProjectsProjectApplicationsNewRolloutGraphRoute
+  '/$slug/projects/$project/applications/new/sources': typeof SlugProjectsProjectApplicationsNewSourcesRoute
+  '/$slug/projects/$project/applications/$application/': typeof SlugProjectsProjectApplicationsApplicationIndexRoute
+  '/$slug/projects/$project/applications/new/': typeof SlugProjectsProjectApplicationsNewIndexRoute
+  '/$slug/projects/$project/applications/$application/settings/danger-zone': typeof SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRoute
+  '/$slug/projects/$project/applications/$application/settings/general': typeof SlugProjectsProjectApplicationsApplicationSettingsGeneralRoute
+  '/$slug/projects/$project/applications/$application/settings/landscapes': typeof SlugProjectsProjectApplicationsApplicationSettingsLandscapesRoute
+  '/$slug/projects/$project/applications/$application/settings/people': typeof SlugProjectsProjectApplicationsApplicationSettingsPeopleRoute
+  '/$slug/projects/$project/applications/$application/settings/rings': typeof SlugProjectsProjectApplicationsApplicationSettingsRingsRoute
+  '/$slug/projects/$project/applications/$application/settings/rollout-rules': typeof SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRoute
+  '/$slug/projects/$project/applications/$application/settings/sources': typeof SlugProjectsProjectApplicationsApplicationSettingsSourcesRoute
+  '/$slug/projects/$project/applications/$application/settings/values': typeof SlugProjectsProjectApplicationsApplicationSettingsValuesRoute
+  '/$slug/projects/$project/applications/$application/settings/': typeof SlugProjectsProjectApplicationsApplicationSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -414,6 +607,8 @@ export interface FileRouteTypes {
     | '/$slug/settings/members/$member'
     | '/$slug/projects/$project/'
     | '/$slug/settings/members/'
+    | '/$slug/projects/$project/applications/$application'
+    | '/$slug/projects/$project/applications/new'
     | '/$slug/projects/$project/fleet/landscape-groups'
     | '/$slug/projects/$project/fleet/landscapes'
     | '/$slug/projects/$project/fleet/overview'
@@ -426,7 +621,24 @@ export interface FileRouteTypes {
     | '/$slug/projects/$project/settings/repositories'
     | '/$slug/projects/$project/settings/values'
     | '/$slug/projects/$project/settings/workload-identity'
+    | '/$slug/projects/$project/applications/'
     | '/$slug/projects/$project/settings/'
+    | '/$slug/projects/$project/applications/new/application'
+    | '/$slug/projects/$project/applications/new/landscapes'
+    | '/$slug/projects/$project/applications/new/review'
+    | '/$slug/projects/$project/applications/new/rollout-graph'
+    | '/$slug/projects/$project/applications/new/sources'
+    | '/$slug/projects/$project/applications/$application/'
+    | '/$slug/projects/$project/applications/new/'
+    | '/$slug/projects/$project/applications/$application/settings/danger-zone'
+    | '/$slug/projects/$project/applications/$application/settings/general'
+    | '/$slug/projects/$project/applications/$application/settings/landscapes'
+    | '/$slug/projects/$project/applications/$application/settings/people'
+    | '/$slug/projects/$project/applications/$application/settings/rings'
+    | '/$slug/projects/$project/applications/$application/settings/rollout-rules'
+    | '/$slug/projects/$project/applications/$application/settings/sources'
+    | '/$slug/projects/$project/applications/$application/settings/values'
+    | '/$slug/projects/$project/applications/$application/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -449,7 +661,6 @@ export interface FileRouteTypes {
     | '/$slug/settings'
     | '/admin/organisations'
     | '/admin/settings'
-    | '/$slug/projects/$project/applications'
     | '/$slug/settings/members/$member'
     | '/$slug/projects/$project'
     | '/$slug/settings/members'
@@ -465,7 +676,24 @@ export interface FileRouteTypes {
     | '/$slug/projects/$project/settings/repositories'
     | '/$slug/projects/$project/settings/values'
     | '/$slug/projects/$project/settings/workload-identity'
+    | '/$slug/projects/$project/applications'
     | '/$slug/projects/$project/settings'
+    | '/$slug/projects/$project/applications/new/application'
+    | '/$slug/projects/$project/applications/new/landscapes'
+    | '/$slug/projects/$project/applications/new/review'
+    | '/$slug/projects/$project/applications/new/rollout-graph'
+    | '/$slug/projects/$project/applications/new/sources'
+    | '/$slug/projects/$project/applications/$application'
+    | '/$slug/projects/$project/applications/new'
+    | '/$slug/projects/$project/applications/$application/settings/danger-zone'
+    | '/$slug/projects/$project/applications/$application/settings/general'
+    | '/$slug/projects/$project/applications/$application/settings/landscapes'
+    | '/$slug/projects/$project/applications/$application/settings/people'
+    | '/$slug/projects/$project/applications/$application/settings/rings'
+    | '/$slug/projects/$project/applications/$application/settings/rollout-rules'
+    | '/$slug/projects/$project/applications/$application/settings/sources'
+    | '/$slug/projects/$project/applications/$application/settings/values'
+    | '/$slug/projects/$project/applications/$application/settings'
   id:
     | '__root__'
     | '/'
@@ -494,6 +722,8 @@ export interface FileRouteTypes {
     | '/$slug/settings/members/$member'
     | '/$slug/projects/$project/'
     | '/$slug/settings/members/'
+    | '/$slug/projects/$project/applications/$application'
+    | '/$slug/projects/$project/applications/new'
     | '/$slug/projects/$project/fleet/landscape-groups'
     | '/$slug/projects/$project/fleet/landscapes'
     | '/$slug/projects/$project/fleet/overview'
@@ -506,7 +736,24 @@ export interface FileRouteTypes {
     | '/$slug/projects/$project/settings/repositories'
     | '/$slug/projects/$project/settings/values'
     | '/$slug/projects/$project/settings/workload-identity'
+    | '/$slug/projects/$project/applications/'
     | '/$slug/projects/$project/settings/'
+    | '/$slug/projects/$project/applications/new/application'
+    | '/$slug/projects/$project/applications/new/landscapes'
+    | '/$slug/projects/$project/applications/new/review'
+    | '/$slug/projects/$project/applications/new/rollout-graph'
+    | '/$slug/projects/$project/applications/new/sources'
+    | '/$slug/projects/$project/applications/$application/'
+    | '/$slug/projects/$project/applications/new/'
+    | '/$slug/projects/$project/applications/$application/settings/danger-zone'
+    | '/$slug/projects/$project/applications/$application/settings/general'
+    | '/$slug/projects/$project/applications/$application/settings/landscapes'
+    | '/$slug/projects/$project/applications/$application/settings/people'
+    | '/$slug/projects/$project/applications/$application/settings/rings'
+    | '/$slug/projects/$project/applications/$application/settings/rollout-rules'
+    | '/$slug/projects/$project/applications/$application/settings/sources'
+    | '/$slug/projects/$project/applications/$application/settings/values'
+    | '/$slug/projects/$project/applications/$application/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -704,6 +951,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SlugSettingsMembersMemberRouteImport
       parentRoute: typeof SlugRouteRoute
     }
+    '/$slug/projects/$project/applications/': {
+      id: '/$slug/projects/$project/applications/'
+      path: '/'
+      fullPath: '/$slug/projects/$project/applications/'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsIndexRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsRoute
+    }
+    '/$slug/projects/$project/applications/$application': {
+      id: '/$slug/projects/$project/applications/$application'
+      path: '/$application'
+      fullPath: '/$slug/projects/$project/applications/$application'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsRoute
+    }
+    '/$slug/projects/$project/applications/new': {
+      id: '/$slug/projects/$project/applications/new'
+      path: '/new'
+      fullPath: '/$slug/projects/$project/applications/new'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsNewRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsRoute
+    }
     '/$slug/projects/$project/fleet/landscape-groups': {
       id: '/$slug/projects/$project/fleet/landscape-groups'
       path: '/projects/$project/fleet/landscape-groups'
@@ -795,8 +1063,213 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SlugProjectsProjectSettingsWorkloadIdentityRouteImport
       parentRoute: typeof SlugRouteRoute
     }
+    '/$slug/projects/$project/applications/$application/': {
+      id: '/$slug/projects/$project/applications/$application/'
+      path: '/'
+      fullPath: '/$slug/projects/$project/applications/$application/'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationIndexRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsApplicationRoute
+    }
+    '/$slug/projects/$project/applications/new/': {
+      id: '/$slug/projects/$project/applications/new/'
+      path: '/'
+      fullPath: '/$slug/projects/$project/applications/new/'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsNewIndexRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsNewRoute
+    }
+    '/$slug/projects/$project/applications/new/application': {
+      id: '/$slug/projects/$project/applications/new/application'
+      path: '/application'
+      fullPath: '/$slug/projects/$project/applications/new/application'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsNewApplicationRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsNewRoute
+    }
+    '/$slug/projects/$project/applications/new/landscapes': {
+      id: '/$slug/projects/$project/applications/new/landscapes'
+      path: '/landscapes'
+      fullPath: '/$slug/projects/$project/applications/new/landscapes'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsNewLandscapesRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsNewRoute
+    }
+    '/$slug/projects/$project/applications/new/review': {
+      id: '/$slug/projects/$project/applications/new/review'
+      path: '/review'
+      fullPath: '/$slug/projects/$project/applications/new/review'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsNewReviewRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsNewRoute
+    }
+    '/$slug/projects/$project/applications/new/rollout-graph': {
+      id: '/$slug/projects/$project/applications/new/rollout-graph'
+      path: '/rollout-graph'
+      fullPath: '/$slug/projects/$project/applications/new/rollout-graph'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsNewRolloutGraphRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsNewRoute
+    }
+    '/$slug/projects/$project/applications/new/sources': {
+      id: '/$slug/projects/$project/applications/new/sources'
+      path: '/sources'
+      fullPath: '/$slug/projects/$project/applications/new/sources'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsNewSourcesRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsNewRoute
+    }
+    '/$slug/projects/$project/applications/$application/settings/': {
+      id: '/$slug/projects/$project/applications/$application/settings/'
+      path: '/settings'
+      fullPath: '/$slug/projects/$project/applications/$application/settings/'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsIndexRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsApplicationRoute
+    }
+    '/$slug/projects/$project/applications/$application/settings/danger-zone': {
+      id: '/$slug/projects/$project/applications/$application/settings/danger-zone'
+      path: '/settings/danger-zone'
+      fullPath: '/$slug/projects/$project/applications/$application/settings/danger-zone'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsApplicationRoute
+    }
+    '/$slug/projects/$project/applications/$application/settings/general': {
+      id: '/$slug/projects/$project/applications/$application/settings/general'
+      path: '/settings/general'
+      fullPath: '/$slug/projects/$project/applications/$application/settings/general'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsGeneralRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsApplicationRoute
+    }
+    '/$slug/projects/$project/applications/$application/settings/landscapes': {
+      id: '/$slug/projects/$project/applications/$application/settings/landscapes'
+      path: '/settings/landscapes'
+      fullPath: '/$slug/projects/$project/applications/$application/settings/landscapes'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsLandscapesRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsApplicationRoute
+    }
+    '/$slug/projects/$project/applications/$application/settings/people': {
+      id: '/$slug/projects/$project/applications/$application/settings/people'
+      path: '/settings/people'
+      fullPath: '/$slug/projects/$project/applications/$application/settings/people'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsPeopleRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsApplicationRoute
+    }
+    '/$slug/projects/$project/applications/$application/settings/rings': {
+      id: '/$slug/projects/$project/applications/$application/settings/rings'
+      path: '/settings/rings'
+      fullPath: '/$slug/projects/$project/applications/$application/settings/rings'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsRingsRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsApplicationRoute
+    }
+    '/$slug/projects/$project/applications/$application/settings/rollout-rules': {
+      id: '/$slug/projects/$project/applications/$application/settings/rollout-rules'
+      path: '/settings/rollout-rules'
+      fullPath: '/$slug/projects/$project/applications/$application/settings/rollout-rules'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsApplicationRoute
+    }
+    '/$slug/projects/$project/applications/$application/settings/sources': {
+      id: '/$slug/projects/$project/applications/$application/settings/sources'
+      path: '/settings/sources'
+      fullPath: '/$slug/projects/$project/applications/$application/settings/sources'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsSourcesRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsApplicationRoute
+    }
+    '/$slug/projects/$project/applications/$application/settings/values': {
+      id: '/$slug/projects/$project/applications/$application/settings/values'
+      path: '/settings/values'
+      fullPath: '/$slug/projects/$project/applications/$application/settings/values'
+      preLoaderRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsValuesRouteImport
+      parentRoute: typeof SlugProjectsProjectApplicationsApplicationRoute
+    }
   }
 }
+
+interface SlugProjectsProjectApplicationsApplicationRouteChildren {
+  SlugProjectsProjectApplicationsApplicationIndexRoute: typeof SlugProjectsProjectApplicationsApplicationIndexRoute
+  SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRoute
+  SlugProjectsProjectApplicationsApplicationSettingsGeneralRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsGeneralRoute
+  SlugProjectsProjectApplicationsApplicationSettingsLandscapesRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsLandscapesRoute
+  SlugProjectsProjectApplicationsApplicationSettingsPeopleRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsPeopleRoute
+  SlugProjectsProjectApplicationsApplicationSettingsRingsRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsRingsRoute
+  SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRoute
+  SlugProjectsProjectApplicationsApplicationSettingsSourcesRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsSourcesRoute
+  SlugProjectsProjectApplicationsApplicationSettingsValuesRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsValuesRoute
+  SlugProjectsProjectApplicationsApplicationSettingsIndexRoute: typeof SlugProjectsProjectApplicationsApplicationSettingsIndexRoute
+}
+
+const SlugProjectsProjectApplicationsApplicationRouteChildren: SlugProjectsProjectApplicationsApplicationRouteChildren =
+  {
+    SlugProjectsProjectApplicationsApplicationIndexRoute:
+      SlugProjectsProjectApplicationsApplicationIndexRoute,
+    SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRoute:
+      SlugProjectsProjectApplicationsApplicationSettingsDangerZoneRoute,
+    SlugProjectsProjectApplicationsApplicationSettingsGeneralRoute:
+      SlugProjectsProjectApplicationsApplicationSettingsGeneralRoute,
+    SlugProjectsProjectApplicationsApplicationSettingsLandscapesRoute:
+      SlugProjectsProjectApplicationsApplicationSettingsLandscapesRoute,
+    SlugProjectsProjectApplicationsApplicationSettingsPeopleRoute:
+      SlugProjectsProjectApplicationsApplicationSettingsPeopleRoute,
+    SlugProjectsProjectApplicationsApplicationSettingsRingsRoute:
+      SlugProjectsProjectApplicationsApplicationSettingsRingsRoute,
+    SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRoute:
+      SlugProjectsProjectApplicationsApplicationSettingsRolloutRulesRoute,
+    SlugProjectsProjectApplicationsApplicationSettingsSourcesRoute:
+      SlugProjectsProjectApplicationsApplicationSettingsSourcesRoute,
+    SlugProjectsProjectApplicationsApplicationSettingsValuesRoute:
+      SlugProjectsProjectApplicationsApplicationSettingsValuesRoute,
+    SlugProjectsProjectApplicationsApplicationSettingsIndexRoute:
+      SlugProjectsProjectApplicationsApplicationSettingsIndexRoute,
+  }
+
+const SlugProjectsProjectApplicationsApplicationRouteWithChildren =
+  SlugProjectsProjectApplicationsApplicationRoute._addFileChildren(
+    SlugProjectsProjectApplicationsApplicationRouteChildren,
+  )
+
+interface SlugProjectsProjectApplicationsNewRouteChildren {
+  SlugProjectsProjectApplicationsNewApplicationRoute: typeof SlugProjectsProjectApplicationsNewApplicationRoute
+  SlugProjectsProjectApplicationsNewLandscapesRoute: typeof SlugProjectsProjectApplicationsNewLandscapesRoute
+  SlugProjectsProjectApplicationsNewReviewRoute: typeof SlugProjectsProjectApplicationsNewReviewRoute
+  SlugProjectsProjectApplicationsNewRolloutGraphRoute: typeof SlugProjectsProjectApplicationsNewRolloutGraphRoute
+  SlugProjectsProjectApplicationsNewSourcesRoute: typeof SlugProjectsProjectApplicationsNewSourcesRoute
+  SlugProjectsProjectApplicationsNewIndexRoute: typeof SlugProjectsProjectApplicationsNewIndexRoute
+}
+
+const SlugProjectsProjectApplicationsNewRouteChildren: SlugProjectsProjectApplicationsNewRouteChildren =
+  {
+    SlugProjectsProjectApplicationsNewApplicationRoute:
+      SlugProjectsProjectApplicationsNewApplicationRoute,
+    SlugProjectsProjectApplicationsNewLandscapesRoute:
+      SlugProjectsProjectApplicationsNewLandscapesRoute,
+    SlugProjectsProjectApplicationsNewReviewRoute:
+      SlugProjectsProjectApplicationsNewReviewRoute,
+    SlugProjectsProjectApplicationsNewRolloutGraphRoute:
+      SlugProjectsProjectApplicationsNewRolloutGraphRoute,
+    SlugProjectsProjectApplicationsNewSourcesRoute:
+      SlugProjectsProjectApplicationsNewSourcesRoute,
+    SlugProjectsProjectApplicationsNewIndexRoute:
+      SlugProjectsProjectApplicationsNewIndexRoute,
+  }
+
+const SlugProjectsProjectApplicationsNewRouteWithChildren =
+  SlugProjectsProjectApplicationsNewRoute._addFileChildren(
+    SlugProjectsProjectApplicationsNewRouteChildren,
+  )
+
+interface SlugProjectsProjectApplicationsRouteChildren {
+  SlugProjectsProjectApplicationsApplicationRoute: typeof SlugProjectsProjectApplicationsApplicationRouteWithChildren
+  SlugProjectsProjectApplicationsNewRoute: typeof SlugProjectsProjectApplicationsNewRouteWithChildren
+  SlugProjectsProjectApplicationsIndexRoute: typeof SlugProjectsProjectApplicationsIndexRoute
+}
+
+const SlugProjectsProjectApplicationsRouteChildren: SlugProjectsProjectApplicationsRouteChildren =
+  {
+    SlugProjectsProjectApplicationsApplicationRoute:
+      SlugProjectsProjectApplicationsApplicationRouteWithChildren,
+    SlugProjectsProjectApplicationsNewRoute:
+      SlugProjectsProjectApplicationsNewRouteWithChildren,
+    SlugProjectsProjectApplicationsIndexRoute:
+      SlugProjectsProjectApplicationsIndexRoute,
+  }
+
+const SlugProjectsProjectApplicationsRouteWithChildren =
+  SlugProjectsProjectApplicationsRoute._addFileChildren(
+    SlugProjectsProjectApplicationsRouteChildren,
+  )
 
 interface SlugRouteRouteChildren {
   SlugSplatRoute: typeof SlugSplatRoute
@@ -805,7 +1278,7 @@ interface SlugRouteRouteChildren {
   SlugSettingsSecurityRoute: typeof SlugSettingsSecurityRoute
   SlugSettingsSignInRoute: typeof SlugSettingsSignInRoute
   SlugSettingsIndexRoute: typeof SlugSettingsIndexRoute
-  SlugProjectsProjectApplicationsRoute: typeof SlugProjectsProjectApplicationsRoute
+  SlugProjectsProjectApplicationsRoute: typeof SlugProjectsProjectApplicationsRouteWithChildren
   SlugSettingsMembersMemberRoute: typeof SlugSettingsMembersMemberRoute
   SlugProjectsProjectIndexRoute: typeof SlugProjectsProjectIndexRoute
   SlugSettingsMembersIndexRoute: typeof SlugSettingsMembersIndexRoute
@@ -831,7 +1304,8 @@ const SlugRouteRouteChildren: SlugRouteRouteChildren = {
   SlugSettingsSecurityRoute: SlugSettingsSecurityRoute,
   SlugSettingsSignInRoute: SlugSettingsSignInRoute,
   SlugSettingsIndexRoute: SlugSettingsIndexRoute,
-  SlugProjectsProjectApplicationsRoute: SlugProjectsProjectApplicationsRoute,
+  SlugProjectsProjectApplicationsRoute:
+    SlugProjectsProjectApplicationsRouteWithChildren,
   SlugSettingsMembersMemberRoute: SlugSettingsMembersMemberRoute,
   SlugProjectsProjectIndexRoute: SlugProjectsProjectIndexRoute,
   SlugSettingsMembersIndexRoute: SlugSettingsMembersIndexRoute,

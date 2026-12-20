@@ -1,0 +1,200 @@
+import { useTransport } from "@connectrpc/connect-query";
+import { createClient } from "@connectrpc/connect";
+import { useLingui } from "@lingui/react/macro";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  ApplicationService,
+  SourceKind,
+  SourceRole,
+  type Application,
+} from "kden-api/konfidence/application/v1alpha1/application_service_pb";
+import type { Repository } from "kden-api/konfidence/repository/v1alpha1/repository_service_pb";
+import { RepositoryService } from "kden-api/konfidence/repository/v1alpha1/repository_service_pb";
+import { useMemo, useState } from "react";
+import { Alert } from "../../ui/Alert";
+import { isNotFound, isStaleEtag } from "../../ui/apiError";
+import { Button } from "../../ui/Button";
+import { Progress } from "../../ui/Progress";
+import { StaleBanner } from "../../ui/StaleBanner";
+import { useCurrentProject } from "../session/session";
+import {
+  invalidateApplications,
+  invalidateCredentials,
+  invalidateRepositories,
+  useAllCredentials,
+  useAllRepositories,
+} from "./api";
+import { emptyDraft, type DraftSource } from "./draftBody";
+import { checkSources } from "./rules";
+import { saveRepositories } from "./saveRepositories";
+import { SettingsShell, useApplication } from "./settingsShell";
+import { ChartSourceCard, sourceErrors, ValuesSourcesCard } from "./sourceFields";
+
+function storedSources(application: Application, repositories: Repository[]): DraftSource[] {
+  return application.sources.map((source) => {
+    const repository = repositories.find(({ id }) => id === source.repositoryId);
+    return {
+      role: source.role === SourceRole.CHART ? "CHART" : "VALUES",
+      url: repository?.url ?? "",
+      repositoryId: source.repositoryId,
+      credentialId: repository?.credentialId ?? "",
+      ref:
+        source.ref.case === "tagPattern"
+          ? { kind: "TAG_PATTERN", value: source.ref.value }
+          : { kind: "BRANCH", value: source.ref.case === "branch" ? source.ref.value : "" },
+      paths: [...source.paths],
+    };
+  });
+}
+
+function sourceMessage(source: DraftSource) {
+  return {
+    role: source.role === "CHART" ? SourceRole.CHART : SourceRole.VALUES,
+    kind: SourceKind.GIT,
+    repositoryId: source.repositoryId,
+    ref:
+      source.ref.kind === "BRANCH"
+        ? { case: "branch" as const, value: source.ref.value }
+        : { case: "tagPattern" as const, value: source.ref.value },
+    paths: source.paths,
+  };
+}
+
+function SourcesForm() {
+  const { t } = useLingui();
+  const queryClient = useQueryClient();
+  const transport = useTransport();
+  const { project } = useCurrentProject();
+  const { application, refetch } = useApplication();
+  const repositories = useAllRepositories();
+  const credentials = useAllCredentials();
+  const client = useMemo(() => createClient(ApplicationService, transport), [transport]);
+  const repositoryClient = useMemo(() => createClient(RepositoryService, transport), [transport]);
+  // The input stays while the banner shows (web spec §9j), so it lives apart from the read.
+  const [edited, setEdited] = useState<DraftSource[]>();
+  const [attempted, setAttempted] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [failure, setFailure] = useState<string>();
+
+  if (repositories.isError || credentials.isError) {
+    return <Alert>{t`Something went wrong. Try again.`}</Alert>;
+  }
+  if (repositories.data === undefined || credentials.data === undefined) {
+    return <Progress label={t`Loading`} />;
+  }
+  const known = repositories.data;
+  const stored = storedSources(application, known);
+  const sources = edited ?? stored;
+  const unchanged = JSON.stringify(sources) === JSON.stringify(stored);
+  const errors = attempted ? checkSources({ ...emptyDraft(), sources }) : {};
+  const chart = sources.findIndex((source) => source.role === "CHART");
+
+  function change(next: DraftSource[]) {
+    setEdited(next);
+    setFailure(undefined);
+  }
+
+  async function onSave() {
+    setAttempted(true);
+    setStale(false);
+    setFailure(undefined);
+    if (Object.keys(checkSources({ ...emptyDraft(), sources })).length > 0) return;
+    setSaving(true);
+    try {
+      const saved = await saveRepositories({
+        client: repositoryClient,
+        organisationId: project.organisationId,
+        projectId: project.id,
+        repositories: known,
+        sources,
+      });
+      if (saved.mismatched.length > 0) {
+        // The core stored another credential. The field shows it, and the page stays open.
+        setEdited(saved.sources);
+        return;
+      }
+      await client.replaceSources({
+        organisationId: project.organisationId,
+        projectId: project.id,
+        applicationId: application.id,
+        sources: saved.sources.map(sourceMessage),
+        etag: application.etag,
+      });
+      await Promise.all([invalidateApplications(queryClient), invalidateCredentials(queryClient)]);
+      setEdited(undefined);
+      setAttempted(false);
+    } catch (err) {
+      if (isStaleEtag(err)) setStale(true);
+      else if (isNotFound(err)) {
+        setFailure(t`A repository no longer exists. Check the sources.`);
+      } else setFailure(t`The sources were not saved. Try again.`);
+    } finally {
+      // A repository may exist by now, so the next save finds it.
+      await invalidateRepositories(queryClient);
+      setSaving(false);
+    }
+  }
+
+  async function reload() {
+    await Promise.all([refetch(), invalidateRepositories(queryClient)]);
+    setEdited(undefined);
+    setAttempted(false);
+    setStale(false);
+  }
+
+  function discard() {
+    setEdited(undefined);
+    setAttempted(false);
+    setStale(false);
+    setFailure(undefined);
+  }
+
+  const idle = unchanged || saving;
+  return (
+    <div className="flex flex-col gap-4">
+      {stale ? <StaleBanner onReload={() => void reload()} /> : null}
+      {failure === undefined ? null : <Alert>{failure}</Alert>}
+      {chart < 0 ? null : (
+        <ChartSourceCard
+          source={sources[chart]!}
+          onChange={(next) => change(sources.map((source, i) => (i === chart ? next : source)))}
+          credentials={credentials.data}
+          repositories={known}
+          errors={sourceErrors(errors, chart)}
+          onCreatingChange={setCreating}
+        />
+      )}
+      <ValuesSourcesCard
+        sources={sources}
+        onChange={change}
+        credentials={credentials.data}
+        repositories={known}
+        errors={errors}
+        onCreatingChange={setCreating}
+      />
+      <div className="flex items-center gap-3">
+        <Button isDisabled={idle || creating} onPress={() => void onSave()}>
+          {t`Save changes`}
+        </Button>
+        <Button variant="secondary" isDisabled={idle} onPress={discard}>
+          {t`Discard`}
+        </Button>
+        {unchanged ? (
+          <span className="text-compact-regular text-text-secondary">{t`No unsaved changes`}</span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+// The sources of an application (web spec §9n, frame A9).
+export function SettingsSourcesPage() {
+  const { t } = useLingui();
+  return (
+    <SettingsShell title={t`Sources`}>
+      <SourcesForm />
+    </SettingsShell>
+  );
+}
