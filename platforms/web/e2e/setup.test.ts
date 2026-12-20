@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
 const run = promisify(execFile);
 
@@ -136,12 +136,47 @@ async function newBrowserPage(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
+// The pages that create landscapes and landscape groups do not exist yet, so the
+// Administrator calls the API with the session of their browser (web §11).
+async function callAPI(page: Page, method: "GET" | "POST", path: string, data?: object) {
+  const response = await page.request.fetch(`/api/v1alpha1/${path}`, { method, data });
+  expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true);
+  return response.json();
+}
+
+// A landscape group with the landscapes that its selector finds.
+async function addLandscapeGroup(page: Page, name: string, landscapes: string[]): Promise<void> {
+  const { organisations } = await callAPI(page, "GET", "members:myOrganisations");
+  const organisation = `organisations/${organisations[0].id}`;
+  const labels = { env: name };
+  for (const landscape of landscapes) {
+    await callAPI(page, "POST", `${organisation}/landscapes`, {
+      landscape: { name: landscape, connectionMode: "CONNECTION_MODE_ONLINE", labels },
+      requestId: randomUUID(),
+    });
+  }
+  await callAPI(page, "POST", `${organisation}/landscapeGroups`, {
+    landscapeGroup: { name, selector: labels },
+    requestId: randomUUID(),
+  });
+}
+
+// A ring as a screen reader reads it: its landscapes, its state, and its order (web §9m).
+function ring(page: Page, description: string): Locator {
+  return page
+    .getByLabel(description, { exact: true })
+    .or(page.getByText(description, { exact: true }))
+    .first();
+}
+
 // The second flow needs the superadmin of the first one, and the invite flow its link.
 test.describe.configure({ mode: "serial" });
 
 let setupLink: string;
 let inviteLinkOfGrace: string;
 let pageOfGrace: Page;
+let pageOfAlan: Page;
+let overviewURL: string;
 
 test.beforeAll(async () => {
   setupLink = await printLink("invite");
@@ -247,9 +282,12 @@ test("the invited administrator chooses a password and an authenticator app, lan
 });
 
 test("an Administrator creates the first project and invites a Developer to it, who joins with a password and lands on the Applications page of that project", async ({
-  page,
+  browser,
 }) => {
   const grace = pageOfGrace;
+  // A fresh browser: the Developer stays logged in for the wizard flow.
+  const page = await newBrowserPage(browser);
+  pageOfAlan = page;
   const applicationsOfPayments = /\/acme-bank\/projects\/payments-[A-Za-z0-9]+\/applications$/;
 
   // The full screen of web §9d holds the form for name and description.
@@ -286,7 +324,6 @@ test("an Administrator creates the first project and invites a Developer to it, 
     (await linkText.innerText()).match(/\S*\/invite#[A-Za-z0-9_-]{43}/)?.[0] ?? "";
   expect(inviteLinkOfAlan).not.toBe("");
 
-  // A fresh browser: the session of the Administrator stays in their own one.
   await page.goto(inviteLinkOfAlan);
   await expect(page.getByRole("heading", { level: 1, name: "Join Acme Bank" })).toBeVisible();
   await joinWithPassword(page, "Alan Turing", "enigma bombe turing machine");
@@ -315,4 +352,131 @@ test("the only superadmin, who lost the passkey, gets back in with a link from t
   await chooseInUserMenu(page, "menuitem", "Log out");
   // The autofill of the login page logs in with the new passkey (D-686).
   await expect(page.getByRole("heading", { level: 1, name: "Organisations" })).toBeVisible();
+});
+
+test("a Developer creates an application in the wizard, leaves and continues from the draft, and lands on the overview with both rings", async () => {
+  await addLandscapeGroup(pageOfGrace, "staging", ["staging-eu", "staging-us"]);
+  await addLandscapeGroup(pageOfGrace, "production", [
+    "production-eu",
+    "production-us",
+    "production-ap",
+  ]);
+
+  const page = pageOfAlan;
+  await page.reload();
+  await page.getByRole("link", { name: "Add an application" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Name the application" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("checkout-api");
+  await page
+    .getByRole("textbox", { name: "Description (optional)" })
+    .fill("Card checkout for the EU shops");
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Where Konfidence reads checkout-api" }),
+  ).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "Repository", exact: true })
+    .fill("github.com/acme-bank/checkout-api");
+  await page
+    .getByRole("radiogroup", { name: "Follows" })
+    .getByRole("radio", { name: "Branch" })
+    .click();
+  await page.getByRole("textbox", { name: "Branch", exact: true }).fill("main");
+  await page.getByRole("textbox", { name: "Chart path" }).fill("deploy/chart");
+
+  // The value of a select is part of its accessible name.
+  const credential = page.getByRole("button", { name: /\bCredential\b/ });
+  await credential.click();
+  await page.getByRole("option", { name: "New credential" }).click();
+  const newCredential = page.getByRole("group", { name: "New credential" });
+  await newCredential.getByRole("radio", { name: /^Personal Access Token/ }).click();
+  await newCredential.getByRole("textbox", { name: "Name", exact: true }).fill("acme-github");
+  await newCredential.getByLabel("Token", { exact: true }).fill("read-only-token-of-acme-bank");
+  await newCredential.getByRole("button", { name: "Create credential" }).click();
+  await expect(newCredential).toBeHidden();
+  await expect(credential).toContainText("acme-github · Personal Access Token");
+
+  // Continue creates the repository, and the Developer leaves from the step after it.
+  await page.getByRole("button", { name: "Continue" }).click();
+  const landscapesStep = page.getByRole("heading", { level: 1, name: "Where checkout-api runs" });
+  await expect(landscapesStep).toBeVisible();
+  await page.getByRole("link", { name: "Applications", exact: true }).first().click();
+
+  const draft = page.getByRole("row", { name: /checkout-api/ });
+  await expect(draft).toContainText("Draft · step 3 of 5 · only you see it");
+  await draft.getByRole("link", { name: "Continue" }).click();
+
+  await expect(landscapesStep).toBeVisible();
+  await page.getByRole("checkbox", { name: "staging" }).click();
+  await page.getByRole("checkbox", { name: "production" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "2 groups" })).toContainText(
+    "5 landscapes",
+  );
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  // Each group has its own ring by now, and no ring waits for another one (D-939).
+  await expect(
+    page.getByRole("heading", { level: 1, name: "How a release of checkout-api rolls out" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "staging, 2 landscapes, never used, deploys first" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "production, 3 landscapes, never used, deploys first" })
+    .click();
+  await page
+    .getByRole("group", { name: "Ring production" })
+    .getByRole("button", { name: /Deploys after/ })
+    .click();
+  await page.getByRole("option", { name: "staging" }).click();
+  // A select with several values stays open after a choice.
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", {
+      name: "production, 3 landscapes, never used, deploys after staging",
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Create checkout-api" })).toBeVisible();
+  await expect(page.getByText("Card checkout for the EU shops")).toBeVisible();
+  await expect(page.getByText(/github\.com\/acme-bank\/checkout-api/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Create application" }).click();
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "checkout-api", exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(
+    /\/acme-bank\/projects\/payments-[A-Za-z0-9]+\/applications\/checkout-api-[A-Za-z0-9]+$/,
+  );
+  overviewURL = page.url();
+  await expect(ring(page, "staging, 2 landscapes, never used, deploys first")).toBeVisible();
+  await expect(
+    ring(page, "production, 3 landscapes, never used, deploys after staging"),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Applications", exact: true }).first().click();
+  await expect(page.getByRole("row", { name: /checkout-api/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Add an application" })).toBeVisible();
+  await expect(page.getByText(/Draft · step/)).toBeHidden();
+});
+
+test("a person opens an application on a phone and reads the rings as a list in rollout order, without scrolling sideways", async () => {
+  const page = pageOfAlan;
+  // The narrowest screen that every page supports (web §5b).
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(overviewURL);
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "checkout-api", exact: true }),
+  ).toBeVisible();
+  const rings = page.getByRole("listitem").filter({ hasText: "never used" });
+  await expect(rings).toHaveText([/staging/, /production[\s\S]*staging/]);
+
+  const hiddenWidth = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(hiddenWidth).toBe(0);
 });
