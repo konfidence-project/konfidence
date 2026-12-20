@@ -766,6 +766,7 @@ For a repository that the project already knows, these rules hold (D-938):
 - A GitHub App MUST ask for a name, the App ID, the installation ID, and the private key. The other kinds ask for a name and their secret.
 - `Create credential` MUST call `CreateCredential` at once, close the form, and choose the new credential.
 - `CREDENTIAL_NAME_TAKEN` MUST show "This name is taken" at the name.
+- `INVALID_REQUEST` MUST show "This secret does not fit the kind" at the secret, because the schema holds no rule for its shape.
 - `Continue` MUST stay disabled while the form is open. `Cancel` closes it.
 - The secret MUST live in the memory of the form only. The form MUST forget it after the create, after `Cancel`, and on leaving the step.
 - The secret MUST NOT reach a path, the history, storage, a log, or the draft.

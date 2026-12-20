@@ -224,6 +224,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 - `ReplaceGraph` MUST match rings by name. A ring whose name stays MUST keep its ID and its values (D-923).
 - A ring that leaves the graph MUST be deleted. A new name MUST be a new ring.
 - An edge MUST connect two rings of the same graph. The edges MUST NOT form a cycle.
+- A graph MUST hold at most 1225 edges. 50 rings without a cycle allow no more.
 - `CreateApplication` and `ReplaceGraph` MUST refuse a graph that breaks a rule with `INVALID_REQUEST`, and name the rule in the details.
 - The wizard MUST NOT offer the create while its draft holds a landscape that no ring holds (D-839).
 - A new ring has no rollout yet. The overview shows it as "never used" (D-826).

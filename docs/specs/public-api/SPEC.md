@@ -152,8 +152,8 @@ The grammar and its edge cases live in the [listfilter spec](../../../controlpla
 ## 8. Updates name their fields and prove their version
 
 - `update_mask` MUST name each field that changes. An empty mask MUST end in `invalid_argument` (D-538).
-- An update MUST check only the ID, the etag, and the fields that its mask names (D-932).
-- A field that the mask leaves out MAY be empty, also one that a create requires.
+- A field that the mask leaves out MAY be empty, also one that a create requires (D-932).
+- A value in such a field MUST still obey the rules of the field, and MUST change nothing.
 - `etag` MUST carry the row version (D-320) as an opaque string.
 - An update or a delete with a stale etag MUST end in `aborted` with the reason `STALE_ETAG`.
 - A delete without an etag MUST delete whatever version is current.
@@ -205,12 +205,13 @@ The grammar and its edge cases live in the [listfilter spec](../../../controlpla
 - A rule that only a create needs MUST sit on the create request, such as a required name (D-932).
 - `buf.lock` MUST pin `buf.build/bufbuild/protovalidate` by commit and digest, as for the Google annotations (D-173).
 
-Four rules live in Go, because the schema cannot express them (D-930, D-931):
+Five rules live in Go, because the schema cannot express them at a bounded cost (D-930, D-931):
 
 | Rule | Place |
 | --- | --- |
 | No string holds U+0000 | the validation step of the chain |
 | The edges of a rollout graph form no cycle | `application` |
+| A landscape or landscape group sits in one ring only | `application` |
 | Values are one YAML document with a mapping | `application` |
 | A secret has the shape of its credential kind | `repository` |
 

@@ -9836,7 +9836,7 @@ D-929 applies D-829 and D-836.
 
 - Date: 2026-12-20
 - Stage: 3
-- Decision: CEL holds every rule that it can express. The check for a cycle, the parse of YAML, and the shape of a secret stay in Go. A rule on the number of sources sits on the create and on the replace, not on `Application`.
+- Decision: CEL holds every rule that it can express at a bounded cost. The check for a cycle, the parse of YAML, and the shape of a secret stay in Go. So does the rule that a landscape or group sits in one ring only, because CEL compares every pair. A rule on the number of sources sits on the create and on the replace, not on `Application`.
 - Rejected: A rule on `Application` itself, which refuses every partial update.
 - Replaces: none
 
@@ -9856,7 +9856,7 @@ D-931 answers finding F-4 of plan 10.
 
 - Date: 2026-12-20
 - Stage: 3
-- Decision: An update checks only the fields that its mask names. A create still needs the name.
+- Decision: An update needs no value in a field outside its mask. A value that it carries there still obeys the rule of the field. A create still needs the name.
 - Rejected: A full resource in every update.
 - Replaces: none
 
