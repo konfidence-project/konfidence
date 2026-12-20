@@ -9787,3 +9787,137 @@ D-922 answers Q-556.
 - Decision: Each path of a values source ends in `.yaml` or `.yml`.
 - Rejected: Any path, whose mistake shows only in a later scan.
 - Replaces: none
+
+## D-925 gives the wizard, the overview, and the settings of an application their own paths
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: Below `…/applications`, the wizard lives at `new/<step>`, the overview at `<a>`, and the settings at `<a>/settings/<section>`. A step beyond the one a person reached leads back to the reached one.
+- Rejected: One path for the whole wizard, which breaks the back button of the browser.
+- Replaces: none
+
+D-925 applies D-402 and D-638.
+
+## D-926 lets the wizard slice build the General and Sources settings
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: The slice `application-wizard` builds the settings of an application for name, description, and sources. General follows frame P3 `211:158`, and Sources follows A9 `249:950`. Every other section is an inactive page.
+- Rejected: A wizard without any way to edit the application afterwards. The graph editor of D-103 in the same slice.
+- Replaces: none
+
+## D-927 keeps step A4 usable without a landscape
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: Without a landscape and a group, the step shows "No landscapes yet". It names the Administrators as the people who add them. `Continue` stays disabled, and the draft stays.
+- Rejected: A link to a page that no slice has built yet.
+- Replaces: none
+
+## D-928 draws the rollout graph with its own SVG
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: The UI draws the graph with its own SVG and React Aria controls, and places the rings itself. Every edit has a control outside the drawing. The API stores no position, so "Arrange" of frame A5 goes away.
+- Rejected: A graph library, which adds a dependency and its own keyboard model for at most 50 rings.
+- Replaces: none
+
+## D-929 gives the draft of the wizard version 1
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: The body of a draft is `{version, application, sources, landscapes, graph}`. The wizard saves it on each change of the step and after each create in place. It also saves 2 s after the last edit. Saves run one at a time, and the create waits for them. A draft that the UI cannot read can only be discarded.
+- Rejected: A save on every key. Parallel saves, where a late one brings the draft back after the create.
+- Replaces: none
+
+D-929 applies D-829 and D-836.
+
+## D-930 moves the input rules of applications and repositories into the schema
+
+- Date: 2026-12-20
+- Stage: 3
+- Decision: CEL holds every rule that it can express. The check for a cycle, the parse of YAML, and the shape of a secret stay in Go. A rule on the number of sources sits on the create and on the replace, not on `Application`.
+- Rejected: A rule on `Application` itself, which refuses every partial update.
+- Replaces: none
+
+D-930 answers finding F-3 of plan 10 and refines D-540.
+
+## D-931 refuses a NUL character in every request
+
+- Date: 2026-12-20
+- Stage: 3
+- Decision: The validation step of the core refuses a request that holds U+0000 in any string. Map keys and JSON documents count too. It answers `INVALID_REQUEST`.
+- Rejected: A rule per field, which the next field forgets. PostgreSQL stores no NUL in `text` or `jsonb`, so each such request ended in `internal`.
+- Replaces: none
+
+D-931 answers finding F-4 of plan 10.
+
+## D-932 lets an update leave out every field outside its mask
+
+- Date: 2026-12-20
+- Stage: 3
+- Decision: An update checks only the fields that its mask names. A create still needs the name.
+- Rejected: A full resource in every update.
+- Replaces: none
+
+D-932 answers finding F-4 of plan 10 and refines D-538.
+
+## D-933 shows the wizard and the graph in one column on a narrow screen
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: Below 1024 px, the line "Step 2 of 5" replaces the list of steps. The fields stack. Below 640 px, the graph becomes a list of rings in rollout order. Each ring names the rings it deploys after.
+- Rejected: Frames at 320 px for each page. A drawing that needs scrolling in two directions.
+- Replaces: none
+
+The design check compares the pages at 320 px with this rule.
+
+## D-934 shows only data that the API holds
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: The list and the overview leave out what no API returns yet. Frames A7 and A10 also show a state, a release, a scan time, an author, and the last change. The overview shows the time of the create and "No releases yet". The Releases tab is inactive, and "Edit rings" stays hidden until the graph editor exists.
+- Rejected: Sample data, or fields that the API gains before a slice fills them.
+- Replaces: none
+
+## D-935 promises no release in the review
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: The review says that Konfidence creates the application, and that its rings stay unused until the first release. The text of frame A6 returns with the slice that builds the release.
+- Rejected: The text "perform its initial release" of frame A6, which nothing fulfils yet.
+- Replaces: none
+
+## D-936 leaves the soak time out of the wizard
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: The panel of a ring holds its name, what it holds, and the rings it deploys after. The last two take several values.
+- Rejected: The field "Soak time" of frame A5. The application spec excludes soak times.
+- Replaces: none
+
+## D-937 counts landscapes by their labels in the UI
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: The UI reads every landscape of the organisation and counts those whose labels match a group. Each landscape counts once, also in two groups and while its enrolment is pending.
+- Rejected: The count of enrolled members, which is 0 until M3. A sum of the groups, which counts a shared landscape twice.
+- Replaces: none
+
+## D-938 shows and changes the credential of a known repository
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: The source form shows the stored credential of a repository that the project already knows. Another choice changes the repository through `UpdateRepository`. A note says first that this affects every application with that repository.
+- Rejected: A choice that `CreateRepository` ignores without a word.
+- Replaces: none
+
+## D-939 starts the graph with one ring per picked target
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: Picking a landscape group or a landscape creates a ring with its name and no edge. The review warns how many rings start at the same time.
+- Rejected: Guessed edges. An empty graph, which a person fills by hand.
+- Replaces: none
+
+D-939 applies D-839.
