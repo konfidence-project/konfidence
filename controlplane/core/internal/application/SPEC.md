@@ -1,6 +1,6 @@
 # Application specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916, D-921
 **Implementation plan:** none
 
 The capability `application` owns the applications of a project with their sources and their rollout graph.
@@ -196,7 +196,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 | `CreateApplication` | `Permission{application.edit, project_id}` | `request_id` (D-541) |
 | `UpdateApplication` | `Permission{application.edit, application.id}` | etag and mask `name` or `description` |
 | `ReplaceSources` | `Permission{application.edit, application_id}` | etag |
-| `ReplaceGraph` | `Permission{application.edit, application_id}` | etag |
+| `ReplaceGraph` | `Permission{rollout.edit, application_id}` | etag (D-921) |
 | `ListValues` | `Permission{application.read, project_id}` | |
 | `SaveValues` | `Member{project_id}`, then `values.edit` in the handler on `application_id`, or on `project_id` for the level `PROJECT` (D-916) | `request_id` (D-523) |
 | `GetDraft`, `SaveDraft`, `DiscardDraft` | `Permission{application.edit, project_id}` | the caller's own draft only |
@@ -257,6 +257,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 | Outcome | Test |
 | --- | --- |
 | a Developer creates an application from the wizard | save a draft, create, expect the application with its sources and graph, and no draft |
+| a Developer sets up an application over REST | save a draft, then create a credential, a repository, and an application with two rings on landscapes of two groups. Retry with the same `request_id`. Expect the same application and no draft |
 | a retried create makes one application | create twice with one `request_id`, expect the same application |
 | a half-valid create leaves nothing behind | create with a looping graph, expect `INVALID_REQUEST`, no application, and the draft kept |
 | an application without a chart is refused | create with values sources only, expect `INVALID_REQUEST` |
