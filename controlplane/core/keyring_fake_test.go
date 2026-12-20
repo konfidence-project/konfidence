@@ -48,11 +48,14 @@ import (
 type testKeyringConfig struct{}
 
 // keyringRecord belongs to one process. A test holds Unlock through it, as a
-// slow keyring does, to see what the core answers before its start passed.
+// slow keyring does, to see what the core answers before its start passed. It
+// also keeps the Git secrets that the core sent, to see which of them reached
+// the keyring.
 type keyringRecord struct {
-	mu      sync.Mutex
-	release chan struct{} // nil while Unlock is not held
-	waiting chan struct{} // closed once an Unlock waits for release
+	mu         sync.Mutex
+	gitSecrets []string
+	release    chan struct{} // nil while Unlock is not held
+	waiting    chan struct{} // closed once an Unlock waits for release
 }
 
 // holdUnlock keeps every Unlock of the process waiting until release runs.
@@ -71,6 +74,21 @@ func (r *keyringRecord) holdUnlock() (waiting <-chan struct{}, release func()) {
 		}
 	}
 	return r.waiting, release
+}
+
+// keepGitSecret keeps the secret of a Git credential that the core sent.
+func (r *keyringRecord) keepGitSecret(secret []byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.gitSecrets = append(r.gitSecrets, string(secret))
+}
+
+// sentGitSecrets returns the secrets of Git credentials that the core sent to
+// the keyring, in their order.
+func (r *keyringRecord) sentGitSecrets() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string{}, r.gitSecrets...)
 }
 
 // waitForRelease returns once the test released a held Unlock, or the call
@@ -102,6 +120,7 @@ const (
 	maxWebhookData    = 1 << 20
 	maxContext        = 256
 	maxPlaintext      = 1 << 10
+	maxGitSecret      = 8 << 10
 	minCiphertext     = 12 + 1 + 16 // nonce, one byte, tag
 	maxCiphertext     = 2 << 10
 	gcmNonceSize      = 12
@@ -158,6 +177,8 @@ func purposeText(purpose keyringv1.KeyPurpose) string {
 		return "authenticator"
 	case keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET:
 		return "webhook-secret"
+	case keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL:
+		return "git-credential"
 	}
 	return ""
 }
@@ -170,7 +191,8 @@ func algorithmOf(purpose keyringv1.KeyPurpose) string {
 	case keyringv1.KeyPurpose_KEY_PURPOSE_PEPPER, keyringv1.KeyPurpose_KEY_PURPOSE_LOGIN_ADDRESS,
 		keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE:
 		return algorithmHMAC
-	case keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR, keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET:
+	case keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR, keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET,
+		keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL:
 		return algorithmAESGCM
 	}
 	return ""
@@ -180,10 +202,17 @@ func algorithmOf(purpose keyringv1.KeyPurpose) string {
 func organisationScoped(purpose keyringv1.KeyPurpose) bool {
 	switch purpose {
 	case keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN, keyringv1.KeyPurpose_KEY_PURPOSE_STATEMENT,
-		keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET:
+		keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET, keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL:
 		return true
 	}
 	return false
+}
+
+// organisationRequired tells whether a key of the purpose always belongs to an
+// organisation, never to the installation (keyring spec §6.2).
+func organisationRequired(purpose keyringv1.KeyPurpose) bool {
+	return purpose == keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET ||
+		purpose == keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL
 }
 
 // payloadTypeOf returns the payload type that a purpose signs, or an empty
@@ -325,7 +354,7 @@ func (k *testKeys) CreateKey(_ context.Context, req *keyringv1.CreateKeyRequest)
 	purpose, organisationID := req.GetPurpose(), req.GetOrganisationId()
 	if algorithmOf(purpose) == "" || !isKeyScope(organisationID) ||
 		(organisationID != "" && !organisationScoped(purpose)) ||
-		(organisationID == "" && purpose == keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET) {
+		(organisationID == "" && organisationRequired(purpose)) {
 		return nil, invalidKeyringCall()
 	}
 	id, err := uuid.NewV7()
@@ -415,7 +444,7 @@ func (k *testKeys) Hmac(_ context.Context, req *keyringv1.HmacRequest) (*keyring
 // ciphertext is the nonce, the sealed bytes, and the tag (keyring spec §6).
 func (k *testKeys) Encrypt(_ context.Context, req *keyringv1.EncryptRequest) (*keyringv1.EncryptResponse, error) {
 	if !encryptScope(req.GetPurpose(), req.GetOrganisationId()) || req.GetKey() == nil ||
-		!sizeWithin(len(req.GetContext()), 1, maxContext) || !sizeWithin(len(req.GetPlaintext()), 1, maxPlaintext) {
+		!sizeWithin(len(req.GetContext()), 1, maxContext) || !sizeWithin(len(req.GetPlaintext()), 1, maxPlaintextOf(req.GetPurpose())) {
 		return nil, invalidKeyringCall()
 	}
 	if err := k.beforeUnlock(); err != nil {
@@ -430,6 +459,9 @@ func (k *testKeys) Encrypt(_ context.Context, req *keyringv1.EncryptRequest) (*k
 		return nil, err
 	}
 	sealed := aead.Seal(nonce, nonce, req.GetPlaintext(), []byte(req.GetContext()))
+	if req.GetPurpose() == keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL {
+		k.record.keepGitSecret(req.GetPlaintext())
+	}
 	return &keyringv1.EncryptResponse{Ciphertext: sealed, KeyId: req.GetKey().GetKeyId()}, nil
 }
 
@@ -499,10 +531,19 @@ func encryptScope(purpose keyringv1.KeyPurpose, organisationID string) bool {
 	switch purpose {
 	case keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR:
 		return organisationID == ""
-	case keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET:
+	case keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET, keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL:
 		return organisationID != "" && isKeyScope(organisationID)
 	}
 	return false
+}
+
+// maxPlaintextOf is the most that Encrypt takes for the purpose. A GitHub App
+// key needs more than the other secrets (keyring spec §6).
+func maxPlaintextOf(purpose keyringv1.KeyPurpose) int {
+	if purpose == keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL {
+		return maxGitSecret
+	}
+	return maxPlaintext
 }
 
 func (k *testKeys) sealer(purpose keyringv1.KeyPurpose, organisationID string, key *keyringv1.WrappedKey) (cipher.AEAD, error) {

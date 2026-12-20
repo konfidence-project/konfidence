@@ -51,6 +51,11 @@ const (
 	// The context of a webhook secret is the ID of its endpoint (notifier spec).
 	northwindEndpoint = "end_01ma1rb9w0fb7vv94ka4ch20g4"
 	contosoEndpoint   = "end_01ma1rd2k0f57t6bmza7qea9zb"
+
+	// The context of a Git secret is the ID of its credential (repository spec).
+	northwindCredential = "crd_01ma1rg5t0fb7vv94ka4ch20g4"
+
+	gitSecretLimit = 8 * 1024 // the largest Git secret in bytes (keyring spec §6)
 )
 
 var (
@@ -64,7 +69,9 @@ var (
 	// webhookSecret is the secret of the endpoint of northwind that receives
 	// release events.
 	webhookSecret = []byte("whsec_northwind_release_events_2026")
-	releaseEvent  = []byte(`{"type":"release.created","release":"checkout-api 1.4.2"}`)
+	// gitToken is the access token that northwind stores for its repository.
+	gitToken     = []byte("github_pat_northwind_checkout_api_2026")
+	releaseEvent = []byte(`{"type":"release.created","release":"checkout-api 1.4.2"}`)
 
 	// installationPurposes are the keys of the installation that the core
 	// creates at the first start (keyring spec §4).
@@ -467,6 +474,47 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		Expect(res.GetMac()).To(BeEmpty())
 	})
 
+	It("encrypts a Git credential as large as a GitHub App key needs, up to 8 KiB, and refuses a larger one", func(ctx SpecContext) {
+		k := startKeyring(ctx, configOf(kekFile, keyFile))
+		db := firstStart(ctx, k)
+		key := db.keyOf(ctx, k, keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL, northwind)
+		largest := gitHubAppKeyOf(gitSecretLimit)
+
+		sealed, err := k.client.Encrypt(ctx, gitSecretRequest(key, largest))
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(sealed.GetCiphertext()).To(HaveLen(12+gitSecretLimit+16), "nonce, encrypted secret, and tag")
+		Expect(sealed.GetCiphertext()).NotTo(ContainSubstring(string(largest[:64])))
+
+		refused, err := k.client.Encrypt(ctx, gitSecretRequest(key, gitHubAppKeyOf(gitSecretLimit+1)))
+
+		expectInvalidRequest(err)
+		Expect(refused.GetCiphertext()).To(BeEmpty())
+	})
+
+	It("never gives back the secret of a Git credential, even to a caller with the right key", func(ctx SpecContext) {
+		k := startKeyring(ctx, configOf(kekFile, keyFile))
+		db := firstStart(ctx, k)
+		key := db.keyOf(ctx, k, keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL, northwind)
+		sealed, err := k.client.Encrypt(ctx, gitSecretRequest(key, gitToken))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(sealed.GetCiphertext()).NotTo(ContainSubstring(string(gitToken)))
+
+		// Every value is the one of the encryption, so no mismatch hides a secret
+		// that the keyring would give back.
+		opened, err := k.client.Decrypt(ctx, &keyringv1.DecryptRequest{
+			Purpose:        keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL,
+			KeyId:          sealed.GetKeyId(),
+			Context:        northwindCredential,
+			Ciphertext:     sealed.GetCiphertext(),
+			OrganisationId: northwind,
+			Key:            key.GetKey(),
+		})
+
+		expectInvalidRequest(err)
+		Expect(opened.GetPlaintext()).To(BeEmpty())
+	})
+
 	It("writes no KEK, no key, no wrapped key, no webhook secret, and no authenticator secret into the log", func(ctx SpecContext) {
 		legacy := legacyKeys()
 		writeKeyFile(keyFile, legacy)
@@ -678,6 +726,25 @@ func encryptWebhookSecret(ctx context.Context, k *keyringUnderTest, key *keyring
 	Expect(err).NotTo(HaveOccurred())
 	Expect(sealed.GetCiphertext()).NotTo(ContainSubstring(string(secret)))
 	return sealed.GetCiphertext()
+}
+
+// gitSecretRequest asks for the encryption of the secret of
+// northwindCredential.
+func gitSecretRequest(key *keyringv1.StoredKey, secret []byte) *keyringv1.EncryptRequest {
+	return &keyringv1.EncryptRequest{
+		Purpose:        keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL,
+		Context:        northwindCredential,
+		Plaintext:      secret,
+		OrganisationId: northwind,
+		Key:            key.GetKey(),
+	}
+}
+
+// gitHubAppKeyOf returns a stand-in for the PEM file of a GitHub App key with
+// exactly size bytes. The keyring checks the size, never the shape.
+func gitHubAppKeyOf(size int) []byte {
+	const header, footer = "-----BEGIN RSA PRIVATE KEY-----\n", "\n-----END RSA PRIVATE KEY-----\n"
+	return []byte(header + strings.Repeat("k", size-len(header)-len(footer)) + footer)
 }
 
 // publicKeyOf reads the public key that the core stores beside a signing key.
