@@ -1,7 +1,7 @@
 # Application specification
 
 **Version:** 0.3.0 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916, D-921, D-923, D-924
-**Implementation plan:** none
+**Implementation plan:** `docs/plans/10-applications-api.md`
 
 The capability `application` owns the applications of a project with their sources and their rollout graph.
 It also owns the values of every level and the drafts of the wizard.
@@ -289,7 +289,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 | Change the draft body of the UI | yes | The core does not read it. The UI reads old drafts or offers to discard them. |
 | Tighten a rule of a name or a path | no | Accept old values on read, refuse them on write, and announce the change first. |
 
-## 12. Version 0.1.0 does not cover these cases
+## 12. Version 0.3.0 does not cover these cases
 
 - Deleting an application, and what happens to its slots and releases.
 - Dependencies between applications (D-418, D-426).

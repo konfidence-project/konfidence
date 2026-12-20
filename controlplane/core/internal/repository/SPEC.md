@@ -1,7 +1,7 @@
 # Repository specification
 
 **Version:** 0.2.2 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918
-**Implementation plan:** none
+**Implementation plan:** `docs/plans/10-applications-api.md`
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.
 Engineers and AI agents read this spec before they add a source, a credential, or a scan.
@@ -165,7 +165,7 @@ message CreateCredentialRequest {
 | Add a credential kind | yes | Add its secret shape to section 7 and its hand-over to scanner spec §9. |
 | Rotate the secret of a credential in place | no | Specify the rotation with the keyring first (D-733). |
 
-## 10. Version 0.1.0 does not cover these cases
+## 10. Version 0.2.2 does not cover these cases
 
 - Deleting a repository or a credential while a source names it.
 - Rotating the secret of a credential.
