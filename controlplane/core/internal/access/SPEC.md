@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846, D-915, D-916, D-919
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -43,9 +43,9 @@ caller: principal, superadmin, or anonymous
   ▼ access rule of the RPC (protobuf option)
 permission or member + scope field ──► scope id from the request
   │
-  ▼ scope chain in 0.6.0: project ► organisation, organisation ► itself
-  │ later: application ► project ► organisation
-  │        landscape ► landscape groups ► organisation
+  ▼ scope chain: application ► project ► organisation, project ► organisation,
+  │              landscape ► organisation, organisation ► itself
+  │ later: landscape ► landscape groups ► organisation
   ▼ bindings of the caller, read from the database (D-439)
 union of permissions on the chain
   │
@@ -115,6 +115,10 @@ enum Open {
   Their handlers MUST check each job with `access.Allowed`, on the right and the scope that the job stores.
   A job that the caller may not see MUST answer `not_found`, also when the caller can read its project.
   A superadmin MUST see only the jobs with an empty scope, and a member never sees them (D-856).
+- A third exception holds for `SaveValues` of `ApplicationService` (D-916).
+  It carries `Member{project_id}`, because the level of the values decides the scope.
+  Its handler MUST check `values.edit` with `access.Allowed` before any write.
+  It checks on the application, or on the project for the level `PROJECT`.
 - `scope_field` MAY name a nested field with a dot, such as `project.id`.
 - A handler MAY call `access.Allowed` for a second object that the request touches.
 The protocol spec of D-284 fixes the protobuf package of the option.
@@ -224,9 +228,12 @@ func RequireSudo(ctx context.Context) error
 
 ## 7. A binding counts on its scope and everything below it
 
-- The scope chain of version 0.6.0 MUST be project, then organisation. The chain of an organisation is itself (D-571).
+- The scope chain of an application MUST be the application, its project, then the organisation (D-915).
+- The scope chain of a project MUST be the project, then the organisation. The chain of an organisation is itself (D-571).
+- The scope chain of a landscape MUST be the landscape, then the organisation. Its groups join it with bindings on groups (D-915).
+- A method on one landscape MUST name `landscape_id` as its scope field, never an `organisation_id` beside it.
 - The core MUST resolve the scope chain of the request scope before it reads bindings.
-- An unknown project MUST end in `not_found`, like a project of another organisation.
+- An unknown application, project, or landscape MUST end in `not_found`, like one of another organisation.
 - A binding MUST count when its scope lies on that chain (D-400).
 - A landscape MAY sit in several landscape groups. Each of them MUST count as part of the chain.
 - An RPC on a slot MUST count the chains of both its application and its landscape.
@@ -251,6 +258,8 @@ func RequireSudo(ctx context.Context) error
 - A list of landscapes MUST hold every landscape of the organisation, with name, labels, and deploy mode only (D-845).
 - Any other field of a landscape MUST need `landscape.read` on the landscape or on a project it is granted to.
 - `landscape.read` on a project MUST reach every landscape granted to that project.
+- A landscape in open-deploy mode MUST count as granted to every project of its organisation (D-838).
+  Until grants exist, every landscape runs in open-deploy mode (D-919).
 - An administrator MUST see every project and every landscape of the organisation.
 - Any principal MUST read the name and the slug of its organisations, and its own bindings.
 - A member without any binding MUST see an empty organisation. The UI shows a designed empty page for it.
@@ -428,6 +437,9 @@ Each states an outcome that a person or an operator notices.
 | A caller that names no component calls `IssuerService` on the internal port | `permission_denied`, and no session exists |
 | A browser with an expired session cookie opens the login | the anonymous discovery call answers |
 | A custom role with `gate.override` on the group `edge` overrides a gate outside `edge` | `permission_denied` |
+| A Developer of project A edits an application of project A, then one of project B | the first edit passes, the second ends in `not_found` |
+| An Administrator of organisation X sets the labels of a landscape of organisation Y | `not_found`, and the labels stay |
+| A Developer of project A saves values of the project level of project B | `not_found`, and no values version exists |
 
 ## 17. Access changes safely in these steps
 
@@ -439,11 +451,11 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.8.0 does not cover these cases
+## 18. Version 0.9.0 does not cover these cases
 
 - The events of the audit log (Q-398). P4b writes none, also not for "log out everywhere" (D-794).
 - Custom roles, group bindings, and service accounts (D-779). The caller `service account` does not exist yet.
-- Scopes below a project: applications, landscape groups, and landscapes (D-571).
+- Bindings on applications, landscape groups, and landscapes (D-571). Until they exist, a landscape group is no scope.
 - An RPC that uses `webhook.edit` (D-710).
 - The tables of custom roles and service accounts. The [binding spec](../binding/SPEC.md) holds the bindings, and the [account spec](../account/SPEC.md) the memberships.
 - A test double for the handler tests of other capabilities.
