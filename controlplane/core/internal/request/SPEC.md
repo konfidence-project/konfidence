@@ -1,6 +1,6 @@
 # Request ID specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-188, D-302, D-306, D-541, D-609, D-656, D-797
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-188, D-302, D-306, D-541, D-609, D-656, D-797, D-917, D-918
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The capability `request` keeps the request ID of each create or start for 24 hours.
@@ -43,7 +43,7 @@ handler, InTx(tx)
 
 - `request` MUST own the schema `request` with the table `request`, and no other table.
 - `request` MUST NOT open a transaction. `Do` takes the `db.Tx` of the handler (D-797).
-- `request` MUST export no column. Only `Do` reads and writes the table.
+- `request` MUST export no column. Only `Do` and `Find` read the table, and only `Do` writes it.
 
 ## 4. One table holds the records
 
@@ -91,6 +91,20 @@ func Do(ctx context.Context, tx db.Tx, key Key, req, resp proto.Message, run fun
 - The handler MUST make every write of the change inside `run`, so a retry repeats none of them.
 - `run` MUST cause no effect outside the database. Work that calls out goes into a job (db spec §5).
 
+### 5.1 Find answers a retry before the handler calls another component
+
+```go
+// Find fills resp from a live record of the key and returns true.
+// It returns false without a live record, and REQUEST_ID_REUSED for a record of another request.
+func Find(ctx context.Context, q db.Reader, key Key, req, resp proto.Message) (bool, error)
+```
+
+- A handler that calls another component before its transaction MUST call `Find` first (D-917).
+- When `Find` returns true, the handler MUST answer with `resp` and call nothing else.
+- Otherwise the handler calls the component, then `Do` in its transaction. `Do` still decides.
+- `Find` MUST take no lock, and MUST answer exactly as `Do` would for the record it reads.
+- Two retries at the same moment MAY both call the component. `Do` keeps the first, and the handler drops the other result.
+
 ## 6. The request hash ignores only the request ID
 
 - The hash MUST cover the deterministic binary encoding of the request (`proto.MarshalOptions{Deterministic: true}`).
@@ -105,6 +119,9 @@ func Do(ctx context.Context, tx db.Tx, key Key, req, resp proto.Message, run fun
 | --- | --- | --- |
 | `CreateProject` | yes | Terraform retries it (D-541). |
 | `CreateBinding` | yes | Terraform retries it (D-541). |
+| `CreateApplication`, `SaveValues`, `CreateLandscape`, `CreateLandscapeGroup` | yes | Terraform retries them (D-541, D-918). |
+| `CreateCredential` | yes, with `Find` first | The keyring encrypts before the transaction (D-917). |
+| `CreateRepository` | no | A known URL returns the first repository (D-918). |
 | `CreateOrganisation`, `CreateInviteLink` | no | A stored response would keep the token of a link (D-656). |
 | `AuthService`, `SuperadminService`, `MemberService` | no | The same reason, or the call acts at once and idempotently (D-656, design sheet §5.2). |
 | `BeginSetup`, `FinishSetup` | no | A retry after a success answers `SETUP_CLOSED` (D-609). |
@@ -125,6 +142,7 @@ The tests use `CreateProject`, the first user of `Do`.
 | two people may use the same request ID | create as two Administrators with one ID, expect two projects |
 | a request ID works again after a day | move the record's `expires_at` into the past, retry, expect a second project |
 | old records disappear | insert 150 expired records, create once, expect at most 50 of them left |
+| a retry calls no other component | create a credential twice with one request ID, expect one credential and one keyring call |
 
 ## 9. A record changes safely in these steps
 
@@ -136,7 +154,7 @@ The tests use `CreateProject`, the first user of `Do`.
 | Rename the method of a user | no | Records under the old name stop matching. Rename in a quiet hour, or accept one duplicate. |
 | Change the lifetime of 24 hours | yes | Only new records take the new value. |
 
-## 10. Version 0.1.0 does not cover these cases
+## 10. Version 0.2.0 does not cover these cases
 
 - Named start methods, such as `StartPromotion`. They arrive with their slices and follow section 5.
 - Service accounts as callers. `CallerID` then holds the service account (D-797 names only the caller).

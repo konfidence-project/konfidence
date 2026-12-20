@@ -2,7 +2,8 @@
 
 The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 
-- `request` owns `request.request` and exports nothing. Only `Do` reads and writes it.
+- `request` owns `request.request` and exports nothing. `Do` and `Find` read it, and only `Do` writes it.
+- A handler that calls another component first, such as the keyring, calls `Find` before it. `Do` still decides in the transaction.
 - Call `Do` inside the transaction of the handler, after the access check. Put every write of the change into `run`.
 - `Do` locks the key (caller, method, request ID) with an advisory lock first. A parallel retry waits.
 - The hash covers the deterministic protobuf encoding without `request_id`. Another hash answers `REQUEST_ID_REUSED`.
