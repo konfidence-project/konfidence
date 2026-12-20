@@ -1,6 +1,6 @@
 import { EmptyCanvas } from "../../ui/EmptyCanvas";
 import { Page, useShell } from "../../ui/Page";
-import { useProjectCrumbs } from "./projects";
+import { useProjectCrumbs } from "../session/project";
 
 // An inactive page shows an empty canvas and sends no request (web spec §9i). The settings of a
 // project keep the settings layout.

@@ -135,7 +135,7 @@ type GuardContextValue = {
   breadcrumbs: { label: string; href?: string }[];
   go: string;
   // The project of the page, set below a project (web spec §9e).
-  project?: { project: Project; refetch: () => Promise<unknown> };
+  project?: { project: Project; refetch: () => Promise<unknown>; permissions: string[] };
 };
 
 const GuardContext = createContext<GuardContextValue | undefined>(undefined);
@@ -152,7 +152,15 @@ export function useGuardShell(): ShellContextValue {
 export function useCurrentProject(): { project: Project; refetch: () => Promise<unknown> } {
   const current = useContext(GuardContext)?.project;
   if (!current) throw new Error("useCurrentProject needs a project guard above it");
-  return current;
+  return { project: current.project, refetch: current.refetch };
+}
+
+// The permissions of the person on the project of the page, from GetMyAccess. Only pages below a
+// project may call it.
+export function useProjectPermissions(): string[] {
+  const current = useContext(GuardContext)?.project;
+  if (!current) throw new Error("useProjectPermissions needs a project guard above it");
+  return current.permissions;
 }
 
 // The page of a path below a guard that no route claims. The catch-all routes render it (web spec §6).
@@ -471,7 +479,11 @@ export function OrganisationGuard() {
         project:
           scope.project === undefined
             ? undefined
-            : { project: scope.project, refetch: () => scope.projectRead.refetch() },
+            : {
+                project: scope.project,
+                refetch: () => scope.projectRead.refetch(),
+                permissions: scope.projectAccess.data?.permissions ?? [],
+              },
       }}
     />
   );

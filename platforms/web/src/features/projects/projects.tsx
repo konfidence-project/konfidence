@@ -13,7 +13,7 @@ import { useShell } from "../../ui/Page";
 import { Progress } from "../../ui/Progress";
 import { formatResourceSegment } from "../../ui/resourceSegment";
 import { TextField } from "../../ui/TextField";
-import { useCurrentProject } from "../session/session";
+import { projectHref } from "../session/project";
 
 const maxName = 100;
 const maxDescription = 500;
@@ -21,25 +21,6 @@ const maxDescription = 500;
 // The guard has read these already. Without a stale time, a page that mounts would read them again,
 // and an inactive page would send a request (web spec §9i).
 const cached = { staleTime: Infinity };
-
-export function projectHref(slug: string, name: string, id: string, rest: string): string {
-  return `/${slug}/projects/${formatResourceSegment(name, id)}/${rest}`;
-}
-
-// The breadcrumbs of a page of the current project (web spec §6). The organisation comes from the
-// shell, so a page sends no request for it.
-export function useProjectCrumbs(last: string) {
-  const shell = useShell();
-  const params: { slug?: string } = useParams({ strict: false });
-  const slug = params.slug ?? "";
-  const { project } = useCurrentProject();
-  const organisation = shell.organisations.find((candidate) => candidate.isCurrent)?.name ?? slug;
-  return [
-    { label: organisation, href: `/${slug}` },
-    { label: project.name, href: projectHref(slug, project.name, project.id, "applications") },
-    { label: last },
-  ];
-}
 
 // `/<slug>` (web spec §9d): the landing project, or a full screen of D-791 (D-815).
 export function ProjectsPage() {

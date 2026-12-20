@@ -11,7 +11,7 @@ import { Page } from "../../ui/Page";
 import { StaleBanner } from "../../ui/StaleBanner";
 import { TextField } from "../../ui/TextField";
 import { useCurrentProject } from "../session/session";
-import { projectHref, useProjectCrumbs } from "./projects";
+import { projectHref, useProjectCrumbs } from "../session/project";
 
 const maxName = 100;
 const maxDescription = 500;
