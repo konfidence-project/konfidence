@@ -1,6 +1,6 @@
 # Landscape specification
 
-**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920, D-922
+**Version:** 0.2.3 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920, D-922
 **Implementation plan:** none
 
 The capability `landscape` owns the landscapes of an organisation, their landscape groups, and the approval of their enrolment.
@@ -150,6 +150,7 @@ service LandscapeService {
 | a group follows its labels | add a matching label, expect the landscape in the members of the group |
 | a landscape waits for its bridge | create a landscape before the bridge port exists, expect `PENDING` and no one-time code |
 | a Developer cannot switch the mode | switch as a Developer, expect `permission_denied` |
+| a member without a role sees only what the wizard needs | list landscapes as that member, expect name, labels, and deploy mode, and no other state |
 | the log names no landscape | create and label a landscape, expect no name or label in the log |
 
 ## 8. A landscape changes safely in these steps
