@@ -169,6 +169,15 @@ function ring(page: Page, description: string): Locator {
     .first();
 }
 
+// React Aria hides the input of a radio or a checkbox, so a person clicks its visible label.
+async function pick(within: Page | Locator, role: "radio" | "checkbox", name: string | RegExp) {
+  const page = "page" in within ? within.page() : within;
+  await within
+    .locator("label")
+    .filter({ has: page.getByRole(role, { name }) })
+    .click();
+}
+
 // The second flow needs the superadmin of the first one, and the invite flow its link.
 test.describe.configure({ mode: "serial" });
 
@@ -379,10 +388,7 @@ test("a Developer creates an application in the wizard, leaves and continues fro
   await page
     .getByRole("textbox", { name: "Repository", exact: true })
     .fill("github.com/acme-bank/checkout-api");
-  await page
-    .getByRole("radiogroup", { name: "Follows" })
-    .getByRole("radio", { name: "Branch" })
-    .click();
+  await pick(page.getByRole("radiogroup", { name: "Follows" }), "radio", "Branch");
   await page.getByRole("textbox", { name: "Branch", exact: true }).fill("main");
   await page.getByRole("textbox", { name: "Chart path" }).fill("deploy/chart");
 
@@ -391,7 +397,7 @@ test("a Developer creates an application in the wizard, leaves and continues fro
   await credential.click();
   await page.getByRole("option", { name: "New credential" }).click();
   const newCredential = page.getByRole("group", { name: "New credential" });
-  await newCredential.getByRole("radio", { name: /^Personal Access Token/ }).click();
+  await pick(newCredential, "radio", /^Personal Access Token/);
   await newCredential.getByRole("textbox", { name: "Name", exact: true }).fill("acme-github");
   await newCredential.getByLabel("Token", { exact: true }).fill("read-only-token-of-acme-bank");
   await newCredential.getByRole("button", { name: "Create credential" }).click();
@@ -409,8 +415,8 @@ test("a Developer creates an application in the wizard, leaves and continues fro
   await draft.getByRole("link", { name: "Continue" }).click();
 
   await expect(landscapesStep).toBeVisible();
-  await page.getByRole("checkbox", { name: "staging" }).click();
-  await page.getByRole("checkbox", { name: "production" }).click();
+  await pick(page, "checkbox", "staging");
+  await pick(page, "checkbox", "production");
   await expect(page.getByRole("status").filter({ hasText: "2 groups" })).toContainText(
     "5 landscapes",
   );
@@ -443,6 +449,9 @@ test("a Developer creates an application in the wizard, leaves and continues fro
   await expect(page.getByRole("heading", { level: 1, name: "Create checkout-api" })).toBeVisible();
   await expect(page.getByText("Card checkout for the EU shops")).toBeVisible();
   await expect(page.getByText(/github\.com\/acme-bank\/checkout-api/).first()).toBeVisible();
+  // A step of the sidebar opens the rollout graph once more before the create.
+  await page.getByRole("link", { name: "Rollout graph", exact: true }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Create application" }).click();
 
   await expect(
@@ -456,6 +465,12 @@ test("a Developer creates an application in the wizard, leaves and continues fro
   await expect(
     ring(page, "production, 3 landscapes, never used, deploys after staging"),
   ).toBeVisible();
+
+  // Back opens the page before the wizard, never a step of the finished one (web §9l.5).
+  await page.goBack();
+  await expect(page).toHaveURL(/\/applications$/);
+  await page.goForward();
+  await expect(page).toHaveURL(overviewURL);
 
   await page.getByRole("link", { name: "Applications", exact: true }).first().click();
   await expect(page.getByRole("row", { name: /checkout-api/ })).toHaveCount(1);
