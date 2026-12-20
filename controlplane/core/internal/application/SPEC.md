@@ -1,6 +1,6 @@
 # Application specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916
 **Implementation plan:** none
 
 The capability `application` owns the applications of a project with their sources and their rollout graph.
@@ -198,7 +198,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 | `ReplaceSources` | `Permission{application.edit, application_id}` | etag |
 | `ReplaceGraph` | `Permission{application.edit, application_id}` | etag |
 | `ListValues` | `Permission{application.read, project_id}` | |
-| `SaveValues` | `Permission{values.edit, application_id}`, or on `project_id` for the level `PROJECT` | `request_id` (D-523) |
+| `SaveValues` | `Member{project_id}`, then `values.edit` in the handler on `application_id`, or on `project_id` for the level `PROJECT` (D-916) | `request_id` (D-523) |
 | `GetDraft`, `SaveDraft`, `DiscardDraft` | `Permission{application.edit, project_id}` | the caller's own draft only |
 
 - An application ID of another project than `project_id` MUST answer `not_found` (D-639).

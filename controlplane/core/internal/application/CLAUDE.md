@@ -8,6 +8,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A source names a repository of its own project by ID. Read repositories only through the exports of `repository`.
 - The graph holds 1 to 50 rings without a cycle. A landscape or group sits in one ring only.
 - A values version never changes. `SaveValues` adds the next number of its level and scope.
+- `SaveValues` carries `Member{project_id}` and checks `values.edit` in its handler, on the application or the project (D-916).
 - A draft belongs to one person and holds no secret. Only its author reads it.
 - The promoter reads the graph through `Graph` and writes nothing.
 - Log IDs only. Never log a name, a path, a ref, or a value.
