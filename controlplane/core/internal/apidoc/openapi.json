@@ -1167,11 +1167,12 @@
           {
             "name": "landscapeGroup.id",
             "in": "path",
-            "description": "lsg_…, output only.",
+            "description": "lsg_…, empty in a create.",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "id"
+              "title": "id",
+              "pattern": "^(lsg_[0-9a-hjkmnp-tv-z]{26})?$"
             }
           },
           {
@@ -2521,11 +2522,12 @@
           {
             "name": "application.id",
             "in": "path",
-            "description": "app_…, output only.",
+            "description": "app_…, empty in a create.",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "id"
+              "title": "id",
+              "pattern": "^(app_[0-9a-hjkmnp-tv-z]{26})?$"
             }
           },
           {
@@ -3471,11 +3473,12 @@
           {
             "name": "repository.id",
             "in": "path",
-            "description": "rep_…, output only.",
+            "description": "rep_…, empty in a create.",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "id"
+              "title": "id",
+              "pattern": "^(rep_[0-9a-hjkmnp-tv-z]{26})?$"
             }
           },
           {
@@ -5542,7 +5545,8 @@
           "id": {
             "type": "string",
             "title": "id",
-            "description": "app_…, output only."
+            "pattern": "^(app_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "app_…, empty in a create."
           },
           "projectId": {
             "type": "string",
@@ -7088,7 +7092,8 @@
           "id": {
             "type": "string",
             "title": "id",
-            "description": "lsg_…, output only."
+            "pattern": "^(lsg_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "lsg_…, empty in a create."
           },
           "organisationId": {
             "type": "string",
@@ -8875,7 +8880,8 @@
           "id": {
             "type": "string",
             "title": "id",
-            "description": "rep_…, output only."
+            "pattern": "^(rep_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "rep_…, empty in a create."
           },
           "projectId": {
             "type": "string",

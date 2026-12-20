@@ -122,8 +122,8 @@ message Landscape {
 }
 
 message LandscapeGroup {
-  // lsg_…, output only.
-  string id = 1;
+  // lsg_…, empty in a create.
+  string id = 1 [(buf.validate.field).string.pattern = "^(lsg_[0-9a-hjkmnp-tv-z]{26})?$"];
   // org_…, output only.
   string organisation_id = 2;
   // 1 to 63 characters of a-z, 0-9, and "-".

@@ -236,7 +236,7 @@ func (ApplicationErrorReason) EnumDescriptor() ([]byte, []int) {
 
 type Application struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// app_…, output only.
+	// app_…, empty in a create.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// prj_…, output only.
 	ProjectId string `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -2046,9 +2046,9 @@ var File_konfidence_application_v1alpha1_application_service_proto protoreflect.
 
 const file_konfidence_application_v1alpha1_application_service_proto_rawDesc = "" +
 	"\n" +
-	"9konfidence/application/v1alpha1/application_service.proto\x12\x1fkonfidence.application.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"\xf7\x02\n" +
-	"\vApplication\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"9konfidence/application/v1alpha1/application_service.proto\x12\x1fkonfidence.application.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"\x9f\x03\n" +
+	"\vApplication\x126\n" +
+	"\x02id\x18\x01 \x01(\tB&\xbaH#r!2\x1f^(app_[0-9a-hjkmnp-tv-z]{26})?$R\x02id\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x121\n" +
 	"\x04name\x18\x03 \x01(\tB\x1d\xbaH\x1ar\x182\x16^[a-z][a-z0-9-]{0,62}$R\x04name\x12*\n" +

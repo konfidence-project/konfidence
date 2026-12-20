@@ -56,8 +56,8 @@ service RepositoryService {
 }
 
 message Repository {
-  // rep_…, output only.
-  string id = 1;
+  // rep_…, empty in a create.
+  string id = 1 [(buf.validate.field).string.pattern = "^(rep_[0-9a-hjkmnp-tv-z]{26})?$"];
   // prj_…, output only.
   string project_id = 2;
   // https://github.com/<owner>/<name> or git@github.com:<owner>/<name>.git.

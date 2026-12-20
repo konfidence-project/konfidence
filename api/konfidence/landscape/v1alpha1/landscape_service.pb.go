@@ -357,7 +357,7 @@ func (x *Landscape) GetCreateTime() *timestamppb.Timestamp {
 
 type LandscapeGroup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// lsg_…, output only.
+	// lsg_…, empty in a create.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// org_…, output only.
 	OrganisationId string `protobuf:"bytes,2,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
@@ -1133,9 +1133,9 @@ const file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDesc = "" +
 	"createTime\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xef\x03\n" +
-	"\x0eLandscapeGroup\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x97\x04\n" +
+	"\x0eLandscapeGroup\x126\n" +
+	"\x02id\x18\x01 \x01(\tB&\xbaH#r!2\x1f^(lsg_[0-9a-hjkmnp-tv-z]{26})?$R\x02id\x12'\n" +
 	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12,\n" +
 	"\x04name\x18\x03 \x01(\tB\x18\xbaH\x15r\x132\x11^[a-z0-9-]{1,63}$R\x04name\x12\xf0\x01\n" +
 	"\bselector\x18\x04 \x03(\v2;.konfidence.landscape.v1alpha1.LandscapeGroup.SelectorEntryB\x96\x01\xbaH\x92\x01\x9a\x01\x8e\x01\b\x01\x10\x10\"SrQ\x18\xbd\x022L^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$*3r1\x18?2-^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$R\bselector\x122\n" +
