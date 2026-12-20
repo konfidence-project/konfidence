@@ -1,6 +1,6 @@
 # Plan 10: a client creates an application with its sources and rings over the public API
 
-**Slice:** applications-api · **Branch:** `feat/applications-api` · **Status:** built
+**Slice:** applications-api · **Branch:** `feat/applications-api` · **Status:** merged
 **Specs:** the nine specs of the next section · **Decisions:** D-821 to D-848, D-913 to D-922
 
 Status values: draft, approved, built, merged.
