@@ -18,8 +18,6 @@ import (
 
 const (
 	maxDraftBody = 256 << 10
-	minStep      = 1
-	maxStep      = 5
 )
 
 func draftToProto(step int32, body []byte, updated *timestamppb.Timestamp) (*applicationv1alpha1.Draft, error) {
@@ -71,12 +69,6 @@ func (s *Service) SaveDraft(ctx context.Context, req *applicationv1alpha1.SaveDr
 		return nil, err
 	}
 	in := req.GetDraft()
-	if in.GetStep() < minStep || in.GetStep() > maxStep {
-		return nil, errInvalid("draft.step", "step must be 1 to 5")
-	}
-	if in.GetBody() == nil {
-		return nil, errInvalid("draft.body", "body is required")
-	}
 	body, err := protojson.Marshal(in.GetBody())
 	if err != nil {
 		return nil, errInvalid("draft.body", "body is not a JSON object")

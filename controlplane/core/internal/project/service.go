@@ -11,8 +11,6 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
-	"strings"
-	"unicode/utf8"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -35,8 +33,6 @@ import (
 const (
 	defaultPageSize = 50
 	maxPageSize     = 1000
-	maxNameLen      = 100
-	maxDescLen      = 500
 )
 
 var (
@@ -111,20 +107,6 @@ func projectIDOf(field, id string) (uuid.UUID, error) {
 		return uuid.Nil, errInvalid(field, "project id is invalid")
 	}
 	return p, nil
-}
-
-func checkName(name string) error {
-	if n := utf8.RuneCountInString(name); n < 1 || n > maxNameLen || strings.TrimSpace(name) == "" {
-		return errInvalid("project.name", "name must hold 1 to 100 characters, not only spaces")
-	}
-	return nil
-}
-
-func checkDescription(d string) error {
-	if utf8.RuneCountInString(d) > maxDescLen {
-		return errInvalid("project.description", "description must hold at most 500 characters")
-	}
-	return nil
 }
 
 // pageToken is the position after the last row of a page. Bind ties it to the
@@ -259,12 +241,6 @@ func (s *Service) CreateProject(ctx context.Context, req *projectv1alpha1.Create
 	if err != nil {
 		return nil, errInvalid("request_id", "request_id must be a UUID")
 	}
-	if err := checkName(req.GetProject().GetName()); err != nil {
-		return nil, err
-	}
-	if err := checkDescription(req.GetProject().GetDescription()); err != nil {
-		return nil, err
-	}
 
 	caller := access.CallerFrom(ctx)
 	resp := &projectv1alpha1.CreateProjectResponse{}
@@ -300,14 +276,6 @@ func (s *Service) CreateProject(ctx context.Context, req *projectv1alpha1.Create
 // UpdateProject changes the masked fields of the project at the version of its etag.
 func (s *Service) UpdateProject(ctx context.Context, req *projectv1alpha1.UpdateProjectRequest) (*projectv1alpha1.UpdateProjectResponse, error) {
 	paths := req.GetUpdateMask().GetPaths()
-	if len(paths) == 0 {
-		return nil, errInvalid("update_mask", "update_mask must name at least one field")
-	}
-	for _, p := range paths {
-		if p != "name" && p != "description" {
-			return nil, errInvalid("update_mask", `update_mask accepts only "name" and "description"`)
-		}
-	}
 	in := req.GetProject()
 	org, err := publicid.Parse(publicid.Organisation, in.GetOrganisationId())
 	if err != nil {
@@ -323,15 +291,9 @@ func (s *Service) UpdateProject(ctx context.Context, req *projectv1alpha1.Update
 	}
 	args := UpdateProjectParams{OrganisationID: org, ID: id, Version: version}
 	if slices.Contains(paths, "name") {
-		if err := checkName(in.GetName()); err != nil {
-			return nil, err
-		}
 		args.Name = pgtype.Text{String: in.GetName(), Valid: true}
 	}
 	if slices.Contains(paths, "description") {
-		if err := checkDescription(in.GetDescription()); err != nil {
-			return nil, err
-		}
 		args.Description = pgtype.Text{String: in.GetDescription(), Valid: true}
 	}
 

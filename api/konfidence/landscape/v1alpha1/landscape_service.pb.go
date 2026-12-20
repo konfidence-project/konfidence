@@ -1116,12 +1116,13 @@ var File_konfidence_landscape_v1alpha1_landscape_service_proto protoreflect.File
 
 const file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDesc = "" +
 	"\n" +
-	"5konfidence/landscape/v1alpha1/landscape_service.proto\x12\x1dkonfidence.landscape.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"\x93\x06\n" +
+	"5konfidence/landscape/v1alpha1/landscape_service.proto\x12\x1dkonfidence.landscape.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"\x91\b\n" +
 	"\tLandscape\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12,\n" +
-	"\x04name\x18\x03 \x01(\tB\x18\xbaH\x15r\x132\x11^[a-z0-9-]{1,63}$R\x04name\x12\xe3\x01\n" +
-	"\x06labels\x18\x04 \x03(\v24.konfidence.landscape.v1alpha1.Landscape.LabelsEntryB\x94\x01\xbaH\x90\x01\x9a\x01\x8c\x01\x10 \"SrQ\x18\xbd\x022L^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$*3r1\x18?2-^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$R\x06labels\x12J\n" +
+	"\x04name\x18\x03 \x01(\tB\x18\xbaH\x15r\x132\x11^[a-z0-9-]{1,63}$R\x04name\x12\xe1\x03\n" +
+	"\x06labels\x18\x04 \x03(\v24.konfidence.landscape.v1alpha1.Landscape.LabelsEntryB\x92\x03\xbaH\x8e\x03\x9a\x01\x8a\x03\x10 \"\xd0\x02\xba\x01\xd5\x01\n" +
+	"\x16label.key_part_lengths\x12Ga key holds a prefix of at most 253 characters and a name of at most 63\x1arsize(this.split('/')[size(this.split('/')) - 1]) <= 63 && (!this.contains('/') || size(this.split('/')[0]) <= 253)ru\x18\xbd\x022p^(([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*)/)?([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$*3r1\x18?2-^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$R\x06labels\x12J\n" +
 	"\vdeploy_mode\x18\x05 \x01(\x0e2).konfidence.landscape.v1alpha1.DeployModeR\n" +
 	"deployMode\x12\x12\n" +
 	"\x04etag\x18\x06 \x01(\tR\x04etag\x12`\n" +
@@ -1133,12 +1134,13 @@ const file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDesc = "" +
 	"createTime\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x97\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9b\x06\n" +
 	"\x0eLandscapeGroup\x126\n" +
 	"\x02id\x18\x01 \x01(\tB&\xbaH#r!2\x1f^(lsg_[0-9a-hjkmnp-tv-z]{26})?$R\x02id\x12'\n" +
-	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12,\n" +
-	"\x04name\x18\x03 \x01(\tB\x18\xbaH\x15r\x132\x11^[a-z0-9-]{1,63}$R\x04name\x12\xf0\x01\n" +
-	"\bselector\x18\x04 \x03(\v2;.konfidence.landscape.v1alpha1.LandscapeGroup.SelectorEntryB\x96\x01\xbaH\x92\x01\x9a\x01\x8e\x01\b\x01\x10\x10\"SrQ\x18\xbd\x022L^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$*3r1\x18?2-^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$R\bselector\x122\n" +
+	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12/\n" +
+	"\x04name\x18\x03 \x01(\tB\x1b\xbaH\x18\xd8\x01\x01r\x132\x11^[a-z0-9-]{1,63}$R\x04name\x12\xf1\x03\n" +
+	"\bselector\x18\x04 \x03(\v2;.konfidence.landscape.v1alpha1.LandscapeGroup.SelectorEntryB\x97\x03\xbaH\x93\x03\xd8\x01\x01\x9a\x01\x8c\x03\b\x01\x10\x10\"\xd0\x02\xba\x01\xd5\x01\n" +
+	"\x16label.key_part_lengths\x12Ga key holds a prefix of at most 253 characters and a name of at most 63\x1arsize(this.split('/')[size(this.split('/')) - 1]) <= 63 && (!this.contains('/') || size(this.split('/')[0]) <= 253)ru\x18\xbd\x022p^(([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*)/)?([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$*3r1\x18?2-^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$R\bselector\x122\n" +
 	"\x15enrolled_member_count\x18\x05 \x01(\x05R\x13enrolledMemberCount\x12\x12\n" +
 	"\x04etag\x18\x06 \x01(\tR\x04etag\x1a;\n" +
 	"\rSelectorEntry\x12\x10\n" +
@@ -1162,11 +1164,12 @@ const file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\trequestId\"a\n" +
 	"\x17CreateLandscapeResponse\x12F\n" +
-	"\tlandscape\x18\x01 \x01(\v2(.konfidence.landscape.v1alpha1.LandscapeR\tlandscape\"\xee\x03\n" +
+	"\tlandscape\x18\x01 \x01(\v2(.konfidence.landscape.v1alpha1.LandscapeR\tlandscape\"\xec\x05\n" +
 	"\x10SetLabelsRequest\x12L\n" +
 	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12F\n" +
-	"\flandscape_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^lsc_[0-9a-hjkmnp-tv-z]{26}$R\vlandscapeId\x12\xea\x01\n" +
-	"\x06labels\x18\x03 \x03(\v2;.konfidence.landscape.v1alpha1.SetLabelsRequest.LabelsEntryB\x94\x01\xbaH\x90\x01\x9a\x01\x8c\x01\x10 \"SrQ\x18\xbd\x022L^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$*3r1\x18?2-^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$R\x06labels\x12\x1c\n" +
+	"\flandscape_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^lsc_[0-9a-hjkmnp-tv-z]{26}$R\vlandscapeId\x12\xe8\x03\n" +
+	"\x06labels\x18\x03 \x03(\v2;.konfidence.landscape.v1alpha1.SetLabelsRequest.LabelsEntryB\x92\x03\xbaH\x8e\x03\x9a\x01\x8a\x03\x10 \"\xd0\x02\xba\x01\xd5\x01\n" +
+	"\x16label.key_part_lengths\x12Ga key holds a prefix of at most 253 characters and a name of at most 63\x1arsize(this.split('/')[size(this.split('/')) - 1]) <= 63 && (!this.contains('/') || size(this.split('/')[0]) <= 253)ru\x18\xbd\x022p^(([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*)/)?([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$*3r1\x18?2-^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$R\x06labels\x12\x1c\n" +
 	"\x04etag\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\x04etag\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
@@ -1182,19 +1185,25 @@ const file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDesc = "" +
 	"\x10landscape_groups\x18\x01 \x03(\v2-.konfidence.landscape.v1alpha1.LandscapeGroupR\x0flandscapeGroups\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1d\n" +
 	"\n" +
-	"total_size\x18\x03 \x01(\x05R\ttotalSize\"\xf4\x01\n" +
+	"total_size\x18\x03 \x01(\x05R\ttotalSize\"\xad\x03\n" +
 	"\x1bCreateLandscapeGroupRequest\x12L\n" +
-	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12^\n" +
-	"\x0flandscape_group\x18\x02 \x01(\v2-.konfidence.landscape.v1alpha1.LandscapeGroupB\x06\xbaH\x03\xc8\x01\x01R\x0elandscapeGroup\x12'\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12\x96\x02\n" +
+	"\x0flandscape_group\x18\x02 \x01(\v2-.konfidence.landscape.v1alpha1.LandscapeGroupB\xbd\x01\xbaH\xb9\x01\xba\x01P\n" +
+	"\x1dlandscape_group.name_required\x12\x1ea landscape group needs a name\x1a\x0fthis.name != ''\xba\x01`\n" +
+	"!landscape_group.selector_required\x12\"a landscape group needs a selector\x1a\x17size(this.selector) > 0\xc8\x01\x01R\x0elandscapeGroup\x12'\n" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\trequestId\"v\n" +
 	"\x1cCreateLandscapeGroupResponse\x12V\n" +
-	"\x0flandscape_group\x18\x01 \x01(\v2-.konfidence.landscape.v1alpha1.LandscapeGroupR\x0elandscapeGroup\"\x88\x02\n" +
+	"\x0flandscape_group\x18\x01 \x01(\v2-.konfidence.landscape.v1alpha1.LandscapeGroupR\x0elandscapeGroup\"\x9f\x06\n" +
 	"\x1bUpdateLandscapeGroupRequest\x12L\n" +
 	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12^\n" +
-	"\x0flandscape_group\x18\x02 \x01(\v2-.konfidence.landscape.v1alpha1.LandscapeGroupB\x06\xbaH\x03\xc8\x01\x01R\x0elandscapeGroup\x12;\n" +
-	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
-	"updateMask\"v\n" +
+	"\x0flandscape_group\x18\x02 \x01(\v2-.konfidence.landscape.v1alpha1.LandscapeGroupB\x06\xbaH\x03\xc8\x01\x01R\x0elandscapeGroup\x12\x90\x02\n" +
+	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskB\xd2\x01\xbaH\xce\x01\xba\x01X\n" +
+	"\x15update_mask.not_empty\x12(update_mask must name at least one field\x1a\x15this.paths.size() > 0\xba\x01m\n" +
+	"\x11update_mask.paths\x12*update_mask accepts only name and selector\x1a,this.paths.all(p, p in ['name', 'selector'])\xc8\x01\x01R\n" +
+	"updateMask:\xbe\x02\xbaH\xba\x02\x1a\x90\x01\n" +
+	"%landscape_group.masked_name_not_empty\x12\x1fa masked name must not be empty\x1aF!('name' in this.update_mask.paths) || this.landscape_group.name != ''\x1a\xa4\x01\n" +
+	")landscape_group.masked_selector_not_empty\x12#a masked selector must not be empty\x1aR!('selector' in this.update_mask.paths) || size(this.landscape_group.selector) > 0\"v\n" +
 	"\x1cUpdateLandscapeGroupResponse\x12V\n" +
 	"\x0flandscape_group\x18\x01 \x01(\v2-.konfidence.landscape.v1alpha1.LandscapeGroupR\x0elandscapeGroup*\x89\x01\n" +
 	"\x0eConnectionMode\x12\x1f\n" +

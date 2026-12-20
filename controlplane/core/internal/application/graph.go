@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,31 +14,16 @@ import (
 	"konfidence.cloud/controlplane/core/internal/publicid"
 )
 
-const maxRings = 50
-
-var ringNameRE = regexp.MustCompile(`^[a-z0-9-]{1,63}$`)
-
-// graphFromProto checks the rules of application §7 that need no database. A
-// detail names the broken rule and no ring name or ID.
+// graphFromProto converts the graph and checks the two rules that the schema
+// cannot hold at a bounded cost: one landscape group or landscape sits in one
+// ring only (D-843), and the edges form no cycle (D-930). A detail names the
+// broken rule and no ring name or ID.
 func graphFromProto(field string, in *applicationv1alpha1.Graph) (RolloutGraph, error) {
-	rings := in.GetRings()
-	if len(rings) == 0 || len(rings) > maxRings {
-		return RolloutGraph{}, errInvalid(field+".rings", "a graph holds 1 to 50 rings")
-	}
 	var out RolloutGraph
-	names := make(map[string]bool, len(rings))
+	names := make(map[string]bool, len(in.GetRings()))
 	members := map[uuid.UUID]bool{}
-	for _, r := range rings {
-		if !ringNameRE.MatchString(r.GetName()) {
-			return RolloutGraph{}, errInvalid(field+".rings", "a ring name holds 1 to 63 characters of a-z, 0-9, and -")
-		}
-		if names[r.GetName()] {
-			return RolloutGraph{}, errInvalid(field+".rings", "a ring name appears once in a graph")
-		}
+	for _, r := range in.GetRings() {
 		names[r.GetName()] = true
-		if len(r.GetLandscapeGroupIds())+len(r.GetLandscapeIds()) == 0 {
-			return RolloutGraph{}, errInvalid(field+".rings", "a ring holds one or more landscape groups or landscapes")
-		}
 		ring := Ring{Name: r.GetName()}
 		for _, raw := range r.GetLandscapeGroupIds() {
 			id, err := publicid.Parse(publicid.LandscapeGroup, raw)
@@ -66,25 +50,12 @@ func graphFromProto(field string, in *applicationv1alpha1.Graph) (RolloutGraph, 
 		out.Rings = append(out.Rings, ring)
 	}
 
-	type pair struct{ from, to string }
-	seen := map[pair]bool{}
 	next := map[string][]string{}
 	indegree := make(map[string]int, len(names))
 	for _, e := range in.GetEdges() {
-		if !names[e.GetFromRing()] || !names[e.GetToRing()] {
-			return RolloutGraph{}, errInvalid(field+".edges", "an edge connects two rings of the graph")
-		}
-		if e.GetFromRing() == e.GetToRing() {
-			return RolloutGraph{}, errInvalid(field+".edges", "the edges must not form a cycle")
-		}
-		p := pair{e.GetFromRing(), e.GetToRing()}
-		if seen[p] {
-			return RolloutGraph{}, errInvalid(field+".edges", "an edge appears once in a graph")
-		}
-		seen[p] = true
-		next[p.from] = append(next[p.from], p.to)
-		indegree[p.to]++
-		out.Edges = append(out.Edges, Edge{From: p.from, To: p.to})
+		next[e.GetFromRing()] = append(next[e.GetFromRing()], e.GetToRing())
+		indegree[e.GetToRing()]++
+		out.Edges = append(out.Edges, Edge{From: e.GetFromRing(), To: e.GetToRing()})
 	}
 	if hasCycle(names, next, indegree) {
 		return RolloutGraph{}, errInvalid(field+".edges", "the edges must not form a cycle")

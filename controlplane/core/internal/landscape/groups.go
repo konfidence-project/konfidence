@@ -99,12 +99,6 @@ func (s *Service) CreateLandscapeGroup(ctx context.Context, req *landscapev1alph
 		return nil, err
 	}
 	in := req.GetLandscapeGroup()
-	if !checkName(in.GetName()) {
-		return nil, errInvalid("landscape_group.name", "name must hold 1 to 63 characters of a-z, 0-9, and -")
-	}
-	if reason := checkPairs(in.GetSelector(), 1, maxSelectorPairs); reason != "" {
-		return nil, errInvalid("landscape_group.selector", "selector "+reason)
-	}
 	selector, err := encodePairs(in.GetSelector())
 	if err != nil {
 		return nil, fmt.Errorf("landscape: encode selector: %w", err)
@@ -151,14 +145,6 @@ func (s *Service) CreateLandscapeGroup(ctx context.Context, req *landscapev1alph
 // UpdateLandscapeGroup changes the masked fields of the group at the version of its etag.
 func (s *Service) UpdateLandscapeGroup(ctx context.Context, req *landscapev1alpha1.UpdateLandscapeGroupRequest) (*landscapev1alpha1.UpdateLandscapeGroupResponse, error) {
 	paths := req.GetUpdateMask().GetPaths()
-	if len(paths) == 0 {
-		return nil, errInvalid("update_mask", "update_mask must name at least one field")
-	}
-	for _, p := range paths {
-		if p != "name" && p != "selector" {
-			return nil, errInvalid("update_mask", `update_mask accepts only "name" and "selector"`)
-		}
-	}
 	org, err := publicid.Parse(publicid.Organisation, req.GetOrganisationId())
 	if err != nil {
 		return nil, errNotFound()
@@ -174,15 +160,9 @@ func (s *Service) UpdateLandscapeGroup(ctx context.Context, req *landscapev1alph
 	}
 	args := UpdateLandscapeGroupParams{OrganisationID: org, ID: id, Version: version}
 	if slices.Contains(paths, "name") {
-		if !checkName(in.GetName()) {
-			return nil, errInvalid("landscape_group.name", "name must hold 1 to 63 characters of a-z, 0-9, and -")
-		}
 		args.Name = pgtype.Text{String: in.GetName(), Valid: true}
 	}
 	if slices.Contains(paths, "selector") {
-		if reason := checkPairs(in.GetSelector(), 1, maxSelectorPairs); reason != "" {
-			return nil, errInvalid("landscape_group.selector", "selector "+reason)
-		}
 		if args.Selector, err = encodePairs(in.GetSelector()); err != nil {
 			return nil, fmt.Errorf("landscape: encode selector: %w", err)
 		}

@@ -113,7 +113,10 @@ message Application {
   // prj_…, output only.
   string project_id = 2;
   // 1 to 63 characters of a-z, 0-9, and "-", starting with a letter.
-  string name = 3 [(buf.validate.field).string.pattern = "^[a-z][a-z0-9-]{0,62}$"];
+  string name = 3 [
+    (buf.validate.field).string.pattern = "^[a-z][a-z0-9-]{0,62}$",
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
   // 0 to 500 characters.
   string description = 4 [(buf.validate.field).string.max_len = 500];
   // Ordered by rank, chart source first.
@@ -139,13 +142,24 @@ enum SourceKind {
 }
 
 message Source {
+  option (buf.validate.message).cel = {
+    id: "source.chart_one_path"
+    message: "a chart source holds exactly one path"
+    expression: "this.role != 1 || size(this.paths) == 1"
+  };
+  option (buf.validate.message).cel = {
+    id: "source.values_yaml_paths"
+    message: "every path of a values source ends in .yaml or .yml"
+    expression: "this.role != 2 || this.paths.all(p, p.endsWith('.yaml') || p.endsWith('.yml'))"
+  };
+
   SourceRole role = 1 [(buf.validate.field).enum = {
     defined_only: true
     not_in: [0]
   }];
   SourceKind kind = 2 [(buf.validate.field).enum = {
     defined_only: true
-    not_in: [0]
+    in: [1]
   }];
   // rep_…
   string repository_id = 3 [(buf.validate.field).string.pattern = "^rep_[0-9a-hjkmnp-tv-z]{26}$"];
@@ -180,12 +194,29 @@ message Source {
 }
 
 message Graph {
+  option (buf.validate.message).cel = {
+    id: "graph.ring_names_unique"
+    message: "ring names must be unique"
+    expression: "this.rings.map(r, r.name).unique()"
+  };
+  option (buf.validate.message).cel = {
+    id: "graph.edges_name_rings"
+    message: "every edge must name two rings of the graph"
+    expression: "this.edges.all(e, e.from_ring in this.rings.map(r, r.name) && e.to_ring in this.rings.map(r, r.name))"
+  };
+  option (buf.validate.message).cel = {
+    id: "graph.edges_unique"
+    message: "an edge must not repeat"
+    expression: "this.edges.map(e, e.from_ring + '>' + e.to_ring).unique()"
+  };
+
   // 1 to 50 rings.
   repeated Ring rings = 1 [(buf.validate.field).repeated = {
     min_items: 1
     max_items: 50
   }];
-  repeated Edge edges = 2;
+  // At most 1225 edges, the most that 50 rings without a cycle allow.
+  repeated Edge edges = 2 [(buf.validate.field).repeated.max_items = 1225];
 }
 
 message Ring {
@@ -220,6 +251,17 @@ enum ValueLevel {
 
 // One saved YAML document of one level and scope. No save changes an earlier one (D-840).
 message Values {
+  option (buf.validate.message).cel = {
+    id: "values.application_id_fits_level"
+    message: "application_id is empty on the level PROJECT and set on every other level"
+    expression: "this.level == 1 ? this.application_id == '' : this.application_id != ''"
+  };
+  option (buf.validate.message).cel = {
+    id: "values.scope_id_fits_level"
+    message: "scope_id is empty on PROJECT and APPLICATION, a ring name on RING, a landscape group ID on LANDSCAPE_GROUP, and a landscape ID on LANDSCAPE"
+    expression: "(this.level == 1 || this.level == 2) ? this.scope_id == '' : (this.level == 3 ? this.scope_id.matches('^[a-z0-9-]{1,63}$') : (this.level == 4 ? this.scope_id.matches('^lsg_[0-9a-hjkmnp-tv-z]{26}$') : (this.level == 5 ? this.scope_id.matches('^lsc_[0-9a-hjkmnp-tv-z]{26}$') : true)))"
+  };
+
   ValueLevel level = 1 [(buf.validate.field).enum = {
     defined_only: true
     not_in: [0]
@@ -280,7 +322,29 @@ message CreateApplicationRequest {
   string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
   string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
   // Name, description, sources, and graph.
-  Application application = 3 [(buf.validate.field).required = true];
+  Application application = 3 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "application.name_required"
+      message: "an application needs a name"
+      expression: "this.name != ''"
+    },
+    (buf.validate.field).cel = {
+      id: "application.sources_required"
+      message: "an application needs at least one source"
+      expression: "size(this.sources) > 0"
+    },
+    (buf.validate.field).cel = {
+      id: "application.one_chart_source"
+      message: "an application needs exactly one chart source"
+      expression: "this.sources.filter(s, s.role == 1).size() == 1"
+    },
+    (buf.validate.field).cel = {
+      id: "application.graph_required"
+      message: "an application needs a graph"
+      expression: "has(this.graph)"
+    }
+  ];
   string request_id = 4 [(buf.validate.field).string.uuid = true];
 }
 
@@ -289,11 +353,29 @@ message CreateApplicationResponse {
 }
 
 message UpdateApplicationRequest {
+  option (buf.validate.message).cel = {
+    id: "application.masked_name_not_empty"
+    message: "a masked name must not be empty"
+    expression: "!('name' in this.update_mask.paths) || this.application.name != ''"
+  };
+
   string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
   string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
   // The id and the etag name the stored application. The mask names name or description.
   Application application = 3 [(buf.validate.field).required = true];
-  google.protobuf.FieldMask update_mask = 4;
+  google.protobuf.FieldMask update_mask = 4 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "update_mask.not_empty"
+      message: "update_mask must name at least one field"
+      expression: "this.paths.size() > 0"
+    },
+    (buf.validate.field).cel = {
+      id: "update_mask.paths"
+      message: "update_mask accepts only name and description"
+      expression: "this.paths.all(p, p in ['name', 'description'])"
+    }
+  ];
 }
 
 message UpdateApplicationResponse {
@@ -304,10 +386,17 @@ message ReplaceSourcesRequest {
   string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
   string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
   string application_id = 3 [(buf.validate.field).string.pattern = "^app_[0-9a-hjkmnp-tv-z]{26}$"];
-  repeated Source sources = 4 [(buf.validate.field).repeated = {
-    min_items: 1
-    max_items: 21
-  }];
+  repeated Source sources = 4 [
+    (buf.validate.field).repeated = {
+      min_items: 1
+      max_items: 21
+    },
+    (buf.validate.field).cel = {
+      id: "sources.one_chart_source"
+      message: "the sources need exactly one chart source"
+      expression: "this.filter(s, s.role == 1).size() == 1"
+    }
+  ];
   string etag = 5 [(buf.validate.field).string.max_len = 256];
 }
 

@@ -903,15 +903,16 @@ var File_konfidence_repository_v1alpha1_repository_service_proto protoreflect.Fi
 
 const file_konfidence_repository_v1alpha1_repository_service_proto_rawDesc = "" +
 	"\n" +
-	"7konfidence/repository/v1alpha1/repository_service.proto\x12\x1ekonfidence.repository.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a'konfidence/access/v1alpha1/access.proto\"\xe0\x01\n" +
+	"7konfidence/repository/v1alpha1/repository_service.proto\x12\x1ekonfidence.repository.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a'konfidence/access/v1alpha1/access.proto\"\x9a\a\n" +
 	"\n" +
 	"Repository\x126\n" +
 	"\x02id\x18\x01 \x01(\tB&\xbaH#r!2\x1f^(rep_[0-9a-hjkmnp-tv-z]{26})?$R\x02id\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x1a\n" +
-	"\x03url\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\x03url\x12K\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12\xd3\x05\n" +
+	"\x03url\x18\x03 \x01(\tB\xc0\x05\xbaH\xbc\x05\xba\x01\xb0\x05\n" +
+	"\x13repository.url_form\x12Rurl must be https://github.com/<owner>/<name> or git@github.com:<owner>/<name>.git\x1a\xc4\x04this == '' || (this.matches('^(?i:https://github[.]com)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$|^git@github[.]com:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') && !(this.replace('git@github.com:', 'https://github.com/').split('/')[3] in ['.', '..']) && !((this.replace('git@github.com:', 'https://github.com/').split('/')[4].endsWith('.git') ? this.replace('git@github.com:', 'https://github.com/').split('/')[4].substring(0, size(this.replace('git@github.com:', 'https://github.com/').split('/')[4]) - 4) : this.replace('git@github.com:', 'https://github.com/').split('/')[4]) in ['', '.', '..']))\xd8\x01\x01r\x03\x18\x80\x04R\x03url\x12K\n" +
 	"\rcredential_id\x18\x04 \x01(\tB&\xbaH#r!2\x1f^(crd_[0-9a-hjkmnp-tv-z]{26})?$R\fcredentialId\x12\x12\n" +
-	"\x04etag\x18\x05 \x01(\tR\x04etag\"\xaa\x02\n" +
+	"\x04etag\x18\x05 \x01(\tR\x04etag\"\x93\x04\n" +
 	"\n" +
 	"Credential\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -922,7 +923,8 @@ const file_konfidence_repository_v1alpha1_repository_service_proto_rawDesc = "" 
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04kind\x12+\n" +
 	"\rgithub_app_id\x18\x05 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\vgithubAppId\x12=\n" +
 	"\x16github_installation_id\x18\x06 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x14githubInstallationId\x12\x12\n" +
-	"\x04etag\x18\a \x01(\tR\x04etag\"\xfa\x01\n" +
+	"\x04etag\x18\a \x01(\tR\x04etag:\xe6\x01\xbaH\xe2\x01\x1a\xdf\x01\n" +
+	"\x12credential.app_ids\x12:a GitHub App needs both IDs, and another kind carries none\x1a\x8c\x01this.kind == 1 ? (this.github_app_id > 0 && this.github_installation_id > 0) : (this.github_app_id == 0 && this.github_installation_id == 0)\"\xfa\x01\n" +
 	"\x17ListRepositoriesRequest\x12L\n" +
 	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
 	"\n" +
@@ -934,26 +936,29 @@ const file_konfidence_repository_v1alpha1_repository_service_proto_rawDesc = "" 
 	"\frepositories\x18\x01 \x03(\v2*.konfidence.repository.v1alpha1.RepositoryR\frepositories\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1d\n" +
 	"\n" +
-	"total_size\x18\x03 \x01(\x05R\ttotalSize\"\xff\x01\n" +
+	"total_size\x18\x03 \x01(\x05R\ttotalSize\"\xc6\x02\n" +
 	"\x17CreateRepositoryRequest\x12L\n" +
 	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
 	"\n" +
-	"project_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^prj_[0-9a-hjkmnp-tv-z]{26}$R\tprojectId\x12R\n" +
+	"project_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^prj_[0-9a-hjkmnp-tv-z]{26}$R\tprojectId\x12\x98\x01\n" +
 	"\n" +
-	"repository\x18\x03 \x01(\v2*.konfidence.repository.v1alpha1.RepositoryB\x06\xbaH\x03\xc8\x01\x01R\n" +
+	"repository\x18\x03 \x01(\v2*.konfidence.repository.v1alpha1.RepositoryBL\xbaHI\xba\x01C\n" +
+	"\x17repository.url_required\x12\x18a repository needs a url\x1a\x0ethis.url != ''\xc8\x01\x01R\n" +
 	"repository\"f\n" +
 	"\x18CreateRepositoryResponse\x12J\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\v2*.konfidence.repository.v1alpha1.RepositoryR\n" +
-	"repository\"\xbc\x02\n" +
+	"repository\"\x8b\x04\n" +
 	"\x17UpdateRepositoryRequest\x12L\n" +
 	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^prj_[0-9a-hjkmnp-tv-z]{26}$R\tprojectId\x12R\n" +
 	"\n" +
 	"repository\x18\x03 \x01(\v2*.konfidence.repository.v1alpha1.RepositoryB\x06\xbaH\x03\xc8\x01\x01R\n" +
-	"repository\x12;\n" +
-	"\vupdate_mask\x18\x04 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
+	"repository\x12\x89\x02\n" +
+	"\vupdate_mask\x18\x04 \x01(\v2\x1a.google.protobuf.FieldMaskB\xcb\x01\xbaH\xc7\x01\xba\x01X\n" +
+	"\x15update_mask.not_empty\x12(update_mask must name at least one field\x1a\x15this.paths.size() > 0\xba\x01f\n" +
+	"\x11update_mask.paths\x12&update_mask accepts only credential_id\x1a)this.paths.all(p, p in ['credential_id'])\xc8\x01\x01R\n" +
 	"updateMask\"f\n" +
 	"\x18UpdateRepositoryResponse\x12J\n" +
 	"\n" +

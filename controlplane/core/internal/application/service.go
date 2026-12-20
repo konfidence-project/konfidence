@@ -9,10 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"regexp"
 	"slices"
 	"strconv"
-	"unicode/utf8"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -38,7 +36,6 @@ import (
 const (
 	defaultPageSize = 50
 	maxPageSize     = 1000
-	maxDescLen      = 500
 
 	uniqueViolation = "23505"
 	checkViolation  = "23514"
@@ -46,7 +43,6 @@ const (
 
 var (
 	tokenEnc = base64.RawURLEncoding.Strict()
-	nameRE   = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 )
 
 // Service implements ApplicationService.
@@ -183,20 +179,6 @@ func encodeToken(key string, id uuid.UUID, bind []byte) (string, error) {
 	return tokenEnc.EncodeToString(raw), nil
 }
 
-func checkName(name string) error {
-	if !nameRE.MatchString(name) {
-		return errInvalid("application.name", "name must hold 1 to 63 characters of a-z, 0-9, and -, and start with a letter")
-	}
-	return nil
-}
-
-func checkDescription(description string) error {
-	if utf8.RuneCountInString(description) > maxDescLen {
-		return errInvalid("application.description", "description must hold at most 500 characters")
-	}
-	return nil
-}
-
 // load returns the application with its sources and graph.
 func load(ctx context.Context, r db.Reader, app Application) (*applicationv1alpha1.Application, error) {
 	sources, err := Sources(ctx, r, app.ID)
@@ -330,12 +312,6 @@ func (s *Service) CreateApplication(ctx context.Context, req *applicationv1alpha
 		return nil, err
 	}
 	in := req.GetApplication()
-	if err := checkName(in.GetName()); err != nil {
-		return nil, err
-	}
-	if err := checkDescription(in.GetDescription()); err != nil {
-		return nil, err
-	}
 	sources, err := sourcesFromProto("application.sources", in.GetSources())
 	if err != nil {
 		return nil, err
@@ -394,14 +370,6 @@ func (s *Service) CreateApplication(ctx context.Context, req *applicationv1alpha
 // UpdateApplication changes the name or the description at the version of the etag.
 func (s *Service) UpdateApplication(ctx context.Context, req *applicationv1alpha1.UpdateApplicationRequest) (*applicationv1alpha1.UpdateApplicationResponse, error) {
 	paths := req.GetUpdateMask().GetPaths()
-	if len(paths) == 0 {
-		return nil, errInvalid("update_mask", "update_mask must name name or description")
-	}
-	for _, p := range paths {
-		if p != "name" && p != "description" {
-			return nil, errInvalid("update_mask", `update_mask accepts only "name" and "description"`)
-		}
-	}
 	org, prj, err := scopeOf(req.GetOrganisationId(), req.GetProjectId())
 	if err != nil {
 		return nil, err
@@ -417,15 +385,9 @@ func (s *Service) UpdateApplication(ctx context.Context, req *applicationv1alpha
 	}
 	params := UpdateApplicationParams{ProjectID: prj, ID: id, Version: version}
 	if slices.Contains(paths, "name") {
-		if err := checkName(in.GetName()); err != nil {
-			return nil, err
-		}
 		params.Name = pgtype.Text{String: in.GetName(), Valid: true}
 	}
 	if slices.Contains(paths, "description") {
-		if err := checkDescription(in.GetDescription()); err != nil {
-			return nil, err
-		}
 		params.Description = pgtype.Text{String: in.GetDescription(), Valid: true}
 	}
 

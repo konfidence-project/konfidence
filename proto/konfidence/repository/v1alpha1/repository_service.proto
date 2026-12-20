@@ -62,7 +62,15 @@ message Repository {
   string project_id = 2;
   // https://github.com/<owner>/<name> or git@github.com:<owner>/<name>.git.
   // The core stores and returns the canonical form.
-  string url = 3 [(buf.validate.field).string.max_len = 512];
+  string url = 3 [
+    (buf.validate.field).string.max_len = 512,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
+    (buf.validate.field).cel = {
+      id: "repository.url_form"
+      message: "url must be https://github.com/<owner>/<name> or git@github.com:<owner>/<name>.git"
+      expression: "this == '' || (this.matches('^(?i:https://github[.]com)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$|^git@github[.]com:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') && !(this.replace('git@github.com:', 'https://github.com/').split('/')[3] in ['.', '..']) && !((this.replace('git@github.com:', 'https://github.com/').split('/')[4].endsWith('.git') ? this.replace('git@github.com:', 'https://github.com/').split('/')[4].substring(0, size(this.replace('git@github.com:', 'https://github.com/').split('/')[4]) - 4) : this.replace('git@github.com:', 'https://github.com/').split('/')[4]) in ['', '.', '..']))"
+    }
+  ];
   // crd_… of the same project, empty for a public repository.
   string credential_id = 4 [(buf.validate.field).string.pattern = "^(crd_[0-9a-hjkmnp-tv-z]{26})?$"];
   string etag = 5;
@@ -77,6 +85,12 @@ enum CredentialKind {
 
 // The metadata of a credential. No message carries its secret or its ciphertext.
 message Credential {
+  option (buf.validate.message).cel = {
+    id: "credential.app_ids"
+    message: "a GitHub App needs both IDs, and another kind carries none"
+    expression: "this.kind == 1 ? (this.github_app_id > 0 && this.github_installation_id > 0) : (this.github_app_id == 0 && this.github_installation_id == 0)"
+  };
+
   // crd_…, output only.
   string id = 1;
   // prj_…, output only.
@@ -114,7 +128,14 @@ message CreateRepositoryRequest {
   string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
   string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
   // The URL and the optional credential. A known URL returns the existing repository.
-  Repository repository = 3 [(buf.validate.field).required = true];
+  Repository repository = 3 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "repository.url_required"
+      message: "a repository needs a url"
+      expression: "this.url != ''"
+    }
+  ];
 }
 
 message CreateRepositoryResponse {
@@ -126,7 +147,19 @@ message UpdateRepositoryRequest {
   string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
   // The id and the etag name the stored repository. The mask names credential_id only.
   Repository repository = 3 [(buf.validate.field).required = true];
-  google.protobuf.FieldMask update_mask = 4;
+  google.protobuf.FieldMask update_mask = 4 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "update_mask.not_empty"
+      message: "update_mask must name at least one field"
+      expression: "this.paths.size() > 0"
+    },
+    (buf.validate.field).cel = {
+      id: "update_mask.paths"
+      message: "update_mask accepts only credential_id"
+      expression: "this.paths.all(p, p in ['credential_id'])"
+    }
+  ];
 }
 
 message UpdateRepositoryResponse {

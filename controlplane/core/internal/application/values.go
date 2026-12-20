@@ -198,13 +198,7 @@ func (s *Service) SaveValues(ctx context.Context, req *applicationv1alpha1.SaveV
 			return nil, errInvalid("values.application_id", "application_id is invalid")
 		}
 	}
-	if (level == ApplicationValueLevelPROJECT) != (appID == uuid.Nil) {
-		return nil, errInvalid("values.application_id", "application_id is empty on the level project and set on every other level")
-	}
 	scopeText := in.GetScopeId()
-	if (level == ApplicationValueLevelPROJECT || level == ApplicationValueLevelAPPLICATION) != (scopeText == "") {
-		return nil, errInvalid("values.scope_id", "scope_id is empty on the levels project and application and set on every other level")
-	}
 
 	if err := access.Allowed(ctx, "values.edit", access.Scope{OrganisationID: org, ProjectID: prj, ApplicationID: appID}); err != nil {
 		return nil, err

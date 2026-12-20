@@ -1103,7 +1103,7 @@
                 "properties": {
                   "landscapeGroup": {
                     "title": "landscape_group",
-                    "description": "The name and the selector.",
+                    "description": "The name and the selector.\nlandscape_group.name_required // a landscape group needs a name\nlandscape_group.selector_required // a landscape group needs a selector\n",
                     "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.LandscapeGroup"
                   },
                   "requestId": {
@@ -2069,7 +2069,7 @@
                 "properties": {
                   "project": {
                     "title": "project",
-                    "description": "Only name and description.",
+                    "description": "Only name and description.\nproject.name_required // a project needs a name\n",
                     "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
                   },
                   "requestId": {
@@ -2448,7 +2448,7 @@
                 "properties": {
                   "application": {
                     "title": "application",
-                    "description": "Name, description, sources, and graph.",
+                    "description": "Name, description, sources, and graph.\napplication.graph_required // an application needs a graph\napplication.name_required // an application needs a name\napplication.one_chart_source // an application needs exactly one chart source\napplication.sources_required // an application needs at least one source\n",
                     "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
                   },
                   "requestId": {
@@ -2779,7 +2779,8 @@
                     },
                     "title": "sources",
                     "maxItems": 21,
-                    "minItems": 1
+                    "minItems": 1,
+                    "description": "sources.one_chart_source // the sources need exactly one chart source\n"
                   },
                   "etag": {
                     "type": "string",
@@ -3404,7 +3405,7 @@
                 "properties": {
                   "repository": {
                     "title": "repository",
-                    "description": "The URL and the optional credential. A known URL returns the existing repository.",
+                    "description": "The URL and the optional credential. A known URL returns the existing repository.\nrepository.url_required // a repository needs a url\n",
                     "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Repository"
                   }
                 },
@@ -5614,7 +5615,7 @@
           },
           "application": {
             "title": "application",
-            "description": "Name, description, sources, and graph.",
+            "description": "Name, description, sources, and graph.\napplication.graph_required // an application needs a graph\napplication.name_required // an application needs a name\napplication.one_chart_source // an application needs exactly one chart source\napplication.sources_required // an application needs at least one source\n",
             "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
           },
           "requestId": {
@@ -5789,11 +5790,14 @@
             "items": {
               "$ref": "#/components/schemas/konfidence.application.v1alpha1.Edge"
             },
-            "title": "edges"
+            "title": "edges",
+            "maxItems": 1225,
+            "description": "At most 1225 edges, the most that 50 rings without a cycle allow."
           }
         },
         "title": "Graph",
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "graph.edges_name_rings // every edge must name two rings of the graph\ngraph.edges_unique // an edge must not repeat\ngraph.ring_names_unique // ring names must be unique\n"
       },
       "konfidence.application.v1alpha1.ListApplicationsRequest": {
         "type": "object",
@@ -5983,7 +5987,8 @@
             },
             "title": "sources",
             "maxItems": 21,
-            "minItems": 1
+            "minItems": 1,
+            "description": "sources.one_chart_source // the sources need exactly one chart source\n"
           },
           "etag": {
             "type": "string",
@@ -6151,12 +6156,10 @@
             "$ref": "#/components/schemas/konfidence.application.v1alpha1.SourceRole"
           },
           "kind": {
-            "not": {
-              "enum": [
-                "SOURCE_KIND_UNSPECIFIED"
-              ]
-            },
             "title": "kind",
+            "enum": [
+              "SOURCE_KIND_GIT"
+            ],
             "$ref": "#/components/schemas/konfidence.application.v1alpha1.SourceKind"
           },
           "repositoryId": {
@@ -6193,7 +6196,7 @@
         },
         "title": "Source",
         "additionalProperties": false,
-        "description": "Exactly one of `branch`, `tagPattern` must be set."
+        "description": "Exactly one of `branch`, `tagPattern` must be set.\nsource.chart_one_path // a chart source holds exactly one path\nsource.values_yaml_paths // every path of a values source ends in .yaml or .yml\n"
       },
       "konfidence.application.v1alpha1.SourceKind": {
         "type": "string",
@@ -6234,14 +6237,17 @@
           },
           "updateMask": {
             "title": "update_mask",
+            "description": "update_mask.not_empty // update_mask must name at least one field\nupdate_mask.paths // update_mask accepts only name and description\n",
             "$ref": "#/components/schemas/google.protobuf.FieldMask"
           }
         },
         "title": "UpdateApplicationRequest",
         "required": [
-          "application"
+          "application",
+          "updateMask"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "application.masked_name_not_empty // a masked name must not be empty\n"
       },
       "konfidence.application.v1alpha1.UpdateApplicationResponse": {
         "type": "object",
@@ -6315,7 +6321,7 @@
         },
         "title": "Values",
         "additionalProperties": false,
-        "description": "One saved YAML document of one level and scope. No save changes an earlier one (D-840)."
+        "description": "One saved YAML document of one level and scope. No save changes an earlier one (D-840).\nvalues.application_id_fits_level // application_id is empty on the level PROJECT and set on every other level\nvalues.scope_id_fits_level // scope_id is empty on PROJECT and APPLICATION, a ring name on RING, a landscape group ID on LANDSCAPE_GROUP, and a landscape ID on LANDSCAPE\n"
       },
       "konfidence.auth.v1alpha1.AccountKind": {
         "type": "string",
@@ -6932,7 +6938,7 @@
           },
           "landscapeGroup": {
             "title": "landscape_group",
-            "description": "The name and the selector.",
+            "description": "The name and the selector.\nlandscape_group.name_required // a landscape group needs a name\nlandscape_group.selector_required // a landscape group needs a selector\n",
             "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.LandscapeGroup"
           },
           "requestId": {
@@ -7285,14 +7291,17 @@
           },
           "updateMask": {
             "title": "update_mask",
+            "description": "update_mask.not_empty // update_mask must name at least one field\nupdate_mask.paths // update_mask accepts only name and selector\n",
             "$ref": "#/components/schemas/google.protobuf.FieldMask"
           }
         },
         "title": "UpdateLandscapeGroupRequest",
         "required": [
-          "landscapeGroup"
+          "landscapeGroup",
+          "updateMask"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "landscape_group.masked_name_not_empty // a masked name must not be empty\nlandscape_group.masked_selector_not_empty // a masked selector must not be empty\n"
       },
       "konfidence.landscape.v1alpha1.UpdateLandscapeGroupResponse": {
         "type": "object",
@@ -8408,7 +8417,7 @@
           },
           "project": {
             "title": "project",
-            "description": "Only name and description.",
+            "description": "Only name and description.\nproject.name_required // a project needs a name\n",
             "$ref": "#/components/schemas/konfidence.project.v1alpha1.Project"
           },
           "requestId": {
@@ -8609,14 +8618,17 @@
           },
           "updateMask": {
             "title": "update_mask",
+            "description": "update_mask.not_empty // update_mask must name at least one field\nupdate_mask.paths // update_mask accepts only name and description\n",
             "$ref": "#/components/schemas/google.protobuf.FieldMask"
           }
         },
         "title": "UpdateProjectRequest",
         "required": [
-          "project"
+          "project",
+          "updateMask"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "project.masked_name_not_empty // a masked name must not be empty\n"
       },
       "konfidence.project.v1alpha1.UpdateProjectResponse": {
         "type": "object",
@@ -8691,7 +8703,7 @@
           },
           "repository": {
             "title": "repository",
-            "description": "The URL and the optional credential. A known URL returns the existing repository.",
+            "description": "The URL and the optional credential. A known URL returns the existing repository.\nrepository.url_required // a repository needs a url\n",
             "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Repository"
           }
         },
@@ -8760,7 +8772,7 @@
         },
         "title": "Credential",
         "additionalProperties": false,
-        "description": "The metadata of a credential. No message carries its secret or its ciphertext."
+        "description": "The metadata of a credential. No message carries its secret or its ciphertext.\ncredential.app_ids // a GitHub App needs both IDs, and another kind carries none\n"
       },
       "konfidence.repository.v1alpha1.CredentialKind": {
         "type": "string",
@@ -8892,7 +8904,7 @@
             "type": "string",
             "title": "url",
             "maxLength": 512,
-            "description": "https://github.com/\u003cowner\u003e/\u003cname\u003e or git@github.com:\u003cowner\u003e/\u003cname\u003e.git.\n The core stores and returns the canonical form."
+            "description": "https://github.com/\u003cowner\u003e/\u003cname\u003e or git@github.com:\u003cowner\u003e/\u003cname\u003e.git.\n The core stores and returns the canonical form.\nrepository.url_form // url must be https://github.com/\u003cowner\u003e/\u003cname\u003e or git@github.com:\u003cowner\u003e/\u003cname\u003e.git\n"
           },
           "credentialId": {
             "type": "string",
@@ -8936,12 +8948,14 @@
           },
           "updateMask": {
             "title": "update_mask",
+            "description": "update_mask.not_empty // update_mask must name at least one field\nupdate_mask.paths // update_mask accepts only credential_id\n",
             "$ref": "#/components/schemas/google.protobuf.FieldMask"
           }
         },
         "title": "UpdateRepositoryRequest",
         "required": [
-          "repository"
+          "repository",
+          "updateMask"
         ],
         "additionalProperties": false
       },

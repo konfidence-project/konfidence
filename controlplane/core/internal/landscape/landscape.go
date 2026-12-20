@@ -7,10 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -18,21 +15,8 @@ import (
 	"konfidence.cloud/controlplane/core/internal/db"
 )
 
-const (
-	maxLabels         = 32
-	maxSelectorPairs  = 16
-	maxLabelNameLen   = 63
-	maxLabelPrefixLen = 253
-)
-
 // ErrNotFound reports a landscape or group that does not exist, or one of another organisation.
 var ErrNotFound = errors.New("landscape: not found")
-
-var (
-	nameRE      = regexp.MustCompile(`^[a-z0-9-]{1,63}$`)
-	labelNameRE = regexp.MustCompile(`^([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$`)
-	prefixRE    = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`)
-)
 
 // Landscape is one row of landscape.landscape.
 type Landscape struct {
@@ -145,38 +129,4 @@ func encodePairs(m map[string]string) ([]byte, error) {
 		m = map[string]string{}
 	}
 	return json.Marshal(m)
-}
-
-// checkName applies the name rule of landscape §4.
-func checkName(name string) bool { return nameRE.MatchString(name) }
-
-// checkPairs applies the Kubernetes label syntax and the count limit. The
-// reason names no key or value, because the log and the client must not echo them.
-func checkPairs(pairs map[string]string, minPairs, maxPairs int) string {
-	if len(pairs) < minPairs || len(pairs) > maxPairs {
-		return fmt.Sprintf("must hold %d to %d pairs", minPairs, maxPairs)
-	}
-	for k, v := range pairs {
-		if !validKey(k) {
-			return "a key is not a Kubernetes label key"
-		}
-		if !validValue(v) {
-			return "a value is not a Kubernetes label value"
-		}
-	}
-	return ""
-}
-
-func validKey(k string) bool {
-	prefix, name, hasPrefix := strings.Cut(k, "/")
-	if !hasPrefix {
-		name = k
-	} else if len(prefix) > maxLabelPrefixLen || !prefixRE.MatchString(prefix) {
-		return false
-	}
-	return utf8.RuneCountInString(name) <= maxLabelNameLen && labelNameRE.MatchString(name)
-}
-
-func validValue(v string) bool {
-	return v == "" || (len(v) <= maxLabelNameLen && labelNameRE.MatchString(v))
 }

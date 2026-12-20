@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,42 +14,14 @@ import (
 	"konfidence.cloud/controlplane/core/internal/repository"
 )
 
-const (
-	maxSources = 21 // one chart source and up to 20 values sources
-	maxPaths   = 20
-	maxPathLen = 1024
-	maxRefLen  = 255
-)
-
-// validPath applies application §6: relative, without "..", not starting with "/".
-func validPath(p string) bool {
-	return p != "" && len(p) <= maxPathLen && !strings.HasPrefix(p, "/") && !strings.Contains(p, "..")
-}
-
-// sourcesFromProto checks the rules of application §6 that need no database
-// and returns the sources ranked: the chart source 0, the values sources 1 and up in the order given.
-// A detail names the rule, never a path, a ref, or an ID.
+// sourcesFromProto converts the sources and ranks them: the chart source 0,
+// the values sources 1 and up in the order given. The schema holds every other
+// rule of application §6 (D-930), including the single chart source.
 func sourcesFromProto(field string, in []*applicationv1alpha1.Source) ([]Source, error) {
-	if len(in) == 0 || len(in) > maxSources {
-		return nil, errInvalid(field, "an application holds one chart source and up to 20 values sources")
-	}
-	var chart *Source
+	var chart Source
 	var values []Source
 	for _, s := range in {
-		var out Source
-		switch s.GetRole() {
-		case applicationv1alpha1.SourceRole_SOURCE_ROLE_CHART:
-			out.Role = ApplicationSourceRoleCHART
-		case applicationv1alpha1.SourceRole_SOURCE_ROLE_VALUES:
-			out.Role = ApplicationSourceRoleVALUES
-		default:
-			return nil, errInvalid(field, "a source needs the role chart or values")
-		}
-		// OCI and HTTP stay refused until a spec enables them (D-823).
-		if s.GetKind() != applicationv1alpha1.SourceKind_SOURCE_KIND_GIT {
-			return nil, errInvalid(field, "the source kind git is the only enabled kind")
-		}
-		out.Kind = ApplicationSourceKindGIT
+		out := Source{Kind: ApplicationSourceKindGIT, Paths: append([]string(nil), s.GetPaths()...)}
 		id, err := publicid.Parse(publicid.Repository, s.GetRepositoryId())
 		if err != nil {
 			return nil, errInvalid(field, "a git source needs a repository_id")
@@ -62,40 +33,16 @@ func sourcesFromProto(field string, in []*applicationv1alpha1.Source) ([]Source,
 		case *applicationv1alpha1.Source_TagPattern:
 			out.RefKind, out.Ref = ApplicationRefKindTAGPATTERN, ref.TagPattern
 		}
-		if out.Ref == "" || len(out.Ref) > maxRefLen {
-			return nil, errInvalid(field, "a source follows one branch or one tag pattern of 1 to 255 characters")
-		}
-		if len(s.GetPaths()) == 0 || len(s.GetPaths()) > maxPaths {
-			return nil, errInvalid(field, "a source holds 1 to 20 paths")
-		}
-		for _, p := range s.GetPaths() {
-			if !validPath(p) {
-				return nil, errInvalid(field, "a path must be relative and must not hold ..")
-			}
-			if out.Role == ApplicationSourceRoleVALUES && !strings.HasSuffix(p, ".yaml") && !strings.HasSuffix(p, ".yml") {
-				return nil, errInvalid(field, "a path of a values source must end in .yaml or .yml")
-			}
-		}
-		out.Paths = append([]string(nil), s.GetPaths()...)
-
-		if out.Role == ApplicationSourceRoleCHART {
-			if chart != nil {
-				return nil, errInvalid(field, "an application holds exactly one chart source")
-			}
-			if len(out.Paths) != 1 {
-				return nil, errInvalid(field, "the chart source holds exactly one path")
-			}
-			out.Rank = 0
-			chart = &out
+		if s.GetRole() == applicationv1alpha1.SourceRole_SOURCE_ROLE_CHART {
+			out.Role = ApplicationSourceRoleCHART
+			chart = out
 			continue
 		}
-		out.Rank = int32(len(values) + 1) //nolint:gosec // at most 20 values sources
+		out.Role = ApplicationSourceRoleVALUES
+		out.Rank = int32(len(values) + 1) //nolint:gosec // the schema allows 20 values sources
 		values = append(values, out)
 	}
-	if chart == nil {
-		return nil, errInvalid(field, "an application holds exactly one chart source")
-	}
-	return append([]Source{*chart}, values...), nil
+	return append([]Source{chart}, values...), nil
 }
 
 // checkRepositories returns repository.ErrNotFound unless every source names a repository of the project.

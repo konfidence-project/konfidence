@@ -284,15 +284,9 @@ func (s *Service) CreateLandscape(ctx context.Context, req *landscapev1alpha1.Cr
 		return nil, err
 	}
 	in := req.GetLandscape()
-	if !checkName(in.GetName()) {
-		return nil, errInvalid("landscape.name", "name must hold 1 to 63 characters of a-z, 0-9, and -")
-	}
 	mode, ok := connectionModeFromProto(in.GetConnectionMode())
 	if !ok {
 		return nil, errInvalid("landscape.connection_mode", "connection_mode is required")
-	}
-	if reason := checkPairs(in.GetLabels(), 0, maxLabels); reason != "" {
-		return nil, errInvalid("landscape.labels", "labels "+reason)
 	}
 	labels, err := encodePairs(in.GetLabels())
 	if err != nil {
@@ -352,9 +346,6 @@ func (s *Service) SetLabels(ctx context.Context, req *landscapev1alpha1.SetLabel
 	version, err := versionOf("etag", req.GetEtag())
 	if err != nil {
 		return nil, err
-	}
-	if reason := checkPairs(req.GetLabels(), 0, maxLabels); reason != "" {
-		return nil, errInvalid("labels", "labels "+reason)
 	}
 	labels, err := encodePairs(req.GetLabels())
 	if err != nil {

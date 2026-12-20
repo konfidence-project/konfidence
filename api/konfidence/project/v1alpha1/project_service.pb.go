@@ -723,12 +723,11 @@ var File_konfidence_project_v1alpha1_project_service_proto protoreflect.FileDesc
 
 const file_konfidence_project_v1alpha1_project_service_proto_rawDesc = "" +
 	"\n" +
-	"1konfidence/project/v1alpha1/project_service.proto\x12\x1bkonfidence.project.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"\xe2\x01\n" +
+	"1konfidence/project/v1alpha1/project_service.proto\x12\x1bkonfidence.project.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"\xe5\x01\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
-	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12!\n" +
-	"\x04name\x18\x03 \x01(\tB\r\xbaH\n" +
-	"r\b\x10\x01\x18d2\x02\\SR\x04name\x12*\n" +
+	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12$\n" +
+	"\x04name\x18\x03 \x01(\tB\x10\xbaH\r\xd8\x01\x01r\b\x10\x01\x18d2\x02\\SR\x04name\x12*\n" +
 	"\vdescription\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\vdescription\x12;\n" +
 	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x12\n" +
@@ -749,18 +748,22 @@ const file_konfidence_project_v1alpha1_project_service_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^prj_[0-9a-hjkmnp-tv-z]{26}$R\tprojectId\"T\n" +
 	"\x12GetProjectResponse\x12>\n" +
-	"\aproject\x18\x01 \x01(\v2$.konfidence.project.v1alpha1.ProjectR\aproject\"\xd5\x01\n" +
+	"\aproject\x18\x01 \x01(\v2$.konfidence.project.v1alpha1.ProjectR\aproject\"\x99\x02\n" +
 	"\x14CreateProjectRequest\x12L\n" +
-	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12F\n" +
-	"\aproject\x18\x02 \x01(\v2$.konfidence.project.v1alpha1.ProjectB\x06\xbaH\x03\xc8\x01\x01R\aproject\x12'\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12\x89\x01\n" +
+	"\aproject\x18\x02 \x01(\v2$.konfidence.project.v1alpha1.ProjectBI\xbaHF\xba\x01@\n" +
+	"\x15project.name_required\x12\x16a project needs a name\x1a\x0fthis.name != ''\xc8\x01\x01R\aproject\x12'\n" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\trequestId\"W\n" +
 	"\x15CreateProjectResponse\x12>\n" +
-	"\aproject\x18\x01 \x01(\v2$.konfidence.project.v1alpha1.ProjectR\aproject\"\x9b\x01\n" +
+	"\aproject\x18\x01 \x01(\v2$.konfidence.project.v1alpha1.ProjectR\aproject\"\x81\x04\n" +
 	"\x14UpdateProjectRequest\x12F\n" +
-	"\aproject\x18\x01 \x01(\v2$.konfidence.project.v1alpha1.ProjectB\x06\xbaH\x03\xc8\x01\x01R\aproject\x12;\n" +
-	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
-	"updateMask\"W\n" +
+	"\aproject\x18\x01 \x01(\v2$.konfidence.project.v1alpha1.ProjectB\x06\xbaH\x03\xc8\x01\x01R\aproject\x12\x96\x02\n" +
+	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskB\xd8\x01\xbaH\xd4\x01\xba\x01X\n" +
+	"\x15update_mask.not_empty\x12(update_mask must name at least one field\x1a\x15this.paths.size() > 0\xba\x01s\n" +
+	"\x11update_mask.paths\x12-update_mask accepts only name and description\x1a/this.paths.all(p, p in ['name', 'description'])\xc8\x01\x01R\n" +
+	"updateMask:\x87\x01\xbaH\x83\x01\x1a\x80\x01\n" +
+	"\x1dproject.masked_name_not_empty\x12\x1fa masked name must not be empty\x1a>!('name' in this.update_mask.paths) || this.project.name != ''\"W\n" +
 	"\x15UpdateProjectResponse\x12>\n" +
 	"\aproject\x18\x01 \x01(\v2$.konfidence.project.v1alpha1.ProjectR\aproject\"h\n" +
 	"\x18GetLandingProjectRequest\x12L\n" +

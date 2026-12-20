@@ -98,7 +98,12 @@ message Landscape {
     keys: {
       string: {
         max_len: 317
-        pattern: "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$"
+        pattern: "^(([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*)/)?([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$"
+      }
+      cel: {
+        id: "label.key_part_lengths"
+        message: "a key holds a prefix of at most 253 characters and a name of at most 63"
+        expression: "size(this.split('/')[size(this.split('/')) - 1]) <= 63 && (!this.contains('/') || size(this.split('/')[0]) <= 253)"
       }
     }
     values: {
@@ -127,15 +132,23 @@ message LandscapeGroup {
   // org_…, output only.
   string organisation_id = 2;
   // 1 to 63 characters of a-z, 0-9, and "-".
-  string name = 3 [(buf.validate.field).string.pattern = "^[a-z0-9-]{1,63}$"];
+  string name = 3 [
+    (buf.validate.field).string.pattern = "^[a-z0-9-]{1,63}$",
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
   // 1 to 16 pairs that a landscape must all carry.
-  map<string, string> selector = 4 [(buf.validate.field).map = {
+  map<string, string> selector = 4 [(buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE, (buf.validate.field).map = {
     min_pairs: 1
     max_pairs: 16
     keys: {
       string: {
         max_len: 317
-        pattern: "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$"
+        pattern: "^(([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*)/)?([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$"
+      }
+      cel: {
+        id: "label.key_part_lengths"
+        message: "a key holds a prefix of at most 253 characters and a name of at most 63"
+        expression: "size(this.split('/')[size(this.split('/')) - 1]) <= 63 && (!this.contains('/') || size(this.split('/')[0]) <= 253)"
       }
     }
     values: {
@@ -182,7 +195,12 @@ message SetLabelsRequest {
     keys: {
       string: {
         max_len: 317
-        pattern: "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$"
+        pattern: "^(([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*)/)?([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$"
+      }
+      cel: {
+        id: "label.key_part_lengths"
+        message: "a key holds a prefix of at most 253 characters and a name of at most 63"
+        expression: "size(this.split('/')[size(this.split('/')) - 1]) <= 63 && (!this.contains('/') || size(this.split('/')[0]) <= 253)"
       }
     }
     values: {
@@ -214,7 +232,19 @@ message ListLandscapeGroupsResponse {
 message CreateLandscapeGroupRequest {
   string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
   // The name and the selector.
-  LandscapeGroup landscape_group = 2 [(buf.validate.field).required = true];
+  LandscapeGroup landscape_group = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "landscape_group.name_required"
+      message: "a landscape group needs a name"
+      expression: "this.name != ''"
+    },
+    (buf.validate.field).cel = {
+      id: "landscape_group.selector_required"
+      message: "a landscape group needs a selector"
+      expression: "size(this.selector) > 0"
+    }
+  ];
   string request_id = 3 [(buf.validate.field).string.uuid = true];
 }
 
@@ -223,10 +253,33 @@ message CreateLandscapeGroupResponse {
 }
 
 message UpdateLandscapeGroupRequest {
+  option (buf.validate.message).cel = {
+    id: "landscape_group.masked_name_not_empty"
+    message: "a masked name must not be empty"
+    expression: "!('name' in this.update_mask.paths) || this.landscape_group.name != ''"
+  };
+  option (buf.validate.message).cel = {
+    id: "landscape_group.masked_selector_not_empty"
+    message: "a masked selector must not be empty"
+    expression: "!('selector' in this.update_mask.paths) || size(this.landscape_group.selector) > 0"
+  };
+
   string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
   // The id and the etag name the stored group.
   LandscapeGroup landscape_group = 2 [(buf.validate.field).required = true];
-  google.protobuf.FieldMask update_mask = 3;
+  google.protobuf.FieldMask update_mask = 3 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "update_mask.not_empty"
+      message: "update_mask must name at least one field"
+      expression: "this.paths.size() > 0"
+    },
+    (buf.validate.field).cel = {
+      id: "update_mask.paths"
+      message: "update_mask accepts only name and selector"
+      expression: "this.paths.all(p, p in ['name', 'selector'])"
+    }
+  ];
 }
 
 message UpdateLandscapeGroupResponse {

@@ -60,11 +60,14 @@ message Project {
   // org_…, output only.
   string organisation_id = 2;
   // 1 to 100 characters, not only spaces.
-  string name = 3 [(buf.validate.field).string = {
-    min_len: 1
-    max_len: 100
-    pattern: "\\S"
-  }];
+  string name = 3 [
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 100
+      pattern: "\\S"
+    },
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
   // 0 to 500 characters.
   string description = 4 [(buf.validate.field).string.max_len = 500];
   // Output only.
@@ -98,7 +101,14 @@ message GetProjectResponse {
 message CreateProjectRequest {
   string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
   // Only name and description.
-  Project project = 2 [(buf.validate.field).required = true];
+  Project project = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "project.name_required"
+      message: "a project needs a name"
+      expression: "this.name != ''"
+    }
+  ];
   string request_id = 3 [(buf.validate.field).string.uuid = true];
 }
 
@@ -107,9 +117,27 @@ message CreateProjectResponse {
 }
 
 message UpdateProjectRequest {
+  option (buf.validate.message).cel = {
+    id: "project.masked_name_not_empty"
+    message: "a masked name must not be empty"
+    expression: "!('name' in this.update_mask.paths) || this.project.name != ''"
+  };
+
   // The id and the etag name the stored project.
   Project project = 1 [(buf.validate.field).required = true];
-  google.protobuf.FieldMask update_mask = 2;
+  google.protobuf.FieldMask update_mask = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "update_mask.not_empty"
+      message: "update_mask must name at least one field"
+      expression: "this.paths.size() > 0"
+    },
+    (buf.validate.field).cel = {
+      id: "update_mask.paths"
+      message: "update_mask accepts only name and description"
+      expression: "this.paths.all(p, p in ['name', 'description'])"
+    }
+  ];
 }
 
 message UpdateProjectResponse {

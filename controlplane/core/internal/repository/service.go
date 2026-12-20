@@ -9,9 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strconv"
-	"unicode/utf8"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -36,7 +34,6 @@ import (
 const (
 	defaultPageSize = 50
 	maxPageSize     = 1000
-	maxNameLen      = 63
 
 	// nameConstraint is the unique key (project_id, name) of repository.credential.
 	nameConstraint  = "credential_project_id_name_key"
@@ -310,9 +307,6 @@ func notFoundOf(err error) error {
 
 // UpdateRepository changes the credential of a repository at the version of its etag.
 func (s *Service) UpdateRepository(ctx context.Context, req *repositoryv1alpha1.UpdateRepositoryRequest) (*repositoryv1alpha1.UpdateRepositoryResponse, error) {
-	if paths := req.GetUpdateMask().GetPaths(); !slices.Equal(paths, []string{"credential_id"}) {
-		return nil, errInvalid("update_mask", `update_mask accepts only "credential_id"`)
-	}
 	org, prj, err := scopeOf(req.GetOrganisationId(), req.GetProjectId())
 	if err != nil {
 		return nil, err
@@ -438,9 +432,6 @@ func (s *Service) CreateCredential(ctx context.Context, req *repositoryv1alpha1.
 		return nil, errInvalid("request_id", "request_id must be a UUID")
 	}
 	in := req.GetCredential()
-	if n := utf8.RuneCountInString(in.GetName()); n < 1 || n > maxNameLen {
-		return nil, errInvalid("credential.name", "name must hold 1 to 63 characters")
-	}
 	k, params, err := credentialKind(in)
 	if err != nil {
 		return nil, err
@@ -526,16 +517,10 @@ func credentialKind(c *repositoryv1alpha1.Credential) (kind, CreateCredentialPar
 	var p CreateCredentialParams
 	switch c.GetKind() {
 	case repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP:
-		if c.GetGithubAppId() < 1 || c.GetGithubInstallationId() < 1 {
-			return "", p, errInvalid("credential.github_app_id", "a GitHub App needs an app ID and an installation ID")
-		}
 		p.GithubAppID = pgtype.Int8{Int64: c.GetGithubAppId(), Valid: true}
 		p.GithubInstallationID = pgtype.Int8{Int64: c.GetGithubInstallationId(), Valid: true}
 		return kindGitHubApp, p, nil
 	case repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_PERSONAL_ACCESS_TOKEN, repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_SSH_KEY:
-		if c.GetGithubAppId() != 0 || c.GetGithubInstallationId() != 0 {
-			return "", p, errInvalid("credential.github_app_id", "only a GitHub App carries an app ID and an installation ID")
-		}
 		if c.GetKind() == repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_SSH_KEY {
 			return kindSSH, p, nil
 		}
