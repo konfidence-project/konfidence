@@ -122,6 +122,66 @@ sql:
               type: NullUUID
   - engine: postgresql
     schema: migrations
+    queries: internal/landscape/queries.sql
+    gen:
+      go:
+        package: landscape
+        out: internal/landscape
+        sql_package: pgx/v5
+        output_db_file_name: queries_db.go
+        output_models_file_name: queries_models.go
+        emit_methods_with_db_argument: false
+        emit_interface: false
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: github.com/google/uuid
+              type: NullUUID
+  - engine: postgresql
+    schema: migrations
+    queries: internal/repository/queries.sql
+    gen:
+      go:
+        package: repository
+        out: internal/repository
+        sql_package: pgx/v5
+        output_db_file_name: queries_db.go
+        output_models_file_name: queries_models.go
+        emit_methods_with_db_argument: false
+        emit_interface: false
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: github.com/google/uuid
+              type: NullUUID
+  - engine: postgresql
+    schema: migrations
+    queries: internal/application/queries.sql
+    gen:
+      go:
+        package: application
+        out: internal/application
+        sql_package: pgx/v5
+        output_db_file_name: queries_db.go
+        output_models_file_name: queries_models.go
+        emit_methods_with_db_argument: false
+        emit_interface: false
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: github.com/google/uuid
+              type: NullUUID
+  - engine: postgresql
+    schema: migrations
     queries: internal/broker/internal/broker/queries.sql
     gen:
       go:

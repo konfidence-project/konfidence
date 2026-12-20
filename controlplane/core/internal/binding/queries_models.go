@@ -100,6 +100,178 @@ func (ns NullAccountLinkKind) Value() (driver.Value, error) {
 	return string(ns.AccountLinkKind), nil
 }
 
+type ApplicationRefKind string
+
+const (
+	ApplicationRefKindBRANCH     ApplicationRefKind = "BRANCH"
+	ApplicationRefKindTAGPATTERN ApplicationRefKind = "TAG_PATTERN"
+)
+
+func (e *ApplicationRefKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ApplicationRefKind(s)
+	case string:
+		*e = ApplicationRefKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ApplicationRefKind: %T", src)
+	}
+	return nil
+}
+
+type NullApplicationRefKind struct {
+	ApplicationRefKind ApplicationRefKind
+	Valid              bool // Valid is true if ApplicationRefKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullApplicationRefKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.ApplicationRefKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ApplicationRefKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullApplicationRefKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ApplicationRefKind), nil
+}
+
+type ApplicationSourceKind string
+
+const (
+	ApplicationSourceKindGIT  ApplicationSourceKind = "GIT"
+	ApplicationSourceKindOCI  ApplicationSourceKind = "OCI"
+	ApplicationSourceKindHTTP ApplicationSourceKind = "HTTP"
+)
+
+func (e *ApplicationSourceKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ApplicationSourceKind(s)
+	case string:
+		*e = ApplicationSourceKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ApplicationSourceKind: %T", src)
+	}
+	return nil
+}
+
+type NullApplicationSourceKind struct {
+	ApplicationSourceKind ApplicationSourceKind
+	Valid                 bool // Valid is true if ApplicationSourceKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullApplicationSourceKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.ApplicationSourceKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ApplicationSourceKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullApplicationSourceKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ApplicationSourceKind), nil
+}
+
+type ApplicationSourceRole string
+
+const (
+	ApplicationSourceRoleCHART  ApplicationSourceRole = "CHART"
+	ApplicationSourceRoleVALUES ApplicationSourceRole = "VALUES"
+)
+
+func (e *ApplicationSourceRole) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ApplicationSourceRole(s)
+	case string:
+		*e = ApplicationSourceRole(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ApplicationSourceRole: %T", src)
+	}
+	return nil
+}
+
+type NullApplicationSourceRole struct {
+	ApplicationSourceRole ApplicationSourceRole
+	Valid                 bool // Valid is true if ApplicationSourceRole is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullApplicationSourceRole) Scan(value interface{}) error {
+	if value == nil {
+		ns.ApplicationSourceRole, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ApplicationSourceRole.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullApplicationSourceRole) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ApplicationSourceRole), nil
+}
+
+type ApplicationValueLevel string
+
+const (
+	ApplicationValueLevelPROJECT        ApplicationValueLevel = "PROJECT"
+	ApplicationValueLevelAPPLICATION    ApplicationValueLevel = "APPLICATION"
+	ApplicationValueLevelRING           ApplicationValueLevel = "RING"
+	ApplicationValueLevelLANDSCAPEGROUP ApplicationValueLevel = "LANDSCAPE_GROUP"
+	ApplicationValueLevelLANDSCAPE      ApplicationValueLevel = "LANDSCAPE"
+)
+
+func (e *ApplicationValueLevel) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ApplicationValueLevel(s)
+	case string:
+		*e = ApplicationValueLevel(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ApplicationValueLevel: %T", src)
+	}
+	return nil
+}
+
+type NullApplicationValueLevel struct {
+	ApplicationValueLevel ApplicationValueLevel
+	Valid                 bool // Valid is true if ApplicationValueLevel is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullApplicationValueLevel) Scan(value interface{}) error {
+	if value == nil {
+		ns.ApplicationValueLevel, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ApplicationValueLevel.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullApplicationValueLevel) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ApplicationValueLevel), nil
+}
+
 type BindingRole string
 
 const (
@@ -143,6 +315,219 @@ func (ns NullBindingRole) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.BindingRole), nil
+}
+
+type LandscapeConnectionMode string
+
+const (
+	LandscapeConnectionModeONLINE    LandscapeConnectionMode = "ONLINE"
+	LandscapeConnectionModeAIRGAPPED LandscapeConnectionMode = "AIRGAPPED"
+	LandscapeConnectionModeOFFLINE   LandscapeConnectionMode = "OFFLINE"
+)
+
+func (e *LandscapeConnectionMode) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = LandscapeConnectionMode(s)
+	case string:
+		*e = LandscapeConnectionMode(s)
+	default:
+		return fmt.Errorf("unsupported scan type for LandscapeConnectionMode: %T", src)
+	}
+	return nil
+}
+
+type NullLandscapeConnectionMode struct {
+	LandscapeConnectionMode LandscapeConnectionMode
+	Valid                   bool // Valid is true if LandscapeConnectionMode is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullLandscapeConnectionMode) Scan(value interface{}) error {
+	if value == nil {
+		ns.LandscapeConnectionMode, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.LandscapeConnectionMode.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullLandscapeConnectionMode) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.LandscapeConnectionMode), nil
+}
+
+type LandscapeDeployMode string
+
+const (
+	LandscapeDeployModeOPENDEPLOY LandscapeDeployMode = "OPEN_DEPLOY"
+	LandscapeDeployModeGRANT      LandscapeDeployMode = "GRANT"
+)
+
+func (e *LandscapeDeployMode) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = LandscapeDeployMode(s)
+	case string:
+		*e = LandscapeDeployMode(s)
+	default:
+		return fmt.Errorf("unsupported scan type for LandscapeDeployMode: %T", src)
+	}
+	return nil
+}
+
+type NullLandscapeDeployMode struct {
+	LandscapeDeployMode LandscapeDeployMode
+	Valid               bool // Valid is true if LandscapeDeployMode is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullLandscapeDeployMode) Scan(value interface{}) error {
+	if value == nil {
+		ns.LandscapeDeployMode, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.LandscapeDeployMode.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullLandscapeDeployMode) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.LandscapeDeployMode), nil
+}
+
+type LandscapeEnrolmentRuleKind string
+
+const (
+	LandscapeEnrolmentRuleKindAPPROVED LandscapeEnrolmentRuleKind = "APPROVED"
+	LandscapeEnrolmentRuleKindOPEN     LandscapeEnrolmentRuleKind = "OPEN"
+)
+
+func (e *LandscapeEnrolmentRuleKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = LandscapeEnrolmentRuleKind(s)
+	case string:
+		*e = LandscapeEnrolmentRuleKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for LandscapeEnrolmentRuleKind: %T", src)
+	}
+	return nil
+}
+
+type NullLandscapeEnrolmentRuleKind struct {
+	LandscapeEnrolmentRuleKind LandscapeEnrolmentRuleKind
+	Valid                      bool // Valid is true if LandscapeEnrolmentRuleKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullLandscapeEnrolmentRuleKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.LandscapeEnrolmentRuleKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.LandscapeEnrolmentRuleKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullLandscapeEnrolmentRuleKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.LandscapeEnrolmentRuleKind), nil
+}
+
+type LandscapeEnrolmentState string
+
+const (
+	LandscapeEnrolmentStatePENDING  LandscapeEnrolmentState = "PENDING"
+	LandscapeEnrolmentStateENROLLED LandscapeEnrolmentState = "ENROLLED"
+	LandscapeEnrolmentStateREMOVED  LandscapeEnrolmentState = "REMOVED"
+)
+
+func (e *LandscapeEnrolmentState) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = LandscapeEnrolmentState(s)
+	case string:
+		*e = LandscapeEnrolmentState(s)
+	default:
+		return fmt.Errorf("unsupported scan type for LandscapeEnrolmentState: %T", src)
+	}
+	return nil
+}
+
+type NullLandscapeEnrolmentState struct {
+	LandscapeEnrolmentState LandscapeEnrolmentState
+	Valid                   bool // Valid is true if LandscapeEnrolmentState is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullLandscapeEnrolmentState) Scan(value interface{}) error {
+	if value == nil {
+		ns.LandscapeEnrolmentState, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.LandscapeEnrolmentState.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullLandscapeEnrolmentState) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.LandscapeEnrolmentState), nil
+}
+
+type RepositoryCredentialKind string
+
+const (
+	RepositoryCredentialKindGITHUBAPP           RepositoryCredentialKind = "GITHUB_APP"
+	RepositoryCredentialKindPERSONALACCESSTOKEN RepositoryCredentialKind = "PERSONAL_ACCESS_TOKEN"
+	RepositoryCredentialKindSSHKEY              RepositoryCredentialKind = "SSH_KEY"
+)
+
+func (e *RepositoryCredentialKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = RepositoryCredentialKind(s)
+	case string:
+		*e = RepositoryCredentialKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for RepositoryCredentialKind: %T", src)
+	}
+	return nil
+}
+
+type NullRepositoryCredentialKind struct {
+	RepositoryCredentialKind RepositoryCredentialKind
+	Valid                    bool // Valid is true if RepositoryCredentialKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullRepositoryCredentialKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.RepositoryCredentialKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.RepositoryCredentialKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullRepositoryCredentialKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.RepositoryCredentialKind), nil
 }
 
 type AccountAccount struct {
@@ -298,6 +683,79 @@ type AccountSession struct {
 	LastActiveAt pgtype.Timestamptz
 }
 
+type ApplicationApplication struct {
+	ID          uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	Version     int64
+	ProjectID   uuid.UUID
+	Name        string
+	Description string
+}
+
+type ApplicationDraft struct {
+	ID        uuid.UUID
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+	Version   int64
+	ProjectID uuid.UUID
+	AccountID uuid.UUID
+	Step      int32
+	Body      []byte
+}
+
+type ApplicationEdge struct {
+	ID         uuid.UUID
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+	FromRingID uuid.UUID
+	ToRingID   uuid.UUID
+}
+
+type ApplicationRing struct {
+	ID            uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	ApplicationID uuid.UUID
+	Name          string
+}
+
+type ApplicationRingMember struct {
+	ID               uuid.UUID
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
+	RingID           uuid.UUID
+	LandscapeGroupID uuid.NullUUID
+	LandscapeID      uuid.NullUUID
+}
+
+type ApplicationSource struct {
+	ID            uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	ApplicationID uuid.UUID
+	Role          ApplicationSourceRole
+	Rank          int32
+	Kind          ApplicationSourceKind
+	RepositoryID  uuid.NullUUID
+	RefKind       ApplicationRefKind
+	Ref           string
+	Paths         []string
+}
+
+type ApplicationValue struct {
+	ID            uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	ProjectID     uuid.UUID
+	ApplicationID uuid.NullUUID
+	Level         ApplicationValueLevel
+	ScopeID       uuid.NullUUID
+	Number        int64
+	Yaml          string
+	CreatedBy     uuid.UUID
+}
+
 type BindingBinding struct {
 	ID             uuid.UUID
 	CreatedAt      pgtype.Timestamptz
@@ -360,6 +818,39 @@ type KeyringKey struct {
 	UpdatedAt      pgtype.Timestamptz
 }
 
+type LandscapeEnrolmentRule struct {
+	ID             uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	Version        int64
+	OrganisationID uuid.UUID
+	Rule           LandscapeEnrolmentRuleKind
+}
+
+type LandscapeLandscape struct {
+	ID             uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	Version        int64
+	OrganisationID uuid.UUID
+	Name           string
+	ConnectionMode LandscapeConnectionMode
+	DeployMode     LandscapeDeployMode
+	Labels         []byte
+	EnrolmentState LandscapeEnrolmentState
+	KeyFingerprint pgtype.Text
+}
+
+type LandscapeLandscapeGroup struct {
+	ID             uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	Version        int64
+	OrganisationID uuid.UUID
+	Name           string
+	Selector       []byte
+}
+
 type OrganisationOrganisation struct {
 	ID                  uuid.UUID
 	CreatedAt           pgtype.Timestamptz
@@ -388,6 +879,29 @@ type ProjectProject struct {
 	OrganisationID uuid.UUID
 	Name           string
 	Description    string
+}
+
+type RepositoryCredential struct {
+	ID                   uuid.UUID
+	CreatedAt            pgtype.Timestamptz
+	UpdatedAt            pgtype.Timestamptz
+	Version              int64
+	ProjectID            uuid.UUID
+	Name                 string
+	Kind                 RepositoryCredentialKind
+	GithubAppID          pgtype.Int8
+	GithubInstallationID pgtype.Int8
+	Ciphertext           []byte
+}
+
+type RepositoryRepository struct {
+	ID           uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+	Version      int64
+	ProjectID    uuid.UUID
+	Url          string
+	CredentialID uuid.NullUUID
 }
 
 type RequestRequest struct {

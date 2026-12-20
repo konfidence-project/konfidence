@@ -1,0 +1,99 @@
+-- A new landscape waits for its bridge: the state is PENDING and no key is set (D-914).
+-- name: CreateLandscape :one
+INSERT INTO landscape.landscape (organisation_id, name, connection_mode, labels, enrolment_state)
+VALUES (@organisation_id, @name, @connection_mode, @labels, 'PENDING')
+RETURNING id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version;
+
+-- A landscape of another organisation matches no row.
+-- name: FindLandscape :one
+SELECT id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version
+FROM landscape.landscape
+WHERE organisation_id = @organisation_id AND id = @id;
+
+-- name: OrganisationOfLandscape :one
+SELECT organisation_id
+FROM landscape.landscape
+WHERE id = @id;
+
+-- name: ListLandscapes :many
+SELECT id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version
+FROM landscape.landscape
+WHERE organisation_id = @organisation_id
+  AND (name, id) > (@after_name::text, @after_id::uuid)
+ORDER BY name, id
+LIMIT @n;
+
+-- name: CountLandscapes :one
+SELECT count(*)
+FROM landscape.landscape
+WHERE organisation_id = @organisation_id;
+
+-- SetLabels replaces every label (Q-556). No row means the version is stale, or the landscape is gone.
+-- name: SetLandscapeLabels :one
+UPDATE landscape.landscape
+SET labels = @labels,
+    updated_at = now(),
+    version = version + 1
+WHERE organisation_id = @organisation_id AND id = @id AND version = @version
+RETURNING id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version;
+
+-- name: CreateLandscapeGroup :one
+INSERT INTO landscape.landscape_group (organisation_id, name, selector)
+VALUES (@organisation_id, @name, @selector)
+RETURNING id, organisation_id, name, selector, created_at, version;
+
+-- name: FindLandscapeGroup :one
+SELECT id, organisation_id, name, selector, created_at, version
+FROM landscape.landscape_group
+WHERE organisation_id = @organisation_id AND id = @id;
+
+-- A field outside the mask stays NULL in the arguments and keeps its value.
+-- No row means the version is stale, or the group is gone.
+-- name: UpdateLandscapeGroup :one
+UPDATE landscape.landscape_group
+SET name = coalesce(sqlc.narg(name)::text, name),
+    selector = coalesce(sqlc.narg(selector)::jsonb, selector),
+    updated_at = now(),
+    version = version + 1
+WHERE organisation_id = @organisation_id AND id = @id AND version = @version
+RETURNING id, organisation_id, name, selector, created_at, version;
+
+-- The count follows the labels at read time (landscape spec §4).
+-- name: ListLandscapeGroups :many
+SELECT g.id, g.organisation_id, g.name, g.selector, g.created_at, g.version,
+       (SELECT count(*)
+        FROM landscape.landscape AS l
+        WHERE l.organisation_id = g.organisation_id
+          AND l.enrolment_state = 'ENROLLED'
+          AND l.labels @> g.selector)::bigint AS enrolled_member_count
+FROM landscape.landscape_group AS g
+WHERE g.organisation_id = @organisation_id
+  AND (g.name, g.id) > (@after_name::text, @after_id::uuid)
+ORDER BY g.name, g.id
+LIMIT @n;
+
+-- name: CountLandscapeGroups :one
+SELECT count(*)
+FROM landscape.landscape_group
+WHERE organisation_id = @organisation_id;
+
+-- The enrolled landscapes of the organisation of the group that carry every pair of its selector.
+-- name: ListGroupMembers :many
+SELECT l.id
+FROM landscape.landscape_group AS g
+JOIN landscape.landscape AS l ON l.organisation_id = g.organisation_id
+WHERE g.id = @group_id
+  AND l.enrolment_state = 'ENROLLED'
+  AND l.labels @> g.selector
+ORDER BY l.id;
+
+-- The group IDs of the list that exist in the organisation. The caller compares the count.
+-- name: CountGroupsInOrganisation :one
+SELECT count(*)
+FROM landscape.landscape_group
+WHERE organisation_id = @organisation_id AND id = ANY (@ids::uuid[]);
+
+-- name: CountLandscapesInOrganisation :one
+SELECT count(*)
+FROM landscape.landscape
+WHERE organisation_id = @organisation_id AND id = ANY (@ids::uuid[]);
