@@ -1,7 +1,7 @@
 # Plan 10: a client creates an application with its sources and rings over the public API
 
 **Slice:** applications-api · **Branch:** `feat/applications-api` · **Status:** approved
-**Specs:** the nine specs of the next section · **Decisions:** D-821 to D-848, D-913 to D-921
+**Specs:** the nine specs of the next section · **Decisions:** D-821 to D-848, D-913 to D-922
 
 Status values: draft, approved, built, merged.
 
@@ -18,7 +18,7 @@ Status values: draft, approved, built, merged.
 | --- | --- | --- |
 | `controlplane/core/internal/application/SPEC.md` | 0.2.1 | §3 to §10, all of it |
 | `controlplane/core/internal/repository/SPEC.md` | 0.2.1 | §3 to §8, without the rescan of §6 and §8 |
-| `controlplane/core/internal/landscape/SPEC.md` | 0.2.1 | §3 the rule of D-914, §4 all tables and `Members`, §5 `ListLandscapes`, `CreateLandscape`, `SetLabels`, `ListLandscapeGroups`, `CreateLandscapeGroup`, `UpdateLandscapeGroup`, and the failures of §6 that they reach |
+| `controlplane/core/internal/landscape/SPEC.md` | 0.2.2 | §3 the rule of D-914, §4 all tables and `Members`, §5 `ListLandscapes`, `CreateLandscape`, `SetLabels`, `ListLandscapeGroups`, `CreateLandscapeGroup`, `UpdateLandscapeGroup`, and the failures of §6 that they reach |
 | `controlplane/core/internal/access/SPEC.md` | 0.9.1 | §3 and §7 the chains of D-915, §4 the exception of `SaveValues`, §9 the landscape rules |
 | `controlplane/core/internal/request/SPEC.md` | 0.2.0 | §5.1 `Find`, §7 the new rows |
 | `controlplane/keyring/SPEC.md` | 0.4.0 | §4, §5.4, §6, §6.2 for `GIT_CREDENTIAL`, §7.2 the creation at the first `Encrypt` |
@@ -122,7 +122,7 @@ The protobuf messages the spec leaves open take these fields:
 - `ReplaceSourcesRequest` adds `sources` and `etag`. `ReplaceGraphRequest` adds `graph` and `etag`. Both answer with `application`.
 - `SaveDraftRequest` adds `draft`, and its PUT maps the body `*`. `GetDraftResponse` holds `draft`, and leaves it unset without a draft.
 - `SaveValuesRequest` adds `values` and `request_id`, and `SaveValuesResponse` holds `values`. `SaveValues` checks the `application_id` inside `values`.
-- `SetLabelsRequest` holds `organisation_id`, `landscape_id`, `labels`, and `etag`, and answers with `landscape`. It replaces every label (Q-556).
+- `SetLabelsRequest` holds `organisation_id`, `landscape_id`, `labels`, and `etag`, and answers with `landscape`. It replaces every label (D-922).
 - `UpdateRepositoryRequest` adds `repository` and `update_mask`. `UpdateLandscapeGroupRequest` adds `landscape_group` and `update_mask`.
 - Each enum follows the buf prefix, such as `VALUE_LEVEL_PROJECT`, `SOURCE_KIND_GIT`, `CONNECTION_MODE_ONLINE`, and `ENROLMENT_STATE_PENDING`.
 - Each create and change logs one INFO line with public IDs only, as `project created` does.
@@ -241,6 +241,6 @@ Step 4 passes this JSON to the workflow verbatim.
 
 ## Open questions
 
-1. Does `SetLabels` replace every label (Q-556)? Recommendation: replace. The build rests on it, and the operator confirms it at gate B.
+None.
 
 Gate A confirmed that K-2 owns every query.
