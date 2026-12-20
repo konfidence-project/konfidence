@@ -1,6 +1,6 @@
 # Plan 10: a client creates an application with its sources and rings over the public API
 
-**Slice:** applications-api · **Branch:** `feat/applications-api` · **Status:** approved
+**Slice:** applications-api · **Branch:** `feat/applications-api` · **Status:** built
 **Specs:** the nine specs of the next section · **Decisions:** D-821 to D-848, D-913 to D-922
 
 Status values: draft, approved, built, merged.
@@ -16,13 +16,13 @@ Status values: draft, approved, built, merged.
 
 | Spec | Version | Sections |
 | --- | --- | --- |
-| `controlplane/core/internal/application/SPEC.md` | 0.2.1 | §3 to §10, all of it |
-| `controlplane/core/internal/repository/SPEC.md` | 0.2.1 | §3 to §8, without the rescan of §6 and §8 |
-| `controlplane/core/internal/landscape/SPEC.md` | 0.2.2 | §3 the rule of D-914, §4 all tables and `Members`, §5 `ListLandscapes`, `CreateLandscape`, `SetLabels`, `ListLandscapeGroups`, `CreateLandscapeGroup`, `UpdateLandscapeGroup`, and the failures of §6 that they reach |
+| `controlplane/core/internal/application/SPEC.md` | 0.3.0 | §3 to §10, all of it |
+| `controlplane/core/internal/repository/SPEC.md` | 0.2.2 | §3 to §8, without the rescan of §6 and §8 |
+| `controlplane/core/internal/landscape/SPEC.md` | 0.2.3 | §3 the rule of D-914, §4 all tables and `Members`, §5 `ListLandscapes`, `CreateLandscape`, `SetLabels`, `ListLandscapeGroups`, `CreateLandscapeGroup`, `UpdateLandscapeGroup`, and the failures of §6 that they reach |
 | `controlplane/core/internal/access/SPEC.md` | 0.9.1 | §3 and §7 the chains of D-915, §4 the exception of `SaveValues`, §9 the landscape rules |
 | `controlplane/core/internal/request/SPEC.md` | 0.2.0 | §5.1 `Find`, §7 the new rows |
 | `controlplane/keyring/SPEC.md` | 0.4.0 | §4, §5.4, §6, §6.2 for `GIT_CREDENTIAL`, §7.2 the creation at the first `Encrypt` |
-| `docs/specs/public-api/SPEC.md` | 0.7.1 | §6 the kinds `app`, `lsc`, `lsg`, `rep`, `crd`, §5 the standard methods, §7 lists, §8 etags and masks, §9 request IDs, §10 the reason enums of three areas, §11 input rules |
+| `docs/specs/public-api/SPEC.md` | 0.7.2 | §6 the kinds `app`, `lsc`, `lsg`, `rep`, `crd`, §5 the standard methods, §7 lists, §8 etags and masks, §9 request IDs, §10 the reason enums of three areas, §11 input rules |
 | `controlplane/core/internal/db/SPEC.md` | current | §7 common columns, exports and cross-schema keys |
 | `controlplane/core/SPEC.md` | current | §4, `/konfidence.` and `/api/` for the three new services |
 
