@@ -17,7 +17,7 @@ Status values: draft, approved, built, merged.
 | Spec | Version | Sections |
 | --- | --- | --- |
 | `controlplane/core/internal/application/SPEC.md` | 0.2.1 | §3 to §10, all of it |
-| `controlplane/core/internal/repository/SPEC.md` | 0.2.0 | §3 to §8, without the rescan of §6 and §8 |
+| `controlplane/core/internal/repository/SPEC.md` | 0.2.1 | §3 to §8, without the rescan of §6 and §8 |
 | `controlplane/core/internal/landscape/SPEC.md` | 0.2.1 | §3 the rule of D-914, §4 all tables and `Members`, §5 `ListLandscapes`, `CreateLandscape`, `SetLabels`, `ListLandscapeGroups`, `CreateLandscapeGroup`, `UpdateLandscapeGroup`, and the failures of §6 that they reach |
 | `controlplane/core/internal/access/SPEC.md` | 0.9.1 | §3 and §7 the chains of D-915, §4 the exception of `SaveValues`, §9 the landscape rules |
 | `controlplane/core/internal/request/SPEC.md` | 0.2.0 | §5.1 `Find`, §7 the new rows |
@@ -117,6 +117,15 @@ The protobuf messages the spec leaves open take these fields:
 - `Draft`: `step`, `body` as `google.protobuf.Struct`, `update_time`.
 - `Values`: `level`, `application_id`, `scope_id`, `number`, `yaml`, `create_time`, `created_by`. `ListValuesRequest` has `application_id` and `include_history`.
 - Each list takes `page_size` and `page_token` and returns `total_size` (public API §7). No list takes a filter in this slice.
+- Every request on a project carries `organisation_id` and `project_id` at its top level. Every request on the organisation carries `organisation_id`.
+- A method on one application also carries `application_id`. `UpdateApplicationRequest` carries `application` and `update_mask` instead.
+- `ReplaceSourcesRequest` adds `sources` and `etag`. `ReplaceGraphRequest` adds `graph` and `etag`. Both answer with `application`.
+- `SaveDraftRequest` adds `draft`, and its PUT maps the body `*`. `GetDraftResponse` holds `draft`, and leaves it unset without a draft.
+- `SaveValuesRequest` adds `values` and `request_id`, and `SaveValuesResponse` holds `values`. `SaveValues` checks the `application_id` inside `values`.
+- `SetLabelsRequest` holds `organisation_id`, `landscape_id`, `labels`, and `etag`, and answers with `landscape`. It replaces every label (Q-556).
+- `UpdateRepositoryRequest` adds `repository` and `update_mask`. `UpdateLandscapeGroupRequest` adds `landscape_group` and `update_mask`.
+- Each enum follows the buf prefix, such as `VALUE_LEVEL_PROJECT`, `SOURCE_KIND_GIT`, `CONNECTION_MODE_ONLINE`, and `ENROLMENT_STATE_PENDING`.
+- Each create and change logs one INFO line with public IDs only, as `project created` does.
 - The reason enums `ApplicationErrorReason`, `RepositoryErrorReason`, and `LandscapeErrorReason` hold the reasons of their spec tables.
 
 ## The database
@@ -232,4 +241,6 @@ Step 4 passes this JSON to the workflow verbatim.
 
 ## Open questions
 
-None. Gate A confirmed that K-2 owns every query.
+1. Does `SetLabels` replace every label (Q-556)? Recommendation: replace. The build rests on it, and the operator confirms it at gate B.
+
+Gate A confirmed that K-2 owns every query.
