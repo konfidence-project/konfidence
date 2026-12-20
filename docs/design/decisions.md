@@ -9771,3 +9771,19 @@ D-919 applies D-838. M3 adds approved grants.
 - Replaces: none
 
 D-922 answers Q-556.
+
+## D-923 keeps a ring and its values as long as its name stays
+
+- Date: 2026-12-20
+- Stage: 3
+- Decision: `ReplaceGraph` matches rings by name. A ring whose name stays keeps its ID and its values. Values of a removed ring stay stored, and no list shows them. A new name is a new ring.
+- Rejected: New rings on each change of the graph, which detaches every value of a ring. Deleting the values of a removed ring, against D-840.
+- Replaces: none
+
+## D-924 takes only YAML files as paths of a values source
+
+- Date: 2026-12-20
+- Stage: 3
+- Decision: Each path of a values source ends in `.yaml` or `.yml`.
+- Rejected: Any path, whose mistake shows only in a later scan.
+- Replaces: none
