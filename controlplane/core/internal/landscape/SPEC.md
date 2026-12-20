@@ -1,6 +1,6 @@
 # Landscape specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920
 **Implementation plan:** none
 
 The capability `landscape` owns the landscapes of an organisation, their landscape groups, and the approval of their enrolment.
@@ -90,12 +90,12 @@ package konfidence.landscape.v1alpha1;
 // proto/konfidence/landscape/v1alpha1/landscape_service.proto
 service LandscapeService {
   rpc ListLandscapes(ListLandscapesRequest) returns (ListLandscapesResponse);                 // GET   …/organisations/{organisation_id}/landscapes
-  rpc GetLandscape(GetLandscapeRequest) returns (GetLandscapeResponse);                       // GET   …/landscapes/{landscape_id}
+  rpc GetLandscape(GetLandscapeRequest) returns (GetLandscapeResponse);                       // GET   …/organisations/{organisation_id}/landscapes/{landscape_id}
   rpc CreateLandscape(CreateLandscapeRequest) returns (CreateLandscapeResponse);              // POST  …/organisations/{organisation_id}/landscapes
-  rpc ConfirmEnrolment(ConfirmEnrolmentRequest) returns (ConfirmEnrolmentResponse);           // POST  …/landscapes/{landscape_id}:confirmEnrolment
-  rpc ApproveEnrolment(ApproveEnrolmentRequest) returns (ApproveEnrolmentResponse);           // POST  …/landscapes/{landscape_id}:approveEnrolment
-  rpc SetDeployMode(SetDeployModeRequest) returns (SetDeployModeResponse);                    // POST  …/landscapes/{landscape_id}:setDeployMode
-  rpc SetLabels(SetLabelsRequest) returns (SetLabelsResponse);                                // POST  …/landscapes/{landscape_id}:setLabels
+  rpc ConfirmEnrolment(ConfirmEnrolmentRequest) returns (ConfirmEnrolmentResponse);           // POST  …/organisations/{organisation_id}/landscapes/{landscape_id}:confirmEnrolment
+  rpc ApproveEnrolment(ApproveEnrolmentRequest) returns (ApproveEnrolmentResponse);           // POST  …/organisations/{organisation_id}/landscapes/{landscape_id}:approveEnrolment
+  rpc SetDeployMode(SetDeployModeRequest) returns (SetDeployModeResponse);                    // POST  …/organisations/{organisation_id}/landscapes/{landscape_id}:setDeployMode
+  rpc SetLabels(SetLabelsRequest) returns (SetLabelsResponse);                                // POST  …/organisations/{organisation_id}/landscapes/{landscape_id}:setLabels
   rpc ListLandscapeGroups(ListLandscapeGroupsRequest) returns (ListLandscapeGroupsResponse);  // GET   …/organisations/{organisation_id}/landscapeGroups
   rpc CreateLandscapeGroup(CreateLandscapeGroupRequest) returns (CreateLandscapeGroupResponse); // POST  …/organisations/{organisation_id}/landscapeGroups
   rpc UpdateLandscapeGroup(UpdateLandscapeGroupRequest) returns (UpdateLandscapeGroupResponse); // PATCH …/organisations/{organisation_id}/landscapeGroups/{landscape_group.id}
