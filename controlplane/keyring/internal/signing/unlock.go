@@ -216,13 +216,14 @@ func (s *Service) CreateKey(_ context.Context, req *keyringv1.CreateKeyRequest) 
 	return &keyringv1.CreateKeyResponse{Key: stored}, nil
 }
 
-// validCreateScope follows keyring spec §4: only TOKEN, STATEMENT, and
-// WEBHOOK_SECRET belong to organisations, and the last one requires it.
+// validCreateScope follows keyring spec §4: only TOKEN, STATEMENT,
+// WEBHOOK_SECRET, and GIT_CREDENTIAL belong to organisations, and the last two
+// require it.
 func validCreateScope(purpose keyringv1.KeyPurpose, organisationID string) bool {
 	switch purpose {
 	case keyringv1.KeyPurpose_KEY_PURPOSE_TOKEN, keyringv1.KeyPurpose_KEY_PURPOSE_STATEMENT:
 		return validScope(organisationID)
-	case keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET:
+	case keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET, keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL:
 		return organisationID != "" && validScope(organisationID)
 	default:
 		return organisationID == ""

@@ -32,6 +32,7 @@ var purposeTexts = map[keyringv1.KeyPurpose]string{
 	keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE:  "recovery-code",
 	keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR:  "authenticator",
 	keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET: "webhook-secret",
+	keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL: "git-credential",
 }
 
 func purposeText(p keyringv1.KeyPurpose) (string, bool) {

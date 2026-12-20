@@ -45,9 +45,13 @@ var purposeOf = map[keyringv1.KeyPurpose]string{
 	keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE:  keyfile.PurposeRecoveryCode,
 	keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR:  keyfile.PurposeAuthenticator,
 	keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET: purposeWebhookSecret,
+	keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL: purposeGitCredential,
 }
 
-const purposeWebhookSecret = "webhook-secret"
+const (
+	purposeWebhookSecret = "webhook-secret"
+	purposeGitCredential = "git-credential"
+)
 
 // algorithmOf is the algorithm of each purpose (keyring spec §4).
 var algorithmOf = map[keyringv1.KeyPurpose]string{
@@ -58,6 +62,7 @@ var algorithmOf = map[keyringv1.KeyPurpose]string{
 	keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE:  keyfile.AlgorithmHMAC,
 	keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR:  keyfile.AlgorithmAESGCM,
 	keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET: keyfile.AlgorithmAESGCM,
+	keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL: keyfile.AlgorithmAESGCM,
 }
 
 // payloadTypeOf is the payload type that each signing purpose accepts.

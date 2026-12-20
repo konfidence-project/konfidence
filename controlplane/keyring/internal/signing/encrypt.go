@@ -15,6 +15,7 @@ import (
 const (
 	maxContext    = 256
 	maxPlaintext  = 1 << 10
+	maxGitSecret  = 8 << 10
 	maxHmacSecret = 1 << 20
 	nonceSize     = 12
 	tagSize       = 16
@@ -31,17 +32,26 @@ func newGCM(secret []byte) (cipher.AEAD, error) {
 	return cipher.NewGCM(block)
 }
 
-// validEncryptScope applies the rule of keyring spec §6: a webhook secret has
-// an organisation, an authenticator secret has none.
+// validEncryptScope applies the rule of keyring spec §6: a webhook secret and a Git
+// credential have an organisation, an authenticator secret has none.
 func validEncryptScope(purpose keyringv1.KeyPurpose, organisationID string) bool {
 	switch purpose {
 	case keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR:
 		return organisationID == ""
-	case keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET:
+	case keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET, keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL:
 		return organisationID != "" && validScope(organisationID)
 	default:
 		return false
 	}
+}
+
+// plaintextLimit is 8 KiB for a Git credential, which can hold a GitHub App
+// key, and 1 KiB for every other purpose.
+func plaintextLimit(purpose keyringv1.KeyPurpose) int {
+	if purpose == keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL {
+		return maxGitSecret
+	}
+	return maxPlaintext
 }
 
 // Encrypt seals the plaintext with the key of the request. The context is
@@ -49,7 +59,7 @@ func validEncryptScope(purpose keyringv1.KeyPurpose, organisationID string) bool
 func (s *Service) Encrypt(_ context.Context, req *keyringv1.EncryptRequest) (*keyringv1.EncryptResponse, error) {
 	if !validEncryptScope(req.GetPurpose(), req.GetOrganisationId()) ||
 		len(req.GetContext()) < 1 || len(req.GetContext()) > maxContext ||
-		len(req.GetPlaintext()) < 1 || len(req.GetPlaintext()) > maxPlaintext {
+		len(req.GetPlaintext()) < 1 || len(req.GetPlaintext()) > plaintextLimit(req.GetPurpose()) {
 		return nil, invalidRequest()
 	}
 	secret, err := s.unwrap(req.GetPurpose(), req.GetOrganisationId(), req.GetKey())

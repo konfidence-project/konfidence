@@ -120,7 +120,8 @@ func (c *Client) Hmac(ctx context.Context, req *keyringv1.HmacRequest) (*keyring
 }
 
 // Encrypt encrypts with the key of the purpose. The scope is the installation,
-// or the organisation of the request.
+// or the organisation of the request. An organisation without a GIT_CREDENTIAL
+// key gets one first (keyring spec §7.2).
 func (c *Client) Encrypt(ctx context.Context, req *keyringv1.EncryptRequest) (*keyringv1.EncryptResponse, error) {
 	if !c.started.Load() {
 		return nil, unavailable()
@@ -138,7 +139,15 @@ func (c *Client) Encrypt(ctx context.Context, req *keyringv1.EncryptRequest) (*k
 		return nil, err
 	}
 	if !found {
-		return nil, notFound("key not found")
+		if req.GetPurpose() != keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL {
+			return nil, notFound("key not found")
+		}
+		if !org.Valid {
+			return nil, invalid("organisation_id missing")
+		}
+		if row, err = c.createKey(ctx, req.GetPurpose(), text, org); err != nil {
+			return nil, err
+		}
 	}
 	out := proto.Clone(req).(*keyringv1.EncryptRequest)
 	out.Key = wrappedOf(row)
