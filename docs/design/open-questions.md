@@ -274,10 +274,9 @@ D-LAND-03, D-LAND-04, D-XFER-06, and D-PROMO-05 name Flux objects and need a sec
 The design owner opened this topic on 2026-12-18.
 D-829 answered Q-547 on the same day, and D-833 answered Q-548.
 
-## The core specs of applications, landscapes, and grants have one open question
+## The core specs of applications, landscapes, and grants have no open question
 
 The design owner opened this topic on 2026-12-18.
 D-841 to D-846 answered Q-549 to Q-555 on the same day.
 
-- **Q-556** Does `SetLabels` replace every label of a landscape, or merge into them?
-  Recommendation: replace. A client then removes a label by leaving it out. The slice applications-api builds on this.
+D-922 answered Q-556 on 2026-12-20.

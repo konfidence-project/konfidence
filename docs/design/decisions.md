@@ -9761,3 +9761,13 @@ D-919 applies D-838. M3 adds approved grants.
 - Decision: `ReplaceGraph` needs `rollout.edit`. `CreateApplication` needs only `application.edit`, although it writes the first graph.
 - Rejected: `application.edit` on `ReplaceGraph`, which lets a Developer redraw the graph against D-416. `rollout.edit` on the create, which stops a Developer in the wizard.
 - Replaces: none
+
+## D-922 lets SetLabels replace every label of a landscape
+
+- Date: 2026-12-20
+- Stage: 3
+- Decision: `SetLabels` takes the whole set of labels and replaces the stored one. A label that the request leaves out goes away.
+- Rejected: Merging into the stored labels, which needs a second way to remove one.
+- Replaces: none
+
+D-922 answers Q-556.

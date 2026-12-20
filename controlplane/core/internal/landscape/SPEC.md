@@ -1,6 +1,6 @@
 # Landscape specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920
+**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920, D-922
 **Implementation plan:** none
 
 The capability `landscape` owns the landscapes of an organisation, their landscape groups, and the approval of their enrolment.
@@ -108,7 +108,7 @@ service LandscapeService {
 | `GetLandscape` | `Member{landscape_id}` | the same fields as in the list (D-915) |
 | `CreateLandscape` | `Permission{landscape.manage, organisation_id}` | `request_id` (D-842) |
 | `ConfirmEnrolment`, `ApproveEnrolment` | `Permission{landscape.manage, landscape_id}` | approval only under approved enrolment (D-915) |
-| `SetDeployMode`, `SetLabels` | `Permission{landscape.manage, landscape_id}` | etag (D-842, D-915) |
+| `SetDeployMode`, `SetLabels` | `Permission{landscape.manage, landscape_id}` | etag (D-842, D-915). `SetLabels` replaces every label (D-922) |
 | `ListLandscapeGroups` | `Member{organisation_id}` | |
 | `CreateLandscapeGroup` | `Permission{landscapegroup.edit, organisation_id}` | `request_id` (D-918) |
 | `UpdateLandscapeGroup` | `Permission{landscapegroup.edit, organisation_id}` | etag |
