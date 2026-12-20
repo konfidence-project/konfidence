@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strconv"
+	"strings"
 
 	"buf.build/go/protovalidate"
 	connect "connectrpc.com/connect/v2"
@@ -78,6 +80,11 @@ func (c *checked) Receive(msg any) error {
 }
 
 func validate(msg proto.Message) error {
+	if bad := findNUL(msg.ProtoReflect(), ""); bad != nil {
+		return apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "request is invalid", &errdetails.BadRequest{
+			FieldViolations: []*errdetails.BadRequest_FieldViolation{bad},
+		})
+	}
 	err := protovalidate.Validate(msg)
 	if err == nil {
 		return nil
@@ -95,6 +102,76 @@ func validate(msg proto.Message) error {
 		})
 	}
 	return apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "request is invalid", bad)
+}
+
+const nulRule = "string.no_nul"
+
+// findNUL returns the first violation of "no string holds U+0000" (D-931). It
+// walks every field, so map keys and the strings of a google.protobuf.Struct
+// are covered too. The path names the field and never carries a key or a
+// value, because either may be what the caller must not see echoed.
+func findNUL(m protoreflect.Message, path string) *errdetails.BadRequest_FieldViolation {
+	var found *errdetails.BadRequest_FieldViolation
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		found = findNULField(fd, v, join(path, string(fd.Name())))
+		return found == nil
+	})
+	return found
+}
+
+func findNULField(fd protoreflect.FieldDescriptor, v protoreflect.Value, path string) *errdetails.BadRequest_FieldViolation {
+	switch {
+	case fd.IsMap():
+		var found *errdetails.BadRequest_FieldViolation
+		v.Map().Range(func(k protoreflect.MapKey, mv protoreflect.Value) bool {
+			if fd.MapKey().Kind() == protoreflect.StringKind && hasNUL(k.String()) {
+				found = nulViolation(path + "[key]")
+				return false
+			}
+			found = findNULValue(fd.MapValue(), mv, path+"[]")
+			return found == nil
+		})
+		return found
+	case fd.IsList():
+		l := v.List()
+		for i := 0; i < l.Len(); i++ {
+			if f := findNULValue(fd, l.Get(i), path+"["+strconv.Itoa(i)+"]"); f != nil {
+				return f
+			}
+		}
+		return nil
+	default:
+		return findNULValue(fd, v, path)
+	}
+}
+
+func findNULValue(fd protoreflect.FieldDescriptor, v protoreflect.Value, path string) *errdetails.BadRequest_FieldViolation {
+	switch fd.Kind() {
+	case protoreflect.StringKind:
+		if hasNUL(v.String()) {
+			return nulViolation(path)
+		}
+	case protoreflect.MessageKind, protoreflect.GroupKind:
+		return findNUL(v.Message(), path)
+	}
+	return nil
+}
+
+func hasNUL(s string) bool { return strings.IndexByte(s, 0) >= 0 }
+
+func join(path, name string) string {
+	if path == "" {
+		return name
+	}
+	return path + "." + name
+}
+
+func nulViolation(path string) *errdetails.BadRequest_FieldViolation {
+	return &errdetails.BadRequest_FieldViolation{
+		Field:       path,
+		Description: "must not contain the NUL character",
+		Reason:      nulRule,
+	}
 }
 
 // unreadable names the reason when the transport could not read a message. Any
