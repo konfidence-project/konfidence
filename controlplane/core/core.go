@@ -17,27 +17,33 @@ import (
 
 	"konfidence.cloud/api/konfidence/access/v1alpha1/accessv1alpha1connect"
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
+	"konfidence.cloud/api/konfidence/application/v1alpha1/applicationv1alpha1connect"
 	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/jobs/v1/jobsv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
 	"konfidence.cloud/api/konfidence/jobs/v1alpha1/jobsv1alpha1connect"
+	"konfidence.cloud/api/konfidence/landscape/v1alpha1/landscapev1alpha1connect"
 	"konfidence.cloud/api/konfidence/member/v1alpha1/memberv1alpha1connect"
 	"konfidence.cloud/api/konfidence/organisation/v1alpha1/organisationv1alpha1connect"
 	"konfidence.cloud/api/konfidence/project/v1alpha1/projectv1alpha1connect"
+	"konfidence.cloud/api/konfidence/repository/v1alpha1/repositoryv1alpha1connect"
 	"konfidence.cloud/api/konfidence/setup/v1alpha1/setupv1alpha1connect"
 	"konfidence.cloud/api/konfidence/superadmin/v1alpha1/superadminv1alpha1connect"
 	"konfidence.cloud/controlplane/core/internal/access"
 	"konfidence.cloud/controlplane/core/internal/account"
 	"konfidence.cloud/controlplane/core/internal/apierror"
+	"konfidence.cloud/controlplane/core/internal/application"
 	"konfidence.cloud/controlplane/core/internal/binding"
 	"konfidence.cloud/controlplane/core/internal/broker"
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/keyring"
+	"konfidence.cloud/controlplane/core/internal/landscape"
 	"konfidence.cloud/controlplane/core/internal/login"
 	"konfidence.cloud/controlplane/core/internal/member"
 	"konfidence.cloud/controlplane/core/internal/organisation"
 	"konfidence.cloud/controlplane/core/internal/project"
+	"konfidence.cloud/controlplane/core/internal/repository"
 	"konfidence.cloud/controlplane/core/internal/setup"
 	"konfidence.cloud/controlplane/core/internal/superadmin"
 	"konfidence.cloud/controlplane/core/internal/validation"
@@ -77,6 +83,9 @@ func publicMethods(
 	projectSvc projectv1alpha1connect.ProjectServiceHandler,
 	settingsSvc organisationv1alpha1connect.OrganisationSettingsServiceHandler,
 	backgroundSvc jobsv1alpha1connect.BackgroundJobServiceHandler,
+	landscapeSvc landscapev1alpha1connect.LandscapeServiceHandler,
+	repositorySvc repositoryv1alpha1connect.RepositoryServiceHandler,
+	applicationSvc applicationv1alpha1connect.ApplicationServiceHandler,
 ) []connect.Method {
 	var methods []connect.Method
 	methods = append(methods, access.Methods(func(s *connect.Server) { setupv1alpha1connect.RegisterSetupServiceHandler(s, setupSvc) })...)
@@ -94,6 +103,11 @@ func publicMethods(
 	})...)
 	methods = append(methods, access.Methods(func(s *connect.Server) {
 		jobsv1alpha1connect.RegisterBackgroundJobServiceHandler(s, backgroundSvc)
+	})...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { landscapev1alpha1connect.RegisterLandscapeServiceHandler(s, landscapeSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { repositoryv1alpha1connect.RegisterRepositoryServiceHandler(s, repositorySvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) {
+		applicationv1alpha1connect.RegisterApplicationServiceHandler(s, applicationSvc)
 	})...)
 	return methods
 }
@@ -125,6 +139,9 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		projectv1alpha1connect.UnimplementedProjectServiceHandler{},
 		organisationv1alpha1connect.UnimplementedOrganisationSettingsServiceHandler{},
 		jobsv1alpha1connect.UnimplementedBackgroundJobServiceHandler{},
+		landscapev1alpha1connect.UnimplementedLandscapeServiceHandler{},
+		repositoryv1alpha1connect.UnimplementedRepositoryServiceHandler{},
+		applicationv1alpha1connect.UnimplementedApplicationServiceHandler{},
 	), opts.publicMethods...)); err != nil {
 		return nil, fmt.Errorf("public api: %w", err)
 	}
@@ -181,6 +198,9 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		project.NewService(pool, env.Logger),
 		organisation.NewSettingsService(pool, env.Logger),
 		jobBroker.BackgroundHandler(),
+		landscape.NewService(pool, env.Logger),
+		repository.NewService(pool, keyringClient, env.Logger),
+		application.NewService(pool, env.Logger),
 	), opts.publicMethods...)
 	versions, err := embeddedVersions()
 	if err != nil {
@@ -259,6 +279,20 @@ func newDirectory(pool *db.Pool) access.Directory {
 				return false, err
 			}
 			return s.ProjectOwnersInvite, nil
+		},
+		ApplicationProject: func(ctx context.Context, applicationID uuid.UUID) (uuid.UUID, error) {
+			id, err := application.ProjectOf(ctx, pool, applicationID)
+			if errors.Is(err, application.ErrNotFound) {
+				return uuid.Nil, access.ErrScopeNotFound
+			}
+			return id, err
+		},
+		LandscapeOrganisation: func(ctx context.Context, landscapeID uuid.UUID) (uuid.UUID, error) {
+			id, err := landscape.OrganisationOf(ctx, pool, landscapeID)
+			if errors.Is(err, landscape.ErrNotFound) {
+				return uuid.Nil, access.ErrScopeNotFound
+			}
+			return id, err
 		},
 	}
 }
