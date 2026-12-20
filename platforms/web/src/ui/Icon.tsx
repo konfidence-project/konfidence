@@ -97,6 +97,9 @@ const icons = {
   approve: <path d="M5.4 8.2L7.2 10l3.6-3.8M8 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2z" />,
   plus: <path strokeLinecap="round" d="M8 3.5v9M3.5 8h9" />,
   check: <path {...round} d="M3.5 8.5l3 3 6-7" />,
+  share: (
+    <path d="M5.3 8a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM14.3 3.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM14.3 12.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM5.2 7.2l5.6-3M5.2 8.8l5.6 3" />
+  ),
   chevronDown: <path {...round} d="M4.5 6.5L8 10l3.5-3.5" />,
 } satisfies Record<string, ReactNode>;
 

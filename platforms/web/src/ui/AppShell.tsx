@@ -14,10 +14,11 @@ import {
 } from "./Navigation";
 import { ProjectSidebar, type ProjectNavigation } from "./ProjectSidebar";
 import { ProjectSwitcher, type ProjectSwitcherProps } from "./ProjectSwitcher";
+import { Steps, type StepsNavigation } from "./Steps";
 import { SudoIndicator, type SudoIndicatorProps } from "./SudoIndicator";
 import { UserMenu, type UserMenuProps } from "./UserMenu";
 
-export type { MainNavigation, NavEntry, ProjectNavigation, SettingsNavigation };
+export type { MainNavigation, NavEntry, ProjectNavigation, SettingsNavigation, StepsNavigation };
 
 // What the top bar shows beyond the logo, the disabled controls, and the avatar (web spec §5c).
 export type TopBarProps = {
@@ -30,7 +31,7 @@ export type TopBarProps = {
 
 export type AppShellProps = UserMenuProps & {
   // Without navigation, the page is a full screen: no sidebar and no button for it.
-  navigation?: NavigationProps["navigation"] | ProjectNavigation;
+  navigation?: NavigationProps["navigation"] | ProjectNavigation | StepsNavigation;
   currentHref?: string;
   breadcrumbs?: Crumb[];
   topBar?: TopBarProps;
@@ -73,7 +74,9 @@ export function AppShell(props: AppShellProps) {
   const currentHref = props.currentHref ?? "";
   const navigation = props.navigation;
   const nav =
-    navigation === undefined ? null : "projectHrefs" in navigation ? (
+    navigation === undefined ? null : "steps" in navigation ? (
+      <Steps navigation={navigation} />
+    ) : "projectHrefs" in navigation ? (
       <ProjectSidebar navigation={navigation} currentHref={currentHref} />
     ) : (
       <Navigation navigation={navigation} currentHref={currentHref} />

@@ -98,6 +98,8 @@ export function Table<Row>(props: {
   action?: (row: Row) => ReactNode;
   actionHeader?: string;
   pager?: Pager;
+  // One row in the selection colour above the rows. It counts in no range.
+  leadingRow?: ReactNode;
 }) {
   const tracks = props.columns.map((column) => `minmax(0,${column.share}fr)`);
   if (props.action) tracks.push("150px");
@@ -133,6 +135,19 @@ export function Table<Row>(props: {
         </tr>
       </thead>
       <tbody role="rowgroup" className="block">
+        {props.leadingRow === undefined ? null : (
+          <tr
+            role="row"
+            className="block border-t border-border-subtle bg-surface-selection p-4 lg:px-5"
+          >
+            <td
+              role="cell"
+              className="block min-w-0 break-words text-body-regular text-text-primary"
+            >
+              {props.leadingRow}
+            </td>
+          </tr>
+        )}
         {props.rows.map((row) => (
           <tr
             key={props.rowKey(row)}

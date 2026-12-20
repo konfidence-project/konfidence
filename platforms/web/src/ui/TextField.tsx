@@ -15,6 +15,8 @@ export function TextField(props: {
   error?: string;
   isDisabled?: boolean;
   autoFocus?: boolean;
+  placeholder?: string;
+  monospace?: boolean;
 }) {
   return (
     <AriaTextField
@@ -30,7 +32,10 @@ export function TextField(props: {
       className="flex flex-col gap-1"
     >
       <Label className="text-compact-strong text-text-primary">{props.label}</Label>
-      <Input className={`${inputClass} text-body-regular`} />
+      <Input
+        placeholder={props.placeholder}
+        className={`${inputClass} ${props.monospace ? "font-mono text-mono-meta" : "text-body-regular"}`}
+      />
       <FieldError className="text-meta-regular text-status-error-fg">{props.error}</FieldError>
       {props.hint === undefined ? null : (
         <Text slot="description" className="font-mono text-mono-meta text-text-secondary">

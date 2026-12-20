@@ -3,6 +3,7 @@ import { AppShell } from "./AppShell";
 import type { Crumb } from "./Breadcrumbs";
 import type { TopBarProps } from "./AppShell";
 import type { MainNavigation, SettingsNavigation } from "./Navigation";
+import type { StepsNavigation } from "./Steps";
 import type { ProjectNavigation } from "./ProjectSidebar";
 import type { UserMenuProps } from "./UserMenu";
 
@@ -31,6 +32,10 @@ export function Page(props: {
   title: string;
   breadcrumbs: Crumb[];
   action?: ReactNode;
+  // Stands above the title, such as "Step 2 of 5".
+  eyebrow?: string;
+  // Replaces the navigation of the shell, such as the steps of the wizard.
+  navigation?: StepsNavigation;
   section: "installation" | "settings" | "project";
   children: ReactNode;
 }) {
@@ -43,11 +48,12 @@ export function Page(props: {
   return (
     <AppShell
       navigation={
-        props.section === "settings"
+        props.navigation ??
+        (props.section === "settings"
           ? shell.settingsNavigation
           : props.section === "project"
             ? shell.projectNavigation
-            : shell.navigation
+            : shell.navigation)
       }
       topBar={shell.topBar}
       currentHref={shell.currentHref}
@@ -59,6 +65,9 @@ export function Page(props: {
       accountHref={shell.accountHref}
     >
       <div className="flex flex-col gap-3">
+        {props.eyebrow === undefined ? null : (
+          <p className="-mb-2 text-label-eyebrow text-text-secondary uppercase">{props.eyebrow}</p>
+        )}
         <div className="flex flex-col gap-3 lg:min-h-9 lg:flex-row lg:items-center lg:justify-between">
           <h1 className="text-heading-h1 text-text-primary">{props.title}</h1>
           {props.action === undefined ? null : (

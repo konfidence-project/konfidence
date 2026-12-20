@@ -1,4 +1,5 @@
 import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
+import { pathToString } from "@bufbuild/protobuf/reflect";
 import { createValidator } from "@bufbuild/protovalidate";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ErrorInfoSchema } from "kden-api/google/rpc/error_details_pb";
@@ -19,6 +20,26 @@ export function invalidFields<Desc extends DescMessage>(
     }
   }
   return fields;
+}
+
+export type FieldViolation = {
+  // The path of the field in the message, such as `application.sources[0].path`.
+  path: string;
+  // The ID of the rule that the input breaks.
+  ruleId: string;
+};
+
+// Returns the path and the rule ID of each violation of a request message.
+export function violations<Desc extends DescMessage>(
+  schema: Desc,
+  init: MessageInitShape<Desc>,
+): FieldViolation[] {
+  const result = validator.validate(schema, create(schema, init));
+  if (result.kind !== "invalid") return [];
+  return result.violations.map((violation) => ({
+    path: pathToString(violation.field),
+    ruleId: violation.ruleId,
+  }));
 }
 
 // The reason of an error is the name of an error reason enum in its ErrorInfo (public API spec §10).
