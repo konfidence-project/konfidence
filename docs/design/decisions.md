@@ -9921,3 +9921,23 @@ The design check compares the pages at 320 px with this rule.
 - Replaces: none
 
 D-939 applies D-839.
+
+## D-940 lets every feature import the session feature
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: `features/session` is the one feature that other features import. It holds the guard of every page, the current project, and the breadcrumbs of a project.
+- Rejected: Moving the guard to `ui/`, because a component in `ui/` never calls the API.
+- Replaces: none
+
+The operator chose this at gate A of plan 11.
+
+## D-941 ends every slice with a fast-forward of the local v2
+
+- Date: 2026-12-20
+- Stage: 8
+- Decision: Every slice ends with a fast-forward of the local `v2`. It opens no pull request. A push waits for the word of the operator.
+- Rejected: A pull request for each slice, as D-561 asks.
+- Replaces: D-561 in part, and extends D-810 to every slice
+
+The operator chose this at gate A of plan 11.

@@ -21,8 +21,8 @@ Read `docs/design/build-plan.md` first.
 ## Every feature slice follows the feature-delivery skill
 
 - Run [`.claude/skills/feature-delivery/`](.claude/skills/feature-delivery/SKILL.md) for every feature slice (D-561).
-- A slice runs a spec gate, a reviewed plan, a build workflow, a final review, and a pull request.
-- The operator signs off the plan and the final findings. The operator merges into `v2` by rebase.
+- A slice runs a spec gate, a reviewed plan, a build workflow, and a final review. It ends with a fast-forward of the local `v2` (D-941).
+- The operator signs off the plan and the final findings. A push waits for the operator.
 
 ## The layout spec decides where code lives
 
