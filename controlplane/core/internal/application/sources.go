@@ -72,6 +72,9 @@ func sourcesFromProto(field string, in []*applicationv1alpha1.Source) ([]Source,
 			if !validPath(p) {
 				return nil, errInvalid(field, "a path must be relative and must not hold ..")
 			}
+			if out.Role == ApplicationSourceRoleVALUES && !strings.HasSuffix(p, ".yaml") && !strings.HasSuffix(p, ".yml") {
+				return nil, errInvalid(field, "a path of a values source must end in .yaml or .yml")
+			}
 		}
 		out.Paths = append([]string(nil), s.GetPaths()...)
 
