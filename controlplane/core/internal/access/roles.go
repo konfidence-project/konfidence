@@ -47,7 +47,7 @@ var catalogue = []string{
 	"promotion.cancel",
 	"landscape.read",
 	"landscapegroup.edit",
-	"landscape.enrol",
+	"landscape.manage",
 	"key.edit",
 	"gate.override",
 }

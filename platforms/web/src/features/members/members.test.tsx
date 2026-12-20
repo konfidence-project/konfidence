@@ -65,7 +65,7 @@ const onlyOnOrganisation = [
   "serviceaccount.edit",
   "project.create",
   "landscapegroup.edit",
-  "landscape.enrol",
+  "landscape.manage",
   "key.edit",
   "gate.override",
 ];

@@ -225,7 +225,7 @@ function usePermissionGroups(): { id: string; label: string; permissions: string
     {
       id: "landscapes",
       label: t`Landscape groups and enrolments`,
-      permissions: ["landscapegroup.edit", "landscape.enrol"],
+      permissions: ["landscapegroup.edit", "landscape.manage"],
     },
     { id: "keys", label: t`Signing keys`, permissions: ["key.edit"] },
     { id: "override", label: t`Override a failed gate`, permissions: ["gate.override"] },
