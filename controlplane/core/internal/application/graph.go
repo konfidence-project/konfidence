@@ -124,11 +124,30 @@ func checkTargets(ctx context.Context, r db.Reader, organisationID uuid.UUID, g 
 	return landscape.CheckTargets(ctx, r, organisationID, groups, landscapes)
 }
 
+// clearGraph deletes every edge and member, and the rings whose name is not in
+// the new graph. The other rings keep their ID and their values (D-923).
+func clearGraph(ctx context.Context, q *Queries, applicationID uuid.UUID, next RolloutGraph) error {
+	names := make([]string, 0, len(next.Rings))
+	for _, ring := range next.Rings {
+		names = append(names, ring.Name)
+	}
+	if err := q.DeleteEdges(ctx, applicationID); err != nil {
+		return fmt.Errorf("application: delete edges: %w", err)
+	}
+	if err := q.DeleteRingMembers(ctx, applicationID); err != nil {
+		return fmt.Errorf("application: delete ring members: %w", err)
+	}
+	if err := q.DeleteOtherRings(ctx, DeleteOtherRingsParams{ApplicationID: applicationID, Names: names}); err != nil {
+		return fmt.Errorf("application: delete rings: %w", err)
+	}
+	return nil
+}
+
 func writeGraph(ctx context.Context, q *Queries, applicationID uuid.UUID, g RolloutGraph) error {
 	for _, ring := range g.Rings {
-		ringID, err := q.InsertRing(ctx, InsertRingParams{ApplicationID: applicationID, Name: ring.Name})
+		ringID, err := q.UpsertRing(ctx, UpsertRingParams{ApplicationID: applicationID, Name: ring.Name})
 		if err != nil {
-			return fmt.Errorf("application: insert ring: %w", err)
+			return fmt.Errorf("application: upsert ring: %w", err)
 		}
 		for _, id := range ring.GroupIDs {
 			if err := q.InsertRingMember(ctx, InsertRingMemberParams{RingID: ringID, LandscapeGroupID: uuid.NullUUID{UUID: id, Valid: true}}); err != nil {
@@ -171,7 +190,8 @@ func graphToProto(g RolloutGraph) *applicationv1alpha1.Graph {
 	return out
 }
 
-// ReplaceGraph replaces every ring and edge of the application at the version of the etag (D-921).
+// ReplaceGraph replaces the rollout graph of the application at the version of the etag (D-921).
+// It matches rings by name (D-923).
 func (s *Service) ReplaceGraph(ctx context.Context, req *applicationv1alpha1.ReplaceGraphRequest) (*applicationv1alpha1.ReplaceGraphResponse, error) {
 	org, prj, err := scopeOf(req.GetOrganisationId(), req.GetProjectId())
 	if err != nil {
@@ -209,8 +229,8 @@ func (s *Service) ReplaceGraph(ctx context.Context, req *applicationv1alpha1.Rep
 		if err := checkTargets(ctx, tx, org, graph); err != nil {
 			return err
 		}
-		if err := q.DeleteRings(ctx, id); err != nil {
-			return fmt.Errorf("application: delete rings: %w", err)
+		if err := clearGraph(ctx, q, id, graph); err != nil {
+			return err
 		}
 		if err := writeGraph(ctx, q, id, graph); err != nil {
 			return err

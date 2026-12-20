@@ -61,9 +61,11 @@ FROM application.source
 WHERE application_id = @application_id
 ORDER BY rank;
 
--- name: InsertRing :one
+-- A ring whose name stays keeps its ID, because its values hang on it (D-923).
+-- name: UpsertRing :one
 INSERT INTO application.ring (application_id, name)
 VALUES (@application_id, @name)
+ON CONFLICT (application_id, name) DO UPDATE SET name = EXCLUDED.name
 RETURNING id;
 
 -- Exactly one of the two IDs is set.
@@ -80,9 +82,20 @@ JOIN application.ring AS t ON t.application_id = f.application_id
 WHERE f.application_id = @application_id AND f.name = @from_ring AND t.name = @to_ring;
 
 -- The members and edges go with their rings.
--- name: DeleteRings :exec
+-- name: DeleteOtherRings :exec
 DELETE FROM application.ring
-WHERE application_id = @application_id;
+WHERE application_id = @application_id AND name <> ALL (@names::text[]);
+
+-- name: DeleteRingMembers :exec
+DELETE FROM application.ring_member AS m
+USING application.ring AS r
+WHERE r.id = m.ring_id AND r.application_id = @application_id;
+
+-- Both ends of an edge lie in one application.
+-- name: DeleteEdges :exec
+DELETE FROM application.edge AS e
+USING application.ring AS r
+WHERE r.id = e.from_ring_id AND r.application_id = @application_id;
 
 -- name: ListRings :many
 SELECT id, name
@@ -124,7 +137,7 @@ LEFT JOIN application.values AS v
 RETURNING id, project_id, application_id, level, scope_id, number, yaml, created_by, created_at;
 
 -- The newest version of each level and scope, or every version with include_history.
--- A NULL application_id lists the whole project.
+-- A NULL application_id lists the whole project. The values of a removed ring stay out (D-923).
 -- name: ListValues :many
 SELECT v.id, v.project_id, v.application_id, v.level, v.scope_id, v.number, v.yaml, v.created_by, v.created_at
 FROM application.values AS v
@@ -138,6 +151,7 @@ WHERE v.project_id = @project_id
           AND n.level = v.level
           AND n.scope_id IS NOT DISTINCT FROM v.scope_id
           AND n.number > v.number))
+  AND (v.level <> 'RING' OR EXISTS (SELECT 1 FROM application.ring AS r WHERE r.id = v.scope_id))
   AND v.id > @after_id::uuid
 ORDER BY v.id
 LIMIT @n;
@@ -154,7 +168,8 @@ WHERE v.project_id = @project_id
           AND n.application_id IS NOT DISTINCT FROM v.application_id
           AND n.level = v.level
           AND n.scope_id IS NOT DISTINCT FROM v.scope_id
-          AND n.number > v.number));
+          AND n.number > v.number))
+  AND (v.level <> 'RING' OR EXISTS (SELECT 1 FROM application.ring AS r WHERE r.id = v.scope_id));
 
 -- name: UpsertDraft :one
 INSERT INTO application.draft (project_id, account_id, step, body)

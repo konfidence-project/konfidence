@@ -77,6 +77,7 @@ WHERE v.project_id = $1
           AND n.level = v.level
           AND n.scope_id IS NOT DISTINCT FROM v.scope_id
           AND n.number > v.number))
+  AND (v.level <> 'RING' OR EXISTS (SELECT 1 FROM application.ring AS r WHERE r.id = v.scope_id))
 `
 
 type CountValuesParams struct {
@@ -143,14 +144,42 @@ func (q *Queries) DeleteDraft(ctx context.Context, arg DeleteDraftParams) error 
 	return err
 }
 
-const deleteRings = `-- name: DeleteRings :exec
-DELETE FROM application.ring
-WHERE application_id = $1
+const deleteEdges = `-- name: DeleteEdges :exec
+DELETE FROM application.edge AS e
+USING application.ring AS r
+WHERE r.id = e.from_ring_id AND r.application_id = $1
 `
 
+// Both ends of an edge lie in one application.
+func (q *Queries) DeleteEdges(ctx context.Context, applicationID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteEdges, applicationID)
+	return err
+}
+
+const deleteOtherRings = `-- name: DeleteOtherRings :exec
+DELETE FROM application.ring
+WHERE application_id = $1 AND name <> ALL ($2::text[])
+`
+
+type DeleteOtherRingsParams struct {
+	ApplicationID uuid.UUID
+	Names         []string
+}
+
 // The members and edges go with their rings.
-func (q *Queries) DeleteRings(ctx context.Context, applicationID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteRings, applicationID)
+func (q *Queries) DeleteOtherRings(ctx context.Context, arg DeleteOtherRingsParams) error {
+	_, err := q.db.Exec(ctx, deleteOtherRings, arg.ApplicationID, arg.Names)
+	return err
+}
+
+const deleteRingMembers = `-- name: DeleteRingMembers :exec
+DELETE FROM application.ring_member AS m
+USING application.ring AS r
+WHERE r.id = m.ring_id AND r.application_id = $1
+`
+
+func (q *Queries) DeleteRingMembers(ctx context.Context, applicationID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRingMembers, applicationID)
 	return err
 }
 
@@ -245,24 +274,6 @@ func (q *Queries) InsertEdge(ctx context.Context, arg InsertEdgeParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const insertRing = `-- name: InsertRing :one
-INSERT INTO application.ring (application_id, name)
-VALUES ($1, $2)
-RETURNING id
-`
-
-type InsertRingParams struct {
-	ApplicationID uuid.UUID
-	Name          string
-}
-
-func (q *Queries) InsertRing(ctx context.Context, arg InsertRingParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, insertRing, arg.ApplicationID, arg.Name)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
 }
 
 const insertRingMember = `-- name: InsertRingMember :exec
@@ -531,6 +542,7 @@ WHERE v.project_id = $1
           AND n.level = v.level
           AND n.scope_id IS NOT DISTINCT FROM v.scope_id
           AND n.number > v.number))
+  AND (v.level <> 'RING' OR EXISTS (SELECT 1 FROM application.ring AS r WHERE r.id = v.scope_id))
   AND v.id > $4::uuid
 ORDER BY v.id
 LIMIT $5
@@ -557,7 +569,7 @@ type ListValuesRow struct {
 }
 
 // The newest version of each level and scope, or every version with include_history.
-// A NULL application_id lists the whole project.
+// A NULL application_id lists the whole project. The values of a removed ring stay out (D-923).
 func (q *Queries) ListValues(ctx context.Context, arg ListValuesParams) ([]ListValuesRow, error) {
 	rows, err := q.db.Query(ctx, listValues,
 		arg.ProjectID,
@@ -772,4 +784,24 @@ func (q *Queries) UpsertDraft(ctx context.Context, arg UpsertDraftParams) (Upser
 	var i UpsertDraftRow
 	err := row.Scan(&i.Step, &i.Body, &i.UpdatedAt)
 	return i, err
+}
+
+const upsertRing = `-- name: UpsertRing :one
+INSERT INTO application.ring (application_id, name)
+VALUES ($1, $2)
+ON CONFLICT (application_id, name) DO UPDATE SET name = EXCLUDED.name
+RETURNING id
+`
+
+type UpsertRingParams struct {
+	ApplicationID uuid.UUID
+	Name          string
+}
+
+// A ring whose name stays keeps its ID, because its values hang on it (D-923).
+func (q *Queries) UpsertRing(ctx context.Context, arg UpsertRingParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, upsertRing, arg.ApplicationID, arg.Name)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }

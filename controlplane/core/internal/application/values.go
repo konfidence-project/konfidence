@@ -49,10 +49,11 @@ func levelToProto(l ApplicationValueLevel) applicationv1alpha1.ValueLevel {
 	return applicationv1alpha1.ValueLevel_VALUE_LEVEL_UNSPECIFIED
 }
 
-// checkMapping applies application §8: the document is a YAML mapping.
+// checkMapping applies application §8: one YAML document, and it is a mapping.
+// Load refuses a second document, which Unmarshal ignores.
 func checkMapping(doc string) bool {
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(doc), &node); err != nil {
+	if err := yaml.Load([]byte(doc), &node, yaml.WithV3Defaults()); err != nil {
 		return false
 	}
 	return node.Kind == yaml.DocumentNode && len(node.Content) == 1 && node.Content[0].Kind == yaml.MappingNode
@@ -85,12 +86,7 @@ func valuesToProto(level ApplicationValueLevel, applicationID, scopeID uuid.Null
 	if scopeID.Valid {
 		switch level {
 		case ApplicationValueLevelRING:
-			// A ring replaced with the graph leaves its values behind: show its ID then.
-			if name, ok := rings[scopeID.UUID]; ok {
-				out.ScopeId = name
-			} else {
-				out.ScopeId = scopeID.UUID.String()
-			}
+			out.ScopeId = rings[scopeID.UUID]
 		case ApplicationValueLevelLANDSCAPEGROUP:
 			out.ScopeId = publicid.Format(publicid.LandscapeGroup, scopeID.UUID)
 		case ApplicationValueLevelLANDSCAPE:
