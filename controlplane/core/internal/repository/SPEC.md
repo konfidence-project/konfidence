@@ -1,6 +1,6 @@
 # Repository specification
 
-**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918
+**Version:** 0.2.3 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938
 **Implementation plan:** `docs/plans/10-applications-api.md`
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.
@@ -117,6 +117,8 @@ message CreateCredentialRequest {
 - It MUST store the canonical URL. Every other host MUST answer `INVALID_REQUEST` (D-504).
 - A second create with the same canonical URL in the project MUST return the first repository and change nothing.
 - `credential_id` MUST name a credential of the same project. Another one MUST answer `not_found`.
+- The schema MUST hold the URL forms and the rule on the two App IDs (D-930, public API spec §11).
+- A change of the credential MUST apply to every application that reads the repository (D-938).
 - A change of the credential MUST start a scan of the repository at once (scanner spec §10).
 
 ## 7. A credential keeps its secret write-only
@@ -165,7 +167,7 @@ message CreateCredentialRequest {
 | Add a credential kind | yes | Add its secret shape to section 7 and its hand-over to scanner spec §9. |
 | Rotate the secret of a credential in place | no | Specify the rotation with the keyring first (D-733). |
 
-## 10. Version 0.2.2 does not cover these cases
+## 10. Version 0.2.3 does not cover these cases
 
 - Deleting a repository or a credential while a source names it.
 - Rotating the secret of a credential.

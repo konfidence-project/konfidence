@@ -26,6 +26,15 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Hide every action whose permission `GetMyAccess` does not return. The role picker shows roles a person cannot grant as disabled, with the reason.
 - `SUDO_REQUIRED` opens "Confirm it's you" in place, then repeats the same call. Passkey or authenticator code only.
 - Tables show 25 rows, "1–25 of 132", and keep the tokens of earlier pages for "previous". Roles change through the row menu. Empty states sit on the canvas.
+- The Applications page shows the draft of the person first. One person has one draft per project, so "Add an application" opens it.
+- The wizard has five steps below `…/applications/new/`. A step beyond the reached one leads back to it.
+- The draft has `version: 1` and the shape of spec §9l.1. It never holds a secret or any input of "New credential".
+- Saves of the draft run one at a time. `Create application` waits for the last one, so no late save brings the draft back.
+- A known repository shows its stored credential. Another choice calls `UpdateRepository` after a warning.
+- Picking a landscape group or a landscape creates its ring. Count distinct landscapes by label, also pending ones.
+- The rollout graph is our own SVG with a control for every edit. Below 640 px it is a list in rollout order.
+- The overview and the list show only what the API returns. No state, release, or scan time exists yet.
+- The settings of an application hold General and Sources. The other sections are inactive pages.
 - A stale etag shows "Changed by someone else" and keeps the input.
 - Inactive pages and controls send no request beyond the shell.
 - A new link shows once in the link card and lives in memory only. It never reaches the history or storage.

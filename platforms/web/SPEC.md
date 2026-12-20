@@ -1,11 +1,12 @@
 # Web UI specification
 
-**Version:** 0.8.1 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-842
-**Implementation plan:** `docs/plans/06-projects-and-roles.md`
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939
+**Implementation plan:** `docs/plans/11-application-wizard.md`
 
 The web UI is the browser client of the control plane.
 This version covers the setup, login, invites, organisations, and the sign-in settings.
 It also covers projects, members, roles, and sudo mode.
+It also covers the wizard, the list, the overview, and the first settings of an application.
 Engineers and AI agents read this spec before they add a route, a feature, a component, or a test.
 The folder `platforms/web` implements it.
 
@@ -31,7 +32,11 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Landing project | The project that `GetLandingProject` returns for a person in one organisation (D-789). |
 | Sudo mode | A short time after a proof of the person, in which protected actions run (D-757, D-793). |
 | Inactive element | A control or page that P4b draws, but whose slice comes later (D-800). |
-| Data table | The one table component of People, Members, Invites, and Roles (D-792). |
+| Data table | The one table component of People, Members, Invites, Roles, and Applications (D-792). |
+| Wizard | The five steps that create an application: Application, Sources, Landscapes, Rollout graph, and Review (D-822, D-830). |
+| Target | A landscape group or a single landscape that a person picks for an application. |
+| Reached step | The highest step of the wizard that a person opened. The draft stores it. |
+| Left over | A picked target that no ring holds (D-839). |
 
 ## 3. The browser talks only to the API, and the identity service sets the session
 
@@ -61,6 +66,7 @@ The UI never holds a token. The identity service sets the session cookie, and th
 | Components | React Aria Components 1 | D-403 |
 | Styling | Tailwind 4, themed with the Figma tokens | D-084, D-404 |
 | Forms | TanStack Form 1 | D-405 |
+| Rollout graph | own SVG with React Aria Components, no graph library | D-928 |
 | QR codes | `uqr` 0.1.3, drawn as SVG in the page | D-687 |
 | Translation catalogue | Lingui 6, compiled at build time | D-407, D-413 |
 | Lint and format | ESLint 10 with `eslint-plugin-react-hooks` 7 and `@babel/eslint-parser` 8, and Prettier 3 | D-406, D-624 |
@@ -130,7 +136,7 @@ localStorage ── /theme.js, before the first paint ──► data-theme on <h
 | --- | --- | --- |
 | Entry layout | `/setup`, `/reset`, `/invite`, and the login pages | brand panel with the logo, and the content beside it (D-625) |
 | Project layout | every page of a project outside its settings | top bar, project sidebar, breadcrumbs, and content (D-790) |
-| Settings layout | the settings of the organisation, of a project, and of the account | top bar, back link, title, sections, and content (D-790) |
+| Settings layout | the settings of the organisation, of a project, of an application, and of the account, and the wizard | top bar, back link, title, sections or steps, and content (D-790) |
 | Full screen | `/<slug>`: "Select project" and the screens of D-791 | top bar and centred content, without a sidebar |
 | Admin shell | every page below `/admin` | top bar, navigation, breadcrumbs, and content (D-626) |
 
@@ -201,6 +207,7 @@ Project settings                       (pinned to the bottom)
 | --- | --- | --- |
 | The organisation | the landing project | Access: Members, Roles, Sign-in, Security |
 | A project | the Applications page of the project | General, People, Repositories and credentials, Values, Registries, Bundle store, Workload identity |
+| An application | the overview of the application | Application: General, Sources, Values. Delivery: Landscapes, Rings, Rollout rules. Access: People and roles, Danger zone |
 | The account | the organisation that the person came from | Overview |
 
 - A settings page MUST show its back link, the title, and its sections on the left (D-101, D-790).
@@ -214,6 +221,7 @@ Project settings                       (pinned to the bottom)
 | --- | --- |
 | Project sidebar | Applications: Applications, Overview: Fleet, Landscapes: Server, Landscape groups: ClusterGroup, Metrics: Chart, Audit: Audit, Project settings: Settings |
 | Project settings | General: Sliders, People: People, Repositories and credentials: Branch, Values: Braces, Registries: Box, Bundle store: Archive, Workload identity: Key |
+| Application settings | General: Settings, Sources: Branch, Values: Braces, Landscapes: Server, Rings: Share, Rollout rules: Approve, People and roles: People, Danger zone: Archive |
 | Organisation settings | Members: People, Roles: IdCard, Sign-in: LogIn, Security: Shield, Webhooks: Webhook |
 | Account settings | Overview: Overview, Personal info: Person, Security: Shield, Sessions: Monitor, Notifications: Bell, Organisations: Organisations, Keys: Key |
 | User menu | Account settings: Person, Organisation settings: Settings, Log out: LogOut |
@@ -235,7 +243,13 @@ Project settings                       (pinned to the bottom)
 | `/<slug>/login` | Login of one organisation | D-388 |
 | `/<slug>` | "Select project", or a full screen of D-791 without projects | D-789, D-791 |
 | `/<slug>/projects/<p>` | Leads to `…/applications` | D-790 |
-| `/<slug>/projects/<p>/applications` | "No applications" without a button. The button comes with M1 | D-776, D-786 |
+| `/<slug>/projects/<p>/applications` | The applications of the project, and the draft of the person | D-829, D-934 |
+| `/<slug>/projects/<p>/applications/new` | Leads to the reached step, or to `new/application` without a draft | D-925 |
+| `/<slug>/projects/<p>/applications/new/{application,sources,landscapes,rollout-graph,review}` | One step of the wizard | D-822, D-925 |
+| `/<slug>/projects/<p>/applications/<a>` | Overview of one application | D-100, D-826 |
+| `/<slug>/projects/<p>/applications/<a>/settings/general` | Name and description of the application | D-926 |
+| `/<slug>/projects/<p>/applications/<a>/settings/sources` | Sources of the application | D-926 |
+| `/<slug>/projects/<p>/applications/<a>/settings/{values,landscapes,rings,rollout-rules,people,danger-zone}` | Inactive pages | D-926 |
 | `/<slug>/projects/<p>/fleet/overview`, `…/fleet/landscapes`, `…/fleet/landscape-groups` | Inactive pages | D-790, D-800 |
 | `/<slug>/projects/<p>/insights/metrics`, `…/insights/audit` | Inactive pages | D-790, D-800 |
 | `/<slug>/projects/<p>/settings/general` | Name and description of the project | D-777, D-783 |
@@ -255,8 +269,9 @@ Project settings                       (pinned to the bottom)
 
 - `/admin/settings` MUST lead to `/admin/settings/superadmins`.
 - `/<slug>/settings` MUST lead to `/<slug>/settings/members`. `…/projects/<p>/settings` MUST lead to `…/settings/general`.
+- `…/applications/<a>/settings` MUST lead to `…/settings/general`.
 - `/account` MUST lead to `/account/overview`.
-- `<p>` is the resource segment of a project, and `<m>` that of a member.
+- `<p>` is the resource segment of a project, `<m>` that of a member, and `<a>` that of an application.
 - The first path segment of every page without a slug MUST be a reserved slug (organisation spec §5, D-637).
 
 A resource segment follows these rules (D-638, D-639):
@@ -515,9 +530,9 @@ Without a landing project, `/<slug>` shows a full screen (D-791, D-815):
 - A full screen MUST NOT list the Administrators (D-791).
 - After the first create, the Applications page of the new project MUST open.
 
-## 9e. The pages of a project start empty
+## 9e. General and People hold the settings of a project
 
-- `…/applications` MUST show "No applications" in the centre of the canvas, without a button. M1 adds it (D-786).
+- `…/applications` MUST follow section 9k.
 - General MUST change the name and the description through `UpdateProject`, with the etag of the read.
 - The name MUST hold 1 to 100 characters, not only spaces. The description MUST hold at most 500.
 - After a rename, the address MUST change to the new resource segment.
@@ -624,17 +639,19 @@ action ── call ── SUDO_REQUIRED ──► "Confirm it's you" ── Begi
 ## 9i. Inactive elements send no request
 
 - Search and Approvals MUST show as disabled controls in the top bar (D-800).
-- Fleet, Insights, the later project sections, Sign-in, Security, and `/account/overview` MUST open an empty canvas.
+- Fleet, Insights, the later project and application sections, Sign-in, Security, and `/account/overview` MUST open an empty canvas.
+- The Releases tab of an application MUST show as a disabled tab (D-934).
 - Sign-in stays inactive until single sign-on arrives (D-685). Section 8 holds its rules for that slice.
 - An inactive page MUST NOT name a later slice (D-800).
 - An inactive page MUST NOT send a request beyond the shell (D-800).
 - The shell MUST send only `ListMyOrganisations`, `GetSession`, `GetMyAccess`, and `ListProjects` for the switcher.
+- The layout of an application MAY send `GetApplication` for the name and the redirect of §6.
 - The project layout belongs to the shell. It MAY send `GetProject` for the name and the redirect of §6, and `MarkProjectVisited` (§9d).
 - The back link of the organisation settings MUST read `Back to <organisation>` and open the landing project.
 
 ## 9j. Tables, empty states, and forms behave the same everywhere
 
-- People, Members, Invites, and Roles MUST use the data table: header, rows, row menu, and pagination (D-792).
+- People, Members, Invites, Roles, and Applications MUST use the data table: header, rows, row menu, and pagination (D-792).
 - A page of the data table MUST show 25 rows and the range, such as "1–25 of 132".
 - "Next" MUST use `next_page_token`. "Previous" MUST use the token that the UI kept for the earlier page.
 - A new search or filter MUST start again at the first page, because a token binds its filter.
@@ -644,6 +661,202 @@ action ── call ── SUDO_REQUIRED ──► "Confirm it's you" ── Begi
 - Every empty state MUST sit on the canvas, without a card (D-792).
 - A save that ends in `STALE_ETAG` MUST show the banner "Changed by someone else" with a reload (D-783).
 - The form MUST keep its input while that banner shows.
+
+## 9k. The Applications page lists applications and the draft of the person
+
+The page follows Figma frame A10 `249:1135`.
+
+- The page MUST list the applications of the project in the data table, through `ListApplications`.
+- A row MUST show the name, the description, and the time of the create. It MUST link to the overview.
+- The page MUST leave out state, release, and the last change of the frame (D-934).
+- The draft of the person MUST show as the first row of the first page, in the selection colour.
+- The draft row MUST show the name of the draft, or "Unnamed application" without one.
+- The draft row MUST show "Draft · step 3 of 5 · only you see it", `Discard`, and `Continue`. The number is the reached step.
+- `Continue` MUST open the reached step with every saved input.
+- The draft MUST NOT count in the range of the table.
+- "Add an application" MUST open `…/applications/new`. With a draft, the wizard opens that draft, because a person has one per project.
+- Without an application and a draft, "No applications" MUST show in the centre of the canvas. The same button MUST stand below it.
+- "Add an application" and the draft row MUST show only with `application.edit` on the project.
+- `Discard` MUST ask for confirmation in a dialog, then call `DiscardDraft`.
+
+## 9l. The wizard creates an application in five steps
+
+```text
+Application ── Continue ──► Sources ── Continue ──► Landscapes ── Continue ──► Rollout graph ── Continue ──► Review
+                             │ CreateCredential                                                              │
+                             │ CreateRepository, UpdateRepository                                           │ CreateApplication
+                             ▼                                                                               ▼
+                           draft keeps the IDs only                                             overview, and the draft is gone
+```
+
+| Step | Path | Figma frame | Title |
+| --- | --- | --- | --- |
+| 1 | `new/application` | A1 `240:3` | `Name the application` |
+| 2 | `new/sources` | A2 `240:92`, A3 `243:110` | `Where Konfidence reads <name>` |
+| 3 | `new/landscapes` | A4 `245:232` | `Where <name> runs` |
+| 4 | `new/rollout-graph` | A5 `246:316` | `How a release of <name> rolls out` |
+| 5 | `new/review` | A6 `247:429` | `Create <name>` |
+
+These rules hold for every step:
+
+- The sidebar MUST show the back link "Applications" and the title "New application". Below them stand the state of the draft and the five steps.
+- A step MUST show as done, current, or upcoming. A reached step MUST be a link, and a later one MUST NOT.
+- A path of a step beyond the reached one MUST lead to the reached step (D-925).
+- `Continue` MUST check the input of its step, and MUST show each error at its field. It opens the next step without an error.
+- `Back` MUST open the step before, without a check. Step 1 has no `Back`.
+- `Discard draft` MUST ask for confirmation in a dialog. It then calls `DiscardDraft` and opens the Applications page.
+- The wizard MUST check the rules of the schema through `protovalidate-es` (public API spec §11).
+- A person without `application.edit` on the project MUST see the page that does not exist.
+
+### 9l.1 The draft keeps the input and never a secret
+
+```json
+{
+  "version": 1,
+  "application": { "name": "checkout-api", "description": "Card checkout for the EU shops" },
+  "sources": [
+    { "role": "CHART", "url": "github.com/northwind/checkout-api", "repositoryId": "rep_…",
+      "credentialId": "crd_…", "ref": { "kind": "BRANCH", "value": "main" }, "paths": ["deploy/chart"] }
+  ],
+  "landscapes": { "groupIds": ["lsg_…"], "landscapeIds": ["lsc_…"] },
+  "graph": {
+    "rings": [{ "name": "dev", "groupIds": ["lsg_…"], "landscapeIds": [] }],
+    "edges": [{ "from": "dev", "to": "staging" }]
+  }
+}
+```
+
+- The body of a draft MUST have this shape (D-929). `step` of the message holds the reached step.
+- `landscapes` MUST hold only the targets that are left over (D-839).
+- `credentialId` MUST be empty for a public repository. `repositoryId` MUST be empty until the repository exists.
+- The body MUST NOT hold the secret of a credential, nor any other input of the form "New credential" (D-837).
+- The wizard MUST save the draft on each change of the step. It MUST also save after each create of a credential or a repository.
+- It MUST save 2 s after the last edit. A pending save MUST run at once when the person opens another page of the UI.
+- The wizard MUST save nothing before the first edit.
+- Saves MUST run one at a time. A save that waits MUST carry the newest input.
+- The sidebar MUST show "Draft saved 10:42" with the time of the last save.
+- A failed save MUST show "Draft not saved" with `Try again`. The input stays.
+- A body with another version, or of another shape, MUST show "This draft cannot be opened" with `Discard draft` only.
+  The draft row of section 9k then shows `Discard` without `Continue`.
+
+### 9l.2 A source names its repository, its credential, and its ref
+
+- The chart source MUST show the kinds Git, OCI, and HTTP. OCI and HTTP MUST be disabled (D-823).
+- The repository field MUST accept the two forms of repository spec §6, and `github.com/<owner>/<name>` without a scheme.
+  The UI adds `https://` to the last form before the call.
+- The credential field MUST offer "Public repository", every credential of the project with its kind, and "New credential".
+- The ref MUST be a branch or a tag pattern. The field below the choice MUST carry the matching label.
+- The chart source MUST take one chart path. A values source MUST take its files, one per line.
+- The card "Values sources" MUST list each values source with its rank, its URL, its ref, and its files.
+- "Add values source" and "Edit" MUST open the same fields in place. "Remove" MUST remove the source from the list.
+- A new values source MUST go to the end of the list, because a later one wins (D-077).
+
+`Continue` creates each repository that has no ID yet, through `CreateRepository`.
+For a repository that the project already knows, these rules hold (D-938):
+
+- The credential field MUST show the stored credential as soon as the URL names that repository.
+- Another choice MUST show "This changes the credential for every application that reads this repository."
+- `Continue` MUST then call `UpdateRepository` with the etag of the read.
+- `STALE_ETAG` MUST show the banner of section 9j and keep the input.
+- `CreateRepository` MAY return another credential than the chosen one. The field MUST then show the stored one, and the step MUST stay open.
+
+"New credential" opens the form of frame A3 in place (D-825, D-832):
+
+- The form MUST offer GitHub App, Personal Access Token, and SSH key.
+- A GitHub App MUST ask for a name, the App ID, the installation ID, and the private key. The other kinds ask for a name and their secret.
+- `Create credential` MUST call `CreateCredential` at once, close the form, and choose the new credential.
+- `CREDENTIAL_NAME_TAKEN` MUST show "This name is taken" at the name.
+- `Continue` MUST stay disabled while the form is open. `Cancel` closes it.
+- The secret MUST live in the memory of the form only. The form MUST forget it after the create, after `Cancel`, and on leaving the step.
+- The secret MUST NOT reach a path, the history, storage, a log, or the draft.
+
+### 9l.3 The landscapes step picks groups and single landscapes
+
+- The step MUST read every landscape and every landscape group of the organisation, over all pages of the API.
+- A group MUST show its name, its number of landscapes, its selector, and "open deploy".
+- A landscape MUST count for a group when its labels carry every pair of the selector. A pending enrolment counts too (D-937).
+- The filter MUST match the name, and a label as `key=value`, without regard to case. It MUST NOT change what is picked.
+- "Add landscape" MUST open a dialog that searches single landscapes and adds the chosen ones. Each added one MUST have "Remove".
+- The summary MUST name the number of groups, of single landscapes, and of distinct landscapes.
+- `Continue` MUST need one target at least.
+- Without any landscape and any group, the step MUST show "No landscapes yet".
+  Below it MUST stand "An Administrator of <organisation> adds them." `Continue` stays disabled (D-927).
+
+Picking changes the rings at once (D-939):
+
+- Picking a target MUST create a ring with the name of the target and without an edge.
+- A taken ring name MUST get the suffix `-2`, `-3`, and so on, within 63 characters.
+- Removing a target MUST remove it from its ring. A ring without a target MUST go away with its edges.
+- With 50 rings, a further target MUST stay left over.
+
+### 9l.4 The rollout graph step connects the rings
+
+- The card MUST draw each ring and each edge, as section 9m states.
+- The line below "Rings" MUST name the number of rings and the number of targets that are left over.
+- Pressing a ring MUST select it and show its panel: name, "Holds", "Deploys after", and "Remove ring" (D-936).
+- "Holds" MUST offer every picked target and take several. A target that another ring holds MUST move.
+- A ring that loses its last target to another ring MUST go away with its edges.
+- "Deploys after" MUST offer every other ring and take several. A ring that would close a cycle MUST show disabled.
+- "Add ring" MUST add an empty ring and select it. "Remove ring" MUST leave its targets left over and drop its edges.
+- A new name of a ring MUST keep its edges and its targets.
+- `Continue` MUST show an error while a target is left over, a ring holds nothing, or two rings share a name.
+- A person MUST reach every edit with the keyboard alone (D-928).
+
+### 9l.5 The review creates the application
+
+- The review MUST show the four cards of frame A6, each with `Edit` that opens its step.
+- Two or more rings MAY deploy after no other ring. The review MUST then warn "<n> rings start at the same time" and name them (D-939).
+- "What happens next" MUST say "Konfidence creates the application. Its rings stay unused until the first release." (D-935).
+- `Create application` MUST wait for a running save of the draft, and MUST start no save after it.
+- It MUST call `CreateApplication` with a `request_id`. A retry of the same input MUST keep that ID.
+- After the create, the overview MUST open, and going back MUST NOT open the wizard again.
+
+| Answer | The page shows |
+| --- | --- |
+| `APPLICATION_NAME_TAKEN` | step 1, with "This name is taken in the project" at the name |
+| `NOT_FOUND` | "A repository or a landscape no longer exists. Check the sources and the landscapes." |
+| `INVALID_REQUEST` | "The application was not created. Check your input." |
+| any other failure | "The application was not created. Try again." |
+
+## 9m. The overview shows the whole rollout graph
+
+The overview follows Figma frame A7 `248:474`, and AT2 `251:983` with many rings.
+
+- The page MUST show the name, the description, and "created <time>", read through `GetApplication`.
+- The tab "Releases" MUST be disabled. The card "Releases" MUST say "No releases yet" (D-934).
+- The card "Sources" MUST list each source with its role, its URL, and its ref.
+- "Settings" MUST show only with `application.edit` on the project. "Edit rings" MUST NOT show (D-934).
+- The card "Rings" MUST draw every ring from the first moment (D-826). It MUST say "No rollout has reached a ring yet".
+
+These rules hold for the graph of the overview and of the wizard:
+
+- A ring MUST show its name, its number of distinct landscapes, and "never used".
+- A ring MUST stand to the right of every ring that it deploys after.
+- The same graph MUST always get the same drawing. The UI places the rings itself (D-928).
+- A graph wider than its card MUST keep its scale. It MUST move inside the card by scrolling, dragging, or the arrow keys.
+- Only such a graph MUST show the zoom, from 50 % to 150 % in steps of 25 %, and `Fit`.
+- A screen reader MUST read each ring with its landscapes, its state, and the rings it deploys after.
+
+On a narrow screen, these rules hold (D-933):
+
+- Below 1024 px, the line "Step 2 of 5" MUST replace the list of steps. The fields of every row MUST stack.
+- The navigation button of the top bar MUST still open the steps.
+- Below 640 px, the graph MUST become a list of rings in rollout order. Each entry MUST name the rings it deploys after.
+- A press on an entry MUST select the ring in the wizard, as in the drawing.
+
+## 9n. The settings of an application change its name and its sources
+
+Sources follows Figma frame A9 `249:950`. General follows frame P3 `211:158` of the project settings (D-926).
+
+- Every settings page of an application MUST need `application.edit` on the project. Without it, the page does not exist.
+- The back link MUST name the application and open its overview.
+- General MUST change the name and the description through `UpdateApplication`, with the etag of the read.
+- `APPLICATION_NAME_TAKEN` MUST show "This name is taken in the project" at the name.
+- After a rename, the address MUST change to the new resource segment.
+- Sources MUST show the cards of section 9l.2 and follow its rules, also for a new credential.
+- `Save changes` on Sources MUST create or update the repositories, then call `ReplaceSources` with the etag of the read.
+- `Discard` MUST return to the stored sources. Without a change, the page MUST say "No unsaved changes" and disable both buttons.
+- A stale etag MUST show the banner of section 9j.
 
 ## 10. The build runs the compiler, the linter, and the formatter
 
@@ -729,6 +942,28 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | An Administrator invites an address that is a member already | "Already a member" shows at the address field. |
 | A person pages back in a table of 132 members | The first page shows again with "1–25 of 132". |
 | The last Administrator opens their own member page | No remove shows, and the page links to the account settings. |
+| A Developer leaves the wizard in step 3 and continues from the Applications page | Step 3 opens with every input of the earlier steps. |
+| A Developer adds an application while their draft exists | The wizard opens that draft, and nothing is lost. |
+| A Developer discards their draft | After the confirmation, the draft is gone from the Applications page. |
+| A person opens a draft that the UI cannot read | The page says so and offers only to discard it. |
+| A Viewer opens Applications | The list shows, without a button to add and without a draft. |
+| A Developer creates a credential in the sources step and leaves | The new credential is chosen. The saved draft holds no secret. |
+| A Developer picks a taken name for a credential | The error shows at the name, and every input stays. |
+| A Developer types the URL of a known repository | Its stored credential shows. Another choice warns that it affects other applications. |
+| A Developer gives a values source the file `README.md` | The error shows at the files, and the step stays open. |
+| An organisation without landscapes | The step says that an Administrator adds them, and the draft stays. |
+| A Developer picks two groups that share a landscape | The summary counts the shared landscape once. |
+| A Developer connects and renames rings with the keyboard alone | The review shows the rings and their order. |
+| A Developer takes a landscape group out of its ring and continues | The step names the target that is left over and stays open. |
+| A ring that would close a cycle | "Deploys after" shows it disabled. |
+| A Developer reviews two rings without an edge | The review warns that both start at the same time. |
+| A Developer creates an application under a taken name | Step 1 opens with the error at the name, and the draft stays. |
+| A save of the draft is still running when the Developer creates | The application exists, and no draft comes back. |
+| The answer of a create is lost, and the Developer tries again | One application exists, and its overview opens. |
+| A person opens a new application | Each ring shows "never used", and the order of the rings shows. |
+| A person opens an application on a phone | The rings show as a list in rollout order, and the page does not scroll sideways. |
+| A Developer renames an application | The address and the overview carry the new name. |
+| A Developer saves sources after someone else changed them | "Changed by someone else" shows, and the input stays. |
 
 - Component tests MUST run against an in-memory API, built with `createRouterTransport` of connect-es.
 - The setup flow MUST run in Playwright against the built binary, with a database of its own (D-612).
@@ -740,6 +975,11 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - The same flow MUST continue with projects and roles (D-789, D-796).
   The Administrator creates a project and invites a Developer to it.
   The invitee opens the link, joins, and lands on the Applications page of that project.
+- The same flow MUST continue with the first application (D-848).
+  The test creates landscapes of two landscape groups over the API as the Administrator.
+  The Developer starts the wizard, creates a credential and a repository in place, and leaves.
+  They resume from the draft on the Applications page, pick both groups, connect the two rings, review, and create.
+  The overview shows both rings as "never used", and the Applications page shows no draft.
 - The flow MUST compute each code from the key that the page shows. The login MUST use the code of the next time step, because each code works once.
 - The flows of single sign-on MUST run in Playwright against `task dev`, with a local Ory Hydra as the OIDC provider (D-411).
 - No test covers a vendor identity provider or SAML (D-411).
@@ -755,7 +995,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.7.0 does not cover these cases
+## 13. Version 0.9.0 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
 - A check of a new password against common passwords (D-683).
@@ -768,6 +1008,11 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - Custom roles, group bindings, and service accounts (D-779).
 - The audit log, also the entry for "Log out everywhere" (D-794).
 - Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
-- The screens for applications, releases, rollouts, and promotions (D-134, D-776).
+- The screens for releases, rollouts, and promotions (D-134, D-776). Frame A8 `249:642` belongs to them.
+- The settings of an application beyond General and Sources. The graph editor and the values follow in a later slice (D-926).
+- Landscapes in grant mode, and frame AT1 `249:1259` (D-919).
+- Pages that create landscapes and landscape groups.
+- A warning when one person edits their draft in two tabs. The last save wins.
+- A check that a credential reads its repository. The scanner reports it.
 - The operator UI and the switch to it (D-085, D-086).
 - German and any other language than English (D-407).

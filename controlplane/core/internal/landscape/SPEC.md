@@ -1,6 +1,6 @@
 # Landscape specification
 
-**Version:** 0.2.3 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920, D-922
+**Version:** 0.2.4 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920, D-922, D-932, D-937
 **Implementation plan:** `docs/plans/10-applications-api.md`
 
 The capability `landscape` owns the landscapes of an organisation, their landscape groups, and the approval of their enrolment.
@@ -114,7 +114,8 @@ service LandscapeService {
 | `UpdateLandscapeGroup` | `Permission{landscapegroup.edit, organisation_id}` | etag |
 
 - A landscape in open-deploy mode MUST count as granted to every project of the organisation (D-838, grant spec).
-- A landscape group MUST list in the wizard with the count of its enrolled members.
+- `ListLandscapeGroups` MUST return the count of the enrolled members of each group.
+- The wizard MUST count the landscapes whose labels match the group, also pending ones (D-937, web spec §9l.3).
 - The wizard MUST list every landscape of the organisation. One in grant mode without an approved grant shows as inactive and stays selectable (D-831, D-845).
 - The landscape operator on the cluster MUST NOT need any permission in the control plane (D-842).
 - Among built-in roles only the Administrator MUST carry `landscape.manage`. A custom role on the organisation MAY carry it (D-846).
@@ -161,7 +162,7 @@ service LandscapeService {
 | Change the selector of a group | yes | The same as above, for every landscape of the organisation. |
 | Change the default deploy mode | no | Record a decision first. D-827 fixes open deploy. |
 
-## 9. Version 0.2.3 does not cover these cases
+## 9. Version 0.2.4 does not cover these cases
 
 - Maintenance windows, freeze periods, cadence, owners, reviewers, and approvals of a group (D-050).
 - Removing a landscape, and its slots on the side of the core (D-458).

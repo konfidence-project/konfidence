@@ -13,5 +13,6 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A switch to grant mode approves a grant for every project with a slot there, so nothing stops (D-844).
 - Every member reads name, labels, and deploy mode of every landscape. The wizard marks grant-mode ones inactive (D-845).
 - A group selects landscapes by labels at read time, through `Members`.
+- The wizard counts landscapes by label itself, also pending ones (D-937). The API returns the enrolled count.
 - Log IDs only. Never log a name or a label.
 - Test outcomes through the public API and the bridge port, as section 7 lists.

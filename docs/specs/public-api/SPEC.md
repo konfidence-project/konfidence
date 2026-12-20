@@ -1,6 +1,6 @@
 # Public API specification
 
-**Version:** 0.7.2 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682. Also D-757, D-793, D-797, D-798, D-834
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682. Also D-757, D-793, D-797, D-798, D-834, D-930 to D-932
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The public API is the one contract that the UI, `kden`, the Terraform provider, and CI systems call.
@@ -152,6 +152,8 @@ The grammar and its edge cases live in the [listfilter spec](../../../controlpla
 ## 8. Updates name their fields and prove their version
 
 - `update_mask` MUST name each field that changes. An empty mask MUST end in `invalid_argument` (D-538).
+- An update MUST check only the ID, the etag, and the fields that its mask names (D-932).
+- A field that the mask leaves out MAY be empty, also one that a create requires.
 - `etag` MUST carry the row version (D-320) as an opaque string.
 - An update or a delete with a stale etag MUST end in `aborted` with the reason `STALE_ETAG`.
 - A delete without an etag MUST delete whatever version is current.
@@ -199,7 +201,23 @@ The grammar and its edge cases live in the [listfilter spec](../../../controlpla
 - Every input rule MUST live in the schema as a `buf.validate` annotation (D-540).
 - The core MUST check the rules in its chain through `protovalidate-go`.
 - The UI MUST check the same rules in its forms through `protovalidate-es`.
+- A rule over several fields MUST be a CEL rule of the message (D-930).
+- A rule that only a create needs MUST sit on the create request, such as a required name (D-932).
 - `buf.lock` MUST pin `buf.build/bufbuild/protovalidate` by commit and digest, as for the Google annotations (D-173).
+
+Four rules live in Go, because the schema cannot express them (D-930, D-931):
+
+| Rule | Place |
+| --- | --- |
+| No string holds U+0000 | the validation step of the chain |
+| The edges of a rollout graph form no cycle | `application` |
+| Values are one YAML document with a mapping | `application` |
+| A secret has the shape of its credential kind | `repository` |
+
+- The validation step MUST refuse a request with U+0000 in any string, with `INVALID_REQUEST`, before any handler runs (D-931).
+  Map keys and the strings inside a `google.protobuf.Struct` count too.
+- A check against stored rows is no input rule. It stays with the capability that owns the rows.
+- Another rule outside the schema MUST go into this table first.
 
 ## 12. The UI polls running work
 
@@ -240,6 +258,8 @@ These tests guard outcomes that a client notices (D-551, TC-39):
 | `kden` four minor versions older calls | `failed_precondition` with `CLIENT_TOO_OLD` |
 | A request that breaks a validation rule | `invalid_argument` names the field, and no handler runs |
 | An update names an ID with the prefix of another type | `invalid_argument`, not `not_found` |
+| A client updates only the description of a resource | the update works without the name, and the name stays |
+| A request with a NUL character in a name, a description, or a draft | `invalid_argument` with `INVALID_REQUEST`, and nothing is stored |
 | A list call with a filter on an unknown field | `invalid_argument` names `filter`, and no row returns |
 
 Each area tests its own features in its own spec.
@@ -255,7 +275,7 @@ Each area tests its own features in its own spec.
 | Turn a package stable | no | Copy it to `v1`, serve both, then deprecate `v1alpha1`. |
 | Tighten a validation rule | no | Accept old values on read, refuse them on write, and announce the change first. |
 
-## 16. Version 0.7.2 does not cover these cases
+## 16. Version 0.8.0 does not cover these cases
 
 - Orderings that a client chooses for lists.
 - Streaming methods for live changes (D-542).

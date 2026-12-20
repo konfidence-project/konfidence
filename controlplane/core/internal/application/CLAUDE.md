@@ -11,6 +11,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `ReplaceGraph` matches rings by name, so a ring keeps its ID and its values. `ListValues` leaves out removed rings (D-923).
 - `SaveValues` carries `Member{project_id}` and checks `values.edit` in its handler, on the application or the project (D-916).
 - A draft belongs to one person and holds no secret. Only its author reads it.
+- The schema checks the input rules through CEL. Only the cycle check and the YAML parse stay in Go (D-930).
 - The promoter reads the graph through `Graph` and writes nothing.
 - Log IDs only. Never log a name, a path, a ref, or a value.
 - Test outcomes through the public API, as section 10 lists.

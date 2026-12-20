@@ -6,6 +6,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Paths under `/konfidence.`, `/api/`, `/auth/`, `/.well-known/`, and `/mcp` never reach the UI. Unknown ones answer 404.
 - A route whose owner does not run in the process answers 404.
 - Every public call passes authenticate, validate, access, and the handler, over Connect, gRPC, and REST alike.
+- The validation step refuses U+0000 in any string of a request (D-931). An update checks only the fields of its mask (D-932).
 - The core refuses to start when a public method lacks an access rule.
 - Build every error of the public API with `internal/apierror`. Pass the error of an internal call on only through `apierror.Forward`. An error without a reason reaches the client only as `INTERNAL`.
 - With `core.ui.devServer` set, UI paths go to Vite, WebSockets included. Otherwise the embedded UI answers.

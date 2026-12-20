@@ -1,7 +1,7 @@
 # Application specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916, D-921, D-923, D-924
-**Implementation plan:** `docs/plans/10-applications-api.md`
+**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916, D-921, D-923, D-924, D-929 to D-932, D-936, D-939
+**Implementation plan:** `docs/plans/11-application-wizard.md`
 
 The capability `application` owns the applications of a project with their sources and their rollout graph.
 It also owns the values of every level and the drafts of the wizard.
@@ -202,6 +202,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 | `GetDraft`, `SaveDraft`, `DiscardDraft` | `Permission{application.edit, project_id}` | the caller's own draft only |
 
 - An application ID of another project than `project_id` MUST answer `not_found` (D-639).
+- The schema MUST hold the input rules of sections 6 to 8 (D-930). Public API spec §11 lists the exemptions.
 - The core MUST NOT log a name, a description, a path, a ref, or a value. It logs IDs only (D-652).
 
 ## 6. A source names a repository of its project and follows one ref
@@ -241,7 +242,8 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 
 - `SaveDraft` MUST replace the draft of the caller in that project, with `ON CONFLICT … DO UPDATE`.
 - `GetDraft` and `ListApplications` MUST show a draft to its author only (D-829).
-- `SaveDraft` MUST check only the size of `body`. A draft MAY hold input that a create would refuse.
+- `SaveDraft` MUST check only the step, the size of `body`, and the NUL rule of public API spec §11 (D-931).
+- A draft MAY hold input that a create would refuse. Web spec §9l.1 holds its shape (D-929).
 - A client MUST NOT put a secret into `body`. The wizard keeps only the ID of a credential (D-837).
 - `DiscardDraft` MUST delete the draft. A missing draft MUST answer success.
 - `GetDraft` without a draft MUST answer success with no draft.
@@ -254,7 +256,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 | the caller reads the scope but lacks the permission | `permission_denied` | `PERMISSION_DENIED` |
 | the etag is stale | `aborted` | `STALE_ETAG` |
 | the request ID came before with another request | `failed_precondition` | `REQUEST_ID_REUSED` |
-| the draft exceeds 256 KiB | `invalid_argument` | `INVALID_REQUEST` |
+| the draft exceeds 256 KiB or holds a NUL character | `invalid_argument` | `INVALID_REQUEST` |
 
 ## 10. Conformance is tested through the public API
 
@@ -289,7 +291,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 | Change the draft body of the UI | yes | The core does not read it. The UI reads old drafts or offers to discard them. |
 | Tighten a rule of a name or a path | no | Accept old values on read, refuse them on write, and announce the change first. |
 
-## 12. Version 0.3.0 does not cover these cases
+## 12. Version 0.3.1 does not cover these cases
 
 - Deleting an application, and what happens to its slots and releases.
 - Dependencies between applications (D-418, D-426).
