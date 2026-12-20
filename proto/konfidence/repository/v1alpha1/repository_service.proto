@@ -1,0 +1,170 @@
+syntax = "proto3";
+
+package konfidence.repository.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/field_mask.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// RepositoryService serves the members of a project (repository spec §5).
+service RepositoryService {
+  rpc ListRepositories(ListRepositoriesRequest) returns (ListRepositoriesResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "project.read"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/repositories"};
+  }
+  rpc CreateRepository(CreateRepositoryRequest) returns (CreateRepositoryResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.edit"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/repositories"
+      body: "*"
+    };
+  }
+  rpc UpdateRepository(UpdateRepositoryRequest) returns (UpdateRepositoryResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.edit"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {
+      patch: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/repositories/{repository.id}"
+      body: "repository"
+    };
+  }
+  rpc ListCredentials(ListCredentialsRequest) returns (ListCredentialsResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "project.read"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/credentials"};
+  }
+  rpc CreateCredential(CreateCredentialRequest) returns (CreateCredentialResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.edit"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/credentials"
+      body: "*"
+    };
+  }
+}
+
+message Repository {
+  // rep_…, output only.
+  string id = 1;
+  // prj_…, output only.
+  string project_id = 2;
+  // https://github.com/<owner>/<name> or git@github.com:<owner>/<name>.git.
+  // The core stores and returns the canonical form.
+  string url = 3 [(buf.validate.field).string.max_len = 512];
+  // crd_… of the same project, empty for a public repository.
+  string credential_id = 4 [(buf.validate.field).string.pattern = "^(crd_[0-9a-hjkmnp-tv-z]{26})?$"];
+  string etag = 5;
+}
+
+enum CredentialKind {
+  CREDENTIAL_KIND_UNSPECIFIED = 0;
+  CREDENTIAL_KIND_GITHUB_APP = 1;
+  CREDENTIAL_KIND_PERSONAL_ACCESS_TOKEN = 2;
+  CREDENTIAL_KIND_SSH_KEY = 3;
+}
+
+// The metadata of a credential. No message carries its secret or its ciphertext.
+message Credential {
+  // crd_…, output only.
+  string id = 1;
+  // prj_…, output only.
+  string project_id = 2;
+  // 1 to 63 characters, unique per project.
+  string name = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 63
+  }];
+  CredentialKind kind = 4 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // Only for GITHUB_APP.
+  int64 github_app_id = 5 [(buf.validate.field).int64.gte = 0];
+  // Only for GITHUB_APP.
+  int64 github_installation_id = 6 [(buf.validate.field).int64.gte = 0];
+  string etag = 7;
+}
+
+message ListRepositoriesRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  int32 page_size = 3 [(buf.validate.field).int32.gte = 0];
+  string page_token = 4 [(buf.validate.field).string.max_len = 1024];
+}
+
+message ListRepositoriesResponse {
+  repeated Repository repositories = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message CreateRepositoryRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  // The URL and the optional credential. A known URL returns the existing repository.
+  Repository repository = 3 [(buf.validate.field).required = true];
+}
+
+message CreateRepositoryResponse {
+  Repository repository = 1;
+}
+
+message UpdateRepositoryRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  // The id and the etag name the stored repository. The mask names credential_id only.
+  Repository repository = 3 [(buf.validate.field).required = true];
+  google.protobuf.FieldMask update_mask = 4;
+}
+
+message UpdateRepositoryResponse {
+  Repository repository = 1;
+}
+
+message ListCredentialsRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  int32 page_size = 3 [(buf.validate.field).int32.gte = 0];
+  string page_token = 4 [(buf.validate.field).string.max_len = 1024];
+}
+
+message ListCredentialsResponse {
+  repeated Credential credentials = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message CreateCredentialRequest {
+  string project_id = 1 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  Credential credential = 2 [(buf.validate.field).required = true];
+  // Input only, 1 byte to 8 KiB. The core never stores it as plaintext and never returns it.
+  string secret = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_bytes: 8192
+  }];
+  string request_id = 4 [(buf.validate.field).string.uuid = true];
+  // For the REST path (D-543).
+  string organisation_id = 5 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message CreateCredentialResponse {
+  Credential credential = 1;
+}
+
+enum RepositoryErrorReason {
+  REPOSITORY_ERROR_REASON_UNSPECIFIED = 0;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  CREDENTIAL_NAME_TAKEN = 1;
+}

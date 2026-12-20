@@ -33,6 +33,7 @@ const (
 	KeyPurpose_KEY_PURPOSE_RECOVERY_CODE  KeyPurpose = 5
 	KeyPurpose_KEY_PURPOSE_AUTHENTICATOR  KeyPurpose = 6
 	KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET KeyPurpose = 7
+	KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL KeyPurpose = 8
 )
 
 // Enum value maps for KeyPurpose.
@@ -46,6 +47,7 @@ var (
 		5: "KEY_PURPOSE_RECOVERY_CODE",
 		6: "KEY_PURPOSE_AUTHENTICATOR",
 		7: "KEY_PURPOSE_WEBHOOK_SECRET",
+		8: "KEY_PURPOSE_GIT_CREDENTIAL",
 	}
 	KeyPurpose_value = map[string]int32{
 		"KEY_PURPOSE_UNSPECIFIED":    0,
@@ -56,6 +58,7 @@ var (
 		"KEY_PURPOSE_RECOVERY_CODE":  5,
 		"KEY_PURPOSE_AUTHENTICATOR":  6,
 		"KEY_PURPOSE_WEBHOOK_SECRET": 7,
+		"KEY_PURPOSE_GIT_CREDENTIAL": 8,
 	}
 )
 
@@ -705,13 +708,13 @@ func (x *HmacResponse) GetKeyId() string {
 
 type EncryptRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// AUTHENTICATOR or WEBHOOK_SECRET.
+	// AUTHENTICATOR, WEBHOOK_SECRET, or GIT_CREDENTIAL.
 	Purpose KeyPurpose `protobuf:"varint,1,opt,name=purpose,proto3,enum=konfidence.internal.keyring.v1.KeyPurpose" json:"purpose,omitempty"`
-	// 1 to 256 bytes, such as acc_...
+	// 1 to 256 bytes, such as acc_... or crd_...
 	Context string `protobuf:"bytes,2,opt,name=context,proto3" json:"context,omitempty"`
-	// 1 byte to 1 KiB.
+	// 1 byte to 1 KiB, to 8 KiB for GIT_CREDENTIAL.
 	Plaintext []byte `protobuf:"bytes,3,opt,name=plaintext,proto3" json:"plaintext,omitempty"`
-	// org_... for WEBHOOK_SECRET, otherwise empty.
+	// org_... for WEBHOOK_SECRET and GIT_CREDENTIAL, otherwise empty.
 	OrganisationId string      `protobuf:"bytes,4,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
 	Key            *WrappedKey `protobuf:"bytes,5,opt,name=key,proto3" json:"key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -1336,7 +1339,7 @@ const file_konfidence_internal_keyring_v1_keyring_service_proto_rawDesc = "" +
 	"\x04data\x18\x06 \x01(\fR\x04data\x12!\n" +
 	"\fexpected_mac\x18\a \x01(\fR\vexpectedMac\"4\n" +
 	"\x18VerifyWithSecretResponse\x12\x18\n" +
-	"\amatches\x18\x01 \x01(\bR\amatches*\xf0\x01\n" +
+	"\amatches\x18\x01 \x01(\bR\amatches*\x90\x02\n" +
 	"\n" +
 	"KeyPurpose\x12\x1b\n" +
 	"\x17KEY_PURPOSE_UNSPECIFIED\x10\x00\x12\x15\n" +
@@ -1346,7 +1349,8 @@ const file_konfidence_internal_keyring_v1_keyring_service_proto_rawDesc = "" +
 	"\x19KEY_PURPOSE_LOGIN_ADDRESS\x10\x04\x12\x1d\n" +
 	"\x19KEY_PURPOSE_RECOVERY_CODE\x10\x05\x12\x1d\n" +
 	"\x19KEY_PURPOSE_AUTHENTICATOR\x10\x06\x12\x1e\n" +
-	"\x1aKEY_PURPOSE_WEBHOOK_SECRET\x10\a2\x92\a\n" +
+	"\x1aKEY_PURPOSE_WEBHOOK_SECRET\x10\a\x12\x1e\n" +
+	"\x1aKEY_PURPOSE_GIT_CREDENTIAL\x10\b2\x92\a\n" +
 	"\x0eKeyringService\x12g\n" +
 	"\x06Unlock\x12-.konfidence.internal.keyring.v1.UnlockRequest\x1a..konfidence.internal.keyring.v1.UnlockResponse\x12p\n" +
 	"\tCreateKey\x120.konfidence.internal.keyring.v1.CreateKeyRequest\x1a1.konfidence.internal.keyring.v1.CreateKeyResponse\x12a\n" +

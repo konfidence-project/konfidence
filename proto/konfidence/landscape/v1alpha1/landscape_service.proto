@@ -1,0 +1,242 @@
+syntax = "proto3";
+
+package konfidence.landscape.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// LandscapeService serves the organisation (landscape spec §5).
+// GetLandscape, ConfirmEnrolment, ApproveEnrolment, and SetDeployMode follow
+// with the bridge port (D-914).
+service LandscapeService {
+  rpc ListLandscapes(ListLandscapesRequest) returns (ListLandscapesResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/landscapes"};
+  }
+  rpc CreateLandscape(CreateLandscapeRequest) returns (CreateLandscapeResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "landscape.manage"
+      scope_field: "organisation_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/landscapes"
+      body: "*"
+    };
+  }
+  // Replaces every label. The scope is the landscape (D-915). The request also
+  // carries organisation_id for its path, and a landscape of another
+  // organisation ends in not_found (D-920).
+  rpc SetLabels(SetLabelsRequest) returns (SetLabelsResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "landscape.manage"
+      scope_field: "landscape_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/landscapes/{landscape_id}:setLabels"
+      body: "*"
+    };
+  }
+  rpc ListLandscapeGroups(ListLandscapeGroupsRequest) returns (ListLandscapeGroupsResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/landscapeGroups"};
+  }
+  rpc CreateLandscapeGroup(CreateLandscapeGroupRequest) returns (CreateLandscapeGroupResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "landscapegroup.edit"
+      scope_field: "organisation_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/landscapeGroups"
+      body: "*"
+    };
+  }
+  rpc UpdateLandscapeGroup(UpdateLandscapeGroupRequest) returns (UpdateLandscapeGroupResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "landscapegroup.edit"
+      scope_field: "organisation_id"
+    };
+    option (google.api.http) = {
+      patch: "/api/v1alpha1/organisations/{organisation_id}/landscapeGroups/{landscape_group.id}"
+      body: "landscape_group"
+    };
+  }
+}
+
+enum ConnectionMode {
+  CONNECTION_MODE_UNSPECIFIED = 0;
+  CONNECTION_MODE_ONLINE = 1;
+  CONNECTION_MODE_AIRGAPPED = 2;
+  CONNECTION_MODE_OFFLINE = 3;
+}
+
+enum DeployMode {
+  DEPLOY_MODE_UNSPECIFIED = 0;
+  DEPLOY_MODE_OPEN_DEPLOY = 1;
+  DEPLOY_MODE_GRANT = 2;
+}
+
+enum EnrolmentState {
+  ENROLMENT_STATE_UNSPECIFIED = 0;
+  ENROLMENT_STATE_PENDING = 1;
+  ENROLMENT_STATE_ENROLLED = 2;
+  ENROLMENT_STATE_REMOVED = 3;
+}
+
+message Landscape {
+  // lsc_…, output only.
+  string id = 1;
+  // org_…, output only.
+  string organisation_id = 2;
+  // 1 to 63 characters of a-z, 0-9, and "-".
+  string name = 3 [(buf.validate.field).string.pattern = "^[a-z0-9-]{1,63}$"];
+  // At most 32 pairs of Kubernetes label syntax.
+  map<string, string> labels = 4 [(buf.validate.field).map = {
+    max_pairs: 32
+    keys: {
+      string: {
+        max_len: 317
+        pattern: "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$"
+      }
+    }
+    values: {
+      string: {
+        max_len: 63
+        pattern: "^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$"
+      }
+    }
+  }];
+  // Output only.
+  DeployMode deploy_mode = 5;
+  string etag = 6;
+  // The full state below stays empty for a caller without landscape.read (access spec §9).
+  ConnectionMode connection_mode = 7 [(buf.validate.field).enum.defined_only = true];
+  // Output only.
+  EnrolmentState enrolment_state = 8;
+  // Output only, the SHA-256 fingerprint of the bridge key.
+  string key_fingerprint = 9;
+  // Output only.
+  google.protobuf.Timestamp create_time = 10;
+}
+
+message LandscapeGroup {
+  // lsg_…, output only.
+  string id = 1;
+  // org_…, output only.
+  string organisation_id = 2;
+  // 1 to 63 characters of a-z, 0-9, and "-".
+  string name = 3 [(buf.validate.field).string.pattern = "^[a-z0-9-]{1,63}$"];
+  // 1 to 16 pairs that a landscape must all carry.
+  map<string, string> selector = 4 [(buf.validate.field).map = {
+    min_pairs: 1
+    max_pairs: 16
+    keys: {
+      string: {
+        max_len: 317
+        pattern: "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$"
+      }
+    }
+    values: {
+      string: {
+        max_len: 63
+        pattern: "^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$"
+      }
+    }
+  }];
+  // Output only, the enrolled landscapes that match the selector now.
+  int32 enrolled_member_count = 5;
+  string etag = 6;
+}
+
+message ListLandscapesRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  int32 page_size = 2 [(buf.validate.field).int32.gte = 0];
+  string page_token = 3 [(buf.validate.field).string.max_len = 1024];
+}
+
+message ListLandscapesResponse {
+  repeated Landscape landscapes = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message CreateLandscapeRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  // The name, the connection mode, and the labels.
+  Landscape landscape = 2 [(buf.validate.field).required = true];
+  string request_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateLandscapeResponse {
+  Landscape landscape = 1;
+}
+
+message SetLabelsRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string landscape_id = 2 [(buf.validate.field).string.pattern = "^lsc_[0-9a-hjkmnp-tv-z]{26}$"];
+  // Replaces every label.
+  map<string, string> labels = 3 [(buf.validate.field).map = {
+    max_pairs: 32
+    keys: {
+      string: {
+        max_len: 317
+        pattern: "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$"
+      }
+    }
+    values: {
+      string: {
+        max_len: 63
+        pattern: "^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$"
+      }
+    }
+  }];
+  string etag = 4 [(buf.validate.field).string.max_len = 256];
+}
+
+message SetLabelsResponse {
+  Landscape landscape = 1;
+}
+
+message ListLandscapeGroupsRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  int32 page_size = 2 [(buf.validate.field).int32.gte = 0];
+  string page_token = 3 [(buf.validate.field).string.max_len = 1024];
+}
+
+message ListLandscapeGroupsResponse {
+  repeated LandscapeGroup landscape_groups = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message CreateLandscapeGroupRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  // The name and the selector.
+  LandscapeGroup landscape_group = 2 [(buf.validate.field).required = true];
+  string request_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateLandscapeGroupResponse {
+  LandscapeGroup landscape_group = 1;
+}
+
+message UpdateLandscapeGroupRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  // The id and the etag name the stored group.
+  LandscapeGroup landscape_group = 2 [(buf.validate.field).required = true];
+  google.protobuf.FieldMask update_mask = 3;
+}
+
+message UpdateLandscapeGroupResponse {
+  LandscapeGroup landscape_group = 1;
+}
+
+enum LandscapeErrorReason {
+  LANDSCAPE_ERROR_REASON_UNSPECIFIED = 0;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  LANDSCAPE_NAME_TAKEN = 1;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  FINGERPRINT_MISMATCH = 2;
+}

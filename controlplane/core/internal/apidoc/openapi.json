@@ -1016,6 +1016,424 @@
         }
       }
     },
+    "/api/v1alpha1/organisations/{organisationId}/landscapeGroups": {
+      "get": {
+        "tags": [
+          "konfidence.landscape.v1alpha1.LandscapeService"
+        ],
+        "summary": "ListLandscapeGroups",
+        "operationId": "konfidence.landscape.v1alpha1.LandscapeService.ListLandscapeGroups",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.ListLandscapeGroupsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "konfidence.landscape.v1alpha1.LandscapeService"
+        ],
+        "summary": "CreateLandscapeGroup",
+        "operationId": "konfidence.landscape.v1alpha1.LandscapeService.CreateLandscapeGroup",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "landscapeGroup": {
+                    "title": "landscape_group",
+                    "description": "The name and the selector.",
+                    "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.LandscapeGroup"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "title": "request_id",
+                    "format": "uuid"
+                  }
+                },
+                "title": "CreateLandscapeGroupRequest",
+                "required": [
+                  "landscapeGroup"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.CreateLandscapeGroupResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/landscapeGroups/{landscapeGroup.id}": {
+      "patch": {
+        "tags": [
+          "konfidence.landscape.v1alpha1.LandscapeService"
+        ],
+        "summary": "UpdateLandscapeGroup",
+        "operationId": "konfidence.landscape.v1alpha1.LandscapeService.UpdateLandscapeGroup",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "landscapeGroup.id",
+            "in": "path",
+            "description": "lsg_…, output only.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "id"
+            }
+          },
+          {
+            "name": "updateMask",
+            "in": "query",
+            "description": "Comma-separated field paths in lowerCamelCase (for example, `user.displayName,photo`).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The id and the etag name the stored group.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "title": "landscape_group",
+                "description": "The id and the etag name the stored group.",
+                "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.LandscapeGroup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.UpdateLandscapeGroupResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/landscapes": {
+      "get": {
+        "tags": [
+          "konfidence.landscape.v1alpha1.LandscapeService"
+        ],
+        "summary": "ListLandscapes",
+        "operationId": "konfidence.landscape.v1alpha1.LandscapeService.ListLandscapes",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.ListLandscapesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "konfidence.landscape.v1alpha1.LandscapeService"
+        ],
+        "summary": "CreateLandscape",
+        "operationId": "konfidence.landscape.v1alpha1.LandscapeService.CreateLandscape",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "landscape": {
+                    "title": "landscape",
+                    "description": "The name, the connection mode, and the labels.",
+                    "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.Landscape"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "title": "request_id",
+                    "format": "uuid"
+                  }
+                },
+                "title": "CreateLandscapeRequest",
+                "required": [
+                  "landscape"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.CreateLandscapeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/landscapes/{landscapeId}:setLabels": {
+      "post": {
+        "tags": [
+          "konfidence.landscape.v1alpha1.LandscapeService"
+        ],
+        "summary": "SetLabels",
+        "description": "Replaces every label. The scope is the landscape (D-915). The request also\n carries organisation_id for its path, and a landscape of another\n organisation ends in not_found (D-920).",
+        "operationId": "konfidence.landscape.v1alpha1.LandscapeService.SetLabels",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "landscapeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "landscape_id",
+              "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "labels": {
+                    "type": "object",
+                    "title": "labels",
+                    "maxProperties": 32,
+                    "additionalProperties": {
+                      "type": "string",
+                      "title": "value",
+                      "maxLength": 63,
+                      "pattern": "^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$"
+                    },
+                    "description": "Replaces every label."
+                  },
+                  "etag": {
+                    "type": "string",
+                    "title": "etag",
+                    "maxLength": 256
+                  }
+                },
+                "title": "SetLabelsRequest",
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.SetLabelsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/organisations/{organisationId}/members": {
       "get": {
         "tags": [
@@ -1746,6 +2164,658 @@
         }
       }
     },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/applicationDraft": {
+      "get": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "GetDraft",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.GetDraft",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.GetDraftResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "SaveDraft",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.SaveDraft",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "draft": {
+                    "title": "draft",
+                    "$ref": "#/components/schemas/konfidence.application.v1alpha1.Draft"
+                  }
+                },
+                "title": "SaveDraftRequest",
+                "required": [
+                  "draft"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.SaveDraftResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "DiscardDraft",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.DiscardDraft",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.DiscardDraftResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/applications": {
+      "get": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "ListApplications",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.ListApplications",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.ListApplicationsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "CreateApplication",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.CreateApplication",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "application": {
+                    "title": "application",
+                    "description": "Name, description, sources, and graph.",
+                    "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "title": "request_id",
+                    "format": "uuid"
+                  }
+                },
+                "title": "CreateApplicationRequest",
+                "required": [
+                  "application"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.CreateApplicationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/applications/{application.id}": {
+      "patch": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "UpdateApplication",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.UpdateApplication",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "application.id",
+            "in": "path",
+            "description": "app_…, output only.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "id"
+            }
+          },
+          {
+            "name": "updateMask",
+            "in": "query",
+            "description": "Comma-separated field paths in lowerCamelCase (for example, `user.displayName,photo`).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The id and the etag name the stored application. The mask names name or description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "title": "application",
+                "description": "The id and the etag name the stored application. The mask names name or description.",
+                "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.UpdateApplicationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/applications/{applicationId}": {
+      "get": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "GetApplication",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.GetApplication",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "application_id",
+              "pattern": "^app_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.GetApplicationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/applications/{applicationId}:replaceGraph": {
+      "post": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "ReplaceGraph",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.ReplaceGraph",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "application_id",
+              "pattern": "^app_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "graph": {
+                    "title": "graph",
+                    "$ref": "#/components/schemas/konfidence.application.v1alpha1.Graph"
+                  },
+                  "etag": {
+                    "type": "string",
+                    "title": "etag",
+                    "maxLength": 256
+                  }
+                },
+                "title": "ReplaceGraphRequest",
+                "required": [
+                  "graph"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.ReplaceGraphResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/applications/{applicationId}:replaceSources": {
+      "post": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "ReplaceSources",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.ReplaceSources",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "application_id",
+              "pattern": "^app_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/konfidence.application.v1alpha1.Source"
+                    },
+                    "title": "sources",
+                    "maxItems": 21,
+                    "minItems": 1
+                  },
+                  "etag": {
+                    "type": "string",
+                    "title": "etag",
+                    "maxLength": 256
+                  }
+                },
+                "title": "ReplaceSourcesRequest",
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.ReplaceSourcesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/bindings": {
       "get": {
         "tags": [
@@ -2062,6 +3132,559 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/konfidence.access.v1alpha1.DeleteBindingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/credentials": {
+      "get": {
+        "tags": [
+          "konfidence.repository.v1alpha1.RepositoryService"
+        ],
+        "summary": "ListCredentials",
+        "operationId": "konfidence.repository.v1alpha1.RepositoryService.ListCredentials",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.repository.v1alpha1.ListCredentialsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "konfidence.repository.v1alpha1.RepositoryService"
+        ],
+        "summary": "CreateCredential",
+        "operationId": "konfidence.repository.v1alpha1.RepositoryService.CreateCredential",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "description": "For the REST path (D-543).",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "credential": {
+                    "title": "credential",
+                    "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Credential"
+                  },
+                  "secret": {
+                    "type": "string",
+                    "title": "secret",
+                    "minLength": 1,
+                    "description": "Input only, 1 byte to 8 KiB. The core never stores it as plaintext and never returns it.\nstring.max_bytes = 8192\n"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "title": "request_id",
+                    "format": "uuid"
+                  }
+                },
+                "title": "CreateCredentialRequest",
+                "required": [
+                  "credential"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.repository.v1alpha1.CreateCredentialResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/repositories": {
+      "get": {
+        "tags": [
+          "konfidence.repository.v1alpha1.RepositoryService"
+        ],
+        "summary": "ListRepositories",
+        "operationId": "konfidence.repository.v1alpha1.RepositoryService.ListRepositories",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.repository.v1alpha1.ListRepositoriesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "konfidence.repository.v1alpha1.RepositoryService"
+        ],
+        "summary": "CreateRepository",
+        "operationId": "konfidence.repository.v1alpha1.RepositoryService.CreateRepository",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "title": "repository",
+                    "description": "The URL and the optional credential. A known URL returns the existing repository.",
+                    "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Repository"
+                  }
+                },
+                "title": "CreateRepositoryRequest",
+                "required": [
+                  "repository"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.repository.v1alpha1.CreateRepositoryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/repositories/{repository.id}": {
+      "patch": {
+        "tags": [
+          "konfidence.repository.v1alpha1.RepositoryService"
+        ],
+        "summary": "UpdateRepository",
+        "operationId": "konfidence.repository.v1alpha1.RepositoryService.UpdateRepository",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "repository.id",
+            "in": "path",
+            "description": "rep_…, output only.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "id"
+            }
+          },
+          {
+            "name": "updateMask",
+            "in": "query",
+            "description": "Comma-separated field paths in lowerCamelCase (for example, `user.displayName,photo`).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The id and the etag name the stored repository. The mask names credential_id only.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "title": "repository",
+                "description": "The id and the etag name the stored repository. The mask names credential_id only.",
+                "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Repository"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.repository.v1alpha1.UpdateRepositoryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/projects/{projectId}/values": {
+      "get": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "ListValues",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.ListValues",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "query",
+            "description": "Empty lists every level of the project.",
+            "schema": {
+              "type": "string",
+              "title": "application_id",
+              "pattern": "^(app_[0-9a-hjkmnp-tv-z]{26})?$"
+            }
+          },
+          {
+            "name": "includeHistory",
+            "in": "query",
+            "description": "Also the older versions of each level and scope.",
+            "schema": {
+              "type": "boolean",
+              "title": "include_history"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "title": "page_size",
+              "minimum": 0,
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "title": "page_token",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.ListValuesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "konfidence.application.v1alpha1.ApplicationService"
+        ],
+        "summary": "SaveValues",
+        "description": "The handler checks values.edit on the application, or on the project for\n the level PROJECT (access spec §4, D-916).",
+        "operationId": "konfidence.application.v1alpha1.ApplicationService.SaveValues",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "project_id",
+              "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "values": {
+                    "title": "values",
+                    "$ref": "#/components/schemas/konfidence.application.v1alpha1.Values"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "title": "request_id",
+                    "format": "uuid"
+                  }
+                },
+                "title": "SaveValuesRequest",
+                "required": [
+                  "values"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.application.v1alpha1.SaveValuesResponse"
                 }
               }
             }
@@ -3913,6 +5536,783 @@
         ],
         "description": "ApiErrorReason holds the reasons that no single area owns (public API §10).\n The reason string of an error is the name of the value."
       },
+      "konfidence.application.v1alpha1.Application": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "app_…, output only."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "description": "prj_…, output only."
+          },
+          "name": {
+            "type": "string",
+            "title": "name",
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "description": "1 to 63 characters of a-z, 0-9, and \"-\", starting with a letter."
+          },
+          "description": {
+            "type": "string",
+            "title": "description",
+            "maxLength": 500,
+            "description": "0 to 500 characters."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.application.v1alpha1.Source"
+            },
+            "title": "sources",
+            "maxItems": 21,
+            "description": "Ordered by rank, chart source first."
+          },
+          "graph": {
+            "title": "graph",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Graph"
+          },
+          "createTime": {
+            "title": "create_time",
+            "description": "Output only.",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag"
+          }
+        },
+        "title": "Application",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.ApplicationErrorReason": {
+        "type": "string",
+        "title": "ApplicationErrorReason",
+        "enum": [
+          "APPLICATION_ERROR_REASON_UNSPECIFIED",
+          "APPLICATION_NAME_TAKEN"
+        ]
+      },
+      "konfidence.application.v1alpha1.CreateApplicationRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "application": {
+            "title": "application",
+            "description": "Name, description, sources, and graph.",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
+          },
+          "requestId": {
+            "type": "string",
+            "title": "request_id",
+            "format": "uuid"
+          }
+        },
+        "title": "CreateApplicationRequest",
+        "required": [
+          "application"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.CreateApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "application": {
+            "title": "application",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
+          }
+        },
+        "title": "CreateApplicationResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.DiscardDraftRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "DiscardDraftRequest",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.DiscardDraftResponse": {
+        "type": "object",
+        "title": "DiscardDraftResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.Draft": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "integer",
+            "title": "step",
+            "maximum": 5,
+            "minimum": 1,
+            "format": "int32",
+            "description": "1 to 5, the step the person reached."
+          },
+          "body": {
+            "title": "body",
+            "description": "Holds no secret. The core checks its size, 256 KiB at most.",
+            "$ref": "#/components/schemas/google.protobuf.Struct"
+          },
+          "updateTime": {
+            "title": "update_time",
+            "description": "Output only.",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "Draft",
+        "required": [
+          "body"
+        ],
+        "additionalProperties": false,
+        "description": "The unfinished input of the wizard of one person in one project (application spec §9)."
+      },
+      "konfidence.application.v1alpha1.Edge": {
+        "type": "object",
+        "properties": {
+          "fromRing": {
+            "type": "string",
+            "title": "from_ring",
+            "pattern": "^[a-z0-9-]{1,63}$"
+          },
+          "toRing": {
+            "type": "string",
+            "title": "to_ring",
+            "pattern": "^[a-z0-9-]{1,63}$"
+          }
+        },
+        "title": "Edge",
+        "additionalProperties": false,
+        "description": "\"Deploy after\": the ring to_ring starts once from_ring completed. Both name rings."
+      },
+      "konfidence.application.v1alpha1.GetApplicationRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "applicationId": {
+            "type": "string",
+            "title": "application_id",
+            "pattern": "^app_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "GetApplicationRequest",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.GetApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "application": {
+            "title": "application",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
+          }
+        },
+        "title": "GetApplicationResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.GetDraftRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "GetDraftRequest",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.GetDraftResponse": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "title": "draft",
+            "description": "Unset without a draft.",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Draft"
+          }
+        },
+        "title": "GetDraftResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.Graph": {
+        "type": "object",
+        "properties": {
+          "rings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.application.v1alpha1.Ring"
+            },
+            "title": "rings",
+            "maxItems": 50,
+            "minItems": 1,
+            "description": "1 to 50 rings."
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.application.v1alpha1.Edge"
+            },
+            "title": "edges"
+          }
+        },
+        "title": "Graph",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.ListApplicationsRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          }
+        },
+        "title": "ListApplicationsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.ListApplicationsResponse": {
+        "type": "object",
+        "properties": {
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
+            },
+            "title": "applications"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          },
+          "draft": {
+            "title": "draft",
+            "description": "The draft of the caller in the project, unset without one.",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Draft"
+          }
+        },
+        "title": "ListApplicationsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.ListValuesRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "applicationId": {
+            "type": "string",
+            "title": "application_id",
+            "pattern": "^(app_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "Empty lists every level of the project."
+          },
+          "includeHistory": {
+            "type": "boolean",
+            "title": "include_history",
+            "description": "Also the older versions of each level and scope."
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          }
+        },
+        "title": "ListValuesRequest",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.ListValuesResponse": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.application.v1alpha1.Values"
+            },
+            "title": "values"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListValuesResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.ReplaceGraphRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "applicationId": {
+            "type": "string",
+            "title": "application_id",
+            "pattern": "^app_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "graph": {
+            "title": "graph",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Graph"
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag",
+            "maxLength": 256
+          }
+        },
+        "title": "ReplaceGraphRequest",
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.ReplaceGraphResponse": {
+        "type": "object",
+        "properties": {
+          "application": {
+            "title": "application",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
+          }
+        },
+        "title": "ReplaceGraphResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.ReplaceSourcesRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "applicationId": {
+            "type": "string",
+            "title": "application_id",
+            "pattern": "^app_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.application.v1alpha1.Source"
+            },
+            "title": "sources",
+            "maxItems": 21,
+            "minItems": 1
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag",
+            "maxLength": 256
+          }
+        },
+        "title": "ReplaceSourcesRequest",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.ReplaceSourcesResponse": {
+        "type": "object",
+        "properties": {
+          "application": {
+            "title": "application",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
+          }
+        },
+        "title": "ReplaceSourcesResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.Ring": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "name",
+            "pattern": "^[a-z0-9-]{1,63}$",
+            "description": "1 to 63 characters of a-z, 0-9, and \"-\"."
+          },
+          "landscapeGroupIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^lsg_[0-9a-hjkmnp-tv-z]{26}$"
+            },
+            "title": "landscape_group_ids",
+            "description": "lsg_…"
+          },
+          "landscapeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+            },
+            "title": "landscape_ids",
+            "description": "lsc_…"
+          }
+        },
+        "title": "Ring",
+        "additionalProperties": false,
+        "description": "ring.has_member // a ring needs a landscape group or a landscape\n"
+      },
+      "konfidence.application.v1alpha1.SaveDraftRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "draft": {
+            "title": "draft",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Draft"
+          }
+        },
+        "title": "SaveDraftRequest",
+        "required": [
+          "draft"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.SaveDraftResponse": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "title": "draft",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Draft"
+          }
+        },
+        "title": "SaveDraftResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.SaveValuesRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "values": {
+            "title": "values",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Values"
+          },
+          "requestId": {
+            "type": "string",
+            "title": "request_id",
+            "format": "uuid"
+          }
+        },
+        "title": "SaveValuesRequest",
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.SaveValuesResponse": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "title": "values",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Values"
+          }
+        },
+        "title": "SaveValuesResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.Source": {
+        "type": "object",
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "branch",
+                "tagPattern"
+              ]
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "branch"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "tagPattern"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "properties": {
+          "role": {
+            "not": {
+              "enum": [
+                "SOURCE_ROLE_UNSPECIFIED"
+              ]
+            },
+            "title": "role",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.SourceRole"
+          },
+          "kind": {
+            "not": {
+              "enum": [
+                "SOURCE_KIND_UNSPECIFIED"
+              ]
+            },
+            "title": "kind",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.SourceKind"
+          },
+          "repositoryId": {
+            "type": "string",
+            "title": "repository_id",
+            "pattern": "^rep_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "rep_…"
+          },
+          "branch": {
+            "type": "string",
+            "title": "branch",
+            "maxLength": 255,
+            "minLength": 1
+          },
+          "tagPattern": {
+            "type": "string",
+            "title": "tag_pattern",
+            "maxLength": 255,
+            "minLength": 1
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 1024,
+              "minLength": 1,
+              "pattern": "^[^/]"
+            },
+            "title": "paths",
+            "maxItems": 20,
+            "minItems": 1,
+            "description": "1 to 20 paths, relative to the repository root, without \"..\"."
+          }
+        },
+        "title": "Source",
+        "additionalProperties": false,
+        "description": "Exactly one of `branch`, `tagPattern` must be set."
+      },
+      "konfidence.application.v1alpha1.SourceKind": {
+        "type": "string",
+        "title": "SourceKind",
+        "enum": [
+          "SOURCE_KIND_UNSPECIFIED",
+          "SOURCE_KIND_GIT",
+          "SOURCE_KIND_OCI",
+          "SOURCE_KIND_HTTP"
+        ]
+      },
+      "konfidence.application.v1alpha1.SourceRole": {
+        "type": "string",
+        "title": "SourceRole",
+        "enum": [
+          "SOURCE_ROLE_UNSPECIFIED",
+          "SOURCE_ROLE_CHART",
+          "SOURCE_ROLE_VALUES"
+        ]
+      },
+      "konfidence.application.v1alpha1.UpdateApplicationRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "application": {
+            "title": "application",
+            "description": "The id and the etag name the stored application. The mask names name or description.",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
+          },
+          "updateMask": {
+            "title": "update_mask",
+            "$ref": "#/components/schemas/google.protobuf.FieldMask"
+          }
+        },
+        "title": "UpdateApplicationRequest",
+        "required": [
+          "application"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.UpdateApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "application": {
+            "title": "application",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.Application"
+          }
+        },
+        "title": "UpdateApplicationResponse",
+        "additionalProperties": false
+      },
+      "konfidence.application.v1alpha1.ValueLevel": {
+        "type": "string",
+        "title": "ValueLevel",
+        "enum": [
+          "VALUE_LEVEL_UNSPECIFIED",
+          "VALUE_LEVEL_PROJECT",
+          "VALUE_LEVEL_APPLICATION",
+          "VALUE_LEVEL_RING",
+          "VALUE_LEVEL_LANDSCAPE_GROUP",
+          "VALUE_LEVEL_LANDSCAPE"
+        ]
+      },
+      "konfidence.application.v1alpha1.Values": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "not": {
+              "enum": [
+                "VALUE_LEVEL_UNSPECIFIED"
+              ]
+            },
+            "title": "level",
+            "$ref": "#/components/schemas/konfidence.application.v1alpha1.ValueLevel"
+          },
+          "applicationId": {
+            "type": "string",
+            "title": "application_id",
+            "pattern": "^(app_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "app_…, empty on the level PROJECT."
+          },
+          "scopeId": {
+            "type": "string",
+            "title": "scope_id",
+            "maxLength": 63,
+            "description": "The ring name, landscape group ID, or landscape ID. Empty on PROJECT and APPLICATION."
+          },
+          "number": {
+            "type": "string",
+            "title": "number",
+            "format": "int64",
+            "description": "Output only, 1 and up per level and scope."
+          },
+          "yaml": {
+            "type": "string",
+            "title": "yaml",
+            "minLength": 1,
+            "description": "A YAML mapping of plain Helm values."
+          },
+          "createTime": {
+            "title": "create_time",
+            "description": "Output only.",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "createdBy": {
+            "type": "string",
+            "title": "created_by",
+            "description": "acc_… or sva_…, output only."
+          }
+        },
+        "title": "Values",
+        "additionalProperties": false,
+        "description": "One saved YAML document of one level and scope. No save changes an earlier one (D-840)."
+      },
       "konfidence.auth.v1alpha1.AccountKind": {
         "type": "string",
         "title": "AccountKind",
@@ -4506,6 +6906,398 @@
           }
         },
         "title": "RetryJobResponse",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.ConnectionMode": {
+        "type": "string",
+        "title": "ConnectionMode",
+        "enum": [
+          "CONNECTION_MODE_UNSPECIFIED",
+          "CONNECTION_MODE_ONLINE",
+          "CONNECTION_MODE_AIRGAPPED",
+          "CONNECTION_MODE_OFFLINE"
+        ]
+      },
+      "konfidence.landscape.v1alpha1.CreateLandscapeGroupRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "landscapeGroup": {
+            "title": "landscape_group",
+            "description": "The name and the selector.",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.LandscapeGroup"
+          },
+          "requestId": {
+            "type": "string",
+            "title": "request_id",
+            "format": "uuid"
+          }
+        },
+        "title": "CreateLandscapeGroupRequest",
+        "required": [
+          "landscapeGroup"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.CreateLandscapeGroupResponse": {
+        "type": "object",
+        "properties": {
+          "landscapeGroup": {
+            "title": "landscape_group",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.LandscapeGroup"
+          }
+        },
+        "title": "CreateLandscapeGroupResponse",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.CreateLandscapeRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "landscape": {
+            "title": "landscape",
+            "description": "The name, the connection mode, and the labels.",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.Landscape"
+          },
+          "requestId": {
+            "type": "string",
+            "title": "request_id",
+            "format": "uuid"
+          }
+        },
+        "title": "CreateLandscapeRequest",
+        "required": [
+          "landscape"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.CreateLandscapeResponse": {
+        "type": "object",
+        "properties": {
+          "landscape": {
+            "title": "landscape",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.Landscape"
+          }
+        },
+        "title": "CreateLandscapeResponse",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.DeployMode": {
+        "type": "string",
+        "title": "DeployMode",
+        "enum": [
+          "DEPLOY_MODE_UNSPECIFIED",
+          "DEPLOY_MODE_OPEN_DEPLOY",
+          "DEPLOY_MODE_GRANT"
+        ]
+      },
+      "konfidence.landscape.v1alpha1.EnrolmentState": {
+        "type": "string",
+        "title": "EnrolmentState",
+        "enum": [
+          "ENROLMENT_STATE_UNSPECIFIED",
+          "ENROLMENT_STATE_PENDING",
+          "ENROLMENT_STATE_ENROLLED",
+          "ENROLMENT_STATE_REMOVED"
+        ]
+      },
+      "konfidence.landscape.v1alpha1.Landscape": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "lsc_…, output only."
+          },
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "description": "org_…, output only."
+          },
+          "name": {
+            "type": "string",
+            "title": "name",
+            "pattern": "^[a-z0-9-]{1,63}$",
+            "description": "1 to 63 characters of a-z, 0-9, and \"-\"."
+          },
+          "labels": {
+            "type": "object",
+            "title": "labels",
+            "maxProperties": 32,
+            "additionalProperties": {
+              "type": "string",
+              "title": "value",
+              "maxLength": 63,
+              "pattern": "^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$"
+            },
+            "description": "At most 32 pairs of Kubernetes label syntax."
+          },
+          "deployMode": {
+            "title": "deploy_mode",
+            "description": "Output only.",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.DeployMode"
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag"
+          },
+          "connectionMode": {
+            "title": "connection_mode",
+            "description": "The full state below stays empty for a caller without landscape.read (access spec §9).",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.ConnectionMode"
+          },
+          "enrolmentState": {
+            "title": "enrolment_state",
+            "description": "Output only.",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.EnrolmentState"
+          },
+          "keyFingerprint": {
+            "type": "string",
+            "title": "key_fingerprint",
+            "description": "Output only, the SHA-256 fingerprint of the bridge key."
+          },
+          "createTime": {
+            "title": "create_time",
+            "description": "Output only.",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "Landscape",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.LandscapeErrorReason": {
+        "type": "string",
+        "title": "LandscapeErrorReason",
+        "enum": [
+          "LANDSCAPE_ERROR_REASON_UNSPECIFIED",
+          "LANDSCAPE_NAME_TAKEN",
+          "FINGERPRINT_MISMATCH"
+        ]
+      },
+      "konfidence.landscape.v1alpha1.LandscapeGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "lsg_…, output only."
+          },
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "description": "org_…, output only."
+          },
+          "name": {
+            "type": "string",
+            "title": "name",
+            "pattern": "^[a-z0-9-]{1,63}$",
+            "description": "1 to 63 characters of a-z, 0-9, and \"-\"."
+          },
+          "selector": {
+            "type": "object",
+            "title": "selector",
+            "maxProperties": 16,
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "string",
+              "title": "value",
+              "maxLength": 63,
+              "pattern": "^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$"
+            },
+            "description": "1 to 16 pairs that a landscape must all carry."
+          },
+          "enrolledMemberCount": {
+            "type": "integer",
+            "title": "enrolled_member_count",
+            "format": "int32",
+            "description": "Output only, the enrolled landscapes that match the selector now."
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag"
+          }
+        },
+        "title": "LandscapeGroup",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.ListLandscapeGroupsRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          }
+        },
+        "title": "ListLandscapeGroupsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.ListLandscapeGroupsResponse": {
+        "type": "object",
+        "properties": {
+          "landscapeGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.LandscapeGroup"
+            },
+            "title": "landscape_groups"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListLandscapeGroupsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.ListLandscapesRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          }
+        },
+        "title": "ListLandscapesRequest",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.ListLandscapesResponse": {
+        "type": "object",
+        "properties": {
+          "landscapes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.Landscape"
+            },
+            "title": "landscapes"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListLandscapesResponse",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.SetLabelsRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "landscapeId": {
+            "type": "string",
+            "title": "landscape_id",
+            "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "labels": {
+            "type": "object",
+            "title": "labels",
+            "maxProperties": 32,
+            "additionalProperties": {
+              "type": "string",
+              "title": "value",
+              "maxLength": 63,
+              "pattern": "^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$"
+            },
+            "description": "Replaces every label."
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag",
+            "maxLength": 256
+          }
+        },
+        "title": "SetLabelsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.SetLabelsResponse": {
+        "type": "object",
+        "properties": {
+          "landscape": {
+            "title": "landscape",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.Landscape"
+          }
+        },
+        "title": "SetLabelsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.UpdateLandscapeGroupRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "landscapeGroup": {
+            "title": "landscape_group",
+            "description": "The id and the etag name the stored group.",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.LandscapeGroup"
+          },
+          "updateMask": {
+            "title": "update_mask",
+            "$ref": "#/components/schemas/google.protobuf.FieldMask"
+          }
+        },
+        "title": "UpdateLandscapeGroupRequest",
+        "required": [
+          "landscapeGroup"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.UpdateLandscapeGroupResponse": {
+        "type": "object",
+        "properties": {
+          "landscapeGroup": {
+            "title": "landscape_group",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.LandscapeGroup"
+          }
+        },
+        "title": "UpdateLandscapeGroupResponse",
         "additionalProperties": false
       },
       "konfidence.member.v1alpha1.BeginPasskeyRequest": {
@@ -5832,6 +8624,332 @@
         "title": "UpdateProjectResponse",
         "additionalProperties": false
       },
+      "konfidence.repository.v1alpha1.CreateCredentialRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "credential": {
+            "title": "credential",
+            "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Credential"
+          },
+          "secret": {
+            "type": "string",
+            "title": "secret",
+            "minLength": 1,
+            "description": "Input only, 1 byte to 8 KiB. The core never stores it as plaintext and never returns it.\nstring.max_bytes = 8192\n"
+          },
+          "requestId": {
+            "type": "string",
+            "title": "request_id",
+            "format": "uuid"
+          },
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "For the REST path (D-543)."
+          }
+        },
+        "title": "CreateCredentialRequest",
+        "required": [
+          "credential"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.repository.v1alpha1.CreateCredentialResponse": {
+        "type": "object",
+        "properties": {
+          "credential": {
+            "title": "credential",
+            "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Credential"
+          }
+        },
+        "title": "CreateCredentialResponse",
+        "additionalProperties": false
+      },
+      "konfidence.repository.v1alpha1.CreateRepositoryRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "repository": {
+            "title": "repository",
+            "description": "The URL and the optional credential. A known URL returns the existing repository.",
+            "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Repository"
+          }
+        },
+        "title": "CreateRepositoryRequest",
+        "required": [
+          "repository"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.repository.v1alpha1.CreateRepositoryResponse": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "title": "repository",
+            "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Repository"
+          }
+        },
+        "title": "CreateRepositoryResponse",
+        "additionalProperties": false
+      },
+      "konfidence.repository.v1alpha1.Credential": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "crd_…, output only."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "description": "prj_…, output only."
+          },
+          "name": {
+            "type": "string",
+            "title": "name",
+            "maxLength": 63,
+            "minLength": 1,
+            "description": "1 to 63 characters, unique per project."
+          },
+          "kind": {
+            "not": {
+              "enum": [
+                "CREDENTIAL_KIND_UNSPECIFIED"
+              ]
+            },
+            "title": "kind",
+            "$ref": "#/components/schemas/konfidence.repository.v1alpha1.CredentialKind"
+          },
+          "githubAppId": {
+            "type": "string",
+            "title": "github_app_id",
+            "format": "int64",
+            "description": "Only for GITHUB_APP.\nint64.gte = 0\n"
+          },
+          "githubInstallationId": {
+            "type": "string",
+            "title": "github_installation_id",
+            "format": "int64",
+            "description": "Only for GITHUB_APP.\nint64.gte = 0\n"
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag"
+          }
+        },
+        "title": "Credential",
+        "additionalProperties": false,
+        "description": "The metadata of a credential. No message carries its secret or its ciphertext."
+      },
+      "konfidence.repository.v1alpha1.CredentialKind": {
+        "type": "string",
+        "title": "CredentialKind",
+        "enum": [
+          "CREDENTIAL_KIND_UNSPECIFIED",
+          "CREDENTIAL_KIND_GITHUB_APP",
+          "CREDENTIAL_KIND_PERSONAL_ACCESS_TOKEN",
+          "CREDENTIAL_KIND_SSH_KEY"
+        ]
+      },
+      "konfidence.repository.v1alpha1.ListCredentialsRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          }
+        },
+        "title": "ListCredentialsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.repository.v1alpha1.ListCredentialsResponse": {
+        "type": "object",
+        "properties": {
+          "credentials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Credential"
+            },
+            "title": "credentials"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListCredentialsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.repository.v1alpha1.ListRepositoriesRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "page_size",
+            "minimum": 0,
+            "format": "int32"
+          },
+          "pageToken": {
+            "type": "string",
+            "title": "page_token",
+            "maxLength": 1024
+          }
+        },
+        "title": "ListRepositoriesRequest",
+        "additionalProperties": false
+      },
+      "konfidence.repository.v1alpha1.ListRepositoriesResponse": {
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Repository"
+            },
+            "title": "repositories"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "title": "next_page_token"
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32"
+          }
+        },
+        "title": "ListRepositoriesResponse",
+        "additionalProperties": false
+      },
+      "konfidence.repository.v1alpha1.Repository": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "rep_…, output only."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "description": "prj_…, output only."
+          },
+          "url": {
+            "type": "string",
+            "title": "url",
+            "maxLength": 512,
+            "description": "https://github.com/\u003cowner\u003e/\u003cname\u003e or git@github.com:\u003cowner\u003e/\u003cname\u003e.git.\n The core stores and returns the canonical form."
+          },
+          "credentialId": {
+            "type": "string",
+            "title": "credential_id",
+            "pattern": "^(crd_[0-9a-hjkmnp-tv-z]{26})?$",
+            "description": "crd_… of the same project, empty for a public repository."
+          },
+          "etag": {
+            "type": "string",
+            "title": "etag"
+          }
+        },
+        "title": "Repository",
+        "additionalProperties": false
+      },
+      "konfidence.repository.v1alpha1.RepositoryErrorReason": {
+        "type": "string",
+        "title": "RepositoryErrorReason",
+        "enum": [
+          "REPOSITORY_ERROR_REASON_UNSPECIFIED",
+          "CREDENTIAL_NAME_TAKEN"
+        ]
+      },
+      "konfidence.repository.v1alpha1.UpdateRepositoryRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "project_id",
+            "pattern": "^prj_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "repository": {
+            "title": "repository",
+            "description": "The id and the etag name the stored repository. The mask names credential_id only.",
+            "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Repository"
+          },
+          "updateMask": {
+            "title": "update_mask",
+            "$ref": "#/components/schemas/google.protobuf.FieldMask"
+          }
+        },
+        "title": "UpdateRepositoryRequest",
+        "required": [
+          "repository"
+        ],
+        "additionalProperties": false
+      },
+      "konfidence.repository.v1alpha1.UpdateRepositoryResponse": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "title": "repository",
+            "$ref": "#/components/schemas/konfidence.repository.v1alpha1.Repository"
+          }
+        },
+        "title": "UpdateRepositoryResponse",
+        "additionalProperties": false
+      },
       "konfidence.setup.v1alpha1.BeginSetupRequest": {
         "type": "object",
         "properties": {
@@ -6221,12 +9339,20 @@
       "description": "BindingService grants and removes roles (binding spec §6).\n Create, update, and delete check role.bind in the handler, on the scope of the binding."
     },
     {
+      "name": "konfidence.application.v1alpha1.ApplicationService",
+      "description": "ApplicationService serves the members of a project (application spec §5)."
+    },
+    {
       "name": "konfidence.auth.v1alpha1.AuthService",
       "description": "AuthService acts on the session of the caller. The core forwards each call to the issuer."
     },
     {
       "name": "konfidence.jobs.v1alpha1.BackgroundJobService",
       "description": "BackgroundJobService shows and retries background jobs (jobs spec §12).\n Each method carries OPEN_AUTHENTICATED. Its handler checks every job with access.Allowed,\n on the right and the scope that the job stores (D-856, D-872).\n A job that the caller may not see answers not_found."
+    },
+    {
+      "name": "konfidence.landscape.v1alpha1.LandscapeService",
+      "description": "LandscapeService serves the organisation (landscape spec §5).\n GetLandscape, ConfirmEnrolment, ApproveEnrolment, and SetDeployMode follow\n with the bridge port (D-914)."
     },
     {
       "name": "konfidence.member.v1alpha1.MemberService",
@@ -6243,6 +9369,10 @@
     {
       "name": "konfidence.project.v1alpha1.ProjectService",
       "description": "ProjectService serves the members of an organisation (project spec §5)."
+    },
+    {
+      "name": "konfidence.repository.v1alpha1.RepositoryService",
+      "description": "RepositoryService serves the members of a project (repository spec §5)."
     },
     {
       "name": "konfidence.setup.v1alpha1.SetupService"

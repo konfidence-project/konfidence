@@ -21,6 +21,12 @@ const (
 	Binding      Kind = "bnd"
 	Invite       Kind = "inv"
 	Job          Kind = "job"
+
+	Application    Kind = "app"
+	Landscape      Kind = "lsc"
+	LandscapeGroup Kind = "lsg"
+	Repository     Kind = "rep"
+	Credential     Kind = "crd"
 )
 
 const (

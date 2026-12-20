@@ -1,0 +1,389 @@
+syntax = "proto3";
+
+package konfidence.application.v1alpha1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "konfidence/access/v1alpha1/access.proto";
+
+// ApplicationService serves the members of a project (application spec §5).
+service ApplicationService {
+  rpc ListApplications(ListApplicationsRequest) returns (ListApplicationsResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.read"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/applications"};
+  }
+  rpc GetApplication(GetApplicationRequest) returns (GetApplicationResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.read"
+      scope_field: "application_id"
+    };
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/applications/{application_id}"};
+  }
+  rpc CreateApplication(CreateApplicationRequest) returns (CreateApplicationResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.edit"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/applications"
+      body: "*"
+    };
+  }
+  rpc UpdateApplication(UpdateApplicationRequest) returns (UpdateApplicationResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.edit"
+      scope_field: "application.id"
+    };
+    option (google.api.http) = {
+      patch: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/applications/{application.id}"
+      body: "application"
+    };
+  }
+  rpc ReplaceSources(ReplaceSourcesRequest) returns (ReplaceSourcesResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.edit"
+      scope_field: "application_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/applications/{application_id}:replaceSources"
+      body: "*"
+    };
+  }
+  rpc ReplaceGraph(ReplaceGraphRequest) returns (ReplaceGraphResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "rollout.edit"
+      scope_field: "application_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/applications/{application_id}:replaceGraph"
+      body: "*"
+    };
+  }
+  rpc ListValues(ListValuesRequest) returns (ListValuesResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.read"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/values"};
+  }
+  // The handler checks values.edit on the application, or on the project for
+  // the level PROJECT (access spec §4, D-916).
+  rpc SaveValues(SaveValuesRequest) returns (SaveValuesResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "project_id";
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/values"
+      body: "*"
+    };
+  }
+  rpc GetDraft(GetDraftRequest) returns (GetDraftResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.edit"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/applicationDraft"};
+  }
+  rpc SaveDraft(SaveDraftRequest) returns (SaveDraftResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.edit"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {
+      put: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/applicationDraft"
+      body: "*"
+    };
+  }
+  rpc DiscardDraft(DiscardDraftRequest) returns (DiscardDraftResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.edit"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {delete: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/applicationDraft"};
+  }
+}
+
+message Application {
+  // app_…, output only.
+  string id = 1;
+  // prj_…, output only.
+  string project_id = 2;
+  // 1 to 63 characters of a-z, 0-9, and "-", starting with a letter.
+  string name = 3 [(buf.validate.field).string.pattern = "^[a-z][a-z0-9-]{0,62}$"];
+  // 0 to 500 characters.
+  string description = 4 [(buf.validate.field).string.max_len = 500];
+  // Ordered by rank, chart source first.
+  repeated Source sources = 5 [(buf.validate.field).repeated.max_items = 21];
+  Graph graph = 6;
+  // Output only.
+  google.protobuf.Timestamp create_time = 7;
+  string etag = 8;
+}
+
+enum SourceRole {
+  SOURCE_ROLE_UNSPECIFIED = 0;
+  SOURCE_ROLE_CHART = 1;
+  SOURCE_ROLE_VALUES = 2;
+}
+
+enum SourceKind {
+  SOURCE_KIND_UNSPECIFIED = 0;
+  // The only kind in version 0.1.0 (D-823).
+  SOURCE_KIND_GIT = 1;
+  SOURCE_KIND_OCI = 2;
+  SOURCE_KIND_HTTP = 3;
+}
+
+message Source {
+  SourceRole role = 1 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  SourceKind kind = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // rep_…
+  string repository_id = 3 [(buf.validate.field).string.pattern = "^rep_[0-9a-hjkmnp-tv-z]{26}$"];
+  oneof ref {
+    option (buf.validate.oneof).required = true;
+    string branch = 4 [(buf.validate.field).string = {
+      min_len: 1
+      max_len: 255
+    }];
+    string tag_pattern = 5 [(buf.validate.field).string = {
+      min_len: 1
+      max_len: 255
+    }];
+  }
+  // 1 to 20 paths, relative to the repository root, without "..".
+  repeated string paths = 6 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 20
+    items: {
+      string: {
+        min_len: 1
+        max_len: 1024
+        pattern: "^[^/]"
+      }
+      cel: {
+        id: "source.path_no_parent"
+        message: "a path must not hold .."
+        expression: "!this.contains('..')"
+      }
+    }
+  }];
+}
+
+message Graph {
+  // 1 to 50 rings.
+  repeated Ring rings = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 50
+  }];
+  repeated Edge edges = 2;
+}
+
+message Ring {
+  option (buf.validate.message).cel = {
+    id: "ring.has_member"
+    message: "a ring needs a landscape group or a landscape"
+    expression: "size(this.landscape_group_ids) + size(this.landscape_ids) > 0"
+  };
+
+  // 1 to 63 characters of a-z, 0-9, and "-".
+  string name = 1 [(buf.validate.field).string.pattern = "^[a-z0-9-]{1,63}$"];
+  // lsg_…
+  repeated string landscape_group_ids = 2 [(buf.validate.field).repeated.items.string.pattern = "^lsg_[0-9a-hjkmnp-tv-z]{26}$"];
+  // lsc_…
+  repeated string landscape_ids = 3 [(buf.validate.field).repeated.items.string.pattern = "^lsc_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+// "Deploy after": the ring to_ring starts once from_ring completed. Both name rings.
+message Edge {
+  string from_ring = 1 [(buf.validate.field).string.pattern = "^[a-z0-9-]{1,63}$"];
+  string to_ring = 2 [(buf.validate.field).string.pattern = "^[a-z0-9-]{1,63}$"];
+}
+
+enum ValueLevel {
+  VALUE_LEVEL_UNSPECIFIED = 0;
+  VALUE_LEVEL_PROJECT = 1;
+  VALUE_LEVEL_APPLICATION = 2;
+  VALUE_LEVEL_RING = 3;
+  VALUE_LEVEL_LANDSCAPE_GROUP = 4;
+  VALUE_LEVEL_LANDSCAPE = 5;
+}
+
+// One saved YAML document of one level and scope. No save changes an earlier one (D-840).
+message Values {
+  ValueLevel level = 1 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // app_…, empty on the level PROJECT.
+  string application_id = 2 [(buf.validate.field).string.pattern = "^(app_[0-9a-hjkmnp-tv-z]{26})?$"];
+  // The ring name, landscape group ID, or landscape ID. Empty on PROJECT and APPLICATION.
+  string scope_id = 3 [(buf.validate.field).string.max_len = 63];
+  // Output only, 1 and up per level and scope.
+  int64 number = 4;
+  // A YAML mapping of plain Helm values.
+  string yaml = 5 [(buf.validate.field).string.min_len = 1];
+  // Output only.
+  google.protobuf.Timestamp create_time = 6;
+  // acc_… or sva_…, output only.
+  string created_by = 7;
+}
+
+// The unfinished input of the wizard of one person in one project (application spec §9).
+message Draft {
+  // 1 to 5, the step the person reached.
+  int32 step = 1 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 5
+  }];
+  // Holds no secret. The core checks its size, 256 KiB at most.
+  google.protobuf.Struct body = 2 [(buf.validate.field).required = true];
+  // Output only.
+  google.protobuf.Timestamp update_time = 3;
+}
+
+message ListApplicationsRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  int32 page_size = 3 [(buf.validate.field).int32.gte = 0];
+  string page_token = 4 [(buf.validate.field).string.max_len = 1024];
+}
+
+message ListApplicationsResponse {
+  repeated Application applications = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+  // The draft of the caller in the project, unset without one.
+  Draft draft = 4;
+}
+
+message GetApplicationRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  string application_id = 3 [(buf.validate.field).string.pattern = "^app_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message GetApplicationResponse {
+  Application application = 1;
+}
+
+message CreateApplicationRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  // Name, description, sources, and graph.
+  Application application = 3 [(buf.validate.field).required = true];
+  string request_id = 4 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateApplicationResponse {
+  Application application = 1;
+}
+
+message UpdateApplicationRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  // The id and the etag name the stored application. The mask names name or description.
+  Application application = 3 [(buf.validate.field).required = true];
+  google.protobuf.FieldMask update_mask = 4;
+}
+
+message UpdateApplicationResponse {
+  Application application = 1;
+}
+
+message ReplaceSourcesRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  string application_id = 3 [(buf.validate.field).string.pattern = "^app_[0-9a-hjkmnp-tv-z]{26}$"];
+  repeated Source sources = 4 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 21
+  }];
+  string etag = 5 [(buf.validate.field).string.max_len = 256];
+}
+
+message ReplaceSourcesResponse {
+  Application application = 1;
+}
+
+message ReplaceGraphRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  string application_id = 3 [(buf.validate.field).string.pattern = "^app_[0-9a-hjkmnp-tv-z]{26}$"];
+  Graph graph = 4 [(buf.validate.field).required = true];
+  string etag = 5 [(buf.validate.field).string.max_len = 256];
+}
+
+message ReplaceGraphResponse {
+  Application application = 1;
+}
+
+message ListValuesRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  // Empty lists every level of the project.
+  string application_id = 3 [(buf.validate.field).string.pattern = "^(app_[0-9a-hjkmnp-tv-z]{26})?$"];
+  // Also the older versions of each level and scope.
+  bool include_history = 4;
+  int32 page_size = 5 [(buf.validate.field).int32.gte = 0];
+  string page_token = 6 [(buf.validate.field).string.max_len = 1024];
+}
+
+message ListValuesResponse {
+  repeated Values values = 1;
+  string next_page_token = 2;
+  int32 total_size = 3;
+}
+
+message SaveValuesRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  Values values = 3 [(buf.validate.field).required = true];
+  string request_id = 4 [(buf.validate.field).string.uuid = true];
+}
+
+message SaveValuesResponse {
+  Values values = 1;
+}
+
+message GetDraftRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message GetDraftResponse {
+  // Unset without a draft.
+  Draft draft = 1;
+}
+
+message SaveDraftRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  Draft draft = 3 [(buf.validate.field).required = true];
+}
+
+message SaveDraftResponse {
+  Draft draft = 1;
+}
+
+message DiscardDraftRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message DiscardDraftResponse {}
+
+enum ApplicationErrorReason {
+  APPLICATION_ERROR_REASON_UNSPECIFIED = 0;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  APPLICATION_NAME_TAKEN = 1;
+}

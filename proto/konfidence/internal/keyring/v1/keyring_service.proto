@@ -25,6 +25,7 @@ enum KeyPurpose {
   KEY_PURPOSE_RECOVERY_CODE = 5;
   KEY_PURPOSE_AUTHENTICATOR = 6;
   KEY_PURPOSE_WEBHOOK_SECRET = 7;
+  KEY_PURPOSE_GIT_CREDENTIAL = 8;
 }
 
 message WrappedKey {
@@ -105,13 +106,13 @@ message HmacResponse {
 }
 
 message EncryptRequest {
-  // AUTHENTICATOR or WEBHOOK_SECRET.
+  // AUTHENTICATOR, WEBHOOK_SECRET, or GIT_CREDENTIAL.
   KeyPurpose purpose = 1;
-  // 1 to 256 bytes, such as acc_...
+  // 1 to 256 bytes, such as acc_... or crd_...
   string context = 2;
-  // 1 byte to 1 KiB.
+  // 1 byte to 1 KiB, to 8 KiB for GIT_CREDENTIAL.
   bytes plaintext = 3;
-  // org_... for WEBHOOK_SECRET, otherwise empty.
+  // org_... for WEBHOOK_SECRET and GIT_CREDENTIAL, otherwise empty.
   string organisation_id = 4;
   WrappedKey key = 5;
 }
