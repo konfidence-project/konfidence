@@ -15,6 +15,7 @@ import {
   MemberService,
 } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
+import { ApplicationService } from "kden-api/konfidence/application/v1alpha1/application_service_pb";
 import { ProjectService } from "kden-api/konfidence/project/v1alpha1/project_service_pb";
 import { SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { act } from "react";
@@ -157,6 +158,9 @@ function serveProjects(router: ConnectRouter, installation: Installation): void 
     createTime: timestampFromDate(new Date("2026-11-02T09:00:00Z")),
   });
 
+  router.service(ApplicationService, {
+    listApplications: () => ({}),
+  });
   router.service(ProjectService, {
     listProjects: (request) => {
       const text = /^text : "(.*)"$/.exec(request.filter.trim())?.[1]?.toLowerCase() ?? "";

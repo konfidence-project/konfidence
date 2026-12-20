@@ -6,6 +6,7 @@ import { RoleService } from "kden-api/konfidence/access/v1alpha1/role_service_pb
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
 import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
+import { ApplicationService } from "kden-api/konfidence/application/v1alpha1/application_service_pb";
 import { ProjectService } from "kden-api/konfidence/project/v1alpha1/project_service_pb";
 import { SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { act } from "react";
@@ -209,6 +210,9 @@ function installation(
           canInvite: projectPermissions().includes("role.bind"),
         };
       },
+    });
+    service(ApplicationService, {
+      listApplications: () => ({}),
     });
     service(ProjectService, {
       listProjects: (request) => {

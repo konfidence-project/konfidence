@@ -12,6 +12,7 @@ import { RoleService } from "kden-api/konfidence/access/v1alpha1/role_service_pb
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
 import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
 import { OrganisationService } from "kden-api/konfidence/organisation/v1alpha1/organisation_service_pb";
+import { ApplicationService } from "kden-api/konfidence/application/v1alpha1/application_service_pb";
 import { ProjectService } from "kden-api/konfidence/project/v1alpha1/project_service_pb";
 import { SetupPhase, SetupService } from "kden-api/konfidence/setup/v1alpha1/setup_service_pb";
 import { SuperadminService } from "kden-api/konfidence/superadmin/v1alpha1/superadmin_service_pb";
@@ -435,6 +436,9 @@ function serveProjects(router: ConnectRouter, browser: Browser, core: Core): voi
     return found;
   };
 
+  router.service(ApplicationService, {
+    listApplications: () => ({}),
+  });
   router.service(ProjectService, {
     listProjects: (request) => {
       requireSession(browser);
