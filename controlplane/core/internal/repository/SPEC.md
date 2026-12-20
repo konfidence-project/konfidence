@@ -1,6 +1,6 @@
 # Repository specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918
+**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918
 **Implementation plan:** none
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.
@@ -148,6 +148,10 @@ message CreateCredentialRequest {
 | a host other than GitHub is refused | create `gitlab.com/a/b`, expect `INVALID_REQUEST` |
 | a secret never comes back | create a credential, list credentials, expect no secret and no ciphertext in the answer |
 | the database holds no plaintext | create a token credential, expect the token in no column of the database |
+| a stored secret opens for its credential | create a credential, open the stored ciphertext in the test keyring with the ID of the credential, expect the secret |
+| a repository keeps its credential | create a repository with a credential, list repositories, expect the ID of the credential |
+| a GitHub App keeps its two IDs | create an App credential, list credentials, expect both IDs |
+| a credential of another project stays hidden | create and update a repository with its ID, expect `not_found` and no change |
 | a retried create calls the keyring once | create twice with one `request_id`, expect one credential and one keyring call |
 | a Viewer cannot add a credential | create one as a Viewer, expect `permission_denied` |
 | a new credential rescans at once | point a failing repository at a new credential, expect a scan within one sweep |
