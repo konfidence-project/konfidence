@@ -1,6 +1,6 @@
 # Repository specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735, D-825, D-832, D-834, D-837, D-913, D-917, D-918
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918
 **Implementation plan:** none
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.

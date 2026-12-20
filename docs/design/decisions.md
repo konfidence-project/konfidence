@@ -9693,12 +9693,12 @@ The scanner slice adds the hand-over to a worker (D-735).
 
 - Date: 2026-12-20
 - Stage: 9
-- Decision: In M1a, `CreateLandscape` writes a landscape in the state `PENDING`, without a fingerprint and without a one-time code, and calls no bridge. M3 builds the enrolment over the bridge port. Its tests enrol through a mock bridge that runs as a binary of its own.
+- Decision: In M1a, `CreateLandscape` writes a landscape in the state `PENDING` and calls no bridge. The landscape has no fingerprint and no one-time code. M3 builds the enrolment over the bridge port. Its tests enrol through a mock bridge that runs as a binary of its own.
 - Rejected: A mocked enrolment inside the core. The mock bridge in M1a, which pulls the bridge port into the API slice.
 - Replaces: D-847 in part, for the mocked enrolment
 
 Until M3 no landscape is enrolled, so every group counts zero members. The test "a group follows its labels" moves to M3.
-M3 also decides how the create returns the one-time code, because the request spec stores no answer that holds a secret.
+M3 also decides how the create returns the one-time code. The request spec stores no answer that holds a secret.
 
 ## D-915 extends the scope chain to applications and landscapes
 
