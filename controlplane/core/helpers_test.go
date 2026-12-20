@@ -93,8 +93,18 @@ type ports struct {
 	public, bridge, internal, operations int
 }
 
+// freePorts picks four different ports. It holds each one open until all are
+// picked, because the system may hand out a closed port again.
 func freePorts() ports {
-	return ports{public: freePort(), bridge: freePort(), internal: freePort(), operations: freePort()}
+	GinkgoHelper()
+	var picked [4]int
+	for i := range picked {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		Expect(err).NotTo(HaveOccurred())
+		defer func() { _ = l.Close() }()
+		picked[i] = l.Addr().(*net.TCPAddr).Port
+	}
+	return ports{public: picked[0], bridge: picked[1], internal: picked[2], operations: picked[3]}
 }
 
 func freePort() int {
