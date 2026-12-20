@@ -1,6 +1,6 @@
 # Landscape specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918
 **Implementation plan:** none
 
 The capability `landscape` owns the landscapes of an organisation, their landscape groups, and the approval of their enrolment.
@@ -40,6 +40,8 @@ application ──── ring holds the landscape ──────────
 - The core MUST answer `failed_precondition` to `Enrol` while the enrolment waits for an approval (bridge-protocol spec §7).
 - An enrolment MUST reach `ENROLLED` only after the fingerprint matches and, under approved enrolment, after the approval.
 - A new landscape MUST start in open-deploy mode (D-827).
+- Until the enrolment over the bridge port exists, `CreateLandscape` MUST write the state `PENDING` without `key_fingerprint` (D-914).
+  It MUST return no one-time code, and MUST call no bridge.
 
 ## 4. Three tables hold landscapes, groups, and the enrolment rule
 
@@ -95,19 +97,21 @@ service LandscapeService {
   rpc SetDeployMode(SetDeployModeRequest) returns (SetDeployModeResponse);                    // POST  …/landscapes/{landscape_id}:setDeployMode
   rpc SetLabels(SetLabelsRequest) returns (SetLabelsResponse);                                // POST  …/landscapes/{landscape_id}:setLabels
   rpc ListLandscapeGroups(ListLandscapeGroupsRequest) returns (ListLandscapeGroupsResponse);  // GET   …/organisations/{organisation_id}/landscapeGroups
-  rpc CreateLandscapeGroup(CreateLandscapeGroupRequest) returns (CreateLandscapeGroupResponse);
-  rpc UpdateLandscapeGroup(UpdateLandscapeGroupRequest) returns (UpdateLandscapeGroupResponse);
+  rpc CreateLandscapeGroup(CreateLandscapeGroupRequest) returns (CreateLandscapeGroupResponse); // POST  …/organisations/{organisation_id}/landscapeGroups
+  rpc UpdateLandscapeGroup(UpdateLandscapeGroupRequest) returns (UpdateLandscapeGroupResponse); // PATCH …/organisations/{organisation_id}/landscapeGroups/{landscape_group.id}
 }
 ```
 
 | Method | Access rule | Extra rule |
 | --- | --- | --- |
-| `ListLandscapes`, `GetLandscape` | `Member{organisation_id}` | name, labels, and deploy mode only. Full state needs `landscape.read` (D-845) |
-| `CreateLandscape`, `ConfirmEnrolment` | `Permission{landscape.manage, organisation_id}` | `request_id` on the create (D-842) |
-| `ApproveEnrolment` | `Permission{landscape.manage, organisation_id}` | only under approved enrolment |
-| `SetDeployMode`, `SetLabels` | `Permission{landscape.manage, organisation_id}` | etag (D-842) |
+| `ListLandscapes` | `Member{organisation_id}` | name, labels, and deploy mode only. Full state needs `landscape.read` (D-845) |
+| `GetLandscape` | `Member{landscape_id}` | the same fields as in the list (D-915) |
+| `CreateLandscape` | `Permission{landscape.manage, organisation_id}` | `request_id` (D-842) |
+| `ConfirmEnrolment`, `ApproveEnrolment` | `Permission{landscape.manage, landscape_id}` | approval only under approved enrolment (D-915) |
+| `SetDeployMode`, `SetLabels` | `Permission{landscape.manage, landscape_id}` | etag (D-842, D-915) |
 | `ListLandscapeGroups` | `Member{organisation_id}` | |
-| `CreateLandscapeGroup`, `UpdateLandscapeGroup` | `Permission{landscapegroup.edit, organisation_id}` | etag on the update |
+| `CreateLandscapeGroup` | `Permission{landscapegroup.edit, organisation_id}` | `request_id` (D-918) |
+| `UpdateLandscapeGroup` | `Permission{landscapegroup.edit, organisation_id}` | etag |
 
 - A landscape in open-deploy mode MUST count as granted to every project of the organisation (D-838, grant spec).
 - A landscape group MUST list in the wizard with the count of its enrolled members.
@@ -144,6 +148,7 @@ service LandscapeService {
 | grant mode stays selectable | switch to grant mode, expect it inactive and selectable for a project without a grant |
 | a switch stops nothing | deploy from two projects, switch to grant mode, expect two approved grants |
 | a group follows its labels | add a matching label, expect the landscape in the members of the group |
+| a landscape waits for its bridge | create a landscape before the bridge port exists, expect `PENDING` and no one-time code |
 | a Developer cannot switch the mode | switch as a Developer, expect `permission_denied` |
 | the log names no landscape | create and label a landscape, expect no name or label in the log |
 

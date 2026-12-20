@@ -6,6 +6,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A landscape reaches `ENROLLED` after its fingerprint matches and, under approved enrolment, after an approval (D-325, D-344).
 - The core refuses an enrolment whose connection mode differs from the landscape (D-343).
 - A new landscape starts in open-deploy mode. Open deploy counts as a grant to every project (D-827, D-838).
+- Until the bridge port enrols, `CreateLandscape` writes `PENDING`, returns no code, and calls no bridge (D-914).
+- A method on one landscape scopes by `landscape_id`. Group creates take a `request_id` (D-915, D-918).
 - `landscape.manage` creates landscapes, sets labels, and switches the deploy mode (D-842). Administrators and custom roles carry it (D-846). The operator on the cluster needs none.
 - A switch to grant mode approves a grant for every project with a slot there, so nothing stops (D-844).
 - Every member reads name, labels, and deploy mode of every landscape. The wizard marks grant-mode ones inactive (D-845).
