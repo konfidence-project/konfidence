@@ -1,6 +1,6 @@
 # Application specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916, D-921
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916, D-921, D-923, D-924
 **Implementation plan:** none
 
 The capability `application` owns the applications of a project with their sources and their rollout graph.
@@ -84,7 +84,7 @@ Every table carries the common columns of db spec §7. Every table whose rows ch
 
 - `(application_id, rank)` MUST be unique. Exactly one row MUST have the role `CHART` and the rank 0 (D-506).
 - A chart source MUST hold exactly one path: the folder of the chart.
-- A values source MUST hold one or more paths of YAML files.
+- A values source MUST hold one or more paths of YAML files. Each path MUST end in `.yaml` or `.yml` (D-924).
 
 `application.ring`, `application.ring_member`, and `application.edge`:
 
@@ -220,6 +220,8 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 - A member MUST name a landscape group or a landscape of the organisation of the project.
 - A member MAY name a landscape in grant mode without a grant. The first deploy there requests it (D-831, D-845).
 - One landscape group or landscape MUST NOT appear in two rings of one application (D-843).
+- `ReplaceGraph` MUST match rings by name. A ring whose name stays MUST keep its ID and its values (D-923).
+- A ring that leaves the graph MUST be deleted. A new name MUST be a new ring.
 - An edge MUST connect two rings of the same graph. The edges MUST NOT form a cycle.
 - `CreateApplication` and `ReplaceGraph` MUST refuse a graph that breaks a rule with `INVALID_REQUEST`, and name the rule in the details.
 - The wizard MUST NOT offer the create while its draft holds a landscape that no ring holds (D-839).
@@ -228,9 +230,10 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 ## 8. Values grow by versions and never change in place
 
 - `SaveValues` MUST insert a new values version with the next `number` of its level and scope (D-840).
-- `yaml` MUST parse as a YAML mapping. Any other document MUST answer `INVALID_REQUEST`.
+- `yaml` MUST hold exactly one YAML document, and that document MUST be a mapping. Anything else MUST answer `INVALID_REQUEST`.
 - `SaveValues` MUST take a `request_id`. A retry MUST return the first version.
 - `ListValues` MUST return the newest version of each level and scope, and older ones on request.
+- `ListValues` MUST leave out the values of a removed ring. Their rows stay (D-840, D-923).
 - A save MUST NOT change a release. The promoter starts a values rollout from it (D-511, D-513).
 - The wizard has no values step in version 0.1.0 (D-830). The settings save values after the create.
 
@@ -241,6 +244,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 - `SaveDraft` MUST check only the size of `body`. A draft MAY hold input that a create would refuse.
 - A client MUST NOT put a secret into `body`. The wizard keeps only the ID of a credential (D-837).
 - `DiscardDraft` MUST delete the draft. A missing draft MUST answer success.
+- `GetDraft` without a draft MUST answer success with no draft.
 
 | Failure | Code | Reason |
 | --- | --- | --- |
@@ -262,10 +266,16 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 | a half-valid create leaves nothing behind | create with a looping graph, expect `INVALID_REQUEST`, no application, and the draft kept |
 | an application without a chart is refused | create with values sources only, expect `INVALID_REQUEST` |
 | OCI is not enabled yet | create with a chart source of kind `OCI`, expect `INVALID_REQUEST` |
-| a repository of another project stays hidden | create with its ID, expect `not_found` |
-| a person returns to their draft | save step 3, get the draft, expect step 3 and the body |
+| a repository of another project stays hidden | create and replace sources with its ID, expect `not_found`, unchanged sources, and the draft kept |
+| a landscape of another organisation stays hidden | create with its ID in a ring, expect `not_found` |
+| a values source reads YAML files only | create with the path `README.md`, expect `INVALID_REQUEST` |
+| a person returns to their draft | save step 2, then step 3 with another body. Get the draft, expect step 3 and its body |
 | a draft stays private | save a draft as A, get it as B of the same project, expect none |
 | an edit of values keeps history | save values twice, expect versions 1 and 2, and version 1 unchanged |
+| a retried save makes one version | save values twice with one `request_id`, expect version 1 only |
+| a ring keeps its values when the graph changes | save values of a ring, add another ring, expect the values at the ring and version 2 for the next save |
+| the values of a removed ring leave the list | save values of a ring, remove the ring, expect no values of it |
+| values hold one document | save two YAML documents, expect `INVALID_REQUEST` |
 | a Viewer cannot edit values | save values as a Viewer, expect `permission_denied` |
 | two edits from one etag keep the first | replace the graph twice from one etag, expect `STALE_ETAG` for the second |
 | the log names no path or value | create an application and save values, expect no path, ref, or YAML in the log |
