@@ -20,8 +20,9 @@ import (
 )
 
 // Scope is the place a permission counts on. ProjectID is zero on the
-// organisation.
-type Scope struct{ OrganisationID, ProjectID uuid.UUID }
+// organisation. ApplicationID and LandscapeID are zero unless the scope is an
+// application (with its ProjectID) or a landscape (D-915).
+type Scope struct{ OrganisationID, ProjectID, ApplicationID, LandscapeID uuid.UUID }
 
 // Grant is one binding of a caller: a role on the organisation or on a project.
 type Grant struct {
@@ -36,10 +37,13 @@ type Directory struct {
 	Grants              func(ctx context.Context, accountID, organisationID uuid.UUID) ([]Grant, error)
 	ProjectOrganisation func(ctx context.Context, projectID uuid.UUID) (uuid.UUID, error) // ErrScopeNotFound for none
 	ProjectOwnersInvite func(ctx context.Context, organisationID uuid.UUID) (bool, error)
+
+	ApplicationProject    func(ctx context.Context, applicationID uuid.UUID) (uuid.UUID, error) // ErrScopeNotFound for none
+	LandscapeOrganisation func(ctx context.Context, landscapeID uuid.UUID) (uuid.UUID, error)   // ErrScopeNotFound for none
 }
 
-// ErrScopeNotFound is what Directory.ProjectOrganisation returns for a project
-// that does not exist.
+// ErrScopeNotFound is what the lookups of Directory return for a project,
+// application, or landscape that does not exist.
 var ErrScopeNotFound = errors.New("access: no such scope")
 
 // ruleOf returns the access rule of a method, or nil when it has none.
@@ -158,9 +162,9 @@ func checkScoped(ctx context.Context, d Directory, next connect.ServerFunc, spec
 	return next(ctx, spec, &replay{ServerStream: stream, msg: req})
 }
 
-// resolveScope reads the scope field of the request, finds the organisation of
-// a project, and refuses a project of another organisation than the request
-// names.
+// resolveScope reads the scope field of the request, follows the chain of an
+// application or a landscape up to its organisation, and refuses a project or
+// organisation that the request names besides and that does not match.
 func resolveScope(ctx context.Context, d Directory, req protoreflect.Message, scopeField string) (Scope, error) {
 	value, err := stringField(req, scopeField)
 	if err != nil {
@@ -174,6 +178,16 @@ func resolveScope(ctx context.Context, d Directory, req protoreflect.Message, sc
 		if scope.OrganisationID, err = projectOrganisation(ctx, d, id); err != nil {
 			return Scope{}, err
 		}
+	} else if id, err := publicid.Parse(publicid.Application, value); err == nil {
+		scope.ApplicationID = id
+		if scope.ProjectID, scope.OrganisationID, err = applicationChain(ctx, d, id); err != nil {
+			return Scope{}, err
+		}
+	} else if id, err := publicid.Parse(publicid.Landscape, value); err == nil {
+		scope.LandscapeID = id
+		if scope.OrganisationID, err = landscapeOrganisation(ctx, d, id); err != nil {
+			return Scope{}, err
+		}
 	} else {
 		return Scope{}, errNotFound()
 	}
@@ -184,6 +198,11 @@ func resolveScope(ctx context.Context, d Directory, req protoreflect.Message, sc
 		return Scope{}, errNotFound()
 	}
 	if other, ok := optionalID(req, "project_id", publicid.Project); ok && other != scope.ProjectID {
+		// An application belongs to one project, so another project ends in
+		// not_found without a lookup (D-639).
+		if scope.ApplicationID != uuid.Nil {
+			return Scope{}, errNotFound()
+		}
 		org, err := projectOrganisation(ctx, d, other)
 		if err != nil {
 			return Scope{}, err
@@ -202,6 +221,36 @@ func projectOrganisation(ctx context.Context, d Directory, project uuid.UUID) (u
 	}
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("find organisation of project: %w", err)
+	}
+	return org, nil
+}
+
+// applicationChain returns the project and the organisation of an application.
+func applicationChain(ctx context.Context, d Directory, application uuid.UUID) (project, organisation uuid.UUID, err error) {
+	if d.ApplicationProject == nil {
+		return uuid.Nil, uuid.Nil, errors.New("access: the directory cannot find the project of an application")
+	}
+	project, err = d.ApplicationProject(ctx, application)
+	if errors.Is(err, ErrScopeNotFound) {
+		return uuid.Nil, uuid.Nil, errNotFound()
+	}
+	if err != nil {
+		return uuid.Nil, uuid.Nil, fmt.Errorf("find project of application: %w", err)
+	}
+	organisation, err = projectOrganisation(ctx, d, project)
+	return project, organisation, err
+}
+
+func landscapeOrganisation(ctx context.Context, d Directory, landscape uuid.UUID) (uuid.UUID, error) {
+	if d.LandscapeOrganisation == nil {
+		return uuid.Nil, errors.New("access: the directory cannot find the organisation of a landscape")
+	}
+	org, err := d.LandscapeOrganisation(ctx, landscape)
+	if errors.Is(err, ErrScopeNotFound) {
+		return uuid.Nil, errNotFound()
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("find organisation of landscape: %w", err)
 	}
 	return org, nil
 }

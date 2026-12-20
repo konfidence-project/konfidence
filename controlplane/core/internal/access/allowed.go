@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -89,8 +90,25 @@ func effective(ctx context.Context, s Scope) (permissionSet, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.ProjectID != uuid.Nil {
+	if s.ApplicationID != uuid.Nil {
+		project, org, err := applicationChain(ctx, d, s.ApplicationID)
+		if err != nil {
+			return nil, err
+		}
+		if project != s.ProjectID || org != s.OrganisationID {
+			return nil, errNotFound()
+		}
+	} else if s.ProjectID != uuid.Nil {
 		org, err := projectOrganisation(ctx, d, s.ProjectID)
+		if err != nil {
+			return nil, err
+		}
+		if org != s.OrganisationID {
+			return nil, errNotFound()
+		}
+	}
+	if s.LandscapeID != uuid.Nil {
+		org, err := landscapeOrganisation(ctx, d, s.LandscapeID)
 		if err != nil {
 			return nil, err
 		}
@@ -133,6 +151,37 @@ func Holds(ctx context.Context, s Scope, r Role) error {
 		}
 	}
 	return nil
+}
+
+// HoldsOnAnyProject reports whether the caller holds the permission on the
+// organisation or on any project of it (access §9, D-919). A caller without a
+// membership in the organisation gets not_found.
+func HoldsOnAnyProject(ctx context.Context, permission string, organisationID uuid.UUID) (bool, error) {
+	caller, d, err := memberFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	member, err := d.IsMember(ctx, caller.AccountID, organisationID)
+	if err != nil {
+		return false, fmt.Errorf("check membership: %w", err)
+	}
+	if !member {
+		return false, errNotFound()
+	}
+	grants, err := d.Grants(ctx, caller.AccountID, organisationID)
+	if err != nil {
+		return false, fmt.Errorf("read bindings: %w", err)
+	}
+	for _, g := range grants {
+		// A project grant never counts for Administrator, as in counts.
+		if g.ProjectID != uuid.Nil && g.Role == Administrator {
+			continue
+		}
+		if slices.Contains(Permissions(g.Role), permission) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func notGrantable() error {
