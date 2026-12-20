@@ -24,6 +24,8 @@ import (
 // The organisation and the people of the application tests.
 const (
 	applicationOrgSlug        = "tailspin-outfitters"
+	applicationOtherOrgSlug   = "contoso-freight"
+	applicationOtherAdmin     = "kofi.mensah@contoso.example"
 	applicationAdmin          = "ines.carvalho@tailspin.example"
 	applicationDeveloper      = "oskar.nyberg@tailspin.example"
 	applicationColleague      = "hana.suzuki@tailspin.example"
@@ -39,17 +41,18 @@ const (
 
 var _ = Describe("an application of a project", func() {
 	var (
-		p         *process
-		admin     *member
-		developer *member
-		payments  *projectv1alpha1.Project
+		p          *process
+		superadmin *browser
+		admin      *member
+		developer  *member
+		payments   *projectv1alpha1.Project
 		// checkout is a valid application. A test changes only what it is about.
 		checkout *applicationv1alpha1.Application
 	)
 
 	BeforeEach(func() {
 		p = startReady(core.NewTestComponent(nil, nil), settings{})
-		superadmin := p.newBrowser()
+		superadmin = p.newBrowser()
 		superadmin.setUp()
 		admin = p.organisationWithAdministrator(superadmin, applicationOrgSlug, applicationAdmin)
 		payments = admin.b.createProject(admin.organisationID, "Payments")
@@ -122,9 +125,45 @@ var _ = Describe("an application of a project", func() {
 		Expect(applicationList(developer, payments).GetApplications()).To(BeEmpty())
 	})
 
-	It("hides a repository of another project from a Developer who names it as a source", func() {
+	It("refuses a values source that is no YAML file", func() {
+		checkout.Sources[1].Paths = []string{"deploy/values.yaml", "README.md"}
+
+		_, err := applicationCreate(developer, payments, checkout, uuid.NewString())
+
+		Expect(outcome(err)).To(Equal(applicationInvalidRequest))
+		Expect(applicationList(developer, payments).GetApplications()).To(BeEmpty())
+	})
+
+	It("hides a repository of another project from a Developer who names it as a source, and changes nothing", func() {
+		created, err := applicationCreate(developer, payments, checkout, uuid.NewString())
+		Expect(err).NotTo(HaveOccurred())
+		body := applicationDraftBody("refunds-api")
+		applicationSaveDraft(developer, payments, 5, body)
 		billing := admin.b.createProject(admin.organisationID, "Billing")
-		checkout.Sources[0].RepositoryId = applicationRepository(admin, billing, "https://github.com/tailspin/invoices")
+		foreign := applicationRepository(admin, billing, "https://github.com/tailspin/invoices")
+		refunds := proto.CloneOf(checkout)
+		refunds.Name = "refunds-api"
+		refunds.Sources[0].RepositoryId = foreign
+
+		_, err = applicationCreate(developer, payments, refunds, uuid.NewString())
+		Expect(outcome(err)).To(Equal(applicationNotFound), "a new application")
+		_, err = applicationsOf(developer).ReplaceSources(context.Background(), &applicationv1alpha1.ReplaceSourcesRequest{
+			OrganisationId: developer.organisationID,
+			ProjectId:      payments.GetId(),
+			ApplicationId:  created.GetId(),
+			Sources:        refunds.GetSources(),
+			Etag:           created.GetEtag(),
+		})
+		Expect(outcome(err)).To(Equal(applicationNotFound), "the sources of an existing application")
+
+		Expect(applicationList(developer, payments).GetApplications()).To(HaveLen(1))
+		Expect(proto.Equal(applicationGet(developer, payments, created.GetId()), created)).To(BeTrue(), "the application stays as it was")
+		applicationExpectDraft(applicationDraft(developer, payments), 5, body)
+	})
+
+	It("hides a landscape of another organisation from a Developer who puts it into a ring", func() {
+		other := p.organisationWithAdministrator(superadmin, applicationOtherOrgSlug, applicationOtherAdmin)
+		checkout.Graph.Rings[0].LandscapeIds = []string{applicationLandscape(other, "frankfurt-canary", "canary")}
 
 		_, err := applicationCreate(developer, payments, checkout, uuid.NewString())
 
@@ -132,7 +171,8 @@ var _ = Describe("an application of a project", func() {
 		Expect(applicationList(developer, payments).GetApplications()).To(BeEmpty())
 	})
 
-	It("brings a person back to the step and the input of the draft they left", func() {
+	It("brings a person back to the last step and input of the draft they left", func() {
+		applicationSaveDraft(developer, payments, 2, applicationDraftBody("checkout"))
 		body := applicationDraftBody("checkout-api")
 		applicationSaveDraft(developer, payments, 3, body)
 

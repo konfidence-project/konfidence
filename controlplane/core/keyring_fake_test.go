@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -54,6 +55,7 @@ type testKeyringConfig struct{}
 type keyringRecord struct {
 	mu         sync.Mutex
 	gitSecrets []string
+	gitOpeners []func(context string, ciphertext []byte) ([]byte, error)
 	release    chan struct{} // nil while Unlock is not held
 	waiting    chan struct{} // closed once an Unlock waits for release
 }
@@ -76,11 +78,24 @@ func (r *keyringRecord) holdUnlock() (waiting <-chan struct{}, release func()) {
 	return r.waiting, release
 }
 
-// keepGitSecret keeps the secret of a Git credential that the core sent.
-func (r *keyringRecord) keepGitSecret(secret []byte) {
+// keepGitSecret keeps the secret of a Git credential that the core sent, and
+// the way to open a ciphertext with the key of that call.
+func (r *keyringRecord) keepGitSecret(secret []byte, open func(context string, ciphertext []byte) ([]byte, error)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.gitSecrets = append(r.gitSecrets, string(secret))
+	r.gitOpeners = append(r.gitOpeners, open)
+}
+
+// openGitSecret opens a stored ciphertext for the credential, with the key of
+// the last encryption. Only a test can do this: Decrypt refuses the purpose.
+func (r *keyringRecord) openGitSecret(credentialID string, ciphertext []byte) ([]byte, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.gitOpeners) == 0 {
+		return nil, errors.New("the core encrypted no Git secret")
+	}
+	return r.gitOpeners[len(r.gitOpeners)-1](credentialID, ciphertext)
 }
 
 // sentGitSecrets returns the secrets of Git credentials that the core sent to
@@ -460,7 +475,9 @@ func (k *testKeys) Encrypt(_ context.Context, req *keyringv1.EncryptRequest) (*k
 	}
 	sealed := aead.Seal(nonce, nonce, req.GetPlaintext(), []byte(req.GetContext()))
 	if req.GetPurpose() == keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL {
-		k.record.keepGitSecret(req.GetPlaintext())
+		k.record.keepGitSecret(req.GetPlaintext(), func(context string, ciphertext []byte) ([]byte, error) {
+			return k.open(req.GetPurpose(), req.GetOrganisationId(), req.GetKey(), context, ciphertext)
+		})
 	}
 	return &keyringv1.EncryptResponse{Ciphertext: sealed, KeyId: req.GetKey().GetKeyId()}, nil
 }

@@ -84,6 +84,62 @@ var _ = Describe("the values of an application", func() {
 			"after the first save: %v\nafter the second save: %v", first.GetValues(), history[1])
 	})
 
+	It("get one version from a save that a client retries", func() {
+		application := valuesCreateApplication(admin, developer, project.GetId())
+		save := &applicationv1alpha1.SaveValuesRequest{
+			OrganisationId: developer.organisationID,
+			ProjectId:      project.GetId(),
+			Values:         valuesOfApplication(application, valuesTwoReplicas),
+			RequestId:      uuid.NewString(),
+		}
+
+		first, err := valuesClient(developer).SaveValues(context.Background(), save)
+		Expect(err).NotTo(HaveOccurred())
+		retried, err := valuesClient(developer).SaveValues(context.Background(), save)
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(proto.Equal(retried, first)).To(BeTrue(), "first: %v\nretried: %v", first, retried)
+		Expect(valuesList(developer, project.GetId(), application.GetId(), true)).To(HaveLen(1))
+	})
+
+	It("stay with their ring when the rollout graph gets another ring", func() {
+		application := valuesCreateApplication(admin, developer, project.GetId())
+		first, err := valuesSave(developer, project.GetId(), valuesOfRing(application, "production", valuesTwoReplicas))
+		Expect(err).NotTo(HaveOccurred())
+		landscape := applicationLandscape(admin, "antwerp", "canary")
+
+		valuesReplaceRings(admin, project, application, append(application.GetGraph().GetRings(),
+			&applicationv1alpha1.Ring{Name: "canary", LandscapeIds: []string{landscape}}))
+
+		Expect(valuesList(developer, project.GetId(), application.GetId(), false)).To(
+			HaveKeyWithValue(int64(1), HaveField("GetScopeId()", "production")))
+		second, err := valuesSave(developer, project.GetId(), valuesOfRing(application, "production", valuesFiveReplicas))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(second.GetValues().GetNumber()).To(Equal(first.GetValues().GetNumber() + 1))
+	})
+
+	It("leave the list when their ring leaves the rollout graph", func() {
+		application := valuesCreateApplication(admin, developer, project.GetId())
+		_, err := valuesSave(developer, project.GetId(), valuesOfRing(application, "production", valuesTwoReplicas))
+		Expect(err).NotTo(HaveOccurred())
+		landscape := applicationLandscape(admin, "antwerp", "canary")
+
+		valuesReplaceRings(admin, project, application,
+			[]*applicationv1alpha1.Ring{{Name: "canary", LandscapeIds: []string{landscape}}})
+
+		Expect(valuesList(developer, project.GetId(), application.GetId(), true)).To(BeEmpty())
+	})
+
+	It("refuse a text with two YAML documents, and store nothing", func() {
+		application := valuesCreateApplication(admin, developer, project.GetId())
+
+		_, err := valuesSave(developer, project.GetId(),
+			valuesOfApplication(application, valuesTwoReplicas+"---\n"+valuesFiveReplicas))
+
+		Expect(outcome(err)).To(Equal(applicationInvalidRequest))
+		Expect(valuesList(developer, project.GetId(), application.GetId(), true)).To(BeEmpty())
+	})
+
 	It("refuse a save by a Viewer, for the application and for the whole project, and store nothing", func() {
 		application := valuesCreateApplication(admin, developer, project.GetId())
 		viewer := p.memberWith(admin, valuesViewer, accessv1alpha1.Role_ROLE_VIEWER, project.GetId())
@@ -177,6 +233,22 @@ func valuesOfApplication(application *applicationv1alpha1.Application, yaml stri
 		ApplicationId: application.GetId(),
 		Yaml:          yaml,
 	}
+}
+
+// valuesOfRing is the input of a save on the level of one ring.
+func valuesOfRing(application *applicationv1alpha1.Application, ring, yaml string) *applicationv1alpha1.Values {
+	return &applicationv1alpha1.Values{
+		Level:         applicationv1alpha1.ValueLevel_VALUE_LEVEL_RING,
+		ApplicationId: application.GetId(),
+		ScopeId:       ring,
+		Yaml:          yaml,
+	}
+}
+
+// valuesReplaceRings gives the application these rings, without an edge.
+func valuesReplaceRings(m *member, project *projectv1alpha1.Project, application *applicationv1alpha1.Application, rings []*applicationv1alpha1.Ring) {
+	GinkgoHelper()
+	Expect(applicationReplaceGraph(m, project, application, &applicationv1alpha1.Graph{Rings: rings})).To(Succeed())
 }
 
 // valuesSave saves the values as the member, with a new request ID.

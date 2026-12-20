@@ -15,11 +15,14 @@ import (
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/ssh"
+	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	accessv1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
+	repositoryv1alpha1 "konfidence.cloud/api/konfidence/repository/v1alpha1"
+	"konfidence.cloud/api/konfidence/repository/v1alpha1/repositoryv1alpha1connect"
 	"konfidence.cloud/controlplane/core"
 )
 
@@ -103,6 +106,76 @@ var _ = Describe("the Git repositories of a project and the credentials that rea
 		}
 	})
 
+	It("stores a secret that the keyring opens for its credential", func() {
+		token := repositoryToken()
+		created := credentialCreate(developer, projectID, credentialWithToken(token), uuid.NewString())
+		Expect(created.status).To(Equal(http.StatusOK), created.body)
+
+		opened, err := p.keyring.openGitSecret(restCreatedID(created.body, "credential"), p.credentialCiphertext())
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(opened)).To(Equal(token))
+	})
+
+	It("keeps the credential of a repository", func() {
+		created := credentialCreate(developer, projectID, credentialWithToken(repositoryToken()), uuid.NewString())
+		Expect(created.status).To(Equal(http.StatusOK), created.body)
+		credentialID := restCreatedID(created.body, "credential")
+
+		added := repositoryCall(developer, http.MethodPost, projectID, "repositories", map[string]any{
+			"repository": map[string]any{"url": "https://github.com/northwind/checkout-charts", "credentialId": credentialID},
+		})
+		Expect(added.status).To(Equal(http.StatusOK), added.body)
+
+		listed := repositoryList(developer, projectID)
+		Expect(listed).To(HaveLen(1))
+		Expect(listed[0].CredentialID).To(Equal(credentialID))
+	})
+
+	It("keeps the App ID and the installation ID of a GitHub App credential", func() {
+		created := credentialCreate(developer, projectID, newCredential{secret: repositoryGitHubAppKey(), metadata: map[string]any{
+			"name": "storefront-github-app", "kind": "CREDENTIAL_KIND_GITHUB_APP",
+			"githubAppId": "482913", "githubInstallationId": "57120386",
+		}}, uuid.NewString())
+		Expect(created.status).To(Equal(http.StatusOK), created.body)
+
+		res := repositoryCall(developer, http.MethodGet, projectID, "credentials", nil)
+		Expect(res.status).To(Equal(http.StatusOK), res.body)
+		var listed struct {
+			Credentials []struct {
+				AppID          string `json:"githubAppId"`
+				InstallationID string `json:"githubInstallationId"`
+			} `json:"credentials"`
+		}
+		Expect(json.Unmarshal([]byte(res.body), &listed)).To(Succeed(), res.body)
+		Expect(listed.Credentials).To(HaveLen(1))
+		Expect(listed.Credentials[0].AppID).To(Equal("482913"))
+		Expect(listed.Credentials[0].InstallationID).To(Equal("57120386"))
+	})
+
+	It("hides a credential of another project from a Developer who adds or changes a repository with it", func() {
+		billing := admin.b.createProject(admin.organisationID, "Billing").GetId()
+		created := credentialCreate(admin, billing, credentialWithToken(repositoryToken()), uuid.NewString())
+		Expect(created.status).To(Equal(http.StatusOK), created.body)
+		foreign := restCreatedID(created.body, "credential")
+		existing := repositoryAdd(developer, projectID, "https://github.com/northwind/checkout-charts")
+
+		added := repositoryCall(developer, http.MethodPost, projectID, "repositories", map[string]any{
+			"repository": map[string]any{"url": "https://github.com/northwind/invoices", "credentialId": foreign},
+		})
+		Expect(repositoryOutcome(added)).To(Equal(applicationNotFound), "a new repository")
+		_, err := repositoryv1alpha1connect.NewRepositoryServiceClient(developer.b.client).UpdateRepository(context.Background(),
+			&repositoryv1alpha1.UpdateRepositoryRequest{
+				OrganisationId: developer.organisationID,
+				ProjectId:      projectID,
+				Repository:     &repositoryv1alpha1.Repository{Id: existing.ID, CredentialId: foreign, Etag: existing.ETag},
+				UpdateMask:     &fieldmaskpb.FieldMask{Paths: []string{"credential_id"}},
+			})
+		Expect(outcome(err)).To(Equal(applicationNotFound), "an existing repository")
+
+		Expect(repositoryList(developer, projectID)).To(Equal([]repositoryAnswer{existing}))
+	})
+
 	It("makes one credential of a retried create, and sends its secret to the keyring only once", func() {
 		token, requestID := repositoryToken(), uuid.NewString()
 
@@ -161,10 +234,11 @@ var _ = Describe("the Git repositories of a project and the credentials that rea
 
 // repositoryAnswer is a repository as a REST client reads it.
 type repositoryAnswer struct {
-	ID        string `json:"id"`
-	ProjectID string `json:"projectId"`
-	URL       string `json:"url"`
-	ETag      string `json:"etag"`
+	ID           string `json:"id"`
+	ProjectID    string `json:"projectId"`
+	URL          string `json:"url"`
+	CredentialID string `json:"credentialId"`
+	ETag         string `json:"etag"`
 }
 
 // newCredential is what a person enters for a credential: its metadata, and

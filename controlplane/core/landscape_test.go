@@ -11,15 +11,17 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	accessv1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
 	landscapev1alpha1 "konfidence.cloud/api/konfidence/landscape/v1alpha1"
 	"konfidence.cloud/api/konfidence/landscape/v1alpha1/landscapev1alpha1connect"
 	"konfidence.cloud/controlplane/core"
 )
 
-// The organisation and the Administrator of these tests.
+// The organisation and the people of these tests.
 const (
 	landscapeOrgSlug = "meridian-rail"
 	landscapeAdmin   = "ines.carvalho@meridian-rail.example"
+	landscapeGuest   = "tomasz.zielinski@meridian-rail.example"
 )
 
 var _ = Describe("the landscapes of an organisation", func() {
@@ -54,6 +56,23 @@ var _ = Describe("the landscapes of an organisation", func() {
 		Expect(listed.GetLandscapes()[0].GetId()).To(Equal(created.GetLandscape().GetId()))
 		Expect(listed.GetLandscapes()[0].GetName()).To(Equal("prod-eu-west"))
 		Expect(listed.GetLandscapes()[0].GetEnrolmentState()).To(Equal(landscapev1alpha1.EnrolmentState_ENROLMENT_STATE_PENDING))
+	})
+
+	It("shows a member without a role only the name, the labels, and the deploy mode of a landscape", func() {
+		created := landscapeCreate(admin, "prod-eu-west", map[string]string{"stage": "prod"}).GetLandscape()
+		project := admin.b.createProject(admin.organisationID, "Timetable")
+		guest := p.memberWith(admin, landscapeGuest, accessv1alpha1.Role_ROLE_DEVELOPER, project.GetId())
+		projectUnbind(admin, project.GetId(), guest.accountID)
+
+		listed := landscapeList(guest).GetLandscapes()
+
+		Expect(listed).To(HaveLen(1))
+		Expect(listed[0].GetName()).To(Equal("prod-eu-west"))
+		Expect(listed[0].GetLabels()).To(Equal(map[string]string{"stage": "prod"}))
+		Expect(listed[0].GetDeployMode()).To(Equal(created.GetDeployMode()))
+		Expect(listed[0].GetConnectionMode()).To(Equal(landscapev1alpha1.ConnectionMode_CONNECTION_MODE_UNSPECIFIED))
+		Expect(listed[0].GetEnrolmentState()).To(Equal(landscapev1alpha1.EnrolmentState_ENROLMENT_STATE_UNSPECIFIED))
+		Expect(listed[0].GetKeyFingerprint()).To(BeEmpty())
 	})
 
 	It("names no landscape and no label in the log", func() {

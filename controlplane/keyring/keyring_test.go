@@ -515,7 +515,7 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		Expect(opened.GetPlaintext()).To(BeEmpty())
 	})
 
-	It("writes no KEK, no key, no wrapped key, no webhook secret, and no authenticator secret into the log", func(ctx SpecContext) {
+	It("writes no KEK, no key, no wrapped key, no webhook secret, no authenticator secret, and no Git secret into the log", func(ctx SpecContext) {
 		legacy := legacyKeys()
 		writeKeyFile(keyFile, legacy)
 		k := startKeyring(ctx, configOf(kekFile, keyFile))
@@ -549,6 +549,9 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		})
 		Expect(err).NotTo(HaveOccurred())
 		encryptAuthenticatorSecret(ctx, k, db, ada, authenticatorSecret)
+		gitKey := db.keyOf(ctx, k, keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL, northwind)
+		_, err = k.client.Encrypt(ctx, gitSecretRequest(gitKey, gitToken))
+		Expect(err).NotTo(HaveOccurred())
 
 		lines := string(k.log.Contents())
 		Expect(lines).To(ContainSubstring("keyring kek created"), "the test reads the log of the keyring")
@@ -562,6 +565,7 @@ var _ = Describe("Keeping the keys of an installation", func() {
 		}
 		forbidden = append(forbidden, formsOf(webhookSecret)...)
 		forbidden = append(forbidden, formsOf(authenticatorSecret)...)
+		forbidden = append(forbidden, formsOf(gitToken)...)
 		for _, form := range forbidden {
 			Expect(lines).NotTo(ContainSubstring(form))
 		}
@@ -964,6 +968,7 @@ var purposeOf = map[string]keyringv1.KeyPurpose{
 	"recovery-code":  keyringv1.KeyPurpose_KEY_PURPOSE_RECOVERY_CODE,
 	"authenticator":  keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR,
 	"webhook-secret": keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET,
+	"git-credential": keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL,
 }
 
 func identitiesOf(keys []*keyringv1.StoredKey) []identity {
