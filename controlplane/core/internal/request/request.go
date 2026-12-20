@@ -43,19 +43,9 @@ func Do(ctx context.Context, tx db.Tx, key Key, req, resp proto.Message, run fun
 		return internal(err)
 	}
 
-	rec, err := q.FindRequest(ctx, FindRequestParams(key))
-	switch {
-	case err == nil:
-		if !bytes.Equal(rec.RequestHash, hash) {
-			return apierror.New(connect.CodeFailedPrecondition, apiv1alpha1.ApiErrorReason_REQUEST_ID_REUSED,
-				"the request id was used for another request")
-		}
-		if err := proto.Unmarshal(rec.Response, resp); err != nil {
-			return internal(err)
-		}
-		return nil
-	case !errors.Is(err, pgx.ErrNoRows):
-		return internal(err)
+	found, err := answer(ctx, q, key, hash, resp)
+	if err != nil || found {
+		return err
 	}
 
 	if err := run(); err != nil {
@@ -79,6 +69,36 @@ func Do(ctx context.Context, tx db.Tx, key Key, req, resp proto.Message, run fun
 		return internal(err)
 	}
 	return nil
+}
+
+// Find fills resp from a live record of the key and returns true.
+// It returns false without a live record, and REQUEST_ID_REUSED for a record of another request.
+// It takes no lock: Do still decides when the handler goes on.
+func Find(ctx context.Context, q db.Reader, key Key, req, resp proto.Message) (bool, error) {
+	hash, err := hashRequest(req)
+	if err != nil {
+		return false, internal(err)
+	}
+	return answer(ctx, New(q), key, hash, resp)
+}
+
+// answer is the one lookup of Do and Find, so both answer a record alike.
+func answer(ctx context.Context, q *Queries, key Key, hash []byte, resp proto.Message) (bool, error) {
+	rec, err := q.FindRequest(ctx, FindRequestParams(key))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, internal(err)
+	}
+	if !bytes.Equal(rec.RequestHash, hash) {
+		return false, apierror.New(connect.CodeFailedPrecondition, apiv1alpha1.ApiErrorReason_REQUEST_ID_REUSED,
+			"the request id was used for another request")
+	}
+	if err := proto.Unmarshal(rec.Response, resp); err != nil {
+		return false, internal(err)
+	}
+	return true, nil
 }
 
 // hashRequest hashes a copy of req without its request_id, so two requests
