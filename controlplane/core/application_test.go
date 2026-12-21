@@ -76,7 +76,7 @@ var _ = Describe("an application of a project", func() {
 		Expect(stored.GetDescription()).To(Equal("Checkout of the web shop"))
 		Expect(stored.GetSources()).To(HaveLen(2))
 		for i, source := range checkout.GetSources() {
-			Expect(proto.Equal(stored.GetSources()[i], source)).To(BeTrue(),
+			Expect(proto.Equal(withoutScanState(stored).GetSources()[i], source)).To(BeTrue(),
 				"source %d\nstored: %v\nsent: %v", i, stored.GetSources()[i], source)
 		}
 		applicationExpectGraph(stored.GetGraph(), checkout.GetGraph())
@@ -157,7 +157,7 @@ var _ = Describe("an application of a project", func() {
 		Expect(outcome(err)).To(Equal(applicationNotFound), "the sources of an existing application")
 
 		Expect(applicationList(developer, payments).GetApplications()).To(HaveLen(1))
-		Expect(proto.Equal(applicationGet(developer, payments, created.GetId()), created)).To(BeTrue(), "the application stays as it was")
+		Expect(proto.Equal(withoutScanState(applicationGet(developer, payments, created.GetId())), withoutScanState(created))).To(BeTrue(), "the application stays as it was")
 		applicationExpectDraft(applicationDraft(developer, payments), 5, body)
 	})
 
@@ -365,6 +365,16 @@ func applicationRepository(m *member, project *projectv1alpha1.Project, url stri
 	})
 	Expect(err).NotTo(HaveOccurred())
 	return res.GetRepository().GetId()
+}
+
+// withoutScanState returns a copy of the application without the scan state of
+// its sources, which the scanner changes and a caller never sends.
+func withoutScanState(a *applicationv1alpha1.Application) *applicationv1alpha1.Application {
+	c := proto.CloneOf(a)
+	for _, src := range c.GetSources() {
+		src.ScanState = nil
+	}
+	return c
 }
 
 // applicationLandscape creates a landscape of the stage and returns its ID.

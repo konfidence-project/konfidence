@@ -41,6 +41,7 @@ type applicationScanWindow struct{ start, end time.Time }
 var _ = Describe("the scan state of the sources of an application", func() {
 	var (
 		p         *process
+		admin     *member
 		developer *member
 		payments  *projectv1alpha1.Project
 	)
@@ -50,7 +51,7 @@ var _ = Describe("the scan state of the sources of an application", func() {
 		p = startReady(component, settings{})
 		superadmin := p.newBrowser()
 		superadmin.setUp()
-		admin := p.organisationWithAdministrator(superadmin, applicationScanOrgSlug, applicationScanAdmin)
+		admin = p.organisationWithAdministrator(superadmin, applicationScanOrgSlug, applicationScanAdmin)
 		payments = admin.b.createProject(admin.organisationID, "Payments")
 		developer = p.memberWith(admin, applicationScanDeveloper, accessv1alpha1.Role_ROLE_DEVELOPER, payments.GetId())
 	})
@@ -62,8 +63,8 @@ var _ = Describe("the scan state of the sources of an application", func() {
 			chartRepository:  "github.com/wingtip/checkout-chart",
 			valuesRepository: "github.com/wingtip/checkout-values",
 		}
-		checkout := applicationCheckout(chartRepository, applicationLandscape(developer, "frankfurt-canary", "canary"),
-			applicationLandscapeGroup(developer, "production", "production"))
+		checkout := applicationCheckout(chartRepository, applicationLandscape(admin, "frankfurt-canary", "canary"),
+			applicationLandscapeGroup(admin, "production", "production"))
 		checkout.Sources[1].RepositoryId = valuesRepository
 		created, err := applicationCreate(developer, payments, checkout, uuid.NewString())
 		Expect(err).NotTo(HaveOccurred())
