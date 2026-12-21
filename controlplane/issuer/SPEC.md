@@ -1,6 +1,6 @@
 # Issuer specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688, D-744 to D-746. And D-753, D-757, D-759, D-780 to D-782, D-784, D-793, D-795, D-796
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688, D-744 to D-746. And D-753, D-757, D-759, D-780 to D-782, D-784, D-793, D-795, D-796. Also D-328, D-454, D-455, D-959
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
@@ -502,6 +502,26 @@ message AccessToken {               // application/vnd.konfidence.access-token.v
 - The core MUST refuse the token of a person once its session ended.
 - A client MUST send a token as `Authorization: Bearer <base64url of the envelope>`.
 
+### 10.1 The issuer signs a bridge token after it verified the proof
+
+```text
+bridge ── Authenticate(proof) ──► core: nonce unused, unexpired, of an enrolled landscape
+core ──── proof, enrolled bridge key, landscape ID, organisation ID ──► issuer
+issuer ── verify proof ──► keyring: Sign with the token key of the organisation ──► BridgeToken
+```
+
+- The core MUST check the nonce and the enrolment before it calls the issuer (bridge-protocol spec §8).
+- The core MUST hand the issuer the proof and the enrolled bridge key (D-328, D-959).
+- It MUST also hand over the IDs of the landscape and the organisation.
+- The issuer MUST check the payload type `auth-proof` and the signature against that key, before it parses the proof.
+- The issuer MUST check that the proof names the landscape and the nonce that the core passed.
+- The issuer MUST check that the audience equals the public address of the bridge port.
+- Only then the issuer MUST have the keyring sign a `BridgeToken` with the token key of the organisation (D-455).
+- A bridge token MUST name the fingerprint of the enrolled key, and MUST live one hour.
+- A refused proof MUST end in `unauthenticated`, and no token exists.
+- The issuer MUST keep no state for a bridge. The core stores nonces and keys.
+- The internal API spec §7b adds the method of `IssuerService` that carries this call.
+
 ## 11. Service accounts present an API token or exchange an issuer token
 
 - An API token MUST carry the prefix `kdn_` and 32 random bytes, base32 encoded, so scanners find leaked tokens.
@@ -621,6 +641,8 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | A person logs out | the old cookie opens nothing |
 | A person logs in again in the same browser | the session from before opens nothing |
 | A registration finished after 5 minutes | the registration fails, and the person starts it again |
+| A bridge proves its enrolled key | the bridge gets a token for one hour that names its landscape |
+| A proof signed by another key than the enrolled one | the bridge gets `unauthenticated`, and no token exists |
 
 - SAML has no automated test, because the first release tests no provider of a vendor (D-411).
 - The core keeps the count of attempts. The login spec §7 tests it for unknown addresses and for another letter case.
@@ -638,7 +660,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | Add a provider type | yes | Add it behind the discovery answer. |
 | Change `core.sudo.length` | yes | The next entry into sudo mode uses the new length. A running sudo mode keeps its end. |
 
-## 18. Version 0.5.0 does not cover these cases
+## 18. Version 0.6.0 does not cover these cases
 
 - The discovery (D-685).
 - The new hash of a password after a change of parameters or of the pepper key. The first such change builds it.
@@ -660,3 +682,4 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 - The rules of D-780 for members from SCIM or single sign-on (D-795).
 - The exact `second_factor_at` after a change of `core.sudo.length`. The derived time then moves by the difference.
 - A limit of sudo attempts per IP address (D-478).
+- The configuration key of the public address of the bridge port, which the audience check needs. The core spec names it.

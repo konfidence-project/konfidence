@@ -28,4 +28,6 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - An Administrator resets only a member of their organisation alone. A superadmin resets any member. Both need sudo mode.
 - Links, recovery codes, refresh tokens, and nonces work once. Only accounts with a password get recovery codes.
 - Every token is a signed envelope with ML-DSA-65. Access tokens live one hour.
+- A bridge token needs a proof that the issuer verified against the enrolled bridge key. The core checks the nonce first.
+- A bridge token names landscape, organisation, and key fingerprint. The token key of the organisation signs it for one hour.
 - Test outcomes a person notices, as section 16 lists. OIDC runs against Hydra. SAML has no automated test.
