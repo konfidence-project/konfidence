@@ -65,8 +65,27 @@ const checkoutRepository = {
   credentialId: githubApp.id,
   etag: "1",
 };
+const valuesRepository = {
+  id: "rep_01kcp5w0g0e8r9v2m4t6x8z0r2",
+  projectId: payments.id,
+  url: "github.com/northwind/checkout-values",
+  credentialId: "",
+  etag: "1",
+};
 const devGroupId = "lsg_01kcp5w0g0e8r9v2m4t6x8z0g1";
 const stagingGroupId = "lsg_01kcp5w0g0e8r9v2m4t6x8z0g2";
+// A landscape that no group selects, so only a pick of its own puts it into a ring.
+const canaryLandscapeId = "lsc_01kcp5w0g0e8r9v2m4t6x8z0d3";
+
+// A second project of the organisation, with a draft of its own.
+const shipping = {
+  id: "prj_01kcp5w0g0e8r9v2m4t6x8z0p2",
+  organisationId: northwind.id,
+  name: "Shipping",
+  description: "Parcels of the shops",
+  etag: "1",
+};
+const shippingPath = "/northwind/projects/shipping-01kcp5w0g0e8r9v2m4t6x8z0p2";
 
 // The permissions of the built-in roles on a project (access spec §6).
 const viewer = ["project.read", "application.read", "landscape.read"];
@@ -81,10 +100,14 @@ const developer = [
 ];
 
 type StoredDraft = { step: number; body: JsonObject };
+type StoredEdge = { from: string; to: string };
+
+// The time of the stored draft that a test starts with.
+const draftSavedAt = new Date("2026-12-20T10:42:00Z");
 type StoredApplication = MessageInitShape<typeof ApplicationSchema> & { id: string; name: string };
 
-// The body of a draft has the shape of web spec §9l.1. Nothing connects its two rings.
-function checkoutDraft(step: number): StoredDraft {
+// The body of a draft has the shape of web spec §9l.1. By default nothing connects its two rings.
+function checkoutDraft(step: number, edges: StoredEdge[] = []): StoredDraft {
   return {
     step,
     body: {
@@ -99,14 +122,22 @@ function checkoutDraft(step: number): StoredDraft {
           ref: { kind: "BRANCH", value: "main" },
           paths: ["deploy/chart"],
         },
+        {
+          role: "VALUES",
+          url: valuesRepository.url,
+          repositoryId: valuesRepository.id,
+          credentialId: "",
+          ref: { kind: "TAG_PATTERN", value: "v*" },
+          paths: ["values/eu.yaml", "values/eu-prod.yaml"],
+        },
       ],
       landscapes: { groupIds: [], landscapeIds: [] },
       graph: {
         rings: [
-          { name: "dev", groupIds: [devGroupId], landscapeIds: [] },
+          { name: "dev", groupIds: [devGroupId], landscapeIds: [canaryLandscapeId] },
           { name: "staging", groupIds: [stagingGroupId], landscapeIds: [] },
         ],
-        edges: [],
+        edges,
       },
     },
   };
@@ -145,6 +176,15 @@ type Installation = {
   finishSaves: () => void;
   // The core writes the next application, and its answer never arrives.
   loseNextCreateAnswer: boolean;
+  // The creates of an application that the core received and has not answered.
+  runningCreates: number;
+  holdCreates: () => void;
+  finishCreates: () => void;
+  // The draft of the person in the project Shipping.
+  shippingDraft: StoredDraft | undefined;
+  // The list of the applications of Shipping answers only after finishShippingList.
+  holdShippingList: () => void;
+  finishShippingList: () => void;
 };
 
 function installation(options: {
@@ -152,11 +192,19 @@ function installation(options: {
   draft?: StoredDraft;
   applications?: StoredApplication[];
   repositories?: (typeof checkoutRepository)[];
+  shippingDraft?: StoredDraft;
 }): Installation {
-  const repositories = [...(options.repositories ?? [checkoutRepository])];
+  const repositories = [...(options.repositories ?? [checkoutRepository, valuesRepository])];
   const creates = new Map<string, { input: string; application: StoredApplication }>();
   let savesMayFinish = Promise.resolve();
   let finishSaves = () => {};
+  let createsMayFinish = Promise.resolve();
+  let finishCreates = () => {};
+  let shippingListMayFinish = Promise.resolve();
+  let finishShippingList = () => {};
+  let draftUpdateTime = draftSavedAt;
+  const withTime = (draft: StoredDraft | undefined) =>
+    draft === undefined ? undefined : { ...draft, updateTime: timestampFromDate(draftUpdateTime) };
 
   const mayEdit = () => {
     if (!options.permissions.includes("application.edit")) {
@@ -185,6 +233,20 @@ function installation(options: {
     },
     finishSaves: () => finishSaves(),
     loseNextCreateAnswer: false,
+    runningCreates: 0,
+    holdCreates: () => {
+      createsMayFinish = new Promise<void>((resolve) => {
+        finishCreates = resolve;
+      });
+    },
+    finishCreates: () => finishCreates(),
+    shippingDraft: options.shippingDraft,
+    holdShippingList: () => {
+      shippingListMayFinish = new Promise<void>((resolve) => {
+        finishShippingList = resolve;
+      });
+    },
+    finishShippingList: () => finishShippingList(),
     transport: createRouterTransport(({ service }) => {
       service(SetupService, {
         getSetupState: () => {
@@ -209,8 +271,12 @@ function installation(options: {
         }),
       });
       service(ProjectService, {
-        listProjects: () => ({ projects: [payments], totalSize: 1 }),
-        getProject: () => ({ project: payments }),
+        listProjects: () => ({ projects: [payments, shipping], totalSize: 2 }),
+        getProject: (request) => {
+          const found = [payments, shipping].find(({ id }) => id === request.projectId);
+          if (!found) throw apiError(Code.NotFound, "NOT_FOUND");
+          return { project: found };
+        },
         getLandingProject: () => ({ project: payments }),
         markProjectVisited: () => ({}),
       });
@@ -219,8 +285,9 @@ function installation(options: {
           landscapes: [
             landscape("lsc_01kcp5w0g0e8r9v2m4t6x8z0d1", "eu-dev-1", "dev"),
             landscape("lsc_01kcp5w0g0e8r9v2m4t6x8z0d2", "eu-staging-1", "staging"),
+            landscape(canaryLandscapeId, "eu-canary-1", "canary"),
           ],
-          totalSize: 2,
+          totalSize: 3,
         }),
         listLandscapeGroups: () => ({
           landscapeGroups: [
@@ -254,6 +321,7 @@ function installation(options: {
           if (known) return { repository: known };
           const created = {
             ...checkoutRepository,
+            id: `rep_01kcp5w0g0e8r9v2m4t6x8z0r${repositories.length + 1}`,
             url,
             credentialId: request.repository?.credentialId ?? "",
           };
@@ -262,36 +330,51 @@ function installation(options: {
         },
       });
       service(ApplicationService, {
-        listApplications: () => ({
-          applications: state.applications,
-          totalSize: state.applications.length,
-          draft: state.draft,
-        }),
+        listApplications: async (request) => {
+          if (request.projectId === shipping.id) {
+            await shippingListMayFinish;
+            return { applications: [], totalSize: 0, draft: withTime(state.shippingDraft) };
+          }
+          return {
+            applications: state.applications,
+            totalSize: state.applications.length,
+            draft: withTime(state.draft),
+          };
+        },
         getApplication: (request) => {
           const found = state.applications.find(({ id }) => id === request.applicationId);
           if (!found) throw apiError(Code.NotFound, "NOT_FOUND");
           return { application: found };
         },
-        getDraft: () => {
+        getDraft: (request) => {
           mayEdit();
-          return { draft: state.draft };
+          return {
+            draft: withTime(request.projectId === shipping.id ? state.shippingDraft : state.draft),
+          };
         },
         saveDraft: async (request) => {
           mayEdit();
           state.runningSaves += 1;
           await savesMayFinish;
           state.runningSaves -= 1;
-          state.draft = { step: request.draft?.step ?? 0, body: request.draft?.body ?? {} };
-          return { draft: { ...state.draft, updateTime: timestampFromDate(new Date()) } };
+          const saved = { step: request.draft?.step ?? 0, body: request.draft?.body ?? {} };
+          if (request.projectId === shipping.id) state.shippingDraft = saved;
+          else state.draft = saved;
+          draftUpdateTime = new Date();
+          return { draft: withTime(saved) };
         },
-        discardDraft: () => {
+        discardDraft: (request) => {
           mayEdit();
-          state.draft = undefined;
+          if (request.projectId === shipping.id) state.shippingDraft = undefined;
+          else state.draft = undefined;
           return {};
         },
         // One transaction writes the application and deletes the draft (application spec §3).
-        createApplication: (request) => {
+        createApplication: async (request) => {
           mayEdit();
+          state.runningCreates += 1;
+          await createsMayFinish;
+          state.runningCreates -= 1;
           const name = request.application?.name ?? "";
           const input = JSON.stringify(request.application);
           const earlier = creates.get(request.requestId);
@@ -416,22 +499,22 @@ async function press(name: string | RegExp, within?: ParentNode): Promise<void> 
 
 type TextInput = HTMLInputElement | HTMLTextAreaElement;
 
-function findField(name: string): TextInput | undefined {
-  return findAll('input:not([type="radio"], [type="checkbox"]), textarea').find(
+function findField(name: string, within?: ParentNode): TextInput | undefined {
+  return findAll('input:not([type="radio"], [type="checkbox"]), textarea', within).find(
     (input) => accessibleName(input) === name,
   ) as TextInput | undefined;
 }
 
-function field(name: string): TextInput {
-  const found = findField(name);
+function field(name: string, within?: ParentNode): TextInput {
+  const found = findField(name, within);
   if (!found) throw new Error(`no field named ${name}`);
   return found;
 }
 
 // React tracks the value of a field itself, so the value goes through the native setter
 // before the input event, as a browser does when a person types.
-async function type(name: string, value: string): Promise<void> {
-  const input = await eventually(() => field(name));
+async function type(name: string, value: string, within?: ParentNode): Promise<void> {
+  const input = await eventually(() => field(name, within));
   const prototype =
     input instanceof HTMLTextAreaElement
       ? HTMLTextAreaElement.prototype
@@ -443,15 +526,35 @@ async function type(name: string, value: string): Promise<void> {
   });
 }
 
-function choice(kind: "radio" | "checkbox", name: string): HTMLInputElement {
-  const found = findAll(`input[type="${kind}"]`).find((input) => accessibleName(input) === name);
+function choice(kind: "radio" | "checkbox", name: string, within?: ParentNode): HTMLInputElement {
+  const found = findAll(`input[type="${kind}"]`, within).find(
+    (input) => accessibleName(input) === name,
+  );
   if (!found) throw new Error(`no ${kind} named ${name}`);
   return found as HTMLInputElement;
 }
 
-async function pick(kind: "radio" | "checkbox", name: string): Promise<void> {
-  const input = await eventually(() => choice(kind, name));
+async function pick(kind: "radio" | "checkbox", name: string, within?: ParentNode): Promise<void> {
+  const input = await eventually(() => choice(kind, name, within));
   act(() => input.click());
+}
+
+// A part of the page with a name, such as "Values source 1" or the sidebar "Steps".
+async function region(name: string): Promise<HTMLElement> {
+  return eventually(() => {
+    const found = findAll('[role="group"], [role="dialog"], nav').find(
+      (candidate) =>
+        (candidate.getAttribute("aria-label") ??
+          textOfIds(candidate.getAttribute("aria-labelledby"))) === name,
+    );
+    if (!found) throw new Error(`no part named ${name}`);
+    return found;
+  });
+}
+
+// Opens a step through its link in the sidebar of the wizard.
+async function openStep(label: string): Promise<void> {
+  await press(new RegExp(`\\b${label}\\b`), await region("Steps"));
 }
 
 async function pickCredential(name: string): Promise<void> {
@@ -491,11 +594,43 @@ async function expectEarlierInput(history: RouterHistory): Promise<void> {
   expect(choice("radio", "Branch").checked).toBe(true);
   expect(field("Branch").value).toBe("main");
   expect(field("Chart path").value).toBe("deploy/chart");
+  await press("Edit");
+  const values = await region("Values source 1");
+  expect(field("Repository", values).value).toBe("github.com/northwind/checkout-values");
+  expect(findAction(/Public repository/, values)).toBeDefined();
+  expect(choice("radio", "Tag pattern", values).checked).toBe(true);
+  expect(field("Tag pattern", values).value).toBe("v*");
+  expect(field("Files", values).value).toBe("values/eu.yaml\nvalues/eu-prod.yaml");
 
   await press("Back");
   await expectPath(history, `${applicationsPath}/new/application`);
   await eventually(() => expect(field("Name").value).toBe("checkout-api"));
   expect(field("Description (optional)").value).toBe("Card checkout for the EU shops");
+}
+
+// The sources and the graph of a stored application, in plain terms for a comparison.
+function sourcesOf(application: StoredApplication) {
+  return (application.sources ?? []).map((source) => ({
+    role: source.role,
+    kind: source.kind,
+    repositoryId: source.repositoryId,
+    ref: { case: source.ref?.case, value: source.ref?.value },
+    paths: [...(source.paths ?? [])],
+  }));
+}
+
+function graphOf(application: StoredApplication) {
+  return {
+    rings: (application.graph?.rings ?? []).map((ring) => ({
+      name: ring.name,
+      groupIds: [...(ring.landscapeGroupIds ?? [])],
+      landscapeIds: [...(ring.landscapeIds ?? [])],
+    })),
+    edges: (application.graph?.edges ?? []).map((edge) => ({
+      from: edge.fromRing,
+      to: edge.toRing,
+    })),
+  };
 }
 
 const draftMark = "only you see it";
@@ -504,7 +639,7 @@ const overviewPath = `${applicationsPath}/checkout-api-01kcp5w0g0e8r9v2m4t6x8z0k
 describe("the draft of a new application", () => {
   afterEach(close);
 
-  it("lets a Developer who left the wizard in step 3 continue there from the Applications page, with every input of the earlier steps", async () => {
+  it("lets a Developer who left the wizard in step 3 continue there from the Applications page, with every input of the earlier steps, also while the last save is slow", async () => {
     const core = installation({ permissions: developer, repositories: [] });
     const firstVisit = open(applicationsPath, core.transport);
 
@@ -518,9 +653,24 @@ describe("the draft of a new application", () => {
     await pick("radio", "Branch");
     await type("Branch", "main");
     await type("Chart path", "deploy/chart");
+    await press("Add values source");
+    const values = await region("Values source 1");
+    await type("Repository", "github.com/northwind/checkout-values", values);
+    await pick("radio", "Tag pattern", values);
+    await type("Tag pattern", "v*", values);
+    await type("Files", "values/eu.yaml\nvalues/eu-prod.yaml", values);
     await press("Continue");
     await expectPath(firstVisit, `${applicationsPath}/new/landscapes`);
+    await eventually(() => expect(core.draft?.step).toBe(3));
+    await eventually(() => expect(core.runningSaves).toBe(0));
+
+    // The save of the last input is still on its way when the Developer comes back.
+    core.holdSaves();
     await pick("checkbox", "dev");
+    await press("Add landscape");
+    await pick("checkbox", "eu-canary-1", await region("Add landscape"));
+    await press("Add", await region("Add landscape"));
+    await eventually(() => expect(findAction("Remove eu-canary-1")).toBeDefined());
     await press("Applications");
     await expectPath(firstVisit, applicationsPath);
     await eventually(() => expect(pageText()).toContain(`Draft · step 3 of 5 · ${draftMark}`));
@@ -529,9 +679,13 @@ describe("the draft of a new application", () => {
     close();
     const secondVisit = open(applicationsPath, core.transport);
     await press("Continue");
+    await wait(200);
+    core.finishSaves();
 
     await expectPath(secondVisit, `${applicationsPath}/new/landscapes`);
     await eventually(() => expect(choice("checkbox", "dev").checked).toBe(true));
+    expect(choice("checkbox", "staging").checked).toBe(false);
+    expect(findAction("Remove eu-canary-1")).toBeDefined();
     await expectEarlierInput(secondVisit);
   }, 20_000);
 
@@ -545,6 +699,7 @@ describe("the draft of a new application", () => {
     await expectPath(history, `${applicationsPath}/new/landscapes`);
     await eventually(() => expect(choice("checkbox", "dev").checked).toBe(true));
     expect(choice("checkbox", "staging").checked).toBe(true);
+    expect(findAction("Remove eu-canary-1")).toBeDefined();
     await expectEarlierInput(history);
     expect(core.draft).toEqual(checkoutDraft(3));
   }, 20_000);
@@ -595,6 +750,58 @@ describe("the draft of a new application", () => {
       expect(core.draft).toBeUndefined();
     },
   );
+
+  it("shows a Developer who resumes a draft the time of its last save at once", async () => {
+    const core = installation({ permissions: developer, draft: checkoutDraft(3) });
+    const history = open(`${applicationsPath}/new`, core.transport);
+
+    await expectPath(history, `${applicationsPath}/new/landscapes`);
+    await eventually(() => expect(choice("checkbox", "dev").checked).toBe(true));
+    const time = draftSavedAt.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    await eventually(() => expect(pageText()).toContain(`Draft saved ${time}`));
+    expect(core.draft).toEqual(checkoutDraft(3));
+  });
+
+  it("never shows the draft of one project under another while the other project loads, so Discard cannot reach the wrong draft", async () => {
+    const parcelDraft: StoredDraft = {
+      step: 2,
+      body: {
+        ...checkoutDraft(2).body,
+        application: { name: "parcel-tracker", description: "Tracks the parcels" },
+      },
+    };
+    const core = installation({
+      permissions: developer,
+      draft: checkoutDraft(3),
+      shippingDraft: parcelDraft,
+    });
+    // The Developer looked at Shipping a moment ago, so the shell knows that project already.
+    const history = open(`${shippingPath}/fleet/overview`, core.transport);
+    await eventually(() => expect(pageText()).toContain("Shipping"));
+    await wait(300);
+
+    act(() => history.push(applicationsPath));
+    await eventually(() => expect(pageText()).toContain(draftMark));
+    expect(pageText()).toContain("checkout-api");
+
+    core.holdShippingList();
+    act(() => history.push(`${shippingPath}/applications`));
+    await expectPath(history, `${shippingPath}/applications`);
+    await wait(300);
+
+    expect(pageText()).not.toContain("checkout-api");
+    expect(findAction("Discard")).toBeUndefined();
+
+    core.finishShippingList();
+    await eventually(() => expect(pageText()).toContain("parcel-tracker"));
+    expect(pageText()).not.toContain("checkout-api");
+    expect(core.draft).toEqual(checkoutDraft(3));
+    expect(core.shippingDraft).toEqual(parcelDraft);
+  });
 
   it("shows a Viewer the applications, without a button to add one and without a draft", async () => {
     // The draft stems from the time when the person was a Developer.
@@ -659,8 +866,11 @@ describe("the review of a new application", () => {
     expect(core.draft?.body).toEqual(checkoutDraft(5).body);
   });
 
-  it("creates the application while the draft is still being saved, and the draft does not come back", async () => {
-    const core = installation({ permissions: developer, draft: checkoutDraft(5) });
+  it("creates the application with every source and ring of the draft while the draft is still being saved, and the draft does not come back", async () => {
+    const core = installation({
+      permissions: developer,
+      draft: checkoutDraft(5, [{ from: "dev", to: "staging" }]),
+    });
     const history = open(`${applicationsPath}/new/review`, core.transport);
 
     await press("Edit Application");
@@ -683,8 +893,77 @@ describe("the review of a new application", () => {
         description: "Card checkout for every shop",
       }),
     ]);
+    // A later source wins (D-077), so the order of the sources is part of the application.
+    expect(sourcesOf(core.applications[0])).toEqual([
+      {
+        role: SourceRole.CHART,
+        kind: SourceKind.GIT,
+        repositoryId: checkoutRepository.id,
+        ref: { case: "branch", value: "main" },
+        paths: ["deploy/chart"],
+      },
+      {
+        role: SourceRole.VALUES,
+        kind: SourceKind.GIT,
+        repositoryId: valuesRepository.id,
+        ref: { case: "tagPattern", value: "v*" },
+        paths: ["values/eu.yaml", "values/eu-prod.yaml"],
+      },
+    ]);
+    expect(graphOf(core.applications[0])).toEqual({
+      rings: [
+        { name: "dev", groupIds: [devGroupId], landscapeIds: [canaryLandscapeId] },
+        { name: "staging", groupIds: [stagingGroupId], landscapeIds: [] },
+      ],
+      edges: [{ from: "dev", to: "staging" }],
+    });
     expect(core.draft).toBeUndefined();
 
+    close();
+    open(applicationsPath, core.transport);
+    await eventually(() => expect(findAction("checkout-api")).toBeDefined());
+    expect(pageText()).not.toContain(draftMark);
+  }, 20_000);
+
+  it("creates nothing while a target of the draft sits in no ring, and opens the rollout graph with the target named", async () => {
+    const core = installation({ permissions: developer, draft: checkoutDraft(5) });
+    const history = open(`${applicationsPath}/new/review`, core.transport);
+
+    await press("Edit Rollout graph");
+    await expectPath(history, `${applicationsPath}/new/rollout-graph`);
+    await press(/^staging, /);
+    await press("Remove ring");
+    // The link of the sidebar skips the check of Continue.
+    await openStep("Review");
+    await expectPath(history, `${applicationsPath}/new/review`);
+    await press("Create application");
+
+    await expectPath(history, `${applicationsPath}/new/rollout-graph`);
+    await eventually(() => expect(pageText()).toContain("staging sit in no ring"));
+    await wait(200);
+    expect(core.applications).toEqual([]);
+  });
+
+  it("starts no save when the Developer types while the create runs, so no draft comes back after the create", async () => {
+    const core = installation({ permissions: developer, draft: checkoutDraft(5) });
+    const history = open(`${applicationsPath}/new/review`, core.transport);
+
+    core.holdCreates();
+    await press("Create application");
+    await eventually(() => expect(core.runningCreates).toBe(1));
+    await openStep("Application");
+    await expectPath(history, `${applicationsPath}/new/application`);
+    core.holdSaves();
+    await type("Description (optional)", "Card checkout for every shop");
+    // A save starts 2 s after the last edit at the latest.
+    await wait(2500);
+    core.finishCreates();
+    await expectPath(history, overviewPath);
+    core.finishSaves();
+    await wait(300);
+
+    expect(core.applications).toHaveLength(1);
+    expect(core.draft).toBeUndefined();
     close();
     open(applicationsPath, core.transport);
     await eventually(() => expect(findAction("checkout-api")).toBeDefined());

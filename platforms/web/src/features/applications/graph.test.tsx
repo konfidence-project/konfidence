@@ -108,6 +108,8 @@ function draftOfCheckout(
 
 type Core = {
   landscapes?: StoredLandscape[];
+  // Landscapes that the core serves on a second page, after the first page of `landscapes`.
+  secondPage?: StoredLandscape[];
   groups?: StoredGroup[];
   draft?: StoredDraft;
   application?: StoredApplication;
@@ -217,12 +219,16 @@ function transportOf(core: Core): Transport {
       // A Developer reads the name, the labels, and the deploy mode only (landscape spec §5).
       listLandscapes: (request) => {
         inAcme(request.organisationId);
-        const landscapes = (core.landscapes ?? []).map((stored) => ({
+        const onSecondPage = request.pageToken === "page-2";
+        const served = onSecondPage ? (core.secondPage ?? []) : (core.landscapes ?? []);
+        const landscapes = served.map((stored) => ({
           ...stored,
           organisationId: acme.id,
           deployMode: DeployMode.OPEN_DEPLOY,
         }));
-        return { landscapes, totalSize: landscapes.length };
+        const nextPageToken = !onSecondPage && core.secondPage ? "page-2" : "";
+        const totalSize = (core.landscapes ?? []).length + (core.secondPage ?? []).length;
+        return { landscapes, nextPageToken, totalSize };
       },
       // No bridge has enrolled yet, so the core counts no enrolled member.
       listLandscapeGroups: (request) => {
@@ -486,17 +492,20 @@ describe("the landscapes and the rollout graph of an application", () => {
     expect(pageText()).toContain("checkout-api");
   });
 
-  it("counts a landscape once when a Developer picks two landscape groups that share it", async () => {
+  it("counts a landscape once when a Developer picks two landscape groups that share it, and only landscapes that carry every label of a group", async () => {
     open(`${applicationsPath}/new/landscapes`, {
       draft: draftOfCheckout(3),
       landscapes: [
-        landscape(1, "shop-berlin", { region: "eu", env: "prod" }),
         landscape(2, "shop-paris", { region: "eu", env: "staging" }),
-        landscape(3, "shop-ohio", { region: "us", env: "prod" }),
+        landscape(3, "shop-ohio", { region: "us", env: "prod", tier: "web" }),
+        // Carries env=prod but not tier=web, so production-shops does not hold it.
+        landscape(4, "shop-texas", { region: "us", env: "prod" }),
       ],
+      // The landscape that both groups share comes on the second page of the core.
+      secondPage: [landscape(1, "shop-berlin", { region: "eu", env: "prod", tier: "web" })],
       groups: [
         group(1, "eu-shops", { region: "eu" }),
-        group(2, "production-shops", { env: "prod" }),
+        group(2, "production-shops", { env: "prod", tier: "web" }),
       ],
     });
 
@@ -552,6 +561,66 @@ describe("the landscapes and the rollout graph of an application", () => {
     await eventually(() => expect(pageText()).toMatch(/first-customers.*everyone-else/s));
     expect(pageText()).not.toContain("start at the same time");
   });
+
+  it("gives the ring of a picked landscape group the name of the group, hyphens included", async () => {
+    const history = open(`${applicationsPath}/new/landscapes`, {
+      draft: draftOfCheckout(3),
+      landscapes: [landscape(1, "shop-berlin", { region: "eu" })],
+      groups: [group(1, "eu-", { region: "eu" })],
+    });
+
+    click(await eventually(() => checkbox("eu-")));
+    click(await eventually(() => button("Continue")));
+
+    await eventually(() =>
+      expect(history.location.pathname).toBe(`${applicationsPath}/new/rollout-graph`),
+    );
+    await eventually(() => ringButton("eu-"));
+  });
+
+  it("keeps the other ring, its landscapes, and the connection when a Developer types a new name that passes through the name of the other ring", async () => {
+    const eu = group(1, "eu-shops", { region: "eu" });
+    const us = group(2, "us-shops", { region: "us" });
+    const core: Core = {
+      draft: draftOfCheckout(
+        4,
+        [ring("shop", eu), ring("other", us)],
+        [{ from: "shop", to: "other" }],
+      ),
+      landscapes: [
+        landscape(1, "shop-berlin", { region: "eu" }),
+        landscape(2, "shop-ohio", { region: "us" }),
+      ],
+      groups: [eu, us],
+    };
+    open(`${applicationsPath}/new/rollout-graph`, core);
+
+    click(await eventually(() => ringButton("other")));
+    // A person types one key at a time, so the name reads "shop" on the way to "shop-us".
+    let shown = "other";
+    for (let length = 1; length <= "shop-us".length; length++) {
+      const typed = "shop-us".slice(0, length);
+      type(await eventually(() => field("Name", ringPanel(shown))), typed);
+      shown = typed;
+    }
+
+    await eventually(() => {
+      expect(accessibleName(ringButton("shop"))).toContain("1 landscape");
+      expect(accessibleName(ringButton("shop-us"))).toContain("deploys after shop");
+    });
+    // The draft that the core holds after the save says the same.
+    await eventually(() => {
+      const graph = (core.draft?.body as { graph?: unknown } | undefined)?.graph;
+      expect(graph).toEqual({
+        rings: [
+          { name: "shop", groupIds: [eu.id], landscapeIds: [] },
+          { name: "shop-us", groupIds: [us.id], landscapeIds: [] },
+        ],
+        edges: [{ from: "shop", to: "shop-us" }],
+      });
+    }, 5000);
+    // The draft saves 2 s after the last key.
+  }, 10_000);
 
   it("names the landscape group that a Developer took out of its ring, and stays on the rollout graph", async () => {
     const eu = group(1, "eu-shops", { region: "eu" });

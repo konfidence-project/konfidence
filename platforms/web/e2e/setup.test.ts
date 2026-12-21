@@ -415,8 +415,9 @@ test("a Developer creates an application in the wizard, leaves and continues fro
   await draft.getByRole("link", { name: "Continue" }).click();
 
   await expect(landscapesStep).toBeVisible();
-  await pick(page, "checkbox", "staging");
+  // Production first, so the stored order of the rings differs from the rollout order.
   await pick(page, "checkbox", "production");
+  await pick(page, "checkbox", "staging");
   await expect(page.getByRole("status").filter({ hasText: "2 groups" })).toContainText(
     "5 landscapes",
   );
@@ -461,10 +462,18 @@ test("a Developer creates an application in the wizard, leaves and continues fro
     /\/acme-bank\/projects\/payments-[A-Za-z0-9]+\/applications\/checkout-api-[A-Za-z0-9]+$/,
   );
   overviewURL = page.url();
-  await expect(ring(page, "staging, 2 landscapes, never used, deploys first")).toBeVisible();
-  await expect(
-    ring(page, "production, 3 landscapes, never used, deploys after staging"),
-  ).toBeVisible();
+  const staging = ring(page, "staging, 2 landscapes, never used, deploys first");
+  const production = ring(page, "production, 3 landscapes, never used, deploys after staging");
+  await expect(staging).toBeVisible();
+  await expect(production).toBeVisible();
+  // A sighted person reads the order from left to right.
+  const stagingBox = await staging.boundingBox();
+  const productionBox = await production.boundingBox();
+  expect(stagingBox, "staging has a box on the overview").not.toBeNull();
+  expect(productionBox, "production has a box on the overview").not.toBeNull();
+  expect(productionBox!.x, "production stands to the right of staging").toBeGreaterThanOrEqual(
+    stagingBox!.x + stagingBox!.width,
+  );
 
   // Back opens the page before the wizard, never a step of the finished one (web §9l.5).
   await page.goBack();
@@ -488,7 +497,7 @@ test("a person opens an application on a phone and reads the rings as a list in 
     page.getByRole("heading", { level: 1, name: "checkout-api", exact: true }),
   ).toBeVisible();
   const rings = page.getByRole("listitem").filter({ hasText: "never used" });
-  await expect(rings).toHaveText([/staging/, /production[\s\S]*staging/]);
+  await expect(rings).toHaveText([/^staging/, /^production[\s\S]*staging/]);
 
   const hiddenWidth = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
