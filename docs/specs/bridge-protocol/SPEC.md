@@ -1,6 +1,6 @@
 # Bridge protocol specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968, D-970, D-971, D-973
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 This spec fixes how the core and a bridge talk, and the signed formats that every carrier moves.
@@ -307,7 +307,9 @@ enum Decision {
 - The core MUST ignore a project of another organisation and an unknown project (D-962).
 - It logs the ID of each ignored project and answers success.
 - A project missing from a later report MUST keep its grant (D-962).
-- The grant spec fixes how `every_project` acts in the core.
+- A refusal of one project MUST win over `every_project` (D-970).
+- A report without `every_project`, after one with it, ends the grants that only the entry gave (D-971, grant spec §4).
+- The bridge MUST send and enforce its decisions in every deploy mode. It never learns that mode (D-973).
 
 ## 10. An intent names slots, and the manifest names files
 
@@ -490,6 +492,7 @@ These tests guard outcomes that an operator or a person in the control plane not
 | A second bridge enrols with a bound code | the core refuses it, and the first bridge still enrols |
 | A bridge reports a decision on a grant | the control plane shows the decision in the grants of the project |
 | A report names a project of another organisation | that organisation gets no grant, and the other decisions count |
+| A report drops the every-project entry | projects that only the entry approved need an approval again |
 
 - Tests of the core MUST drive the calls through the bridge fake of `bridge/bridgefake` (D-960).
 - Tests of the bridge keep the real bridge with the fake adapter (bridge spec §17).
@@ -505,7 +508,7 @@ These tests guard outcomes that an operator or a person in the control plane not
 | Change the hold time | yes | Raise the idle timeout of every proxy on the path first. |
 | Add a signature algorithm | no | Add it to `PublicKey.algorithm`, ship verifiers, then sign with it. |
 
-## 17. Version 0.4.0 does not cover these cases
+## 17. Version 0.5.0 does not cover these cases
 
 - Inclusion proofs of an intent in the log. The bridge checks only consistency (D-132).
 - A list of revoked tokens. A token ends with its hour.
@@ -513,4 +516,3 @@ These tests guard outcomes that an operator or a person in the control plane not
 - The RPC of the public API that imports an attestation file. The public API spec fixes it.
 - How the core computes the hold time per replica during a drain (D-211).
 - How an airgapped or offline landscape carries its grant report.
-- How `every_project` combines with a refusal of one project, and what its removal does. The grant spec §8 lists both.
