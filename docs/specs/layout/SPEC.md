@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.12.2 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, D-472, D-583, D-774, D-899, D-960, and D-981.
+**Version:** 0.12.3 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, D-472, D-583, D-774, D-899, D-960, and D-981.
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -47,7 +47,7 @@ No arrow points back up, and no arrow joins two boxes on the same level.
 | --- | --- | --- |
 | `proto/` | Protobuf files under `konfidence/<api>/v1/` | none |
 | `api/` | Generated Go code only (TC-65) | `konfidence.cloud/api` |
-| `internal/` | Shared Go code: runtime, attestation, telemetry | `konfidence.cloud/internal` |
+| `internal/` | Shared Go code: runtime, attestation, telemetry, keyset verification (D-1211) | `konfidence.cloud/internal` |
 | `controlplane/` | One folder per component | one per component |
 | `bridge/` | The bridge | `konfidence.cloud/bridge` |
 | `adapters/` | One folder per engine: `flux`, `argocd`, `fake` | one per adapter |
@@ -173,7 +173,7 @@ Reviewers check the other rules of this spec (D-208).
 | move code between modules | yes | move it, and check section 7 on both sides |
 | add a top-level folder | no | change this spec first, as a change of its own |
 
-## 11. Version 0.12.2 does not cover these cases
+## 11. Version 0.12.3 does not cover these cases
 
 - The names of the Helm charts under `helm/`.
 - The place of `pnpm-workspace.yaml` under `platforms/` or at the root.
