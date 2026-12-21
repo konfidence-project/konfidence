@@ -17,6 +17,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `login` forwards `AuthService` to the issuer and serves `IssuerService`. The internal port checks every call against the access table.
 - `member` serves members, invites, resets, and removals. `binding` owns the role bindings and serves `BindingService`.
 - `access` serves `RoleService`. `project` owns the projects and the last project. `organisation` serves the settings of an organisation.
+- `application`, `repository`, `landscape`, `grant`, `release`, `slot`, `blob`, and `registry` each own one schema. Section 9 lists their services.
 - `request` stores every request ID. `listfilter` parses every `filter`. No package builds SQL from the text of a filter.
 - `core.sudo.length` sets sudo mode for the installation, from `5m` to `12h`, `1h` by default.
 - The core stops at start without `core.bridge.publicAddress`, the address that bridges reach.
@@ -26,5 +27,6 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `broker` owns the schema `broker`, serves `JobService` on the internal port and `BackgroundJobService` on the public port. The jobs spec holds its rules.
 - The issuer and the keyring run in the process of the core. Reach them only through `CoreEnv.Dial`, never inside a transaction.
 - `internal/keyring` owns the table `keyring.key` and fills the wrapped key of every keyring call. Call the keyring only through it.
+- The core calls `SealForWorker` only for itself. It hands a Git or registry credential to one job.
 - The core calls `Unlock` of the keyring before it turns ready, and refuses keyring calls until then.
 - Test outcomes through the binary and the public port, as section 10 lists.
