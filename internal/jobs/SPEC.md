@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992, D-1010, D-1012, D-1027, D-1028, D-1030, D-1103
+**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992, D-1010, D-1012, D-1027, D-1028, D-1030, D-1103, D-1200, D-1204, D-1206
 **Implementation plan:** `docs/plans/09-jobs-broker.md`. Plan 12 adds the first catalog entries and `Raise`.
 
 A job is work that the core hands to one component, such as building a release.
@@ -119,15 +119,20 @@ var BuildRelease = jobs.NewKind[*jobsv1alpha1.BuildRelease](Builds).
 - A panic fires at program start, so `task test` of the catalog catches every bad declaration.
 - Every kind MUST declare `Timeout`, `Attempts`, `Priority`, and `Right`. No library default exists (D-242, D-246, D-252).
 - `catalog.Queues()` MUST return every queue of the catalog. The broker reads it at start.
-- Version 0.8.0 of the catalog holds the entries of this table, and nothing else (D-1030).
+- The catalog holds the entries of this table, and nothing else (D-1030, D-1200).
 
 | Queue | Owner | Kind | Timeout | Attempts | Priority | Right |
 | --- | --- | --- | --- | --- | --- | --- |
 | `scan-sweeps` | `scanner` | `SweepRepositories` | 30 s | 3 | Background | `installation.operate` |
 | `scans` | `scanner` | `ScanRepository` | 3 min | 3 | Normal | `application.edit` |
 | `builds` | `builder` | `BuildRelease` | 15 min | 10 | Normal | `release.create` |
+| `keysets` | `signer` | `CheckKeysets` | 5 min | 3 | Background | `installation.operate` |
+| `keysets` | `signer` | `RotateKeyset` | 30 min | 10 | Background | `key.edit` |
 
-- `catalog.Schedules()` MUST hold one schedule: `jobs.Every(time.Minute, SweepRepositories)` (scanner spec §4).
+- `catalog.Schedules()` MUST hold two schedules.
+  They are `jobs.Every(time.Minute, SweepRepositories)` (scanner spec §4) and `jobs.Every(24*time.Hour, CheckKeysets)`.
+- `CheckKeysets` runs once per period, so at the first start of the core in a period too (signer spec §8, D-1206).
+- The keyset kinds come from signer spec §8. The signer subscribes to `keysets` from M2b on (D-1200).
 - `installation.operate` names no permission. It marks a kind whose jobs carry an empty scope (D-856, D-1030).
 - No component subscribes to `builds` before M2c. A `BuildRelease` waits there and uses no attempt (D-990).
 - An argument message MUST carry only IDs (D-241). Review checks this rule.
@@ -170,6 +175,9 @@ type Record struct {
 func (b *Broker) Enqueue(ctx context.Context, tx db.Tx, drafts ...jobs.Draft) ([]uuid.UUID, error)
 func (b *Broker) Get(ctx context.Context, r db.Reader, id uuid.UUID) (Job, error)
 func (b *Broker) Raise(ctx context.Context, tx db.Tx, id uuid.UUID, p jobs.Priority) (bool, error)
+func (b *Broker) States(ctx context.Context, r db.Reader, ids []uuid.UUID) (map[uuid.UUID]State, error)
+
+type State string // "available", "leased", "completed", or "dead" (section 9)
 ```
 
 - The core MUST call `Enqueue` inside the transaction that causes the job (D-041).
@@ -187,6 +195,8 @@ func (b *Broker) Raise(ctx context.Context, tx db.Tx, id uuid.UUID, p jobs.Prior
 - `Raise` MUST set the priority of an `available` job to `p` when `p` runs earlier than its priority, and return true.
 - `Raise` MUST leave a leased, finished, or dead job alone, and a job that already runs as early. It then returns false.
 - `Raise` to Interactive MUST call `pg_notify('jobs', <queue>)`, as `Enqueue` does (D-1028).
+- `States` MUST return the state of each job in one query. It MUST leave out a job that the cleanup deleted.
+- `keyset` reads the rotation jobs of every organisation through `States` (keyset spec §11, D-1204).
 
 ### 6.1 The core enqueues periodic jobs without a leader
 
@@ -640,7 +650,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.9.0 does not cover these cases
+## 17. Version 0.10.0 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
