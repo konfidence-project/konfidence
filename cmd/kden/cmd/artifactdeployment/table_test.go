@@ -13,7 +13,7 @@ var _ = Describe("listTable", func() {
 			{
 				Id:                  "ad-a",
 				LandscapeId:         "landscape-a",
-				Status:              "Ready",
+				Status:              apiclient.ArtifactDeploymentStatusStalled,
 				StageIds:            []apiclient.StageId{"stage-a", "stage-b"},
 				VectorDeploymentIds: []apiclient.VectorDeploymentId{"vd-a", "vd-b"},
 				Artifact: apiclient.ArtifactReference{
@@ -27,13 +27,13 @@ var _ = Describe("listTable", func() {
 		Expect(result.Columns).To(Equal([]pretty.Column{
 			{Title: "ID", Width: len("ad-a")},
 			{Title: "Landscape", Width: len("landscape-a")},
-			{Title: "Status", Width: len("Status")},
+			{Title: "Status", Width: len("Stalled")},
 			{Title: "Artifact", Width: len("artifact:1.2.3")},
 			{Title: "Stages", Width: len("stage-a, stage-b")},
 			{Title: "Vector Deployments", Width: len("Vector Deployments")},
 		}))
 		Expect(result.Rows).To(Equal([]pretty.Row{{
-			"ad-a", "landscape-a", "Ready", "artifact:1.2.3", "stage-a, stage-b", "vd-a, vd-b",
+			"ad-a", "landscape-a", "Stalled", "artifact:1.2.3", "stage-a, stage-b", "vd-a, vd-b",
 		}}))
 	})
 })

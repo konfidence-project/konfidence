@@ -170,9 +170,9 @@
                     data-testid="artifact-status-filter"
                 >
                     <option value="">All statuses</option>
-                    <option value="ArtifactFetched">Fetched</option>
-                    <option value="ArtifactDeployed">Deployed</option>
-                    <option value="AppHealthy">Healthy</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Reconciling">Reconciling</option>
+                    <option value="Stalled">Stalled</option>
                     <option value="Ready">Ready</option>
                 </Select>
             </label>

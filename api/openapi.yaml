@@ -911,8 +911,12 @@ components:
           $ref: "#/components/schemas/ArtifactReference"
         status:
           type: string
-          enum: [ArtifactFetched, ArtifactDeployed, AppHealthy, Ready]
-          description: The artifactDeployment status
+          enum: [Pending, Reconciling, Stalled, Ready]
+          description: |
+            Pending means none of the three lifecycle conditions is true.
+            Reconciling means the deployer expects to make progress automatically.
+            Stalled means progress requires external intervention.
+            Ready means the deployment has reached its desired state.
 
     VectorPromotionConfigList:
       type: object

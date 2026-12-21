@@ -96,6 +96,33 @@ func assertADAPIError(response any, err error, status int) {
 	Expect(apiErr.Status).To(Equal(status))
 }
 
+var _ = Describe("ArtifactDeployment lifecycle status", func() {
+	ready := metav1.Condition{Type: konfidence.ArtifactDeploymentReadyCondition, Status: metav1.ConditionTrue}
+	notReady := metav1.Condition{Type: konfidence.ArtifactDeploymentReadyCondition, Status: metav1.ConditionFalse}
+	readyUnknown := metav1.Condition{Type: konfidence.ArtifactDeploymentReadyCondition, Status: metav1.ConditionUnknown}
+	reconciling := metav1.Condition{Type: konfidence.ArtifactDeploymentReconcilingCondition, Status: metav1.ConditionTrue}
+	notReconciling := metav1.Condition{Type: konfidence.ArtifactDeploymentReconcilingCondition, Status: metav1.ConditionFalse}
+	stalled := metav1.Condition{Type: konfidence.StalledCondition, Status: metav1.ConditionTrue}
+	extra := metav1.Condition{Type: "AppHealthy", Status: metav1.ConditionTrue}
+
+	DescribeTable("derives status from lifecycle conditions",
+		func(want openapi.ArtifactDeploymentStatus, conditions ...metav1.Condition) {
+			Expect(calculateArtifactDeploymentStatus(conditions)).To(Equal(want))
+		},
+		Entry("before the first update", openapi.ArtifactDeploymentStatusPending),
+		Entry("without an active condition", openapi.ArtifactDeploymentStatusPending, notReady),
+		Entry("when Ready is unknown", openapi.ArtifactDeploymentStatusPending, readyUnknown),
+		Entry("when Reconciling is explicitly false", openapi.ArtifactDeploymentStatusPending, notReconciling),
+		Entry("with only a deployer-specific condition", openapi.ArtifactDeploymentStatusPending, extra),
+		Entry("while reconciling", openapi.ArtifactDeploymentStatusReconciling, notReady, reconciling),
+		Entry("when stalled despite a healthy app", openapi.ArtifactDeploymentStatusStalled, extra, notReady, stalled),
+		Entry("when ready", openapi.ArtifactDeploymentStatusReady, ready),
+		Entry("prefers stalled over ready", openapi.ArtifactDeploymentStatusStalled, ready, stalled),
+		Entry("prefers stalled over reconciling", openapi.ArtifactDeploymentStatusStalled, reconciling, stalled),
+		Entry("prefers ready over reconciling", openapi.ArtifactDeploymentStatusReady, reconciling, ready),
+	)
+})
+
 var _ = Describe("ListArtifactDeploymentsV1", func() {
 	It("returns deployments for a filtered landscape", func() {
 		const landscapeName = "dev"
@@ -119,7 +146,6 @@ var _ = Describe("ListArtifactDeploymentsV1", func() {
 			StageIds:            []string{"prod"},
 			VectorDeploymentIds: []string{"vd-a"},
 		}}}
-		_ = toArtifactDeploymentResponse(repository.items[0])
 		landscapeRepository := &adLandscapeRepository{scope: []landscapedomain.ScopedLandscape{{
 			Landscape: *selectedLandscape,
 			Namespace: selectedLandscape.Status.Namespace,
@@ -145,6 +171,7 @@ var _ = Describe("ListArtifactDeploymentsV1", func() {
 		Expect(data).To(HaveLen(1))
 		got := data[0]
 		Expect(got.Id).To(Equal("myapp-artifact"))
+		Expect(got.Status).To(Equal(openapi.ArtifactDeploymentStatusPending))
 		Expect(got.LandscapeId).To(Equal(landscapeName))
 		Expect(got.StageIds).To(Equal([]string{"prod"}))
 		Expect(got.VectorDeploymentIds).To(Equal([]string{"vd-a"}))
@@ -229,6 +256,9 @@ var _ = Describe("GetArtifactDeploymentV1", func() {
 		dev := scopedLandscapeFixture("dev", "kden-p-my-project", "kden-l-dev")
 		ad := &konfidence.ArtifactDeployment{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-app", Namespace: "kden-l-dev"},
+			Status: konfidence.ArtifactDeploymentStatus{Conditions: []metav1.Condition{
+				{Type: konfidence.StalledCondition, Status: metav1.ConditionTrue},
+			}},
 			Spec: konfidence.ArtifactDeploymentSpec{
 				Component: konfidence.OCMComponent{Name: "acme/myapp", Version: "2.0.0"},
 			},
@@ -245,6 +275,7 @@ var _ = Describe("GetArtifactDeploymentV1", func() {
 
 		item := resp.(openapi.GetArtifactDeploymentV1200JSONResponse)
 		Expect(item.Id).To(Equal("my-app"))
+		Expect(item.Status).To(Equal(openapi.ArtifactDeploymentStatusStalled))
 		Expect(item.Artifact.ComponentName).To(Equal("acme/myapp"))
 		Expect(item.Artifact.ComponentVersion).To(Equal("2.0.0"))
 	})

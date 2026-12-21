@@ -22,14 +22,17 @@ spec:
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .status.conditions[?(@.type=="ArtifactFetched")].status
-      name: Fetched
+    - description: Ready condition
+      jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
       type: string
-    - jsonPath: .status.conditions[?(@.type=="ArtifactDeployed")].status
-      name: Deployed
+    - description: Reconciling condition
+      jsonPath: .status.conditions[?(@.type=="Reconciling")].status
+      name: Reconciling
       type: string
-    - jsonPath: .status.conditions[?(@.type=="AppHealthy")].message
-      name: Healthy
+    - description: Stalled condition
+      jsonPath: .status.conditions[?(@.type=="Stalled")].status
+      name: Stalled
       type: string
     name: v1alpha1
     schema:
@@ -221,14 +224,9 @@ spec:
             properties:
               conditions:
                 description: |-
-                  Conditions describes the state of the deployment lifecycle. The following conditions are expected:
-
-                    - ArtifactFetched: the artifact was successfully retrieved
-                    - ArtifactDeployed: the artifact was successfully deployed
-                    - AppHealthy: the deployer reports the workload as healthy
-
-                  Conditions progress in a linear order:
-                  ArtifactFetched -> ArtifactDeployed -> AppHealthy
+                  Conditions report the deployment lifecycle. The deployer reports Ready after its first status update.
+                  At most one of Ready, Reconciling and Stalled may be true. Absent Reconciling and Stalled conditions
+                  count as false. Deployers may report additional conditions for diagnostics.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.

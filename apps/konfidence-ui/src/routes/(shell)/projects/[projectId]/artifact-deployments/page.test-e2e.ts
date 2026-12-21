@@ -110,7 +110,7 @@ test.describe("artifact deployments", () => {
   test("filters the table by status", async ({ page }) => {
     await gotoArtifactDeployments(page);
 
-    await page.getByTestId("artifact-status-filter").selectOption("ArtifactFetched");
+    await page.getByTestId("artifact-status-filter").selectOption("Stalled");
 
     const rows = page.getByTestId("artifact-row");
     await expect(rows).toHaveCount(1);

@@ -29,7 +29,7 @@ const deployment = (id: string, version: string): ArtifactDeployment => ({
   id,
   landscapeId: "development",
   stageIds: ["dev"],
-  status: "ArtifactDeployed",
+  status: "Reconciling",
   vectorDeploymentIds: [],
 });
 const props = {

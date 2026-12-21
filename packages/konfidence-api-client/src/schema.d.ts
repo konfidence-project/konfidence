@@ -525,10 +525,13 @@ export interface components {
       stageIds: components["schemas"]["StageId"][];
       artifact: components["schemas"]["ArtifactReference"];
       /**
-       * @description The artifactDeployment status
+       * @description Pending means none of the three lifecycle conditions is true.
+       *     Reconciling means the deployer expects to make progress automatically.
+       *     Stalled means progress requires external intervention.
+       *     Ready means the deployment has reached its desired state.
        * @enum {string}
        */
-      status: "ArtifactFetched" | "ArtifactDeployed" | "AppHealthy" | "Ready";
+      status: "Pending" | "Reconciling" | "Stalled" | "Ready";
     };
     VectorPromotionConfigList: {
       data: components["schemas"]["VectorPromotionConfig"][];
