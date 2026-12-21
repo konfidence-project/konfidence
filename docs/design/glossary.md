@@ -100,6 +100,9 @@ D-036 to D-040 say "running copy" for an application instance.
 | Bridge fake | A program that speaks the bridge protocol as one bridge, without a cluster. Tests of the control plane drive it. | D-960 | D, S |
 | Root key | The key of the signer that signs each keyset. A bridge pins it first. | D-347, D-352 | D, S |
 | Keyset | A numbered, signed list of the intent, manifest, and log keys of one organisation, each with an expiry. | D-347, D-896, D-899 | D, S |
+| Staged keyset | A keyset that the core stores but hands to no bridge yet. A rotation publishes it. | D-906, D-1013 | S |
+| Keyset chain | Every published keyset of one organisation, from keyset 1 upward. A bridge pins it on first contact. | D-968, D-1002, D-1004 | D, S |
+| Keyset rotation | The job that stages the next keyset, signs kept releases again, and publishes it. | D-897, D-906, D-1204 | D, S |
 | Rotation statement | A record of a new bridge key that carries signatures of both the old key and the new key. | D-348 | D, S |
 
 ## A promotion moves a release across landscapes
