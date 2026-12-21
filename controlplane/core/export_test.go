@@ -9,10 +9,12 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 
+	jobsv1alpha1 "konfidence.cloud/api/konfidence/jobs/v1alpha1"
 	"konfidence.cloud/controlplane/core/internal/broker"
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/db/dbtest"
 	"konfidence.cloud/internal/jobs"
+	"konfidence.cloud/internal/jobs/catalog"
 	"konfidence.cloud/internal/runtime"
 )
 
@@ -56,6 +58,25 @@ func NewTestComponentWithJobs(queues ...jobs.Queue) (runtime.Component, *TestJob
 	return newComponent(options{
 		queryTracer: dbtest.Tracer(GinkgoTB(), "."),
 		jobQueues:   queues,
+		brokerCreated: func(b *broker.Broker, pool *db.Pool) {
+			j.broker, j.pool = b, pool
+			close(j.ready)
+		},
+	}), j
+}
+
+// NewTestComponentWithScans builds the core with the queues of the catalog and
+// a sweep of the repositories every sweep, in place of the minute of the
+// catalog, so a test that acts as the scanner waits no minute (plan 12). The
+// returned TestJobs reaches the broker of the core once the core has started.
+func NewTestComponentWithScans(sweep time.Duration) (runtime.Component, *TestJobs) {
+	j := &TestJobs{ready: make(chan struct{})}
+	return newComponent(options{
+		queryTracer: dbtest.Tracer(GinkgoTB(), "."),
+		jobQueues:   catalog.Queues(),
+		jobSchedules: []jobs.Schedule{
+			jobs.Every(sweep, catalog.SweepRepositories.Job(&jobsv1alpha1.SweepRepositories{})),
+		},
 		brokerCreated: func(b *broker.Broker, pool *db.Pool) {
 			j.broker, j.pool = b, pool
 			close(j.ready)

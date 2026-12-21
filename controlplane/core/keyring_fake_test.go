@@ -6,6 +6,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hmac"
+	"crypto/hpke"
 	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -129,19 +131,21 @@ func (r *keyringRecord) waitForRelease(ctx context.Context) error {
 }
 
 const (
-	maxUnlockKeys     = 64
-	maxSignPayload    = 64 << 10
-	maxHmacData       = 1 << 10
-	maxWebhookData    = 1 << 20
-	maxContext        = 256
-	maxPlaintext      = 1 << 10
-	maxGitSecret      = 8 << 10
-	minCiphertext     = 12 + 1 + 16 // nonce, one byte, tag
-	maxCiphertext     = 2 << 10
-	gcmNonceSize      = 12
-	wrappedKeyBytes   = 12 + 32 + 16 // keyring spec §5.3
-	symmetricKeyBytes = 32
-	webhookMACBytes   = sha256.Size
+	maxUnlockKeys      = 64
+	maxSignPayload     = 64 << 10
+	maxHmacData        = 1 << 10
+	maxWebhookData     = 1 << 20
+	maxContext         = 256
+	maxPlaintext       = 1 << 10
+	maxGitSecret       = 8 << 10
+	maxSealInfo        = 256
+	maxAppRepositories = 500
+	minCiphertext      = 12 + 1 + 16 // nonce, one byte, tag
+	maxCiphertext      = 2 << 10
+	gcmNonceSize       = 12
+	wrappedKeyBytes    = 12 + 32 + 16 // keyring spec §5.3
+	symmetricKeyBytes  = 32
+	webhookMACBytes    = sha256.Size
 
 	algorithmMLDSA65 = "ML-DSA-65"
 	algorithmHMAC    = "HMAC-SHA-256"
@@ -587,6 +591,89 @@ func (k *testKeys) open(purpose keyringv1.KeyPurpose, organisationID string, key
 		return nil, invalidKeyringCall()
 	}
 	return plaintext, nil
+}
+
+// SealForWorker decrypts a Git secret as Decrypt does and seals it to the job
+// key of a worker with the suite of keyring spec §6.5. The secret never
+// leaves the keyring unsealed.
+func (k *testKeys) SealForWorker(_ context.Context, req *keyringv1.SealForWorkerRequest) (*keyringv1.SealForWorkerResponse, error) {
+	if req.GetPurpose() != keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL ||
+		!validSecretCall(req.GetOrganisationId(), req.GetKey(), req.GetContext(), req.GetCiphertext(), req.GetInfo()) {
+		return nil, invalidKeyringCall()
+	}
+	recipient, err := hpke.MLKEM768X25519().NewPublicKey(req.GetRecipientKey())
+	if err != nil {
+		return nil, invalidKeyringCall()
+	}
+	if err := k.beforeUnlock(); err != nil {
+		return nil, err
+	}
+	secret, err := k.open(req.GetPurpose(), req.GetOrganisationId(), req.GetKey(), req.GetContext(), req.GetCiphertext())
+	if err != nil {
+		return nil, err
+	}
+	sealed, err := sealForJob(recipient, req.GetInfo(), secret)
+	if err != nil {
+		return nil, err
+	}
+	return &keyringv1.SealForWorkerResponse{Sealed: sealed}, nil
+}
+
+// SealGitHubAppToken opens the key of the App as Decrypt does, and seals an
+// installation token to the job key (keyring spec §6.6). The suite reaches no
+// GitHub, so the token is the one testInstallationToken names.
+func (k *testKeys) SealGitHubAppToken(_ context.Context, req *keyringv1.SealGitHubAppTokenRequest) (*keyringv1.SealGitHubAppTokenResponse, error) {
+	permission := req.GetPermission()
+	if !validSecretCall(req.GetOrganisationId(), req.GetKey(), req.GetContext(), req.GetCiphertext(), req.GetInfo()) ||
+		req.GetAppId() < 1 || req.GetInstallationId() < 1 ||
+		!sizeWithin(len(req.GetRepositories()), 1, maxAppRepositories) ||
+		(permission != keyringv1.GitHubPermission_GIT_HUB_PERMISSION_CONTENTS_READ &&
+			permission != keyringv1.GitHubPermission_GIT_HUB_PERMISSION_PACKAGES_READ) {
+		return nil, invalidKeyringCall()
+	}
+	recipient, err := hpke.MLKEM768X25519().NewPublicKey(req.GetRecipientKey())
+	if err != nil {
+		return nil, invalidKeyringCall()
+	}
+	if err := k.beforeUnlock(); err != nil {
+		return nil, err
+	}
+	if _, err := k.open(keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL, req.GetOrganisationId(), req.GetKey(),
+		req.GetContext(), req.GetCiphertext()); err != nil {
+		return nil, err
+	}
+	token := testInstallationToken(req.GetAppId(), req.GetInstallationId())
+	sealed, err := sealForJob(recipient, req.GetInfo(), []byte(token))
+	if err != nil {
+		return nil, err
+	}
+	return &keyringv1.SealGitHubAppTokenResponse{
+		Sealed:    sealed,
+		ExpiresAt: timestamppb.New(time.Now().Add(time.Hour)),
+	}, nil
+}
+
+// testInstallationToken is the installation token that the test keyring
+// seals for an App and an installation, in the form that GitHub gives.
+func testInstallationToken(appID, installationID int64) string {
+	sum := sha256.Sum256(fmt.Appendf(nil, "%d/%d", appID, installationID))
+	return "ghs_" + hex.EncodeToString(sum[:18])
+}
+
+// validSecretCall checks the fields that both seal calls share: an
+// organisation, its key, the context and the ciphertext of Encrypt, and the
+// info that binds the seal to its job.
+func validSecretCall(organisationID string, key *keyringv1.WrappedKey, secretContext string, ciphertext, info []byte) bool {
+	return organisationID != "" && isKeyScope(organisationID) && key != nil &&
+		sizeWithin(len(secretContext), 1, maxContext) &&
+		sizeWithin(len(ciphertext), minCiphertext, gcmNonceSize+maxGitSecret+16) &&
+		sizeWithin(len(info), 1, maxSealInfo)
+}
+
+// sealForJob seals in the base mode of HPKE with the suite of D-1007. The
+// answer is the encapsulated key, then the ciphertext.
+func sealForJob(recipient hpke.PublicKey, info, secret []byte) ([]byte, error) {
+	return hpke.Seal(recipient, hpke.HKDFSHA256(), hpke.AES256GCM(), info, secret)
 }
 
 // differentKeyID tells whether a key ID is set and names another key than key.
