@@ -1,6 +1,6 @@
 # Issuer specification
 
-**Version:** 0.6.1 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688, D-744 to D-746. And D-753, D-757, D-759, D-780 to D-782, D-784, D-793, D-795, D-796. Also D-328, D-454, D-455, D-959
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688, D-744 to D-746. And D-753, D-757, D-759, D-780 to D-782, D-784, D-793, D-795, D-796. Also D-328, D-454, D-455, D-959, D-1250, D-1251
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
@@ -545,7 +545,8 @@ message Statement {                 // application/vnd.konfidence.statement.v1+p
 }
 ```
 
-- The issuer MUST sign a statement for each action that the signer checks (D-114, D-129).
+- In the MVP, the signer checks no statement, because it signs an intent without a proof check (D-1250).
+- After the MVP, the issuer MUST sign a statement for each action that the signer checks (D-114, D-129, D-1251).
 - The statement key MUST sign statements and nothing else (D-079, D-485).
 - An action that needs a second factor MUST carry `second_factor_at` within sudo mode.
 - The issuer MUST derive `second_factor_at` from `sudo_until` of the session, minus `core.sudo.length` (D-759).
@@ -578,7 +579,7 @@ message Statement {                 // application/vnd.konfidence.statement.v1+p
 
 - Each organisation has its own token key and statement key. The other keys exist once (D-663, D-673, D-684).
 - A key of this table MUST NOT reach the issuer, the core, or PostgreSQL (D-079, D-488).
-- The core MUST read the public keys from the keyring and hand them to the signer.
+- After the MVP, the core MUST read the public keys from the keyring and hand them to the signer (D-1251).
 
 ## 15. The issuer builds on five libraries
 
@@ -660,7 +661,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | Add a provider type | yes | Add it behind the discovery answer. |
 | Change `core.sudo.length` | yes | The next entry into sudo mode uses the new length. A running sudo mode keeps its end. |
 
-## 18. Version 0.6.1 does not cover these cases
+## 18. Version 0.7.0 does not cover these cases
 
 - The discovery (D-685).
 - The new hash of a password after a change of parameters or of the pepper key. The first such change builds it.
@@ -683,3 +684,4 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 - The exact `second_factor_at` after a change of `core.sudo.length`. The derived time then moves by the difference.
 - A limit of sudo attempts per IP address (D-478).
 - The configuration key of the public address of the bridge port, which the audience check needs. The core spec names it.
+- The proof check of the signer, which reads statements. It comes with the transparency log after the MVP (D-1250).
