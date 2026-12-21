@@ -11,6 +11,7 @@ import (
 	issuerv1connect "konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
 	jobsv1connect "konfidence.cloud/api/konfidence/internalapi/jobs/v1/jobsv1connect"
 	keyringv1connect "konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
+	scannerv1connect "konfidence.cloud/api/konfidence/internalapi/scanner/v1/scannerv1connect"
 	"konfidence.cloud/controlplane/core/internal/apierror"
 	"konfidence.cloud/internal/runtime"
 )
@@ -45,8 +46,12 @@ var table = map[string]map[string]bool{
 		keyringv1connect.KeyringServiceEncryptProcedure,
 		keyringv1connect.KeyringServiceDecryptProcedure,
 	),
-	"builder":  jobProcedures(),
-	"scanner":  jobProcedures(),
+	"builder": jobProcedures(),
+	"scanner": jobProcedures(
+		scannerv1connect.ScannerServiceStartDueScansProcedure,
+		scannerv1connect.ScannerServiceGetScanProcedure,
+		scannerv1connect.ScannerServiceRecordScanProcedure,
+	),
 	"promoter": jobProcedures(),
 	"signer":   jobProcedures(),
 	"notifier": jobProcedures(),
@@ -54,12 +59,12 @@ var table = map[string]map[string]bool{
 
 // jobProcedures lists what every worker may call on the core (internal API
 // spec §5).
-func jobProcedures() map[string]bool {
-	return set(
+func jobProcedures(own ...string) map[string]bool {
+	return set(append([]string{
 		jobsv1connect.JobServiceClaimProcedure,
 		jobsv1connect.JobServiceHeartbeatProcedure,
 		jobsv1connect.JobServiceCompleteProcedure,
-	)
+	}, own...)...)
 }
 
 func set(procedures ...string) map[string]bool {

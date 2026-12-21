@@ -22,6 +22,7 @@ import (
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/jobs/v1/jobsv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
+	"konfidence.cloud/api/konfidence/internalapi/scanner/v1/scannerv1connect"
 	"konfidence.cloud/api/konfidence/jobs/v1alpha1/jobsv1alpha1connect"
 	"konfidence.cloud/api/konfidence/landscape/v1alpha1/landscapev1alpha1connect"
 	"konfidence.cloud/api/konfidence/member/v1alpha1/memberv1alpha1connect"
@@ -58,6 +59,7 @@ type options struct {
 	queryTracer   pgx.QueryTracer  // nil in production
 	now           func() time.Time // nil in production; tests fix the clock of the login attempts
 
+	jobSchedules  []jobs.Schedule                // nil means the catalog; tests bring a short sweep
 	jobQueues     []jobs.Queue                   // nil means the catalog (D-862); tests bring queues because the catalog ships empty (D-855)
 	brokerCreated func(*broker.Broker, *db.Pool) // nil in production; tests enqueue through the broker of the core
 }
@@ -117,11 +119,13 @@ func internalMethods(
 	issuerSvc issuerv1connect.IssuerServiceHandler,
 	keyringSvc keyringv1connect.KeyringServiceHandler,
 	jobsSvc jobsv1connect.JobServiceHandler,
+	scannerSvc scannerv1connect.ScannerServiceHandler,
 ) []connect.Method {
 	var methods []connect.Method
 	methods = append(methods, access.Methods(func(s *connect.Server) { issuerv1connect.RegisterIssuerServiceHandler(s, issuerSvc) })...)
 	methods = append(methods, access.Methods(func(s *connect.Server) { keyringv1connect.RegisterKeyringServiceHandler(s, keyringSvc) })...)
 	methods = append(methods, access.Methods(func(s *connect.Server) { jobsv1connect.RegisterJobServiceHandler(s, jobsSvc) })...)
+	methods = append(methods, access.Methods(func(s *connect.Server) { scannerv1connect.RegisterScannerServiceHandler(s, scannerSvc) })...)
 	return methods
 }
 
@@ -149,6 +153,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		issuerv1connect.UnimplementedIssuerServiceHandler{},
 		keyringv1connect.UnimplementedKeyringServiceHandler{},
 		jobsv1connect.UnimplementedJobServiceHandler{},
+		scannerv1connect.UnimplementedScannerServiceHandler{},
 	)); err != nil {
 		return nil, fmt.Errorf("internal api: %w", err)
 	}
@@ -176,6 +181,11 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	if opts.jobQueues != nil {
 		brokerOpts = append(brokerOpts, broker.WithQueues(opts.jobQueues...))
 	}
+	// A test that brings its own queues gets no schedule of the catalog, whose
+	// queues it may lack.
+	if opts.jobSchedules != nil || opts.jobQueues != nil {
+		brokerOpts = append(brokerOpts, broker.WithSchedules(opts.jobSchedules...))
+	}
 	jobBroker, err := broker.New(pool, env.Logger, cfg.Jobs, brokerOpts...)
 	if err != nil {
 		pool.Close()
@@ -187,6 +197,9 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	passkeys := issuerv1connect.NewPasskeyServiceClient(issuer)
 	credentials := issuerv1connect.NewCredentialServiceClient(issuer)
 	keyringClient := keyring.NewClient(pool, keyringv1connect.NewKeyringServiceClient(keyringConn), env.Logger)
+	// release is built inside repository.RecordScan through release.NewReleases
+	// on the broker, so no service of its own is served yet.
+	repositorySvc := repository.NewService(pool, keyringClient, jobBroker, env.Logger)
 	methods := append(publicMethods(
 		setup.New(pool, passkeys, env.PublicURL, cfg.Sudo.Length, trusted, env.Logger),
 		superadmin.New(pool, passkeys, env.PublicURL, cfg.Sudo.Length, trusted, env.Logger),
@@ -199,8 +212,8 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		organisation.NewSettingsService(pool, env.Logger),
 		jobBroker.BackgroundHandler(),
 		landscape.NewService(pool, env.Logger),
-		repository.NewService(pool, keyringClient, env.Logger),
-		application.NewService(pool, env.Logger),
+		repositorySvc,
+		application.NewService(pool, jobBroker, env.Logger),
 	), opts.publicMethods...)
 	versions, err := embeddedVersions()
 	if err != nil {
@@ -227,6 +240,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		login.NewIssuerService(pool, keyringClient, env.PublicURL, cfg.Sudo.Length, env.Logger, opts.now),
 		keyring.NewForwarder(pool, keyringClient),
 		jobBroker.Handler(),
+		repositorySvc,
 	) {
 		// The access check runs first, so a caller without the right learns
 		// nothing about a lease.

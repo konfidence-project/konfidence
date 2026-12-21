@@ -25,6 +25,7 @@ import (
 	"konfidence.cloud/api/konfidence/application/v1alpha1/applicationv1alpha1connect"
 	"konfidence.cloud/controlplane/core/internal/access"
 	"konfidence.cloud/controlplane/core/internal/apierror"
+	"konfidence.cloud/controlplane/core/internal/broker"
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/landscape"
 	"konfidence.cloud/controlplane/core/internal/project"
@@ -47,15 +48,16 @@ var (
 
 // Service implements ApplicationService.
 type Service struct {
-	pool *db.Pool
-	log  *slog.Logger
+	pool   *db.Pool
+	broker *broker.Broker
+	log    *slog.Logger
 }
 
 var _ applicationv1alpha1connect.ApplicationServiceHandler = (*Service)(nil)
 
 // NewService returns the application service. sqlc owns the name New in this package.
-func NewService(pool *db.Pool, log *slog.Logger) *Service {
-	return &Service{pool: pool, log: log}
+func NewService(pool *db.Pool, jobBroker *broker.Broker, log *slog.Logger) *Service {
+	return &Service{pool: pool, broker: jobBroker, log: log}
 }
 
 func errNotFound() error {
@@ -291,12 +293,42 @@ func (s *Service) GetApplication(ctx context.Context, req *applicationv1alpha1.G
 			return err
 		}
 		resp.Application, err = load(ctx, r, app)
-		return err
+		if err != nil {
+			return err
+		}
+		return s.fillScanStates(ctx, r, resp.Application)
 	})
 	if err := clientError(err); err != nil {
 		return nil, err
 	}
 	return resp, nil
+}
+
+// fillScanStates sets scan_state on each source that names a repository (application §5).
+func (s *Service) fillScanStates(ctx context.Context, r db.Reader, app *applicationv1alpha1.Application) error {
+	ids := make([]uuid.UUID, 0, len(app.Sources))
+	for _, src := range app.Sources {
+		if src.RepositoryId == "" {
+			continue
+		}
+		id, err := publicid.Parse(publicid.Repository, src.RepositoryId)
+		if err != nil {
+			return fmt.Errorf("application: parse source repository id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	states, err := repository.ScanStates(ctx, r, s.broker, ids)
+	if err != nil {
+		return err
+	}
+	for _, src := range app.Sources {
+		if src.RepositoryId == "" {
+			continue
+		}
+		id, _ := publicid.Parse(publicid.Repository, src.RepositoryId)
+		src.ScanState = states[id]
+	}
+	return nil
 }
 
 // CreateApplication validates the whole request first. Then, in one
