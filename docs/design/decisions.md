@@ -11220,25 +11220,51 @@ D-1261 answers finding 5 of gate B of plan 12 on 2026-12-21.
 D-1262 answers finding 10 of gate B of plan 12 on 2026-12-21.
 
 ## D-1209 puts the signing job in the catalog before its subscriber
+
+- Date: 2026-12-21
+- Stage: 8
 - Decision: M2a adds the queue `sign-release` and the kind `SignRelease` to the jobs catalog. The kind takes the values of signer spec §9, with the default priority Normal. `FinishBuild` sets the priority of its build on each draft (D-910). No component subscribes to `sign-release` before M2f. A `SignRelease` waits there and uses no attempt, as a `BuildRelease` does before M2c (D-990).
 - Rejected: The kind in M2f only. `FinishBuild` of M2a would then have nothing to enqueue.
 - Replaces: none
+
 D-1209 answers KS-22 of the planning round on 2026-12-21.
+
 ## D-1210 locks the rotation row for releases and publication
+
+- Date: 2026-12-21
+- Stage: 8
 - Decision: `LockCurrent` locks the rotation row of the organisation, not the current keyset row. `FinishRelease` takes it `FOR SHARE`, and `PublishKeyset` takes it `FOR UPDATE`. Each publication changes which keyset row is current. The rotation row stays the same row.
 - Rejected: A lock on the current keyset row.
 - Replaces: D-1207 in part: the row that `FinishRelease` and `PublishKeyset` lock
+
 D-1210 answers KS-23 of the planning round on 2026-12-21.
+
 ## D-1211 shares the keyset check in internal/keysetverify
+
+- Date: 2026-12-21
+- Stage: 8
 - Decision: `StageKeyset` checks the signatures of a keyset against the chain rules of protocol spec §6. The bridge runs the same check. The code lives in `internal/keysetverify`, which core and bridge share. The package gets its `SPEC.md` before its code (layout spec §8).
 - Rejected: A check in the bridge only. Two copies of the check.
+- Replaces: none
+
 D-1211 answers KS-25 of the planning round on 2026-12-21.
+
 ## D-1212 accepts the root API and the rotation details of keyset spec 0.1.1
+
+- Date: 2026-12-21
+- Stage: 8
 - Decision: `SigningRootService.ListSigningRoots` shows the root warning to superadmins at `/api/v1alpha1/signingRoots`. The metrics are `konfidence.signer.root.sign_remaining` and `konfidence.keyset.organisations` with the attribute `state`. A rotation that a person starts runs with the priority Interactive. The rotation row stores the time of the request in `requested_at`.
 - Rejected: Roots in an organisation API, where organisation admins would see them (D-1203).
+- Replaces: none
+
 D-1212 answers KS-24 and KS-26 of the planning round on 2026-12-21.
+
 ## D-1213 keeps the statements and the Audit entry, and gives override records to the gate spec
+
+- Date: 2026-12-21
+- Stage: 8
 - Decision: The issuer statements, the statement key, and `KEY_PURPOSE_STATEMENT` stay in the specs. The MVP builds nothing new on them. They return with the proof check of the signer (D-1251). The gate spec makes a gate override row record its actor and the second factor. Until Q-398, no row records enrolments, key changes, or binding changes. The audit log spec covers these events. The MVP navigation keeps "Audit" as an inactive entry.
 - Rejected: Statements removed from the specs. An override row without its actor. A hidden "Audit" entry.
 - Replaces: none
+
 D-1213 answers SW-1 to SW-4 of the planning round on 2026-12-21.
