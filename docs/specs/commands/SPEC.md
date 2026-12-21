@@ -1,6 +1,6 @@
 # Command tree specification
 
-**Version:** 0.8.1 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333, D-430, D-446. Also D-486, D-602, D-603, D-605, D-666
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333, D-430, D-446. Also D-486, D-602, D-603, D-605, D-666, D-960
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
@@ -11,7 +11,7 @@ The layout spec fixes where command code lives (D-194).
 
 Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY.
 
-"A binary" means `konfidence`, `konfidence-bridge`, `konfidence-adapter-<engine>`, or `kden`.
+"A binary" means `konfidence`, `konfidence-bridge`, `konfidence-bridge-fake`, `konfidence-adapter-<engine>`, or `kden`.
 
 ## 2. Each term has one meaning
 
@@ -40,7 +40,7 @@ CI   ── kden in a CI job ── token ────────────�
 
 ```abnf
 invocation = binary *( SP noun ) SP verb *( SP argument ) *( SP flag )
-binary     = "konfidence" / "konfidence-bridge" / "konfidence-adapter-" engine / "kden"
+binary     = "konfidence" / "konfidence-bridge" / "konfidence-bridge-fake" / "konfidence-adapter-" engine / "kden"
 noun       = 1*( LOWER / DIGIT )
 verb       = 1*( LOWER / DIGIT )
 ```
@@ -95,6 +95,21 @@ verb       = 1*( LOWER / DIGIT )
 | `version` | Print the version. | none |
 
 - The bridge MUST NOT offer offline transfers or attestation exports. `kden` owns them (D-197).
+
+## 6a. konfidence-bridge-fake drives one fake landscape for tests
+
+| Command | Action | Decision |
+| --- | --- | --- |
+| `enrol --core <address> --code <code> [--mode <mode>] [--ca <file>]` | Call `Enrol` once, and pin the keyset chain on success. | D-960, D-964, D-968 |
+| `login` | Call `Challenge` and `Authenticate` once each. | D-959, D-960 |
+| `grant report --file <file>` | Sign the decisions of the file and call `ReportGrants` once. | D-960, D-962 |
+| `status` | Show the landscape ID, the fingerprint, the pins, the token, and the last call. | D-960 |
+| `version` | Print the version. | none |
+
+- Every command except `version` MUST take `--state <folder>`. One folder stands for one landscape.
+- A command MUST exit with 1 when a call fails, and print the last call to stderr.
+- `status` is a data verb and takes `--output` (section 9).
+- The bridge fake spec in `bridge/bridgefake/SPEC.md` fixes the steps and the state folder.
 
 ## 7. An adapter only serves its bridge
 
