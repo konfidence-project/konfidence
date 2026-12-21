@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.10.1 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846, D-915, D-916, D-919 to D-921, D-963, D-966, D-999
+**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846, D-915, D-916, D-919 to D-921, D-963, D-966, D-999, D-1201, D-1202
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -165,6 +165,7 @@ func RequireSudo(ctx context.Context) error
 - The protected actions of version 0.6.0 are three (D-793).
   They are the reset of a member, the removal of a member, and granting or removing Administrator.
 - Ending all sessions of a member and every other role change MUST NOT need sudo mode (D-781).
+- `StartKeysetRotation` MUST need sudo mode too (keyset spec §10, D-1202).
 
 ## 5. The catalogue holds every permission
 
@@ -190,7 +191,8 @@ func RequireSudo(ctx context.Context) error
 | `landscape.read` | landscapes, landscape groups, and their state |
 | `landscapegroup.edit` | landscape groups |
 | `landscape.manage` | landscapes, their enrolment, labels, and deploy mode (D-327, D-842) |
-| `key.edit` | signing keys |
+| `key.read` | keysets, keys, fingerprints, and the rotation state (D-1201) |
+| `key.edit` | signing keys: starting a keyset rotation (D-1202) |
 | `gate.override` | passing a failed gate in the control plane (D-444) |
 
 - The catalogue MUST live in the protobuf, beside the access rule.
@@ -207,7 +209,7 @@ func RequireSudo(ctx context.Context) error
 | --- | --- | --- | --- | --- | --- |
 | `organisation.read` | org | no | no | no | no |
 | `organisation.edit`, `webhook.edit`, `role.edit`, `serviceaccount.edit` | org | no | no | no | no |
-| `project.create`, `landscapegroup.edit`, `landscape.manage`, `key.edit` | org | no | no | no | no |
+| `project.create`, `landscapegroup.edit`, `landscape.manage`, `key.read`, `key.edit` | org | no | no | no | no |
 | `gate.override` | org | no | no | no | no |
 | `role.bind` | org | own | no | no | no |
 | `project.read`, `application.read`, `landscape.read` | org | own | own | own | own |
@@ -444,6 +446,7 @@ Each states an outcome that a person or an operator notices.
 | A Developer of project A edits an application of project A, then one of project B | the first edit passes, the second ends in `not_found` |
 | An Administrator of organisation X sets the labels of a landscape of organisation Y | `not_found`, and the labels stay |
 | A Developer of project A saves values of the project level of project B | `not_found`, and no values version exists |
+| A Project owner on the organisation lists the keysets | `permission_denied`, because only Administrators hold `key.read` |
 
 ## 17. Access changes safely in these steps
 
@@ -455,7 +458,7 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.10.1 does not cover these cases
+## 18. Version 0.11.0 does not cover these cases
 
 - The events of the audit log (Q-398). P4b writes none, also not for "log out everywhere" (D-794).
 - Custom roles, group bindings, and service accounts (D-779). The caller `service account` does not exist yet.
