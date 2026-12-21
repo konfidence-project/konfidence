@@ -1,6 +1,6 @@
 # Signer specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-079 to D-081, D-114, D-177, D-198, D-347, D-349, D-352, D-353, D-359, D-383. Also D-422, D-462, D-464, D-466, D-555, D-884, D-893 to D-910, D-912. Also D-974, D-976, D-994, D-1001, D-1012, D-1013, D-1016
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-079 to D-081, D-114, D-177, D-198, D-347, D-349, D-352, D-353, D-359, D-383. Also D-422, D-462, D-464, D-466, D-555, D-884, D-893 to D-910, D-912. Also D-974, D-976, D-994, D-1001, D-1012, D-1013, D-1016, D-1200 to D-1208
 **Implementation plan:** none yet
 
 The signer holds the root key of an installation and the keysets of every organisation, and signs releases with them.
@@ -103,9 +103,14 @@ The additional data is five lines, joined with one line feed each:
 
 - Without the KEK file or a root file, the signer MUST NOT claim jobs. Its readiness MUST name the missing file.
 - The jobs then wait, and they run once the files exist and the signer restarts.
-- At start, the signer MUST call `CheckKeys` with its KEK ID and the IDs of its root keys.
-- The core MUST answer whether stored keys carry another KEK ID, or the current keysets name another root.
-- With either mismatch, the signer MUST NOT claim jobs. Its readiness MUST name the mismatch.
+- At start, the signer MUST call `CheckKeys` with its KEK ID and the root report of keyset spec §6 (D-1203).
+- The root report names each root of `root.files` and `root.nextFiles`, with `sign_until` and its warning time.
+- The core answers as keyset spec §6.1 states.
+- On a KEK mismatch, the signer MUST NOT claim jobs. Its readiness MUST name the mismatch.
+- The same holds when no current keyset names a root of the signer (D-1206).
+- When only some current keysets name no root of the signer, the signer MUST still claim jobs.
+  It MUST log `signer roots missing` at WARN with the count and the named organisations.
+  The jobs of those organisations then fail, and their messages name the organisation.
 - The signer MUST log `signer keys checked` at INFO with `kek_id` and `root_ids`.
 
 ## 6. One root signs the keysets of every organisation
@@ -125,9 +130,12 @@ The additional data is five lines, joined with one line feed each:
 - A root MUST sign keysets until `sign_until`, 1 year after its creation (D-349).
 - A keyset MUST set `roots_expire_at` to 3 years after the creation of its root (D-349).
 - The signer MUST sign each keyset with `root.threshold` keys of the root that the previous keyset names.
+- Keyset 1 MUST name the newest configured root: `root.nextFiles` when set, else `root.files` (D-1207).
+  It carries signatures of that root only, so a new organisation is not due at once.
 - A root never signs anything but keysets.
 - From `rootWarning` before `sign_until`, the signer MUST log `signer root expires soon` at WARN once a day.
-- The signer MUST expose the time until `sign_until` as a metric.
+- The signer MUST expose the time until `sign_until` as the gauge `konfidence.signer.root.sign_remaining` (keyset spec §11).
+  Its unit is `s`, and its attributes are `root_id` and `role`, `current` or `next` (D-1203).
 
 ### 6.1 Two commands create the files
 
@@ -146,7 +154,7 @@ The additional data is five lines, joined with one line feed each:
 - With `root.nextFiles` set, every organisation whose current keyset names the old root MUST count as due.
 - The next keyset of such an organisation MUST name the next root and its threshold.
 - It MUST carry signatures of the old root and of the next root, each up to its threshold (D-347).
-- `CheckKeysets` MUST log the count of organisations that still name the old root.
+- `CheckKeysets` MUST log `on_old_root` of `EnqueueDueKeysets`, the count of organisations on the old root.
 - Once that count is zero, the operator moves `nextFiles` into `files`, and the signer drops the old root.
 - When an operator removes the old root too early, the signer MUST refuse the keysets that still need it.
 - It MUST then log each organisation that waits.
@@ -155,27 +163,24 @@ The additional data is five lines, joined with one line feed each:
 
 | Kind | Queue | Schedule | Timeout | Attempts | Priority | Right |
 | --- | --- | --- | --- | --- | --- | --- |
-| `CheckKeysets` | `keysets` | every 24 h | 5 min | 3 | Background | `key.edit` |
+| `CheckKeysets` | `keysets` | every 24 h | 5 min | 3 | Background | `installation.operate` |
 | `RotateKeyset` | `keysets` | none | 30 min | 10 | Background | `key.edit` |
 
 - `RotateKeyset` MUST carry only the ID of its organisation. Its scope is the organisation.
+- `CheckKeysets` carries an empty scope. Its right `installation.operate` marks that (jobs spec §5, D-1206).
 - Creating an organisation MUST enqueue `RotateKeyset` in the same transaction (D-903).
-- `CheckKeysets` runs at each start of the core, because a schedule has no earlier job then (jobs spec §6.1).
-- `CheckKeysets` MUST call `EnqueueDueKeysets`. The core enqueues `RotateKeyset` for each due organisation in one transaction.
-
-An organisation is due when one of these holds:
-
-| Condition | Source |
-| --- | --- |
-| It has no published keyset. | D-903 |
-| Its current keyset reached half the lifetime of its keys. | D-349, D-897 |
-| Its current keyset names a root other than the newest configured root. | D-908 |
+- An Administrator MAY enqueue `RotateKeyset` through `StartKeysetRotation` (keyset spec §10, D-1202).
+- `CheckKeysets` runs once per period. It runs at the first start of the core in a period (D-1206).
+- `CheckKeysets` MUST call `EnqueueDueKeysets` with the root report. The core enqueues `RotateKeyset` for each due organisation.
+- Keyset spec §7 defines when an organisation is due. The core decides it, and `GetKeysetWork` returns it.
 
 `RotateKeyset` runs these steps:
 
-1. `GetKeysetWork` returns the current keyset, and a staged keyset if an earlier attempt left one.
+1. `GetKeysetWork` returns the current keyset, a staged keyset if an earlier attempt left one, and whether the organisation is due.
+   Without a staged keyset and without `due`, the signer calls `PublishKeyset` with the current number, which completes the job.
 2. Without a staged keyset, the signer creates an intent, a manifest, and a log key with `crypto/rand` (D-907).
 3. It builds the next keyset, signs it with the roots of section 6 and 7, and calls `StageKeyset`.
+   On `aborted`, another attempt staged that number first. The signer starts again at step 1 (D-1207).
 4. `ListManifests` returns download links for each kept release whose envelope the staged manifest key has not signed.
    A removed bundle keeps its old envelope and gets no new one (D-994).
 5. For each one, the signer verifies the old envelope with the manifest key of a keyset that it verified itself.
@@ -185,6 +190,9 @@ An organisation is due when one of these holds:
 - The signer MUST verify every keyset against its own root keys before it uses a key of that keyset.
 - The signer MUST NOT sign a payload whose old envelope fails its check. The job gives up and names the release.
 - `StageKeyset` MUST be idempotent for one organisation and one number. A second attempt continues the staged keyset.
+- Two jobs of one organisation MAY run at once. They converge on one keyset (D-1207).
+- `PublishKeyset` of a published number MUST complete the job and change nothing else.
+- Steps 4 to 6 come with M2f. Until then, `PublishKeyset` publishes without them (D-1200).
 - `PublishKeyset` MUST refuse with `failed_precondition` while a kept release lacks an envelope of the staged key.
 - On that refusal, the signer MUST return to step 4. A release that someone signed meanwhile then gets its new envelope.
 - `PublishKeyset` MUST publish the keyset and switch every release to its new envelope in one transaction (D-906).
@@ -242,7 +250,7 @@ The signer then runs these checks, in this order:
 | `SignIntent` | `sign-intent` | the queue, and the proof check before each signature (D-114, D-422, D-423) |
 | `SignCheckpoint` | `sign-checkpoint` | the queue, and the log key of the organisation (D-462, D-909) |
 
-- Version 0.2.1 MUST NOT declare these kinds in the catalog. The spec of the transparency log defines them (D-901).
+- Version 0.3.0 MUST NOT declare these kinds in the catalog. The spec of the transparency log defines them (D-901).
 - Every keyset MUST already hold the intent key and the log key. A later version then needs no new keyset format.
 
 ## 11. SignerService serves the signer only
@@ -267,7 +275,9 @@ service SignerService {
 - `release` MUST serve `SignerService` (release spec §7a, D-1016).
 - It answers `PrepareManifest` through `blob`, and the keyset methods through `keyset`.
 - Every method except `CheckKeys` MUST take the lease token of the job (internal API spec §6).
-- Every method MUST serve only the organisation of its job. Another one MUST get `permission_denied`.
+- A method of `RotateKeyset` or `SignRelease` MUST serve only the organisation of its job. Another one MUST get `permission_denied`.
+- A method of `CheckKeysets` MUST serve every organisation, because its job has an empty scope (D-1206).
+- Keyset spec §6 defines the messages of the keyset methods (D-1208).
 - `ListManifests` MUST return at most 500 releases per call, with a page token.
 
 | Component service | Finishing method | Job kind |
@@ -276,20 +286,12 @@ service SignerService {
 | `SignerService` | `EnqueueDueKeysets` | `CheckKeysets` |
 | `SignerService` | `PublishKeyset` | `RotateKeyset` |
 
-The core stores the keysets in a capability `keyset`, with these tables:
-
-| Table | Holds |
-| --- | --- |
-| `keyset.keyset` | organisation, number, state `staged` or `published`, the envelope, the root key IDs |
-| `keyset.key` | key ID, organisation, keyset number, purpose, public key, wrapped key or NULL, KEK ID, `expires_at` |
-| staged envelopes | each envelope that `StoreManifests` stored for a staged keyset, until `PublishKeyset` |
+The core stores the keysets in the capability `keyset`. Its [spec](../core/internal/keyset/SPEC.md) holds the tables (D-1013).
 
 - A staged envelope MUST count as a reference for the collection of blob spec §10 (D-1013).
 - `PublishKeyset` MUST switch each release to its staged envelope, and then drop the staged rows.
-- The keyset spec of M2b names the table of staged envelopes and its export.
-
 - A bridge sync MUST return only published keysets (protocol spec §6).
-- The internal API spec adds the rows of this section. The catalog adds the kinds of sections 8 and 9.
+- The internal API spec holds the rows of finishing methods. The catalog holds the kinds of sections 8 and 9.
 
 ## 12. Conformance is tested by golden vectors and outcomes
 
@@ -313,6 +315,7 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | a stored manifest envelope carries a forged signature | the rotation stops and names the release, and no new key signs the payload |
 | a key passes its lifetime | its private key is gone, and older keysets still verify |
 | an operator rotates the root | a bridge pinned to the old root accepts the next keysets |
+| an operator drops the old root while some organisations still name it | the other organisations still get releases, and the log names the waiting ones |
 | the root ends within 60 days | the signer warns once a day |
 | the signer starts without its KEK file | no release gets signed, readiness names the file, and the jobs run after `init` |
 | the signer starts with the KEK of another installation | it claims no job, and readiness names the mismatch |
@@ -330,11 +333,11 @@ The package `signertest` MUST offer a signer with test keys, for tests of the co
 | add a field to `ReleaseManifest` | no | Add a payload type version. Bridges accept both for three minor versions (D-128). |
 | move the signer into its own pod | yes | Mount the KEK and the root files only there, and remove them from the core. |
 
-## 14. Version 0.2.1 does not cover these cases
+## 14. Version 0.3.0 does not cover these cases
 
 - Intent and checkpoint signing. The spec of the transparency log adds them (D-901).
 - A root or a KEK in a KMS. They follow the order of D-736 (D-894).
 - A scheduled job that rotates the root without an operator (D-908).
 - The replacement of the signer KEK.
-- A source of capabilities and engines per release. Version 0.2.1 uses constants (D-912).
+- A source of capabilities and engines per release. Version 0.3.0 uses constants (D-912).
 - Keysets of an organisation after its deletion (KR-10).
