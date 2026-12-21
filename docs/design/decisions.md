@@ -10969,3 +10969,12 @@ D-1036 answers questions of the test agents of plan 12 on 2026-12-21.
 - Replaces: none
 
 D-1107 answers the Registries round of the Figma round of M2 on 2026-12-21.
+## D-1037 words the cause of an internal scan failure
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The UI shows `INTERNAL` as "the scan failed, and the log of the scanner names the cause". The text keeps the lowercase style of the other causes in scanner §10. D-267 names a fixed text but gives no wording.
+- Rejected: "Something went wrong. Try again.", which reads as an alert and asks for an action that does not help.
+- Replaces: none
+
+D-1037 answers a question of K-17 of plan 12 on 2026-12-21.

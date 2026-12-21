@@ -1,6 +1,6 @@
 # Scanner specification
 
-**Version:** 0.3.3 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033, D-1035, D-1036
+**Version:** 0.3.4 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033, D-1035 to D-1037
 **Implementation plan:** `docs/plans/12-scanner.md`
 
 The scanner finds out which applications changed in Git and reports them to the core.
@@ -226,7 +226,7 @@ A later slice builds this section (D-1020). Plan 12 builds no webhook.
 | no ref matches | `NO_MATCHING_REF` | no branch or tag matches `<ref>` |
 | a limit or a timeout | `LIMIT_EXCEEDED` | the repository exceeds the limit `<name>` |
 | a submodule or a missing object | `UNSUPPORTED_PATH` | the path `<path>` needs a feature that Konfidence does not support |
-| anything else | `INTERNAL` | the fixed text of D-267 |
+| anything else | `INTERNAL` | the scan failed, and the log of the scanner names the cause (D-1037) |
 
 ## 11. Every limit is a setting
 
@@ -274,7 +274,7 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | change how a path state is computed | no | Version the state. Record the new version without a build, then compare. |
 | add another Git host | yes | Add its host keys, its credential form, and its webhook check. |
 
-## 14. Version 0.3.3 does not cover these cases
+## 14. Version 0.3.4 does not cover these cases
 
 - Webhooks (D-1020), and the notifier job at the third failure (D-1021).
 - The rate limits of GitHub for listing and fetching. Check them before the first load test.
