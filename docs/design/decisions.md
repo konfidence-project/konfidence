@@ -10221,3 +10221,43 @@ D-968 answers LS-26 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-969 answers LS-27 of the planning round on 2026-12-21.
+
+## D-970 lets a refusal win over the every-project entry
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A refusal of one project wins over the entry that approves every project. An operator can say "everyone except X".
+- Rejected: The every-project entry wins. A schema that refuses the combination.
+- Replaces: none
+
+D-970 answers LS-28 of the planning round on 2026-12-21.
+
+## D-971 ends the grants of the every-project entry when it goes
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: When a later report lacks the every-project entry, each project that only this entry approved falls back to `REQUESTED`. Grants of named entries stay (D-962).
+- Rejected: Grants that outlive the entry, so the default approves every project for good.
+- Replaces: none
+
+D-971 answers LS-29 of the planning round on 2026-12-21.
+
+## D-972 keeps the fingerprint of the control plane out of the landscape
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The configuration of a bridge holds no fingerprint of the control plane. The bridge verifies the keyset chain at enrolment and pins it (D-001, D-968). Only the control plane takes a fingerprint, the one of the bridge (D-325). Data never flows from the control plane into the deployment of a landscape.
+- Rejected: An optional fingerprint in the bridge configuration, matched against keyset 1 or the newest keyset.
+- Replaces: D-338
+
+D-972 answers LS-30 of the planning round on 2026-12-21.
+
+## D-973 makes the bridge enforce its grants in every deploy mode
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The bridge enforces `spec.grants` whatever the deploy mode of the control plane. Open deploy affects only the control plane. With the default entry (D-961), both sides agree.
+- Rejected: A bridge that learns the deploy mode and skips its list.
+- Replaces: none
+
+D-973 answers LS-31 of the planning round on 2026-12-21.
