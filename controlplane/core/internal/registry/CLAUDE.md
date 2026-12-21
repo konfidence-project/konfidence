@@ -10,6 +10,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The longest match wins: more path segments first, then an exact host over `*.`. A `*` stands for one label.
 - A `ghcr.io` entry takes only a `ghp_` token. A move of the pattern to `ghcr.io` needs a new token.
 - An optional login host, such as `gitlab.com`, is the one host beyond the pattern that a credential may reach.
+- `release` serves `BuilderService`. `registry` answers `GetPullCredentials` through a function that `release` calls.
 - `GetPullCredentials` takes the lease of a `BuildRelease` job and seals only matched tokens to the job key.
 - Without a match, the kind of the chart repository credential picks the path to `ghcr.io`: App token, classic token, or anonymous. Everything else pulls without a credential.
 - A denied pull with a credential never retries without one.

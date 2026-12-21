@@ -1,6 +1,6 @@
 # Registry entry specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-079, D-541, D-652, D-735, D-982, D-984, D-985, D-987. Also D-997, D-998, D-999, D-1005, D-1006, D-1009
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-079, D-541, D-652, D-735, D-982, D-984, D-985, D-987. Also D-997, D-998, D-999, D-1005, D-1006, D-1009, D-1016
 **Implementation plan:** none yet
 
 The capability `registry` owns the registry entries of a project and picks the pull credential of each image reference.
@@ -178,7 +178,7 @@ A login host follows the same grammar, with fewer parts (D-1006):
 ## 8. GetPullCredentials hands a build only the tokens its references need
 
 ```proto
-// proto/konfidence/internal/builder/v1/builder_service.proto, served by the core (D-999)
+// proto/konfidence/internal/builder/v1/builder_service.proto, served by release (D-999, D-1016)
 rpc GetPullCredentials(GetPullCredentialsRequest) returns (GetPullCredentialsResponse);
 
 message GetPullCredentialsRequest {
@@ -196,6 +196,8 @@ message PullCredential {
 }
 ```
 
+- `release` serves `BuilderService` and checks the lease (release spec §7a, D-1016). `registry` answers this method.
+- The core MUST hand the function of `registry` to `release` as an interface at construction.
 - The method MUST accept only the lease token of a `BuildRelease` job (internal API spec §6).
 - The core MUST find the project through the build of the job and its application, never through the request.
 - Each reference MUST get one credential, in this order:
@@ -258,7 +260,7 @@ The kind of the credential of the chart repository picks one path to `ghcr.io` (
 | Add a credential kind, such as workload identity | yes | Add a column for the kind, and its hand-over to section 8. |
 | Change the match rules | no | Existing entries then serve other references. Announce it, and list the affected entries first. |
 
-## 12. Version 0.2.0 does not cover these cases
+## 12. Version 0.2.1 does not cover these cases
 
 - Cloud workload identity. Amazon's registry stays unusable until it exists (D-998).
 - The call that gets an installation token of a GitHub App. Plan 12 specifies it (D-1009).
