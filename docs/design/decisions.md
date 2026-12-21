@@ -10691,3 +10691,13 @@ D-1015 answers RL-24 to RL-29 of the planning round on 2026-12-21. It completes 
 - Replaces: none
 
 D-1016 answers RL-36 of the planning round on 2026-12-21.
+
+## D-1017 shows build logs on a job page and settles the log details
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A job page shows the build log. A Figma frame comes first, then a web spec section (D-816). `Release` carries `build_job_id` and `sign_job_id`, so the release page links to its jobs. A log belongs to its job and attempt, and outlives a deleted release row. The worker redacts raw, base64, base64url, and URL-encoded forms of each credential. An `AppendLog` that answers `unavailable` keeps its batch for the next send until the lease ends. The core hands `blob`, `registry`, and `keyset` to `release` as interfaces at construction.
+- Rejected: The log on the release page. A failed attempt for a log outage. A Go import cycle.
+- Replaces: none
+
+D-1017 answers RL-37 to RL-42 of the planning round on 2026-12-21.
