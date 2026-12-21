@@ -19,6 +19,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `access` serves `RoleService`. `project` owns the projects and the last project. `organisation` serves the settings of an organisation.
 - `application`, `repository`, `landscape`, `grant`, `release`, `slot`, `blob`, and `registry` each own one schema. Section 9 lists their services.
 - `release` serves `BuilderService` and `SignerService`, and `repository` serves `ScannerService`. Each calls the owner of foreign data through its functions.
+- `keyset` owns the keysets and serves `KeysetService` and `SigningRootService`. `release` hands it the keyset methods of `SignerService`.
 - `request` stores every request ID. `listfilter` parses every `filter`. No package builds SQL from the text of a filter.
 - `core.sudo.length` sets sudo mode for the installation, from `5m` to `12h`, `1h` by default.
 - The core stops at start without `core.bridge.publicAddress`, the address that bridges reach.
@@ -26,6 +27,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `core.http.trustedProxies` lists the CIDRs whose `X-Forwarded-For` entry names the client. Empty trusts nobody.
 - Build and read public IDs only with `internal/publicid`.
 - `broker` owns the schema `broker`, serves `JobService` on the internal port and `BackgroundJobService` on the public port. The jobs spec holds its rules.
+- The signer joins `run all` with M2b.
 - The issuer and the keyring run in the process of the core. Reach them only through `CoreEnv.Dial`, never inside a transaction.
 - `internal/keyring` owns the table `keyring.key` and fills the wrapped key of every keyring call. Call the keyring only through it.
 - The core calls `SealForWorker` and `SealGitHubAppToken` only for itself. Each hands a Git or registry credential to one job.
