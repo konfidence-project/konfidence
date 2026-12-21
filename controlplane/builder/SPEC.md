@@ -1,6 +1,6 @@
 # Builder specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905, D-1000
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The builder turns the commits of one build into a bundle: one chart and its images, each pinned by digest.
@@ -38,7 +38,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
  6  pin every image
  7  report the pins ──► core computes the release hash
         known hash: the build ends and points to that release
- 8  claim blobs, upload the missing ones ──► bundle store
+ 8  claim blobs, upload the missing ones, confirm after each image ──► bundle store
         core commits the result and the signing job ──► signer ──► release exists
 ```
 
@@ -63,6 +63,7 @@ service BuilderService {
   rpc GetBuild(GetBuildRequest) returns (GetBuildResponse);       // commits, sources, values, credentials
   rpc ResolveBuild(ResolveBuildRequest) returns (ResolveBuildResponse); // pins in, hash or known release out
   rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse); // blobs in, upload links out
+  rpc ConfirmUpload(ConfirmUploadRequest) returns (ConfirmUploadResponse); // uploaded digests in, digests to redo out
   rpc FinishBuild(FinishBuildRequest) returns (FinishBuildResponse);    // digests in, job done, signing job out
 }
 ```
@@ -173,7 +174,10 @@ The release hash is the SHA-256 over one canonical list:
 - The worker MUST upload the chart and every blob of each image to the bundle store (blob spec §7).
 - `PrepareUpload` MUST return a link only for blobs that the organisation lacks. The worker skips the rest (D-149).
 - It MUST store the source values as a blob too. The core merges them with the values of Konfidence for each landscape (D-144).
-- `FinishBuild` MUST confirm the uploads as blob spec §8 states.
+- The worker MUST call `ConfirmUpload` after each image, the chart, and the source values (blob spec §8.1, D-1000).
+- It MUST claim, upload, and confirm again each digest that `ConfirmUpload` returns in `retry`.
+- A later attempt of the build MUST NOT upload a blob that an earlier attempt confirmed. `PrepareUpload` answers `live` for it.
+- `FinishBuild` MUST link the confirmed blobs as blob spec §8.2 states. It checks no object in the bucket.
 - It MUST store the digests, complete the job `BuildRelease`, and enqueue the signing job in one transaction (D-555).
 - The ack that the jobs library sends after `FinishBuild` MUST succeed without a change (jobs spec).
 - The signer MUST read the chart and the source values through download links, and recompute their digests (D-884).
@@ -231,6 +235,7 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 | a chart without `Chart.lock` and with a range | the bundle holds the newest match, and the release names its digest |
 | an image does not exist | the build ends after one attempt, and the message names the image |
 | a registry answers with a rate limit | the build succeeds on a later attempt |
+| a build fails after it uploaded half its images | the next attempt uploads only the other half |
 | an OCM component pins an image whose tag moved | the release uses the digest of the component |
 | an OCM descriptor with a Docker input | the build ends, and the message names the resource |
 | a chart with a symlink to a file of the builder | the build ends, and the content of that file appears nowhere |
@@ -249,7 +254,7 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 | accept one more OCM input type | yes | Add it to section 5 with a test. |
 | tighten the seccomp filter | yes | Run the sandbox tests on every supported kernel. |
 
-## 16. Version 0.2.0 does not cover these cases
+## 16. Version 0.3.0 does not cover these cases
 
 - The check of OCM component signatures (D-498).
 - References between OCM components (D-499).
