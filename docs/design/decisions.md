@@ -10988,3 +10988,13 @@ D-1037 answers a question of K-17 of plan 12 on 2026-12-21.
 - Replaces: none
 
 D-1108 answers the Bundle store round of the Figma round of M2 on 2026-12-21.
+
+## D-1109 keeps the token of a registry entry when its pattern or login host changes
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: An edit of the pattern or the login host of a registry entry keeps its stored token. Konfidence accepts the risk of this. A member with `project.edit` can point the token of another member at a host they control. The builder then sends that token there, and no allow-list stops it (D-983).
+- Rejected: A new token on each change of the pattern or the login host.
+- Replaces: none
+
+D-1109 answers RG-48 of the planning round on 2026-12-21.
