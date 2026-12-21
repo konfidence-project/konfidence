@@ -1,9 +1,9 @@
 # Plan 12: A new commit to the chart path starts a release build
 
-**Slice:** scanner · **Branch:** `feat/scanner` · **Status:** approved
+**Slice:** scanner · **Branch:** `feat/scanner` · **Status:** built
 **Specs:** the table "The slice implements these spec sections" names each spec and its version.
 **Decisions:** D-018, D-490 to D-533, D-552 to D-555, D-557, D-735, D-832, D-879, D-913.
-Also D-974, D-977, D-990, D-991, D-1007, D-1009 to D-1011, D-1016, and D-1018 to D-1037.
+Also D-974, D-977, D-990, D-991, D-1007, D-1009 to D-1011, D-1016, D-1018 to D-1037, and D-1257 to D-1262.
 
 Status values: draft, approved, built, merged.
 
@@ -759,6 +759,26 @@ Step 4 passes this JSON to the workflow verbatim.
 
 The test agents asked 47 questions on 2026-12-21. D-1035 and D-1036 answer six of them in the specs.
 The workflow input carries every answer in `answers`. The orchestrator corrected the tests to match them.
+
+The build changed these specs:
+
+- Repository 0.5.3 passes the broker to `ScanStates`. Repository 0.5.4 restricts `path_state` deletes (D-1257).
+- The job conformance suite 0.2.1 adds the queue `scan-sweeps` to `Queues()`.
+- Scanner 0.3.5 and 0.3.6 close the findings of gate B (D-1258 to D-1261).
+- Web 0.15.1 starts the cause line with a capital letter, and shows every values source's pill (D-1262).
+
+Task K-19 joined the plan, because the runtime spec named `runtime.Define` and no code built it.
+
+## Gate B accepted 15 findings on 2026-12-21
+
+Each accepted finding landed as a failing test first, then as the fix.
+These five follow later, as Todoist items of the project:
+
+- The card titles of the shared `Card` take the Figma size.
+- git and ssh run in a sandbox, apart from the user of the core.
+- The keyring revokes an App installation token after its scan.
+- "Scan now" gets a throttle per repository.
+- `repository` gets the function that deletes the path states of an application (D-1257).
 
 ## Open questions
 

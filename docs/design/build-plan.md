@@ -121,7 +121,7 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
   - [x] M1a: a client creates an application with its sources and rings over the public API. Repositories, credentials, landscapes, and groups come with it (D-847). The slice is `applications-api`. Plan 10. Its findings F-1 to F-4 are open.
   - [x] M1b: a Developer creates an application in the wizard A1 to A6 and keeps a draft (A10). The overview A7 shows it. Its settings change the name and the sources (D-926). The slice is `application-wizard`. Plan 11.
   - [ ] Follow-up of M1b: every page notices an expired session through one interceptor of the transport, and leads to the login. An old tab then overwrites no draft of another person.
-  - [ ] M1c: the scanner sweeps and scans the repositories, and a credential reaches the worker through HPKE (D-735). The slice is `scanner`. Plan 12.
+  - [x] M1c: the scanner sweeps and scans the repositories, and a credential reaches the worker through HPKE (D-735). The slice is `scanner`. Plan 12.
     It also starts release builds through `StartBuild` (D-990). Webhooks get a slice of their own (D-1020).
   - [ ] Follow-up of M1c: F-1 of plan 10, the keyed MAC of the request hash. A small slice builds it before the first release (D-1023).
   - [ ] Follow-up of M1c: webhooks, with the secret of each project, its public URL, and its page (D-1020).
