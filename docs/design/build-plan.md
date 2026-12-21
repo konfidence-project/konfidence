@@ -61,10 +61,12 @@ Exit check: CI passes on `v2`, and each end builds alone from the full repositor
 
 ## Phase 4 plans the mock bridge
 
-- [x] Decide the form of the mock: a fake engine adapter in the real bridge (D-160).
+- [x] Decide the form of the mock: the protocol fake `bridge/bridgefake` and its binary, for tests of the control plane (D-960).
+- [x] Decide how tests drive it: one step per call, one landscape per state folder, faults through steps (D-960).
+- [x] Keep the real bridge with the fake adapter for tests of the bridge and end-to-end tests (D-160, D-960).
 - [x] Decide which outcomes the fake adapter produces first: its configuration file sets them, success by default (D-336).
-- [x] Decide how many landscapes one mock process runs: a flag sets it, one by default (D-336).
-- [x] Decide how a test injects faults: through the configuration file of the fake adapter (D-336).
+- [x] Decide how many landscapes one fake adapter runs: a flag sets it, one by default (D-336).
+- [x] Decide how a test injects faults into the fake adapter: through its configuration file (D-336).
 
 Exit check: the design owner signs off the mock's behaviour list.
 The mock gets built in phase 6, once the protocol of phase 5 exists.
