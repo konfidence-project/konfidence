@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.12.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032
+**Version:** 0.13.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032. Also D-979, D-991, D-1011, D-1105, D-1106
 **Implementation plan:** `docs/plans/11-application-wizard.md`. Plan 12 adds the scan state of section 9p.
 
 The web UI is the browser client of the control plane.
@@ -8,6 +8,7 @@ This version covers the setup, login, invites, organisations, and the sign-in se
 It also covers projects, members, roles, and sudo mode.
 It also covers the wizard, the list, the overview, and the first settings of an application.
 It also covers the background jobs of a project and the job page with its build log.
+It also covers the releases of an application.
 Engineers and AI agents read this spec before they add a route, a feature, a component, or a test.
 The folder `platforms/web` implements it.
 
@@ -248,6 +249,8 @@ Project settings                       (pinned to the bottom)
 | `/<slug>/projects/<p>/applications/new` | Leads to the reached step, or to `new/application` without a draft | D-925 |
 | `/<slug>/projects/<p>/applications/new/{application,sources,landscapes,rollout-graph,review}` | One step of the wizard | D-822, D-925 |
 | `/<slug>/projects/<p>/applications/<a>` | Overview of one application | D-100, D-826 |
+| `/<slug>/projects/<p>/applications/<a>/releases` | The releases of one application | D-1106 |
+| `/<slug>/projects/<p>/applications/<a>/releases/<n>` | One release, by its number | D-979, D-1106 |
 | `/<slug>/projects/<p>/applications/<a>/settings/general` | Name and description of the application | D-926 |
 | `/<slug>/projects/<p>/applications/<a>/settings/sources` | Sources of the application | D-926 |
 | `/<slug>/projects/<p>/applications/<a>/settings/{values,landscapes,rings,rollout-rules,people,danger-zone}` | Inactive pages | D-926 |
@@ -645,7 +648,6 @@ action ── call ── SUDO_REQUIRED ──► "Confirm it's you" ── Begi
 
 - Search and Approvals MUST show as disabled controls in the top bar (D-800).
 - Fleet, Metrics, Audit, the later project and application sections, Sign-in, Security, and `/account/overview` MUST open an empty canvas.
-- The Releases tab of an application MUST show as a disabled tab (D-934).
 - Sign-in stays inactive until single sign-on arrives (D-685). Section 8 holds its rules for that slice.
 - An inactive page MUST NOT name a later slice (D-800).
 - An inactive page MUST NOT send a request beyond the shell (D-800).
@@ -831,7 +833,7 @@ Picking changes the rings at once (D-939):
 The overview follows Figma frame A7 `248:474`, and AT2 `251:983` with many rings.
 
 - The page MUST show the name, the description, and "created <time>", read through `GetApplication`.
-- The tab "Releases" MUST be disabled. The card "Releases" MUST say "No releases yet" (D-934).
+- The tab "Releases" MUST open the releases of section 9q. The card "Releases" MUST show the newest release, or "No releases yet".
 - The card "Sources" MUST list each source with its role, its URL, its ref, and its scan state (section 9p).
 - "Settings" MUST show only with `application.edit` on the project. "Edit rings" MUST NOT show (D-934).
 - The card "Rings" MUST draw every ring from the first moment (D-826). It MUST say "No rollout has reached a ring yet".
@@ -945,6 +947,52 @@ Sources follows A9a `262:1778`, A9b `262:1852`, and A9c `265:1751` on a narrow s
 - Below 640 px, each source MUST stack its role and URL, its pill, and its line. "Scan now" MUST stay in the header (D-933).
 - A failed `ScanRepository` MUST show "The scan did not start. Try again." in the card, and enable the button again.
 
+## 9q. The releases of an application show what builds, what failed, and what is released
+
+The pages follow the Figma page "Releases · 2026-12" `263:2` (D-1106).
+They replace the drafts `63:606`, `108:2161`, and `108:2422`.
+
+| Frame | Node | Shows |
+| --- | --- | --- |
+| R1 · Releases of an application | `263:4` | Now, Needs you, and Released |
+| R2 · Release · released | `264:128` | the sizes, the commits, the pins, the hashes, and both jobs |
+| R3 · Release · failed | `264:332` | the failure message and the link to the build job |
+| R4 · Release · building | `264:479` | a build without pins |
+| R5 · Build now · no scan yet | `266:450` | the answer `NOT_SCANNED` |
+| RM1 · Releases · 375 | `265:2286` | the list below 1024 px |
+| RM2 · Release · 375 | `265:2349` | one release below 1024 px |
+
+The header of an application holds "Build now" (D-1011, D-1106):
+
+- "Build now" MUST sit beside "Settings" in the header of the application, on every tab.
+- It MUST show only with `release.create` on the application.
+- It MUST call `CreateRelease` with a new `request_id`, then open the page of the new release.
+- `NOT_SCANNED` MUST show "Build now needs a scan of every source. <source> has no scan yet." in a banner.
+- The project sidebar MUST NOT hold an entry for releases. Applications holds them.
+
+The tab Releases shows three cards:
+
+- Now MUST list the rows in `building` and `signing`, through `ListReleases` with the filter `state`, one call per state.
+- Needs you MUST list the rows in `failed` with their `failure_message`. It MUST hide while it is empty.
+- Released MUST call `ListReleases` without a filter on `state`, and page as section 9j states.
+- A row MUST show the number, a chip with the name of the person who started it, and the commits.
+- A build of a scan MUST show no chip.
+- A commit MUST show its repository, its short SHA, and its signature mark: "signed by <name>", "unsigned", or "not checked".
+- A row in Now or Needs you MUST link its build job, or its signing job while it signs.
+- The list MUST NOT mark a gap between numbers (D-991).
+- A name that the person may not read MUST show as "A member".
+
+The page of one release follows these rules (D-979, D-1105):
+
+- The page MUST find the row through `ListReleases` with the filter `number`, then read it through `GetRelease`.
+- A number without a row MUST show the page that does not exist. A gap leads there too.
+- A released row MUST show three sizes on top: the bundle, the chart, and the images with their count.
+- The commits MUST show the repository, the ref, the SHA, and the signature mark beside the SHA.
+- The pins MUST show the reference, the digest, and the size, with "chart", "copied", or "from source" below the reference.
+- The details MUST show the release hash, the manifest digest, the Kubernetes version, and links to both jobs.
+- A failed row MUST show its `failure_message` in a banner, and link the build job, where Retry lives (D-1104).
+- A row in `building` MUST say "The chart and the images show once the build finished."
+
 ## 10. The build runs the compiler, the linter, and the formatter
 
 - `vite.config.ts` MUST run `babel-plugin-react-compiler` through `@rolldown/plugin-babel`, with the `reactCompilerPreset` of `@vitejs/plugin-react` (D-412).
@@ -986,6 +1034,11 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person without `release.create` opens a build job | The attempts show, and the log does not. |
 | A build writes more than 1 MiB of log | The page shows the head, the count of dropped bytes, and the tail. |
 | A log line holds `<script>` | The page shows the text, and nothing runs. |
+| A person presses "Build now" | The page of the new release opens in "building". |
+| A person presses "Build now" before the first scan | The banner names the source without a scan, and no number goes. |
+| A build of a scan fails | It shows under Needs you with its message and its build job. |
+| A person opens a release URL of a number in a gap | The page does not exist. |
+| A Viewer opens the releases | "Build now" does not show. |
 | A superadmin opens `/<slug>` | The page does not exist, and the button leads to the organisations. |
 | A superadmin resets an active administrator | The page of the organisation shows the reset link once. |
 | A superadmin resets a member by address | The link card shows the reset link once. |
@@ -1095,7 +1148,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.12.0 does not cover these cases
+## 13. Version 0.13.0 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
 - A check of a new password against common passwords (D-683).
@@ -1110,7 +1163,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - Custom roles, group bindings, and service accounts (D-779).
 - The audit log, also the entry for "Log out everywhere" (D-794).
 - Which browsers offer `PublicKeyCredential.parseCreationOptionsFromJSON()` and `toJSON()`. The plan checks it before it relies on them.
-- The screens for releases, rollouts, and promotions (D-134, D-776). Frame A8 `249:642` belongs to them.
+- The screens for rollouts and promotions (D-134, D-776). Frame A8 `249:642` belongs to them.
 - The settings of an application beyond General and Sources. The graph editor and the values follow in a later slice (D-926).
 - Landscapes in grant mode, and frame AT1 `249:1259` (D-919).
 - Pages that create landscapes and landscape groups.

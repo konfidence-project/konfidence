@@ -40,6 +40,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A stale etag shows "Changed by someone else" and keeps the input.
 - Insights › Background jobs lists the jobs of the project, dead first. A job page lives at `…/projects/<p>/jobs/<job>`, with an attempt menu and Retry on a dead job.
 - A build log looks like GitHub Actions: dark in both themes, line numbers, head, "<n> bytes dropped", tail. Poll every 2 s while the attempt runs. Render it as text only.
+- The Releases tab shows Now, Needs you, and Released. A chip names who started a build; a scan shows none. A release opens at `…/releases/<n>`. "Build now" sits in the application header.
 - Inactive pages and controls send no request beyond the shell.
 - A new link shows once in the link card and lives in memory only. It never reaches the history or storage.
 - The UI never holds a token. The identity service sets the session cookie.
