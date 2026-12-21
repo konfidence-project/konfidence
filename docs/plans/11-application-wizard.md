@@ -1,6 +1,6 @@
 # Plan 11: a Developer creates an application in the wizard and lands on its overview
 
-**Slice:** application-wizard · **Branch:** `feat/application-wizard` · **Status:** built
+**Slice:** application-wizard · **Branch:** `feat/application-wizard` · **Status:** merged
 **Specs:** the six specs of the next section · **Decisions:** D-822 to D-848, D-919 to D-941
 
 Status values: draft, approved, built, merged.
