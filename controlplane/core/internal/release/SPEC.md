@@ -1,6 +1,6 @@
 # Release specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001, D-1008, D-1011 to D-1016
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001, D-1008, D-1011 to D-1016, D-1103
 **Implementation plan:** plan 12 builds sections 4 and 5 in part (D-990). M2a builds the rest.
 
 The capability `release` owns every build and every release of an application, one row per release number.
@@ -382,6 +382,7 @@ message AppendLogResponse { int64 received = 1; }
 ```
 
 - The attempt MUST come from the lease of the job, never from the request.
+- An attempt number never repeats within one job, also across a retry (jobs spec §10, D-1103). A retried build starts a new row.
 - `AppendLog` MUST store the bytes from `received` on. Bytes before `received` MUST count as stored, so a resend changes nothing.
 - A batch whose offset lies beyond `received` MUST fail with `failed_precondition`. The worker resends from `received`.
 - `head` MUST take bytes until it holds 512 KiB. Every later byte MUST go to `tail`, which keeps only its last 512 KiB.
@@ -436,7 +437,7 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | add a field to the build record | yes | Old rows lack it. The signer reads only fields of the manifest. |
 | add a filter field to `ListReleases` | yes | Old clients send none. |
 
-## 13. Version 0.2.0 does not cover these cases
+## 13. Version 0.2.1 does not cover these cases
 
 - Deleting an application, and what happens to its releases.
 - `CreateRelease` with a chosen commit per repository (D-1011).
