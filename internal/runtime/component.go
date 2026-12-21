@@ -29,6 +29,8 @@ type Component struct {
 	// requestPath is set for a request-path component, which has buildRequestPath.
 	requestPath      bool
 	buildRequestPath func(ctx context.Context, env RequestPathEnv, cfg any) (Service, error)
+	// buildWorker is set for a worker, which only calls the core.
+	buildWorker func(ctx context.Context, env Env, cfg any) (Service, error)
 }
 
 // Name returns the registered name of the component.
@@ -63,6 +65,25 @@ func DefineRequestPath[C any](name string, defaults C, fn func(context.Context, 
 		},
 		defaults: func() ([]byte, error) { return yaml.Dump(defaults) },
 		buildRequestPath: func(ctx context.Context, env RequestPathEnv, cfg any) (Service, error) {
+			typed, ok := cfg.(C)
+			if !ok {
+				return nil, fmt.Errorf("%s: configuration has type %T", name, cfg)
+			}
+			return fn(ctx, env, typed)
+		},
+	}
+}
+
+// Define registers a worker: a component that only calls the core. Its
+// configuration is the section name. A worker is no request-path component.
+func Define[C any](name string, defaults C, fn func(context.Context, Env, C) (Service, error)) Component {
+	return Component{
+		name: name,
+		decode: func(n *yaml.Node, path string) (any, error) {
+			return decodeSection(n, path, defaults)
+		},
+		defaults: func() ([]byte, error) { return yaml.Dump(defaults) },
+		buildWorker: func(ctx context.Context, env Env, cfg any) (Service, error) {
 			typed, ok := cfg.(C)
 			if !ok {
 				return nil, fmt.Errorf("%s: configuration has type %T", name, cfg)

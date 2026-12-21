@@ -245,6 +245,13 @@ func (p *process) start(ctx context.Context, selected []Component) error {
 				Internal: internal[c.name],
 			}
 			svc, err = c.buildRequestPath(base, env, p.cfg.sections[c.name])
+		case c.buildWorker != nil:
+			env := Env{
+				Name:      c.name,
+				Core:      connect.NewClient(connectinprocess.New(servers.Internal), CallAs(c.name), SendLease),
+				PublicURL: publicURL, Logger: logger, Meter: meter,
+			}
+			svc, err = c.buildWorker(base, env, p.cfg.sections[c.name])
 		default:
 			return fmt.Errorf("component %q cannot run in this version", c.name)
 		}
