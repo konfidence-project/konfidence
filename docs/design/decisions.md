@@ -10900,3 +10900,23 @@ D-1104 answers FR-6 and FR-7 of the Figma round of M2 on 2026-12-21.
 - Replaces: none
 
 D-1032 answers SG-5 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1105 shows the size of a release and of each pin
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The build record holds the bytes of the chart and of each image. It also holds the platform count of each image. `ChartPin` and `ImagePin` carry `size_bytes`, and `ImagePin` carries `platforms`. `Release` carries `bundle_bytes`: the distinct blobs that the release names, envelope included, counted as the page Bundle store counts them. A release without its bundle answers 0. Frame R2 `264:128` shows the sizes on top.
+- Rejected: Sizes only on the page Bundle store. A sum of the pins, which counts shared layers twice.
+- Replaces: none
+
+D-1105 answers an annotation on frame R2 in the Figma round of M2 on 2026-12-21.
+
+## D-1106 lays out the releases of an application as now, needs you, and released
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The tab Releases of an application shows three cards. Now lists the rows in `building` and `signing`. Needs you lists the rows in `failed` with their messages. Released lists the released rows, newest first. A chip beside the number names the person who started a build. A build of a scan shows no chip. The list shows no bundle, no attempts, and no mark for a gap in the numbers. A release opens on its own page at `…/releases/<n>` (D-979). That page shows the size, the commits with their signature marks, the pins, the hashes, and links to both jobs. "Build now" sits in the header of the application, beside Settings. The project sidebar gets no Releases entry. Frames R1 to R5 show it.
+- Rejected: The rollout strip of draft `63:606`, which waits for rollouts. A drawer for a build, as in draft `108:2422`. A column "Started by". A column for the signature mark.
+- Replaces: none
+
+D-1106 answers FR-8 to FR-13 and the annotations on R1 to R3 in the Figma round of M2.
