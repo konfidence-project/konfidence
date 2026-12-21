@@ -1,6 +1,6 @@
 # Bundle store specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911, D-955. Also D-974 to D-976, D-980, D-994, D-995, D-1000
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911, D-955. Also D-974 to D-976, D-980, D-994, D-995, D-1000, D-1013, D-1014, D-1016
 **Implementation plan:** none yet
 
 The bundle store keeps the charts, images, and source values of every release in one S3 bucket.
@@ -149,6 +149,8 @@ CREATE TABLE blob.lifecycle_override (
 - `exports.sql` MUST grant the digest, the size, and the state of a blob, and every column of `release_blob`.
 - The envelope of a release is no reference row. The pointer `envelope_blob_id` of the release row counts as one (D-994).
 - `blob` MUST read that pointer through the export of `release`, and slots through the export of `slot`.
+- A staged envelope of a rotation counts as a reference too (D-1013). A table of `keyset` holds it.
+- `blob` MUST read staged envelopes through the export of `keyset`. The keyset spec of M2b defines that table.
 - `lifecycle_override` holds the override of a project (D-955). An empty override deletes its row.
 
 | State | Meaning | Next state |
@@ -158,6 +160,24 @@ CREATE TABLE blob.lifecycle_override (
 | `deleting` | The collection deletes the object. No build may use it. | none: the collection deletes the row |
 
 ## 7. A build claims its blobs before it uploads
+
+`release` serves `BuilderService` and `SignerService` (D-1016).
+It answers `PrepareUpload`, `ConfirmUpload`, and `PrepareManifest` through these functions of `blob`:
+
+```go
+// Claim answers PrepareUpload and PrepareManifest in tx (this section).
+func (s *Store) Claim(ctx context.Context, tx db.Tx, org uuid.UUID, blobs []BlobRef) (Claims, error)
+// Check calls HEAD for each pending digest, outside any transaction (section 8.1).
+func (s *Store) Check(ctx context.Context, org uuid.UUID, digests []Digest) (Checked, error)
+// Confirm sets the checked blobs live in tx, and returns the digests that the worker uploads again.
+func (s *Store) Confirm(ctx context.Context, tx db.Tx, org uuid.UUID, checked Checked) ([]Digest, error)
+// LinkRelease clears the collection times and inserts the references of a release in tx (section 8.2).
+func (s *Store) LinkRelease(ctx context.Context, tx db.Tx, org, release uuid.UUID, digests []Digest) error
+```
+
+- Each write function MUST run in the transaction of its caller (layout spec §6).
+- `Check` MUST run before that transaction, because a HEAD call MUST NOT hold one open.
+- The core MUST hand these functions to `release` as an interface. `release` never imports `blob` (D-911).
 
 ```proto
 // proto/konfidence/internal/builder/v1/builder_service.proto
@@ -216,7 +236,7 @@ message ConfirmUploadResponse {
 ### 8.1 ConfirmUpload sets a checked blob live
 
 The worker calls `ConfirmUpload` after the blobs of each image (D-1000).
-It also calls it after the chart and after the source values.
+It also calls it after the chart and after the source values (D-1014).
 
 1. `ConfirmUpload` reads the row of each digest in the organisation of the job.
 2. It calls HEAD with the checksum mode on for each `pending` row whose claim still runs. No transaction stays open meanwhile.
@@ -242,7 +262,8 @@ It also calls it after the chart and after the source values.
 
 ### 8.2 FinishBuild links the blobs in one transaction
 
-- `FinishBuild` MUST set `collect_after = NULL` on every blob of the release in the state `live`. It MUST NOT call HEAD.
+- `FinishBuild` MUST call `LinkRelease`. It sets `collect_after = NULL` on every blob of the release in the state `live`.
+- `FinishBuild` MUST NOT call HEAD.
 - When that update touches fewer rows than the release names, the transaction MUST roll back.
 - The attempt then fails with a retry. Its public message counts the blobs without a confirmation.
 - The transaction MUST insert the reference rows, move the release row to `signing`, and enqueue the signing job.
@@ -280,11 +301,13 @@ A release keeps its bundle when one of these holds:
 - It MUST keep the newest failed rows of each application up to `core.builder.keepFailed` (release spec §9).
 - For each older failed row, it MUST delete the reference rows and call `DeleteFailedBuilds` of `release`.
 - It MUST set the collection time on each blob that lost its last reference, as for a removal.
+- It MUST call `DropBuildLogs` of `release` with the time 14 days ago (release spec §10, D-1015).
 
 A promotion and a removal can meet on one release:
 
-- The lifecycle job MUST lock the release row with `FOR UPDATE`, and then check that no slot names it.
-- A promotion MUST lock the release row with `FOR SHARE` before it writes the slot.
+- The lifecycle job MUST lock the release row through `LockForRemoval` of `release`, and then check that no slot names it.
+- A promotion MUST lock the release row through `LockForPromotion` of `release` before it writes the slot.
+- Neither MUST lock the row in its own SQL. Only its owner locks it (db spec §8, D-1013).
 - The promotion MUST then check that the bundle of the release still exists.
 - A promotion that finds a removed bundle MUST fail with `failed_precondition`, and name the release.
 
@@ -302,13 +325,13 @@ A promotion and a removal can meet on one release:
 Each batch of `CollectBlobs` takes up to 1 000 blobs:
 
 1. Transaction one selects blobs with `collect_after < now()` and not `deleting`, with `FOR UPDATE SKIP LOCKED`.
-2. It sets `deleting` on each candidate that no reference row and no envelope pointer names, and commits.
-3. It sets `collect_after = NULL` on each candidate that a reference row or an envelope pointer names.
+2. It sets `deleting` on each candidate that no reference row, envelope pointer, or staged envelope names, and commits.
+3. It sets `collect_after = NULL` on each candidate that one of the three names.
 4. A `DeleteObjects` call removes the objects of the `deleting` rows from the bucket.
 5. Transaction two deletes those rows, only where the state is still `deleting`.
 
 - A crash between the steps MUST leave rows in `deleting`. The next run deletes their objects again, which does no harm.
-- `AuditBlobs` MUST find blobs without a reference, an envelope pointer, and a collection time.
+- `AuditBlobs` MUST find blobs without a reference, an envelope pointer, a staged envelope, and a collection time.
 - It MUST set `collect_after = now() + collection.grace` on each of them.
 - `PublishKeyset` MUST set that collection time on each envelope that a rotation replaced (D-976).
 - `AuditBlobs` MUST log the count it found. A count above zero points at a missed hint.
@@ -400,11 +423,11 @@ The package `blobtest` MUST offer a store on MinIO for tests of other packages, 
 | add the web identity of Konfidence to `auth.mode` | yes | Add the value. Old files keep their mode. |
 | change the object key | no | Write a new key format beside the old one, and copy before the switch. |
 
-## 15. Version 0.2.1 does not cover these cases
+## 15. Version 0.3.0 does not cover these cases
 
 - Uploads in several parts, for a blob above 5 GiB.
 - The deletion of every blob of an organisation after its grace period (KR-10). The slice of organisation deletion adds it.
 - A rebuild of a release whose bundle the store removed.
-- Where the staged envelopes of a rotation live until `PublishKeyset`, and what keeps them from the collection.
+- The table of staged envelopes. The keyset spec of M2b defines it and its export (D-1013).
 - Quotas per organisation or per project (D-891).
 - Client-side encryption of value blobs. The bucket encrypts them at rest (D-890).

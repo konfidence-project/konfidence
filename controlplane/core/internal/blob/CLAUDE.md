@@ -12,9 +12,11 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Fewer `live` rows than the release names roll `FinishBuild` back, and the build retries.
 - The collection marks `deleting`, deletes the objects, then deletes the rows. A crash repeats safely.
 - Only `released` rows count for the lifecycle rules. The lifecycle job also drops failed rows beyond `core.builder.keepFailed`.
-- The lifecycle job locks the release row with `FOR UPDATE`, then reads the export of `slot`. A promotion locks it with `FOR SHARE`.
+- The lifecycle job locks the release row through `LockForRemoval` of `release`, then reads the export of `slot`. Never lock it in blob SQL.
 - A removed bundle keeps the release and its envelope in the history. Nobody can promote it again.
-- The envelope pointer of a release row counts as a reference for the collection and `AuditBlobs`.
+- The envelope pointer of a release row and a staged envelope of `keyset` count as references for the collection and `AuditBlobs`.
+- `release` serves the worker services and calls `Claim`, `Check`, `Confirm`, and `LinkRelease`. `Check` runs HEAD outside any transaction.
+- `ApplyLifecycle` also drops build logs older than 14 days through `release`.
 - Write release rows only through the functions of `release`. `release` never imports `blob`.
 - The cleanup preview token is an unsigned SHA-256 over project, rules version, and release IDs.
 - The bucket lives in the configuration file under `core.store`. A project may override `keep` and `maxAge` in `blob.lifecycle_override`.
