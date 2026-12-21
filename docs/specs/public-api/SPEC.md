@@ -1,6 +1,6 @@
 # Public API specification
 
-**Version:** 0.9.1 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682. Also D-757, D-793, D-797, D-798, D-834, D-930 to D-932, D-942, D-979, D-993
+**Version:** 0.9.2 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682. Also D-757, D-793, D-797, D-798, D-834, D-930 to D-932, D-942, D-979, D-993, D-997, D-999
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The public API is the one contract that the UI, `kden`, the Terraform provider, and CI systems call.
@@ -66,6 +66,7 @@ service <Resource>Service { … }
 | `project` | projects, the last project of a person, later repositories and credentials | [project spec](../../../controlplane/core/internal/project/SPEC.md) |
 | `application` | applications, values, dependencies, rollout graphs | to come |
 | `release` | releases, builds, and their commits | [release spec](../../../controlplane/core/internal/release/SPEC.md) |
+| `registry` | the registry entries of a project. `RegistryEntryService` | [registry entry spec](../../../controlplane/core/internal/registry/SPEC.md) |
 | `promotion` | promotions, gates, approvals | to come |
 | `landscape` | landscapes, landscape groups, enrolments | bridge spec |
 | `jobs` | background jobs | jobs spec |
@@ -111,6 +112,7 @@ service <Resource>Service { … }
 | landscape group | `lsg_` |
 | repository | `rep_` |
 | credential | `crd_` |
+| registry entry | `rge_` |
 | slot | `slt_` |
 | account | `acc_` |
 | service account | `sva_` |
@@ -289,7 +291,7 @@ Each area tests its own features in its own spec.
 | Turn a package stable | no | Copy it to `v1`, serve both, then deprecate `v1alpha1`. |
 | Tighten a validation rule | no | Accept old values on read, refuse them on write, and announce the change first. |
 
-## 16. Version 0.9.1 does not cover these cases
+## 16. Version 0.9.2 does not cover these cases
 
 - Orderings that a client chooses for lists.
 - Streaming methods for live changes (D-542).
