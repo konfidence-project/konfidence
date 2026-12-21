@@ -1,6 +1,6 @@
 # Scanner specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735
+**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The scanner finds out which applications changed in Git and reports them to the core.
@@ -134,7 +134,7 @@ service ScannerService {
 | --- | --- |
 | Personal Access Token | the token, sealed to the job key |
 | SSH key | the private key, sealed to the job key, for the lifetime of the job |
-| GitHub App | an installation token. The key of the App stays in the keyring. The call that gets the token is open (RG-47). |
+| GitHub App | an installation token. The key of the App stays in the keyring. The call that gets the token is open. Plan 12 specifies it (D-1009). |
 
 - The first release MUST read from `github.com` only (D-504).
 - The scanner MUST get the credential through the core from the keyring, for each job (D-522).
@@ -204,9 +204,9 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | change how a path state is computed | no | Version the state. Record the new version without a build, then compare. |
 | add another Git host | yes | Add its host keys, its credential form, and its webhook check. |
 
-## 14. Version 0.2.1 does not cover these cases
+## 14. Version 0.2.2 does not cover these cases
 
-- The call that gets an installation token of a GitHub App for a job. It waits for RG-47.
+- The call that gets an installation token of a GitHub App for a job. Plan 12 specifies it (D-1009).
 - The rate limits of GitHub for listing and fetching. Check them before the first load test.
 - GitHub Enterprise Server, and every Git host other than `github.com`.
 - Submodules and LFS (D-531).
