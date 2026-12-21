@@ -10001,3 +10001,43 @@ D-946 answers Q-559.
 - Replaces: none
 
 D-947 answers Q-560.
+
+## D-948 makes the scanner the first worker
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Plan 12 builds the scanner as the first component that claims jobs. It also builds the worker start, the claim loop, the lease scope check, and the credential hand-over (D-735).
+- Rejected: A slice for a generic worker host without a job kind.
+- Replaces: none
+
+D-948 answers W-1 of the planning round on 2026-12-21.
+
+## D-949 gives each checkout its own S3 server
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `compose.yaml` starts an S3-compatible server in a container (MinIO) beside Postgres. Its port derives from the checkout ID, like the port of Postgres.
+- Rejected: A fake store in the process, which never checks the signed checksum headers. A shared bucket in a cloud account.
+- Replaces: none
+
+D-949 answers W-2 of the planning round on 2026-12-21.
+
+## D-950 keeps slot spec 0.1.0 to the table and one export
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Slot spec 0.1.0 holds the table of slots and the export of the releases that slots name. The lifecycle job reads that export (D-518). Nothing writes a slot before M4, so the export answers an empty set until then.
+- Rejected: The promotion sequence and the writes of a slot now. They come with M3 and M4.
+- Replaces: none
+
+D-950 answers R-1 of the planning round on 2026-12-21.
+
+## D-951 lets the builder pull from public registries and the GitHub registry
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: In the MVP the builder pulls images from public registries without a credential. It pulls from the GitHub container registry with the credential of the repository. A registries spec defines both.
+- Rejected: Credentials per registry in the MVP.
+- Replaces: none
+
+D-951 answers B-2 of the planning round on 2026-12-21.
