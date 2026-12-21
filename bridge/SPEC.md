@@ -1,6 +1,6 @@
 # Bridge specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-385, D-445, D-454 to D-466, D-899
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-385, D-445, D-454 to D-466, D-899. Also D-960 to D-962, D-964, D-965, D-968
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The bridge runs on a landscape. It verifies the signed intent of the control plane, hands each slot to an engine adapter, and signs attestations back.
@@ -112,14 +112,14 @@ flux:
 | Path | Online | Airgapped | Offline |
 | --- | --- | --- | --- |
 | Enrolment | Enrol call with a one-time code. The operator confirms the fingerprint (D-325). | The operator uploads the bridge key or a CA (D-326). | `konfidence-bridge enrol`, then upload (D-357). |
-| First root key | Pinned on first contact, or by `fingerprint` (D-001, D-338). | `controlPlane.roots` (D-384) | `controlPlane.roots` (D-342) |
+| First root key | Pinned at enrolment from keyset 1 (D-001, D-968), or by `fingerprint` (D-338). | `controlPlane.roots` (D-384) | `controlPlane.roots` (D-342) |
 | Intent and files | Sync and FetchFile | Offline archive | Offline archive |
 | Keyset | Sync | Offline archive, or the renewal call (D-351) | Offline archive |
 | Attestation | Sync | `kden` export | `kden` export |
 | Heartbeat | Every 60 s (D-372) | none | none |
 | Bridge key rotation | Every 30 days (D-358) | After 6 months, lifetime 1 year (D-349) | After 6 months, lifetime 1 year (D-349) |
 
-- The bridge MUST refuse to start when its mode differs from the mode that the core reports at enrolment (D-343).
+- On `CONNECTION_MODE_MISMATCH` from `Enrol`, the bridge MUST log both modes and exit with a non-zero code (D-343, D-965).
 - An airgapped bridge MAY call Enrol and Renew. It MUST NOT call Sync, Heartbeat, or FetchFile (D-324).
 - An offline bridge MUST NOT dial any address.
 
@@ -132,13 +132,20 @@ flux:
 - The enrolment request MUST hold a `oneof` of enrolment and renewal (D-351).
 - An enrolment MUST carry the one-time code, the public key, and the mode.
 - A renewal MUST carry a rotation statement (section 8).
-- The core MAY answer that an administrator still has to approve the enrolment (D-327, D-344). The bridge MUST then retry with backoff from 5 s up to 5 min.
+- The core answers `failed_precondition` while the enrolment waits (D-327, D-344, D-964).
+- The bridge MUST then repeat `Enrol` with the same code and key, with backoff from 5 s up to 5 min.
+- On `permission_denied` from `Enrol`, the bridge MUST log it and exit with a non-zero code. The operator sets a new code.
+- On success, the bridge MUST verify and pin the keyset chain of the response, as section 7 states (D-968).
 - The bridge MUST get its token through `Challenge` and `Authenticate` (D-328, D-454).
 - The bridge MUST send the token on every call. The token is its only credential (D-337).
 - The bridge MUST renew the token before half its lifetime has passed.
 
 ## 7. The bridge trusts control-plane keys only through the keyset chain
 
+- At enrolment, the bridge MUST verify the keyset chain of the response from keyset 1 upward (D-968).
+- Keyset 1 MUST carry signatures of its own roots. With `controlPlane.fingerprint` empty, the bridge pins those roots (D-001).
+- After the walk, the bridge MUST store the roots of the newest keyset, its number, and the newest signed time.
+- A chain that fails at enrolment MUST stop the enrolment. The bridge stores no landscape ID, logs the check, and exits.
 - The bridge MUST accept a keyset only with signatures of at least `threshold` keys of its current root (D-347, D-352).
 - A keyset that changes the root MUST carry signatures of the old root and of the new root.
 - The bridge MUST walk the chain one keyset number at a time, from its stored number upward.
@@ -178,16 +185,17 @@ signatures = [ old bridge key, new bridge key ]
 - On SIGTERM the leader MUST finish its current apply step, write the attestation it owes, and release the Lease (D-332).
 - The bridge MUST exit within 30 s of SIGTERM (D-211).
 
-## 10. An online bridge talks to the core through six calls
+## 10. An online bridge talks to the core through seven calls
 
 | Call | Request | Response |
 | --- | --- | --- |
-| Enrol | Enrolment or renewal (`oneof`) | Landscape ID, state of the approval, keysets |
+| Enrol | Enrolment or renewal (`oneof`) | Landscape ID and the keyset chain, or `failed_precondition` while it waits |
 | Challenge | Landscape ID | Nonce, valid 60 s |
 | Authenticate | Envelope over the nonce | Token, valid 1 h |
 | Sync | Attestation counter, the attestation if it rose, rotation statements | Intent, keysets above the stored number, checkpoint, consistency proof |
 | Heartbeat | Last applied intent number, newest keyset number (D-380, D-459) | Empty |
 | FetchFile | File digest | Fresh signed link of the store (D-370) |
+| ReportGrants | The signed set of operator decisions (D-962) | Empty |
 
 - The core holds a sync call until the intent changes, 5 minutes by default (D-465). The bridge MUST set its deadline 30 s above the hold time.
 - A bridge with a new attestation MUST cancel its held call and sync at once.
@@ -212,7 +220,7 @@ The bridge runs these checks in order. A failed check refuses the whole intent, 
 | 5 | The manifest key of the keyset signed the release manifest of each changed slot (D-383, D-466). | Refuse the intent. |
 | 6 | The bridge offers every capability that the slot requires (D-035). | Hold the slot, gate `capabilities` failed. |
 | 7 | The slot tolerates the engine of this landscape (D-061). | Hold the slot, gate `engine` failed. |
-| 8 | The landscape policy grants the project of the slot (D-040, D-068). | Hold the slot until a grant. |
+| 8 | The landscape policy approves the project of the slot (section 12, D-040, D-961). | Hold the slot until an approval. |
 | 9 | A downgrade or a removal carries an approval (D-115, D-131, D-377). | Hold the slot until an approval. |
 
 - A slot that is missing from an intent MUST NOT delete anything (D-036).
@@ -228,9 +236,12 @@ kind: LandscapePolicy
 metadata: { name: landscape, namespace: konfidence-system }
 spec:
   grants:
+    - everyProject: true          # approves every project, now and later (D-961)
+      decision: approved
     - project: prj_7f3k2          # an opaque ID, never a name (D-067)
+      decision: refused           # approved or refused (D-961)
       clusterScoped: false
-  autoApprove: { grants: false, downgrades: false }  # D-068, D-131
+  autoApprove: { downgrades: false }  # D-131. The every-project entry approves grants (D-068, D-961)
   values:                          # plain Helm values, highest rank (D-077)
     - selector: { application: app_9q2w }
       set: { replicaCount: 2 }
@@ -242,6 +253,12 @@ spec:
 ```
 
 - The bridge MUST read exactly one `LandscapePolicy`, named `landscape`, in its namespace (D-375).
+- Each entry of `spec.grants` MUST name one project or `everyProject: true`, and a decision (D-961).
+- A decision MUST read `approved` or `refused`. An every-project entry MUST read `approved`.
+- The schema of `LandscapePolicy` MUST reject a second entry for one project and a second every-project entry.
+- The bridge chart MUST create the policy `landscape` with the every-project entry (D-961).
+- The bridge MUST send the full set of entries through `ReportGrants` after each change of `spec.grants` (D-962).
+- The bridge MUST also send the set once after it enrolled.
 - The bridge MUST apply the policy after step 5 of section 11 and before it writes a `Slot`.
 - Policy values MUST win over the values of the intent (D-077).
 - A remap MAY change the Helm release and the namespace of a slot (D-368).
@@ -367,8 +384,12 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | A link that expires mid-download | The download resumes at its offset. |
 | A bridge key rotation | The control plane accepts attestations of the new key and refuses the old key above the switch. |
 | An offline archive | The bridge applies it without a network path. |
+| An enrolment response whose keyset chain fails | The bridge stores no landscape and exits. |
+| A bridge whose mode differs from its landscape | The bridge exits, and its log names both modes. |
+| An operator refuses a project in the landscape policy | The slots of that project wait, and the control plane shows the refusal. |
 
 - The suite MUST run the bridge with the fake adapter against envtest.
+- Tests of the control plane MUST use the protocol fake `bridge/bridgefake` instead (D-960, bridgefake spec).
 - The package `bridgetest` MUST offer a fake core that signs keysets and intents with test keys.
 - The Flux and Argo CD adapters MUST run their suites against kind (TC-73).
 
@@ -383,7 +404,10 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | Rotate the root key | Yes | Ship a keyset with signatures of both roots. |
 | Upgrade the bridge | Yes | The landscape operator upgrades it, within three minor versions (D-028, D-128). |
 
-## 19. Version 0.5.0 does not cover these cases
+## 19. Version 0.6.0 does not cover these cases
 
 - The rewrite of image references to the landscape registry (D-376).
 - An audit log of key events and operator decisions (Q-398).
+- How a set `controlPlane.fingerprint` (D-338) matches the chain at enrolment: a root of keyset 1, or of the newest keyset.
+- Which entry wins when the every-project entry meets a refusal of one project.
+- What the removal of the every-project entry does in the control plane. The grant spec §8 lists it.
