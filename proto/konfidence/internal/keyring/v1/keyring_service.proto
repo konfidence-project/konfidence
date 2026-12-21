@@ -14,6 +14,8 @@ service KeyringService {
   rpc Decrypt(DecryptRequest) returns (DecryptResponse);
   rpc HmacWithSecret(HmacWithSecretRequest) returns (HmacWithSecretResponse);
   rpc VerifyWithSecret(VerifyWithSecretRequest) returns (VerifyWithSecretResponse);
+  rpc SealForWorker(SealForWorkerRequest) returns (SealForWorkerResponse);
+  rpc SealGitHubAppToken(SealGitHubAppTokenRequest) returns (SealGitHubAppTokenResponse);
 }
 
 enum KeyPurpose {
@@ -26,6 +28,7 @@ enum KeyPurpose {
   KEY_PURPOSE_AUTHENTICATOR = 6;
   KEY_PURPOSE_WEBHOOK_SECRET = 7;
   KEY_PURPOSE_GIT_CREDENTIAL = 8;
+  KEY_PURPOSE_REGISTRY_CREDENTIAL = 9;
 }
 
 message WrappedKey {
@@ -176,4 +179,62 @@ message VerifyWithSecretRequest {
 
 message VerifyWithSecretResponse {
   bool matches = 1;
+}
+
+message SealForWorkerRequest {
+  // GIT_CREDENTIAL or REGISTRY_CREDENTIAL.
+  KeyPurpose purpose = 1;
+  // org_...
+  string organisation_id = 2;
+  WrappedKey key = 3;
+  // The context of Encrypt.
+  string context = 4;
+  // The secret, as Encrypt returned it, 29 bytes to 8 KiB and 28 bytes.
+  bytes ciphertext = 5;
+  // The public job key.
+  bytes recipient_key = 6;
+  // 1 to 256 bytes, binds the seal to its job.
+  bytes info = 7;
+}
+
+// sealed holds the encapsulated key, then the ciphertext.
+message SealForWorkerResponse {
+  bytes sealed = 1;
+}
+
+message SealGitHubAppTokenRequest {
+  // org_...
+  string organisation_id = 1;
+  // The GIT_CREDENTIAL key of the organisation.
+  WrappedKey key = 2;
+  // The context of Encrypt: the ID of the credential.
+  string context = 3;
+  // The PEM key of the App, as Encrypt returned it.
+  bytes ciphertext = 4;
+  // At least 1.
+  int64 app_id = 5;
+  // At least 1.
+  int64 installation_id = 6;
+  // 1 to 500 repository names, without the owner.
+  repeated string repositories = 7;
+  GitHubPermission permission = 8;
+  // The public job key.
+  bytes recipient_key = 9;
+  // 1 to 256 bytes, binds the seal to its job.
+  bytes info = 10;
+}
+
+enum GitHubPermission {
+  GIT_HUB_PERMISSION_UNSPECIFIED = 0;
+  // The scanner, and the builder for its sources.
+  GIT_HUB_PERMISSION_CONTENTS_READ = 1;
+  // The ghcr.io fallback of registry.
+  GIT_HUB_PERMISSION_PACKAGES_READ = 2;
+}
+
+message SealGitHubAppTokenResponse {
+  // The installation token, sealed as SealForWorker seals.
+  bytes sealed = 1;
+  // As GitHub returned it.
+  google.protobuf.Timestamp expires_at = 2;
 }

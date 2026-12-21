@@ -29,6 +29,9 @@ managed:
     - file_option: go_package
       path: konfidence/internal/jobs/v1
       value: konfidence.cloud/api/konfidence/internalapi/jobs/v1;jobsv1
+    - file_option: go_package
+      path: konfidence/internal/scanner/v1
+      value: konfidence.cloud/api/konfidence/internalapi/scanner/v1;scannerv1
 plugins:
   - local: protoc-gen-go
     out: api
@@ -45,6 +48,7 @@ plugins:
       - konfidence.internal.issuer.v1
       - konfidence.internal.keyring.v1
       - konfidence.internal.jobs.v1
+      - konfidence.internal.scanner.v1
   # One merged OpenAPI document, which the core serves at /api/openapi.json
   # (D-544, D-590).
   - local: protoc-gen-connect-openapi
@@ -54,6 +58,7 @@ plugins:
       - konfidence.internal.issuer.v1
       - konfidence.internal.keyring.v1
       - konfidence.internal.jobs.v1
+      - konfidence.internal.scanner.v1
     out: controlplane/core/internal/apidoc
     opt:
       - format=json

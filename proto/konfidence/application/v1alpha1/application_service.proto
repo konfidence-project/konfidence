@@ -8,6 +8,7 @@ import "google/protobuf/field_mask.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 import "konfidence/access/v1alpha1/access.proto";
+import "konfidence/repository/v1alpha1/repository_service.proto";
 
 // ApplicationService serves the members of a project (application spec §5).
 service ApplicationService {
@@ -191,6 +192,8 @@ message Source {
       }
     }
   }];
+  // Output only, filled by GetApplication only (D-1019).
+  konfidence.repository.v1alpha1.ScanState scan_state = 7;
 }
 
 message Graph {

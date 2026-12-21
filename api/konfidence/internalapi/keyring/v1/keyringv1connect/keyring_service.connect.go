@@ -42,6 +42,12 @@ const (
 	// KeyringServiceVerifyWithSecretProcedure is the procedure name of the KeyringService's
 	// VerifyWithSecret RPC.
 	KeyringServiceVerifyWithSecretProcedure = "/konfidence.internal.keyring.v1.KeyringService/VerifyWithSecret"
+	// KeyringServiceSealForWorkerProcedure is the procedure name of the KeyringService's SealForWorker
+	// RPC.
+	KeyringServiceSealForWorkerProcedure = "/konfidence.internal.keyring.v1.KeyringService/SealForWorker"
+	// KeyringServiceSealGitHubAppTokenProcedure is the procedure name of the KeyringService's
+	// SealGitHubAppToken RPC.
+	KeyringServiceSealGitHubAppTokenProcedure = "/konfidence.internal.keyring.v1.KeyringService/SealGitHubAppToken"
 )
 
 var (
@@ -101,6 +107,20 @@ var (
 			Procedure:  KeyringServiceVerifyWithSecretProcedure,
 		}
 	})
+	keyringServiceSealForWorkerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_keyring_v1_keyring_service_proto.Services().ByName("KeyringService").Methods().ByName("SealForWorker"),
+			Procedure:  KeyringServiceSealForWorkerProcedure,
+		}
+	})
+	keyringServiceSealGitHubAppTokenSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_konfidence_internal_keyring_v1_keyring_service_proto.Services().ByName("KeyringService").Methods().ByName("SealGitHubAppToken"),
+			Procedure:  KeyringServiceSealGitHubAppTokenProcedure,
+		}
+	})
 )
 
 // KeyringServiceClient is a client for the konfidence.internal.keyring.v1.KeyringService service.
@@ -113,6 +133,8 @@ type KeyringServiceClient interface {
 	Decrypt(context.Context, *v1.DecryptRequest) (*v1.DecryptResponse, error)
 	HmacWithSecret(context.Context, *v1.HmacWithSecretRequest) (*v1.HmacWithSecretResponse, error)
 	VerifyWithSecret(context.Context, *v1.VerifyWithSecretRequest) (*v1.VerifyWithSecretResponse, error)
+	SealForWorker(context.Context, *v1.SealForWorkerRequest) (*v1.SealForWorkerResponse, error)
+	SealGitHubAppToken(context.Context, *v1.SealGitHubAppTokenRequest) (*v1.SealGitHubAppTokenResponse, error)
 }
 
 // NewKeyringServiceClient constructs a client for the konfidence.internal.keyring.v1.KeyringService
@@ -132,6 +154,8 @@ type KeyringServiceHandler interface {
 	Decrypt(context.Context, *v1.DecryptRequest) (*v1.DecryptResponse, error)
 	HmacWithSecret(context.Context, *v1.HmacWithSecretRequest) (*v1.HmacWithSecretResponse, error)
 	VerifyWithSecret(context.Context, *v1.VerifyWithSecretRequest) (*v1.VerifyWithSecretResponse, error)
+	SealForWorker(context.Context, *v1.SealForWorkerRequest) (*v1.SealForWorkerResponse, error)
+	SealGitHubAppToken(context.Context, *v1.SealGitHubAppTokenRequest) (*v1.SealGitHubAppTokenResponse, error)
 }
 
 // RegisterKeyringServiceHandler registers svc as the konfidence.internal.keyring.v1.KeyringService
@@ -147,6 +171,8 @@ func RegisterKeyringServiceHandler(server *connect.Server, svc KeyringServiceHan
 		connect.Method{Spec: keyringServiceDecryptSpec(), Handler: adapter.decrypt},
 		connect.Method{Spec: keyringServiceHmacWithSecretSpec(), Handler: adapter.hmacWithSecret},
 		connect.Method{Spec: keyringServiceVerifyWithSecretSpec(), Handler: adapter.verifyWithSecret},
+		connect.Method{Spec: keyringServiceSealForWorkerSpec(), Handler: adapter.sealForWorker},
+		connect.Method{Spec: keyringServiceSealGitHubAppTokenSpec(), Handler: adapter.sealGitHubAppToken},
 	)
 }
 
@@ -183,6 +209,14 @@ func (UnimplementedKeyringServiceHandler) HmacWithSecret(context.Context, *v1.Hm
 
 func (UnimplementedKeyringServiceHandler) VerifyWithSecret(context.Context, *v1.VerifyWithSecretRequest) (*v1.VerifyWithSecretResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.keyring.v1.KeyringService.VerifyWithSecret is not implemented")
+}
+
+func (UnimplementedKeyringServiceHandler) SealForWorker(context.Context, *v1.SealForWorkerRequest) (*v1.SealForWorkerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.keyring.v1.KeyringService.SealForWorker is not implemented")
+}
+
+func (UnimplementedKeyringServiceHandler) SealGitHubAppToken(context.Context, *v1.SealGitHubAppTokenRequest) (*v1.SealGitHubAppTokenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.internal.keyring.v1.KeyringService.SealGitHubAppToken is not implemented")
 }
 
 type keyringServiceClient struct {
@@ -248,6 +282,22 @@ func (c *keyringServiceClient) HmacWithSecret(ctx context.Context, req *v1.HmacW
 func (c *keyringServiceClient) VerifyWithSecret(ctx context.Context, req *v1.VerifyWithSecretRequest) (*v1.VerifyWithSecretResponse, error) {
 	var res v1.VerifyWithSecretResponse
 	if err := c.client.CallUnary(ctx, keyringServiceVerifyWithSecretSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *keyringServiceClient) SealForWorker(ctx context.Context, req *v1.SealForWorkerRequest) (*v1.SealForWorkerResponse, error) {
+	var res v1.SealForWorkerResponse
+	if err := c.client.CallUnary(ctx, keyringServiceSealForWorkerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *keyringServiceClient) SealGitHubAppToken(ctx context.Context, req *v1.SealGitHubAppTokenRequest) (*v1.SealGitHubAppTokenResponse, error) {
+	var res v1.SealGitHubAppTokenResponse
+	if err := c.client.CallUnary(ctx, keyringServiceSealGitHubAppTokenSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -345,6 +395,30 @@ func (h keyringServiceHandler) verifyWithSecret(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.VerifyWithSecret(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h keyringServiceHandler) sealForWorker(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SealForWorkerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SealForWorker(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h keyringServiceHandler) sealGitHubAppToken(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SealGitHubAppTokenRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SealGitHubAppToken(ctx, &req)
 	if err != nil {
 		return err
 	}

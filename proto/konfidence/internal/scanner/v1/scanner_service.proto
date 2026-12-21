@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package konfidence.internal.scanner.v1;
+
+import "google/protobuf/timestamp.proto";
+import "konfidence/repository/v1alpha1/repository_service.proto";
+
+// ScannerService is served by the core and called by the scanner (scanner spec §7, D-552, D-553, D-1026).
+// The caller holds the lease of its job in the header Konfidence-Lease (D-258).
+service ScannerService {
+  // The lease of SweepRepositories.
+  rpc StartDueScans(StartDueScansRequest) returns (StartDueScansResponse);
+  // The lease of ScanRepository.
+  rpc GetScan(GetScanRequest) returns (GetScanResponse);
+  // The lease of ScanRepository. It finishes the job.
+  rpc RecordScan(RecordScanRequest) returns (RecordScanResponse);
+}
+
+message StartDueScansRequest {}
+
+message StartDueScansResponse {
+  int32 started = 1;
+}
+
+message GetScanRequest {
+  // The UUID as text (D-1036).
+  string repository_id = 1;
+  // The throwaway job key, scanner spec §9.
+  bytes job_public_key = 2;
+}
+
+message GetScanResponse {
+  // The canonical URL, repository spec §2.
+  string url = 1;
+  repeated WatchedRef refs = 2;
+  // UNSPECIFIED for a public repository.
+  konfidence.repository.v1alpha1.CredentialKind credential_kind = 3;
+  // The token, the installation token, or the SSH key.
+  bytes sealed_credential = 4;
+  // The time of the core, echoed by RecordScan.
+  google.protobuf.Timestamp scan_started_at = 5;
+}
+
+message WatchedRef {
+  oneof ref {
+    string branch = 1;
+    string tag_pattern = 2;
+  }
+  // Every configured path of every application on this ref.
+  repeated string paths = 3;
+  // Empty when a path has no recorded state.
+  string recorded_commit = 4;
+}
+
+message RecordScanRequest {
+  // The UUID as text (D-1036).
+  string repository_id = 1;
+  google.protobuf.Timestamp scan_started_at = 2;
+  oneof result {
+    ScanSuccess success = 3;
+    ScanFailure failure = 4;
+  }
+}
+
+message ScanSuccess {
+  repeated RefResult refs = 1;
+}
+
+message RefResult {
+  oneof ref {
+    string branch = 1;
+    string tag_pattern = 2;
+  }
+  // The branch, or the matching tag.
+  string matched_ref = 3;
+  string commit_sha = 4;
+  // Empty when the tip equals recorded_commit.
+  repeated PathState paths = 5;
+}
+
+// An empty object_id means "missing".
+message PathState {
+  string path = 1;
+  string object_id = 2;
+}
+
+message ScanFailure {
+  konfidence.repository.v1alpha1.ScanError error = 1;
+  // The ref, the limit (such as limits.repositorySize), or the path.
+  string param = 2;
+}
+
+message RecordScanResponse {}

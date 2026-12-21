@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package konfidence.jobs.v1alpha1;
+
+// The argument of each kind of the job catalog (jobs spec §5).
+// An argument carries only IDs (D-241).
+
+// SweepRepositories starts the due scans (scanner spec §4).
+message SweepRepositories {}
+
+// ScanRepository scans one repository.
+message ScanRepository {
+  // The UUID as text (D-1036).
+  string repository_id = 1;
+}
+
+// BuildRelease runs one build (D-495).
+message BuildRelease {
+  string release_id = 1;
+}

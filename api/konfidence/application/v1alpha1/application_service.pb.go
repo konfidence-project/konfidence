@@ -15,6 +15,7 @@ import (
 	structpb "google.golang.org/protobuf/types/known/structpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	_ "konfidence.cloud/api/konfidence/access/v1alpha1"
+	v1alpha1 "konfidence.cloud/api/konfidence/repository/v1alpha1"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -352,7 +353,9 @@ type Source struct {
 	//	*Source_TagPattern
 	Ref isSource_Ref `protobuf_oneof:"ref"`
 	// 1 to 20 paths, relative to the repository root, without "..".
-	Paths         []string `protobuf:"bytes,6,rep,name=paths,proto3" json:"paths,omitempty"`
+	Paths []string `protobuf:"bytes,6,rep,name=paths,proto3" json:"paths,omitempty"`
+	// Output only, filled by GetApplication only (D-1019).
+	ScanState     *v1alpha1.ScanState `protobuf:"bytes,7,opt,name=scan_state,json=scanState,proto3" json:"scan_state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -436,6 +439,13 @@ func (x *Source) GetTagPattern() string {
 func (x *Source) GetPaths() []string {
 	if x != nil {
 		return x.Paths
+	}
+	return nil
+}
+
+func (x *Source) GetScanState() *v1alpha1.ScanState {
+	if x != nil {
+		return x.ScanState
 	}
 	return nil
 }
@@ -2047,7 +2057,7 @@ var File_konfidence_application_v1alpha1_application_service_proto protoreflect.
 
 const file_konfidence_application_v1alpha1_application_service_proto_rawDesc = "" +
 	"\n" +
-	"9konfidence/application/v1alpha1/application_service.proto\x12\x1fkonfidence.application.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"\xa2\x03\n" +
+	"9konfidence/application/v1alpha1/application_service.proto\x12\x1fkonfidence.application.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\x1a7konfidence/repository/v1alpha1/repository_service.proto\"\xa2\x03\n" +
 	"\vApplication\x126\n" +
 	"\x02id\x18\x01 \x01(\tB&\xbaH#r!2\x1f^(app_[0-9a-hjkmnp-tv-z]{26})?$R\x02id\x12\x1d\n" +
 	"\n" +
@@ -2058,7 +2068,7 @@ const file_konfidence_application_v1alpha1_application_service_proto_rawDesc = "
 	"\x05graph\x18\x06 \x01(\v2&.konfidence.application.v1alpha1.GraphR\x05graph\x12;\n" +
 	"\vcreate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x12\n" +
-	"\x04etag\x18\b \x01(\tR\x04etag\"\xf5\x05\n" +
+	"\x04etag\x18\b \x01(\tR\x04etag\"\xbf\x06\n" +
 	"\x06Source\x12K\n" +
 	"\x04role\x18\x01 \x01(\x0e2+.konfidence.application.v1alpha1.SourceRoleB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04role\x12K\n" +
@@ -2071,7 +2081,9 @@ const file_konfidence_application_v1alpha1_application_service_proto_rawDesc = "
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01H\x00R\n" +
 	"tagPattern\x12y\n" +
 	"\x05paths\x18\x06 \x03(\tBc\xbaH`\x92\x01]\b\x01\x10\x14\"W\xba\x01F\n" +
-	"\x15source.path_no_parent\x12\x17a path must not hold ..\x1a\x14!this.contains('..')r\f\x10\x01\x18\x80\b2\x05^[^/]R\x05paths:\xa8\x02\xbaH\xa4\x02\x1ag\n" +
+	"\x15source.path_no_parent\x12\x17a path must not hold ..\x1a\x14!this.contains('..')r\f\x10\x01\x18\x80\b2\x05^[^/]R\x05paths\x12H\n" +
+	"\n" +
+	"scan_state\x18\a \x01(\v2).konfidence.repository.v1alpha1.ScanStateR\tscanState:\xa8\x02\xbaH\xa4\x02\x1ag\n" +
 	"\x15source.chart_one_path\x12%a chart source holds exactly one path\x1a'this.role != 1 || size(this.paths) == 1\x1a\xb8\x01\n" +
 	"\x18source.values_yaml_paths\x123every path of a values source ends in .yaml or .yml\x1agthis.role != 2 || size(this.paths) > 20 || this.paths.all(p, p.endsWith('.yaml') || p.endsWith('.yml'))B\f\n" +
 	"\x03ref\x12\x05\xbaH\x02\b\x01\"\xb1\x05\n" +
@@ -2328,8 +2340,9 @@ var file_konfidence_application_v1alpha1_application_service_proto_goTypes = []a
 	(*DiscardDraftRequest)(nil),       // 31: konfidence.application.v1alpha1.DiscardDraftRequest
 	(*DiscardDraftResponse)(nil),      // 32: konfidence.application.v1alpha1.DiscardDraftResponse
 	(*timestamppb.Timestamp)(nil),     // 33: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),           // 34: google.protobuf.Struct
-	(*fieldmaskpb.FieldMask)(nil),     // 35: google.protobuf.FieldMask
+	(*v1alpha1.ScanState)(nil),        // 34: konfidence.repository.v1alpha1.ScanState
+	(*structpb.Struct)(nil),           // 35: google.protobuf.Struct
+	(*fieldmaskpb.FieldMask)(nil),     // 36: google.protobuf.FieldMask
 }
 var file_konfidence_application_v1alpha1_application_service_proto_depIdxs = []int32{
 	5,  // 0: konfidence.application.v1alpha1.Application.sources:type_name -> konfidence.application.v1alpha1.Source
@@ -2337,57 +2350,58 @@ var file_konfidence_application_v1alpha1_application_service_proto_depIdxs = []i
 	33, // 2: konfidence.application.v1alpha1.Application.create_time:type_name -> google.protobuf.Timestamp
 	0,  // 3: konfidence.application.v1alpha1.Source.role:type_name -> konfidence.application.v1alpha1.SourceRole
 	1,  // 4: konfidence.application.v1alpha1.Source.kind:type_name -> konfidence.application.v1alpha1.SourceKind
-	7,  // 5: konfidence.application.v1alpha1.Graph.rings:type_name -> konfidence.application.v1alpha1.Ring
-	8,  // 6: konfidence.application.v1alpha1.Graph.edges:type_name -> konfidence.application.v1alpha1.Edge
-	2,  // 7: konfidence.application.v1alpha1.Values.level:type_name -> konfidence.application.v1alpha1.ValueLevel
-	33, // 8: konfidence.application.v1alpha1.Values.create_time:type_name -> google.protobuf.Timestamp
-	34, // 9: konfidence.application.v1alpha1.Draft.body:type_name -> google.protobuf.Struct
-	33, // 10: konfidence.application.v1alpha1.Draft.update_time:type_name -> google.protobuf.Timestamp
-	4,  // 11: konfidence.application.v1alpha1.ListApplicationsResponse.applications:type_name -> konfidence.application.v1alpha1.Application
-	10, // 12: konfidence.application.v1alpha1.ListApplicationsResponse.draft:type_name -> konfidence.application.v1alpha1.Draft
-	4,  // 13: konfidence.application.v1alpha1.GetApplicationResponse.application:type_name -> konfidence.application.v1alpha1.Application
-	4,  // 14: konfidence.application.v1alpha1.CreateApplicationRequest.application:type_name -> konfidence.application.v1alpha1.Application
-	4,  // 15: konfidence.application.v1alpha1.CreateApplicationResponse.application:type_name -> konfidence.application.v1alpha1.Application
-	4,  // 16: konfidence.application.v1alpha1.UpdateApplicationRequest.application:type_name -> konfidence.application.v1alpha1.Application
-	35, // 17: konfidence.application.v1alpha1.UpdateApplicationRequest.update_mask:type_name -> google.protobuf.FieldMask
-	4,  // 18: konfidence.application.v1alpha1.UpdateApplicationResponse.application:type_name -> konfidence.application.v1alpha1.Application
-	5,  // 19: konfidence.application.v1alpha1.ReplaceSourcesRequest.sources:type_name -> konfidence.application.v1alpha1.Source
-	4,  // 20: konfidence.application.v1alpha1.ReplaceSourcesResponse.application:type_name -> konfidence.application.v1alpha1.Application
-	6,  // 21: konfidence.application.v1alpha1.ReplaceGraphRequest.graph:type_name -> konfidence.application.v1alpha1.Graph
-	4,  // 22: konfidence.application.v1alpha1.ReplaceGraphResponse.application:type_name -> konfidence.application.v1alpha1.Application
-	9,  // 23: konfidence.application.v1alpha1.ListValuesResponse.values:type_name -> konfidence.application.v1alpha1.Values
-	9,  // 24: konfidence.application.v1alpha1.SaveValuesRequest.values:type_name -> konfidence.application.v1alpha1.Values
-	9,  // 25: konfidence.application.v1alpha1.SaveValuesResponse.values:type_name -> konfidence.application.v1alpha1.Values
-	10, // 26: konfidence.application.v1alpha1.GetDraftResponse.draft:type_name -> konfidence.application.v1alpha1.Draft
-	10, // 27: konfidence.application.v1alpha1.SaveDraftRequest.draft:type_name -> konfidence.application.v1alpha1.Draft
-	10, // 28: konfidence.application.v1alpha1.SaveDraftResponse.draft:type_name -> konfidence.application.v1alpha1.Draft
-	11, // 29: konfidence.application.v1alpha1.ApplicationService.ListApplications:input_type -> konfidence.application.v1alpha1.ListApplicationsRequest
-	13, // 30: konfidence.application.v1alpha1.ApplicationService.GetApplication:input_type -> konfidence.application.v1alpha1.GetApplicationRequest
-	15, // 31: konfidence.application.v1alpha1.ApplicationService.CreateApplication:input_type -> konfidence.application.v1alpha1.CreateApplicationRequest
-	17, // 32: konfidence.application.v1alpha1.ApplicationService.UpdateApplication:input_type -> konfidence.application.v1alpha1.UpdateApplicationRequest
-	19, // 33: konfidence.application.v1alpha1.ApplicationService.ReplaceSources:input_type -> konfidence.application.v1alpha1.ReplaceSourcesRequest
-	21, // 34: konfidence.application.v1alpha1.ApplicationService.ReplaceGraph:input_type -> konfidence.application.v1alpha1.ReplaceGraphRequest
-	23, // 35: konfidence.application.v1alpha1.ApplicationService.ListValues:input_type -> konfidence.application.v1alpha1.ListValuesRequest
-	25, // 36: konfidence.application.v1alpha1.ApplicationService.SaveValues:input_type -> konfidence.application.v1alpha1.SaveValuesRequest
-	27, // 37: konfidence.application.v1alpha1.ApplicationService.GetDraft:input_type -> konfidence.application.v1alpha1.GetDraftRequest
-	29, // 38: konfidence.application.v1alpha1.ApplicationService.SaveDraft:input_type -> konfidence.application.v1alpha1.SaveDraftRequest
-	31, // 39: konfidence.application.v1alpha1.ApplicationService.DiscardDraft:input_type -> konfidence.application.v1alpha1.DiscardDraftRequest
-	12, // 40: konfidence.application.v1alpha1.ApplicationService.ListApplications:output_type -> konfidence.application.v1alpha1.ListApplicationsResponse
-	14, // 41: konfidence.application.v1alpha1.ApplicationService.GetApplication:output_type -> konfidence.application.v1alpha1.GetApplicationResponse
-	16, // 42: konfidence.application.v1alpha1.ApplicationService.CreateApplication:output_type -> konfidence.application.v1alpha1.CreateApplicationResponse
-	18, // 43: konfidence.application.v1alpha1.ApplicationService.UpdateApplication:output_type -> konfidence.application.v1alpha1.UpdateApplicationResponse
-	20, // 44: konfidence.application.v1alpha1.ApplicationService.ReplaceSources:output_type -> konfidence.application.v1alpha1.ReplaceSourcesResponse
-	22, // 45: konfidence.application.v1alpha1.ApplicationService.ReplaceGraph:output_type -> konfidence.application.v1alpha1.ReplaceGraphResponse
-	24, // 46: konfidence.application.v1alpha1.ApplicationService.ListValues:output_type -> konfidence.application.v1alpha1.ListValuesResponse
-	26, // 47: konfidence.application.v1alpha1.ApplicationService.SaveValues:output_type -> konfidence.application.v1alpha1.SaveValuesResponse
-	28, // 48: konfidence.application.v1alpha1.ApplicationService.GetDraft:output_type -> konfidence.application.v1alpha1.GetDraftResponse
-	30, // 49: konfidence.application.v1alpha1.ApplicationService.SaveDraft:output_type -> konfidence.application.v1alpha1.SaveDraftResponse
-	32, // 50: konfidence.application.v1alpha1.ApplicationService.DiscardDraft:output_type -> konfidence.application.v1alpha1.DiscardDraftResponse
-	40, // [40:51] is the sub-list for method output_type
-	29, // [29:40] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	34, // 5: konfidence.application.v1alpha1.Source.scan_state:type_name -> konfidence.repository.v1alpha1.ScanState
+	7,  // 6: konfidence.application.v1alpha1.Graph.rings:type_name -> konfidence.application.v1alpha1.Ring
+	8,  // 7: konfidence.application.v1alpha1.Graph.edges:type_name -> konfidence.application.v1alpha1.Edge
+	2,  // 8: konfidence.application.v1alpha1.Values.level:type_name -> konfidence.application.v1alpha1.ValueLevel
+	33, // 9: konfidence.application.v1alpha1.Values.create_time:type_name -> google.protobuf.Timestamp
+	35, // 10: konfidence.application.v1alpha1.Draft.body:type_name -> google.protobuf.Struct
+	33, // 11: konfidence.application.v1alpha1.Draft.update_time:type_name -> google.protobuf.Timestamp
+	4,  // 12: konfidence.application.v1alpha1.ListApplicationsResponse.applications:type_name -> konfidence.application.v1alpha1.Application
+	10, // 13: konfidence.application.v1alpha1.ListApplicationsResponse.draft:type_name -> konfidence.application.v1alpha1.Draft
+	4,  // 14: konfidence.application.v1alpha1.GetApplicationResponse.application:type_name -> konfidence.application.v1alpha1.Application
+	4,  // 15: konfidence.application.v1alpha1.CreateApplicationRequest.application:type_name -> konfidence.application.v1alpha1.Application
+	4,  // 16: konfidence.application.v1alpha1.CreateApplicationResponse.application:type_name -> konfidence.application.v1alpha1.Application
+	4,  // 17: konfidence.application.v1alpha1.UpdateApplicationRequest.application:type_name -> konfidence.application.v1alpha1.Application
+	36, // 18: konfidence.application.v1alpha1.UpdateApplicationRequest.update_mask:type_name -> google.protobuf.FieldMask
+	4,  // 19: konfidence.application.v1alpha1.UpdateApplicationResponse.application:type_name -> konfidence.application.v1alpha1.Application
+	5,  // 20: konfidence.application.v1alpha1.ReplaceSourcesRequest.sources:type_name -> konfidence.application.v1alpha1.Source
+	4,  // 21: konfidence.application.v1alpha1.ReplaceSourcesResponse.application:type_name -> konfidence.application.v1alpha1.Application
+	6,  // 22: konfidence.application.v1alpha1.ReplaceGraphRequest.graph:type_name -> konfidence.application.v1alpha1.Graph
+	4,  // 23: konfidence.application.v1alpha1.ReplaceGraphResponse.application:type_name -> konfidence.application.v1alpha1.Application
+	9,  // 24: konfidence.application.v1alpha1.ListValuesResponse.values:type_name -> konfidence.application.v1alpha1.Values
+	9,  // 25: konfidence.application.v1alpha1.SaveValuesRequest.values:type_name -> konfidence.application.v1alpha1.Values
+	9,  // 26: konfidence.application.v1alpha1.SaveValuesResponse.values:type_name -> konfidence.application.v1alpha1.Values
+	10, // 27: konfidence.application.v1alpha1.GetDraftResponse.draft:type_name -> konfidence.application.v1alpha1.Draft
+	10, // 28: konfidence.application.v1alpha1.SaveDraftRequest.draft:type_name -> konfidence.application.v1alpha1.Draft
+	10, // 29: konfidence.application.v1alpha1.SaveDraftResponse.draft:type_name -> konfidence.application.v1alpha1.Draft
+	11, // 30: konfidence.application.v1alpha1.ApplicationService.ListApplications:input_type -> konfidence.application.v1alpha1.ListApplicationsRequest
+	13, // 31: konfidence.application.v1alpha1.ApplicationService.GetApplication:input_type -> konfidence.application.v1alpha1.GetApplicationRequest
+	15, // 32: konfidence.application.v1alpha1.ApplicationService.CreateApplication:input_type -> konfidence.application.v1alpha1.CreateApplicationRequest
+	17, // 33: konfidence.application.v1alpha1.ApplicationService.UpdateApplication:input_type -> konfidence.application.v1alpha1.UpdateApplicationRequest
+	19, // 34: konfidence.application.v1alpha1.ApplicationService.ReplaceSources:input_type -> konfidence.application.v1alpha1.ReplaceSourcesRequest
+	21, // 35: konfidence.application.v1alpha1.ApplicationService.ReplaceGraph:input_type -> konfidence.application.v1alpha1.ReplaceGraphRequest
+	23, // 36: konfidence.application.v1alpha1.ApplicationService.ListValues:input_type -> konfidence.application.v1alpha1.ListValuesRequest
+	25, // 37: konfidence.application.v1alpha1.ApplicationService.SaveValues:input_type -> konfidence.application.v1alpha1.SaveValuesRequest
+	27, // 38: konfidence.application.v1alpha1.ApplicationService.GetDraft:input_type -> konfidence.application.v1alpha1.GetDraftRequest
+	29, // 39: konfidence.application.v1alpha1.ApplicationService.SaveDraft:input_type -> konfidence.application.v1alpha1.SaveDraftRequest
+	31, // 40: konfidence.application.v1alpha1.ApplicationService.DiscardDraft:input_type -> konfidence.application.v1alpha1.DiscardDraftRequest
+	12, // 41: konfidence.application.v1alpha1.ApplicationService.ListApplications:output_type -> konfidence.application.v1alpha1.ListApplicationsResponse
+	14, // 42: konfidence.application.v1alpha1.ApplicationService.GetApplication:output_type -> konfidence.application.v1alpha1.GetApplicationResponse
+	16, // 43: konfidence.application.v1alpha1.ApplicationService.CreateApplication:output_type -> konfidence.application.v1alpha1.CreateApplicationResponse
+	18, // 44: konfidence.application.v1alpha1.ApplicationService.UpdateApplication:output_type -> konfidence.application.v1alpha1.UpdateApplicationResponse
+	20, // 45: konfidence.application.v1alpha1.ApplicationService.ReplaceSources:output_type -> konfidence.application.v1alpha1.ReplaceSourcesResponse
+	22, // 46: konfidence.application.v1alpha1.ApplicationService.ReplaceGraph:output_type -> konfidence.application.v1alpha1.ReplaceGraphResponse
+	24, // 47: konfidence.application.v1alpha1.ApplicationService.ListValues:output_type -> konfidence.application.v1alpha1.ListValuesResponse
+	26, // 48: konfidence.application.v1alpha1.ApplicationService.SaveValues:output_type -> konfidence.application.v1alpha1.SaveValuesResponse
+	28, // 49: konfidence.application.v1alpha1.ApplicationService.GetDraft:output_type -> konfidence.application.v1alpha1.GetDraftResponse
+	30, // 50: konfidence.application.v1alpha1.ApplicationService.SaveDraft:output_type -> konfidence.application.v1alpha1.SaveDraftResponse
+	32, // 51: konfidence.application.v1alpha1.ApplicationService.DiscardDraft:output_type -> konfidence.application.v1alpha1.DiscardDraftResponse
+	41, // [41:52] is the sub-list for method output_type
+	30, // [30:41] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_konfidence_application_v1alpha1_application_service_proto_init() }

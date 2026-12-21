@@ -39,6 +39,9 @@ const (
 	// RepositoryServiceCreateCredentialProcedure is the procedure name of the RepositoryService's
 	// CreateCredential RPC.
 	RepositoryServiceCreateCredentialProcedure = "/konfidence.repository.v1alpha1.RepositoryService/CreateCredential"
+	// RepositoryServiceScanRepositoryProcedure is the procedure name of the RepositoryService's
+	// ScanRepository RPC.
+	RepositoryServiceScanRepositoryProcedure = "/konfidence.repository.v1alpha1.RepositoryService/ScanRepository"
 )
 
 var (
@@ -77,6 +80,13 @@ var (
 			Procedure:  RepositoryServiceCreateCredentialProcedure,
 		}
 	})
+	repositoryServiceScanRepositorySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_repository_v1alpha1_repository_service_proto.Services().ByName("RepositoryService").Methods().ByName("ScanRepository"),
+			Procedure:  RepositoryServiceScanRepositoryProcedure,
+		}
+	})
 )
 
 // RepositoryServiceClient is a client for the konfidence.repository.v1alpha1.RepositoryService
@@ -87,6 +97,8 @@ type RepositoryServiceClient interface {
 	UpdateRepository(context.Context, *v1alpha1.UpdateRepositoryRequest) (*v1alpha1.UpdateRepositoryResponse, error)
 	ListCredentials(context.Context, *v1alpha1.ListCredentialsRequest) (*v1alpha1.ListCredentialsResponse, error)
 	CreateCredential(context.Context, *v1alpha1.CreateCredentialRequest) (*v1alpha1.CreateCredentialResponse, error)
+	// ScanRepository starts a scan at once. A second press finds the waiting scan (D-1027, D-1028).
+	ScanRepository(context.Context, *v1alpha1.ScanRepositoryRequest) (*v1alpha1.ScanRepositoryResponse, error)
 }
 
 // NewRepositoryServiceClient constructs a client for the
@@ -104,6 +116,8 @@ type RepositoryServiceHandler interface {
 	UpdateRepository(context.Context, *v1alpha1.UpdateRepositoryRequest) (*v1alpha1.UpdateRepositoryResponse, error)
 	ListCredentials(context.Context, *v1alpha1.ListCredentialsRequest) (*v1alpha1.ListCredentialsResponse, error)
 	CreateCredential(context.Context, *v1alpha1.CreateCredentialRequest) (*v1alpha1.CreateCredentialResponse, error)
+	// ScanRepository starts a scan at once. A second press finds the waiting scan (D-1027, D-1028).
+	ScanRepository(context.Context, *v1alpha1.ScanRepositoryRequest) (*v1alpha1.ScanRepositoryResponse, error)
 }
 
 // RegisterRepositoryServiceHandler registers svc as the
@@ -116,6 +130,7 @@ func RegisterRepositoryServiceHandler(server *connect.Server, svc RepositoryServ
 		connect.Method{Spec: repositoryServiceUpdateRepositorySpec(), Handler: adapter.updateRepository},
 		connect.Method{Spec: repositoryServiceListCredentialsSpec(), Handler: adapter.listCredentials},
 		connect.Method{Spec: repositoryServiceCreateCredentialSpec(), Handler: adapter.createCredential},
+		connect.Method{Spec: repositoryServiceScanRepositorySpec(), Handler: adapter.scanRepository},
 	)
 }
 
@@ -140,6 +155,10 @@ func (UnimplementedRepositoryServiceHandler) ListCredentials(context.Context, *v
 
 func (UnimplementedRepositoryServiceHandler) CreateCredential(context.Context, *v1alpha1.CreateCredentialRequest) (*v1alpha1.CreateCredentialResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.repository.v1alpha1.RepositoryService.CreateCredential is not implemented")
+}
+
+func (UnimplementedRepositoryServiceHandler) ScanRepository(context.Context, *v1alpha1.ScanRepositoryRequest) (*v1alpha1.ScanRepositoryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.repository.v1alpha1.RepositoryService.ScanRepository is not implemented")
 }
 
 type repositoryServiceClient struct {
@@ -181,6 +200,14 @@ func (c *repositoryServiceClient) ListCredentials(ctx context.Context, req *v1al
 func (c *repositoryServiceClient) CreateCredential(ctx context.Context, req *v1alpha1.CreateCredentialRequest) (*v1alpha1.CreateCredentialResponse, error) {
 	var res v1alpha1.CreateCredentialResponse
 	if err := c.client.CallUnary(ctx, repositoryServiceCreateCredentialSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *repositoryServiceClient) ScanRepository(ctx context.Context, req *v1alpha1.ScanRepositoryRequest) (*v1alpha1.ScanRepositoryResponse, error) {
+	var res v1alpha1.ScanRepositoryResponse
+	if err := c.client.CallUnary(ctx, repositoryServiceScanRepositorySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -242,6 +269,18 @@ func (h repositoryServiceHandler) createCredential(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.CreateCredential(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h repositoryServiceHandler) scanRepository(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.ScanRepositoryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ScanRepository(ctx, &req)
 	if err != nil {
 		return err
 	}

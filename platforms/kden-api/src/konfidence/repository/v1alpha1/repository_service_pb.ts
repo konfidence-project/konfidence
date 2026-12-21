@@ -6,8 +6,8 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import { file_google_api_annotations } from "../../../google/api/annotations_pb";
-import type { FieldMask } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_field_mask } from "@bufbuild/protobuf/wkt";
+import type { FieldMask, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_field_mask, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_konfidence_access_v1alpha1_access } from "../../access/v1alpha1/access_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file konfidence/repository/v1alpha1/repository_service.proto.
  */
 export const file_konfidence_repository_v1alpha1_repository_service: GenFile = /*@__PURE__*/
-  fileDesc("Cjdrb25maWRlbmNlL3JlcG9zaXRvcnkvdjFhbHBoYTEvcmVwb3NpdG9yeV9zZXJ2aWNlLnByb3RvEh5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEi8gYKClJlcG9zaXRvcnkSMgoCaWQYASABKAlCJrpII3IhMh9eKHJlcF9bMC05YS1oamttbnAtdHYtel17MjZ9KT8kEhIKCnByb2plY3RfaWQYAiABKAkSzgUKA3VybBgDIAEoCULABbpIvAW6AbAFChNyZXBvc2l0b3J5LnVybF9mb3JtElJ1cmwgbXVzdCBiZSBodHRwczovL2dpdGh1Yi5jb20vPG93bmVyPi88bmFtZT4gb3IgZ2l0QGdpdGh1Yi5jb206PG93bmVyPi88bmFtZT4uZ2l0GsQEdGhpcyA9PSAnJyB8fCAodGhpcy5tYXRjaGVzKCdeKD9pOmh0dHBzOi8vZ2l0aHViWy5dY29tKS9bQS1aYS16MC05Xy4tXSsvW0EtWmEtejAtOV8uLV0rJHxeZ2l0QGdpdGh1YlsuXWNvbTpbQS1aYS16MC05Xy4tXSsvW0EtWmEtejAtOV8uLV0rJCcpICYmICEodGhpcy5yZXBsYWNlKCdnaXRAZ2l0aHViLmNvbTonLCAnaHR0cHM6Ly9naXRodWIuY29tLycpLnNwbGl0KCcvJylbM10gaW4gWycuJywgJy4uJ10pICYmICEoKHRoaXMucmVwbGFjZSgnZ2l0QGdpdGh1Yi5jb206JywgJ2h0dHBzOi8vZ2l0aHViLmNvbS8nKS5zcGxpdCgnLycpWzRdLmVuZHNXaXRoKCcuZ2l0JykgPyB0aGlzLnJlcGxhY2UoJ2dpdEBnaXRodWIuY29tOicsICdodHRwczovL2dpdGh1Yi5jb20vJykuc3BsaXQoJy8nKVs0XS5zdWJzdHJpbmcoMCwgc2l6ZSh0aGlzLnJlcGxhY2UoJ2dpdEBnaXRodWIuY29tOicsICdodHRwczovL2dpdGh1Yi5jb20vJykuc3BsaXQoJy8nKVs0XSkgLSA0KSA6IHRoaXMucmVwbGFjZSgnZ2l0QGdpdGh1Yi5jb206JywgJ2h0dHBzOi8vZ2l0aHViLmNvbS8nKS5zcGxpdCgnLycpWzRdKSBpbiBbJycsICcuJywgJy4uJ10pKdgBAXIDGIAEEj0KDWNyZWRlbnRpYWxfaWQYBCABKAlCJrpII3IhMh9eKGNyZF9bMC05YS1oamttbnAtdHYtel17MjZ9KT8kEgwKBGV0YWcYBSABKAkizwMKCkNyZWRlbnRpYWwSCgoCaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIXCgRuYW1lGAMgASgJQgm6SAZyBBABGD8SSAoEa2luZBgEIAEoDjIuLmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5DcmVkZW50aWFsS2luZEIKukgHggEEEAEgABIeCg1naXRodWJfYXBwX2lkGAUgASgDQge6SAQiAigAEicKFmdpdGh1Yl9pbnN0YWxsYXRpb25faWQYBiABKANCB7pIBCICKAASDAoEZXRhZxgHIAEoCTrmAbpI4gEa3wEKEmNyZWRlbnRpYWwuYXBwX2lkcxI6YSBHaXRIdWIgQXBwIG5lZWRzIGJvdGggSURzLCBhbmQgYW5vdGhlciBraW5kIGNhcnJpZXMgbm9uZRqMAXRoaXMua2luZCA9PSAxID8gKHRoaXMuZ2l0aHViX2FwcF9pZCA+IDAgJiYgdGhpcy5naXRodWJfaW5zdGFsbGF0aW9uX2lkID4gMCkgOiAodGhpcy5naXRodWJfYXBwX2lkID09IDAgJiYgdGhpcy5naXRodWJfaW5zdGFsbGF0aW9uX2lkID09IDApIsoBChdMaXN0UmVwb3NpdG9yaWVzUmVxdWVzdBI8Cg9vcmdhbmlzYXRpb25faWQYASABKAlCI7pIIHIeMhxeb3JnX1swLTlhLWhqa21ucC10di16XXsyNn0kEjcKCnByb2plY3RfaWQYAiABKAlCI7pIIHIeMhxecHJqX1swLTlhLWhqa21ucC10di16XXsyNn0kEhoKCXBhZ2Vfc2l6ZRgDIAEoBUIHukgEGgIoABIcCgpwYWdlX3Rva2VuGAQgASgJQgi6SAVyAxiACCKJAQoYTGlzdFJlcG9zaXRvcmllc1Jlc3BvbnNlEkAKDHJlcG9zaXRvcmllcxgBIAMoCzIqLmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5SZXBvc2l0b3J5EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRISCgp0b3RhbF9zaXplGAMgASgFIp8CChdDcmVhdGVSZXBvc2l0b3J5UmVxdWVzdBI8Cg9vcmdhbmlzYXRpb25faWQYASABKAlCI7pIIHIeMhxeb3JnX1swLTlhLWhqa21ucC10di16XXsyNn0kEjcKCnByb2plY3RfaWQYAiABKAlCI7pIIHIeMhxecHJqX1swLTlhLWhqa21ucC10di16XXsyNn0kEowBCgpyZXBvc2l0b3J5GAMgASgLMioua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLlJlcG9zaXRvcnlCTLpISboBQwoXcmVwb3NpdG9yeS51cmxfcmVxdWlyZWQSGGEgcmVwb3NpdG9yeSBuZWVkcyBhIHVybBoOdGhpcy51cmwgIT0gJyfIAQEiWgoYQ3JlYXRlUmVwb3NpdG9yeVJlc3BvbnNlEj4KCnJlcG9zaXRvcnkYASABKAsyKi5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuUmVwb3NpdG9yeSLYAwoXVXBkYXRlUmVwb3NpdG9yeVJlcXVlc3QSPAoPb3JnYW5pc2F0aW9uX2lkGAEgASgJQiO6SCByHjIcXm9yZ19bMC05YS1oamttbnAtdHYtel17MjZ9JBI3Cgpwcm9qZWN0X2lkGAIgASgJQiO6SCByHjIcXnByal9bMC05YS1oamttbnAtdHYtel17MjZ9JBJGCgpyZXBvc2l0b3J5GAMgASgLMioua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLlJlcG9zaXRvcnlCBrpIA8gBARL9AQoLdXBkYXRlX21hc2sYBCABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrQssBukjHAboBWAoVdXBkYXRlX21hc2subm90X2VtcHR5Eih1cGRhdGVfbWFzayBtdXN0IG5hbWUgYXQgbGVhc3Qgb25lIGZpZWxkGhV0aGlzLnBhdGhzLnNpemUoKSA+IDC6AWYKEXVwZGF0ZV9tYXNrLnBhdGhzEiZ1cGRhdGVfbWFzayBhY2NlcHRzIG9ubHkgY3JlZGVudGlhbF9pZBopdGhpcy5wYXRocy5hbGwocCwgcCBpbiBbJ2NyZWRlbnRpYWxfaWQnXSnIAQEiWgoYVXBkYXRlUmVwb3NpdG9yeVJlc3BvbnNlEj4KCnJlcG9zaXRvcnkYASABKAsyKi5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuUmVwb3NpdG9yeSLJAQoWTGlzdENyZWRlbnRpYWxzUmVxdWVzdBI8Cg9vcmdhbmlzYXRpb25faWQYASABKAlCI7pIIHIeMhxeb3JnX1swLTlhLWhqa21ucC10di16XXsyNn0kEjcKCnByb2plY3RfaWQYAiABKAlCI7pIIHIeMhxecHJqX1swLTlhLWhqa21ucC10di16XXsyNn0kEhoKCXBhZ2Vfc2l6ZRgDIAEoBUIHukgEGgIoABIcCgpwYWdlX3Rva2VuGAQgASgJQgi6SAVyAxiACCKHAQoXTGlzdENyZWRlbnRpYWxzUmVzcG9uc2USPwoLY3JlZGVudGlhbHMYASADKAsyKi5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuQ3JlZGVudGlhbBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEgoKdG90YWxfc2l6ZRgDIAEoBSKSAgoXQ3JlYXRlQ3JlZGVudGlhbFJlcXVlc3QSNwoKcHJvamVjdF9pZBgBIAEoCUIjukggch4yHF5wcmpfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQSRgoKY3JlZGVudGlhbBgCIAEoCzIqLmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5DcmVkZW50aWFsQga6SAPIAQESGgoGc2VjcmV0GAMgASgJQgq6SAdyBRABKIBAEhwKCnJlcXVlc3RfaWQYBCABKAlCCLpIBXIDsAEBEjwKD29yZ2FuaXNhdGlvbl9pZBgFIAEoCUIjukggch4yHF5vcmdfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQiWgoYQ3JlYXRlQ3JlZGVudGlhbFJlc3BvbnNlEj4KCmNyZWRlbnRpYWwYASABKAsyKi5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuQ3JlZGVudGlhbCqZAQoOQ3JlZGVudGlhbEtpbmQSHwobQ1JFREVOVElBTF9LSU5EX1VOU1BFQ0lGSUVEEAASHgoaQ1JFREVOVElBTF9LSU5EX0dJVEhVQl9BUFAQARIpCiVDUkVERU5USUFMX0tJTkRfUEVSU09OQUxfQUNDRVNTX1RPS0VOEAISGwoXQ1JFREVOVElBTF9LSU5EX1NTSF9LRVkQAypbChVSZXBvc2l0b3J5RXJyb3JSZWFzb24SJwojUkVQT1NJVE9SWV9FUlJPUl9SRUFTT05fVU5TUEVDSUZJRUQQABIZChVDUkVERU5USUFMX05BTUVfVEFLRU4QATLHCgoRUmVwb3NpdG9yeVNlcnZpY2US/wEKEExpc3RSZXBvc2l0b3JpZXMSNy5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuTGlzdFJlcG9zaXRvcmllc1JlcXVlc3QaOC5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuTGlzdFJlcG9zaXRvcmllc1Jlc3BvbnNlInjC8xgcChoKDHByb2plY3QucmVhZBIKcHJvamVjdF9pZILT5JMCUhJQL2FwaS92MWFscGhhMS9vcmdhbmlzYXRpb25zL3tvcmdhbmlzYXRpb25faWR9L3Byb2plY3RzL3twcm9qZWN0X2lkfS9yZXBvc2l0b3JpZXMShgIKEENyZWF0ZVJlcG9zaXRvcnkSNy5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuQ3JlYXRlUmVwb3NpdG9yeVJlcXVlc3QaOC5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuQ3JlYXRlUmVwb3NpdG9yeVJlc3BvbnNlIn/C8xggCh4KEGFwcGxpY2F0aW9uLmVkaXQSCnByb2plY3RfaWSC0+STAlU6ASoiUC9hcGkvdjFhbHBoYTEvb3JnYW5pc2F0aW9ucy97b3JnYW5pc2F0aW9uX2lkfS9wcm9qZWN0cy97cHJvamVjdF9pZH0vcmVwb3NpdG9yaWVzEqACChBVcGRhdGVSZXBvc2l0b3J5Ejcua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLlVwZGF0ZVJlcG9zaXRvcnlSZXF1ZXN0Gjgua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLlVwZGF0ZVJlcG9zaXRvcnlSZXNwb25zZSKYAcLzGCAKHgoQYXBwbGljYXRpb24uZWRpdBIKcHJvamVjdF9pZILT5JMCbjoKcmVwb3NpdG9yeTJgL2FwaS92MWFscGhhMS9vcmdhbmlzYXRpb25zL3tvcmdhbmlzYXRpb25faWR9L3Byb2plY3RzL3twcm9qZWN0X2lkfS9yZXBvc2l0b3JpZXMve3JlcG9zaXRvcnkuaWR9EvsBCg9MaXN0Q3JlZGVudGlhbHMSNi5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuTGlzdENyZWRlbnRpYWxzUmVxdWVzdBo3LmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5MaXN0Q3JlZGVudGlhbHNSZXNwb25zZSJ3wvMYHAoaCgxwcm9qZWN0LnJlYWQSCnByb2plY3RfaWSC0+STAlESTy9hcGkvdjFhbHBoYTEvb3JnYW5pc2F0aW9ucy97b3JnYW5pc2F0aW9uX2lkfS9wcm9qZWN0cy97cHJvamVjdF9pZH0vY3JlZGVudGlhbHMShQIKEENyZWF0ZUNyZWRlbnRpYWwSNy5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuQ3JlYXRlQ3JlZGVudGlhbFJlcXVlc3QaOC5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuQ3JlYXRlQ3JlZGVudGlhbFJlc3BvbnNlIn7C8xggCh4KEGFwcGxpY2F0aW9uLmVkaXQSCnByb2plY3RfaWSC0+STAlQ6ASoiTy9hcGkvdjFhbHBoYTEvb3JnYW5pc2F0aW9ucy97b3JnYW5pc2F0aW9uX2lkfS9wcm9qZWN0cy97cHJvamVjdF9pZH0vY3JlZGVudGlhbHNCngIKImNvbS5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTFCFlJlcG9zaXRvcnlTZXJ2aWNlUHJvdG9QAVpGa29uZmlkZW5jZS5jbG91ZC9hcGkva29uZmlkZW5jZS9yZXBvc2l0b3J5L3YxYWxwaGExO3JlcG9zaXRvcnl2MWFscGhhMaICA0tSWKoCHktvbmZpZGVuY2UuUmVwb3NpdG9yeS5WMWFscGhhMcoCHktvbmZpZGVuY2VcUmVwb3NpdG9yeVxWMWFscGhhMeICKktvbmZpZGVuY2VcUmVwb3NpdG9yeVxWMWFscGhhMVxHUEJNZXRhZGF0YeoCIEtvbmZpZGVuY2U6OlJlcG9zaXRvcnk6OlYxYWxwaGExYgZwcm90bzM", [file_buf_validate_validate, file_google_api_annotations, file_google_protobuf_field_mask, file_konfidence_access_v1alpha1_access]);
+  fileDesc("Cjdrb25maWRlbmNlL3JlcG9zaXRvcnkvdjFhbHBoYTEvcmVwb3NpdG9yeV9zZXJ2aWNlLnByb3RvEh5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEisQcKClJlcG9zaXRvcnkSMgoCaWQYASABKAlCJrpII3IhMh9eKHJlcF9bMC05YS1oamttbnAtdHYtel17MjZ9KT8kEhIKCnByb2plY3RfaWQYAiABKAkSzgUKA3VybBgDIAEoCULABbpIvAW6AbAFChNyZXBvc2l0b3J5LnVybF9mb3JtElJ1cmwgbXVzdCBiZSBodHRwczovL2dpdGh1Yi5jb20vPG93bmVyPi88bmFtZT4gb3IgZ2l0QGdpdGh1Yi5jb206PG93bmVyPi88bmFtZT4uZ2l0GsQEdGhpcyA9PSAnJyB8fCAodGhpcy5tYXRjaGVzKCdeKD9pOmh0dHBzOi8vZ2l0aHViWy5dY29tKS9bQS1aYS16MC05Xy4tXSsvW0EtWmEtejAtOV8uLV0rJHxeZ2l0QGdpdGh1YlsuXWNvbTpbQS1aYS16MC05Xy4tXSsvW0EtWmEtejAtOV8uLV0rJCcpICYmICEodGhpcy5yZXBsYWNlKCdnaXRAZ2l0aHViLmNvbTonLCAnaHR0cHM6Ly9naXRodWIuY29tLycpLnNwbGl0KCcvJylbM10gaW4gWycuJywgJy4uJ10pICYmICEoKHRoaXMucmVwbGFjZSgnZ2l0QGdpdGh1Yi5jb206JywgJ2h0dHBzOi8vZ2l0aHViLmNvbS8nKS5zcGxpdCgnLycpWzRdLmVuZHNXaXRoKCcuZ2l0JykgPyB0aGlzLnJlcGxhY2UoJ2dpdEBnaXRodWIuY29tOicsICdodHRwczovL2dpdGh1Yi5jb20vJykuc3BsaXQoJy8nKVs0XS5zdWJzdHJpbmcoMCwgc2l6ZSh0aGlzLnJlcGxhY2UoJ2dpdEBnaXRodWIuY29tOicsICdodHRwczovL2dpdGh1Yi5jb20vJykuc3BsaXQoJy8nKVs0XSkgLSA0KSA6IHRoaXMucmVwbGFjZSgnZ2l0QGdpdGh1Yi5jb206JywgJ2h0dHBzOi8vZ2l0aHViLmNvbS8nKS5zcGxpdCgnLycpWzRdKSBpbiBbJycsICcuJywgJy4uJ10pKdgBAXIDGIAEEj0KDWNyZWRlbnRpYWxfaWQYBCABKAlCJrpII3IhMh9eKGNyZF9bMC05YS1oamttbnAtdHYtel17MjZ9KT8kEgwKBGV0YWcYBSABKAkSPQoKc2Nhbl9zdGF0ZRgGIAEoCzIpLmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5TY2FuU3RhdGUiigIKCVNjYW5TdGF0ZRI6CgZzdGF0dXMYASABKA4yKi5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuU2NhblN0YXR1cxIuCgpzY2FubmVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxuZXh0X3NjYW5fYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGZhaWx1cmVzGAQgASgFEjgKBWVycm9yGAUgASgOMikua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLlNjYW5FcnJvchITCgtlcnJvcl9wYXJhbRgGIAEoCSKOBAoKQ3JlZGVudGlhbBIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEhcKBG5hbWUYAyABKAlCCbpIBnIEEAEYPxJICgRraW5kGAQgASgOMi4ua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLkNyZWRlbnRpYWxLaW5kQgq6SAeCAQQQASAAEh4KDWdpdGh1Yl9hcHBfaWQYBSABKANCB7pIBCICKAASJwoWZ2l0aHViX2luc3RhbGxhdGlvbl9pZBgGIAEoA0IHukgEIgIoABIMCgRldGFnGAcgASgJEj0KCnRva2VuX3R5cGUYCCABKA4yKS5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuVG9rZW5UeXBlOuYBukjiARrfAQoSY3JlZGVudGlhbC5hcHBfaWRzEjphIEdpdEh1YiBBcHAgbmVlZHMgYm90aCBJRHMsIGFuZCBhbm90aGVyIGtpbmQgY2FycmllcyBub25lGowBdGhpcy5raW5kID09IDEgPyAodGhpcy5naXRodWJfYXBwX2lkID4gMCAmJiB0aGlzLmdpdGh1Yl9pbnN0YWxsYXRpb25faWQgPiAwKSA6ICh0aGlzLmdpdGh1Yl9hcHBfaWQgPT0gMCAmJiB0aGlzLmdpdGh1Yl9pbnN0YWxsYXRpb25faWQgPT0gMCkiygEKF0xpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0EjwKD29yZ2FuaXNhdGlvbl9pZBgBIAEoCUIjukggch4yHF5vcmdfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQSNwoKcHJvamVjdF9pZBgCIAEoCUIjukggch4yHF5wcmpfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQSGgoJcGFnZV9zaXplGAMgASgFQge6SAQaAigAEhwKCnBhZ2VfdG9rZW4YBCABKAlCCLpIBXIDGIAIIokBChhMaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2USQAoMcmVwb3NpdG9yaWVzGAEgAygLMioua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLlJlcG9zaXRvcnkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEhIKCnRvdGFsX3NpemUYAyABKAUinwIKF0NyZWF0ZVJlcG9zaXRvcnlSZXF1ZXN0EjwKD29yZ2FuaXNhdGlvbl9pZBgBIAEoCUIjukggch4yHF5vcmdfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQSNwoKcHJvamVjdF9pZBgCIAEoCUIjukggch4yHF5wcmpfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQSjAEKCnJlcG9zaXRvcnkYAyABKAsyKi5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuUmVwb3NpdG9yeUJMukhJugFDChdyZXBvc2l0b3J5LnVybF9yZXF1aXJlZBIYYSByZXBvc2l0b3J5IG5lZWRzIGEgdXJsGg50aGlzLnVybCAhPSAnJ8gBASJaChhDcmVhdGVSZXBvc2l0b3J5UmVzcG9uc2USPgoKcmVwb3NpdG9yeRgBIAEoCzIqLmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5SZXBvc2l0b3J5ItgDChdVcGRhdGVSZXBvc2l0b3J5UmVxdWVzdBI8Cg9vcmdhbmlzYXRpb25faWQYASABKAlCI7pIIHIeMhxeb3JnX1swLTlhLWhqa21ucC10di16XXsyNn0kEjcKCnByb2plY3RfaWQYAiABKAlCI7pIIHIeMhxecHJqX1swLTlhLWhqa21ucC10di16XXsyNn0kEkYKCnJlcG9zaXRvcnkYAyABKAsyKi5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuUmVwb3NpdG9yeUIGukgDyAEBEv0BCgt1cGRhdGVfbWFzaxgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE1hc2tCywG6SMcBugFYChV1cGRhdGVfbWFzay5ub3RfZW1wdHkSKHVwZGF0ZV9tYXNrIG11c3QgbmFtZSBhdCBsZWFzdCBvbmUgZmllbGQaFXRoaXMucGF0aHMuc2l6ZSgpID4gMLoBZgoRdXBkYXRlX21hc2sucGF0aHMSJnVwZGF0ZV9tYXNrIGFjY2VwdHMgb25seSBjcmVkZW50aWFsX2lkGil0aGlzLnBhdGhzLmFsbChwLCBwIGluIFsnY3JlZGVudGlhbF9pZCddKcgBASJaChhVcGRhdGVSZXBvc2l0b3J5UmVzcG9uc2USPgoKcmVwb3NpdG9yeRgBIAEoCzIqLmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5SZXBvc2l0b3J5IskBChZMaXN0Q3JlZGVudGlhbHNSZXF1ZXN0EjwKD29yZ2FuaXNhdGlvbl9pZBgBIAEoCUIjukggch4yHF5vcmdfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQSNwoKcHJvamVjdF9pZBgCIAEoCUIjukggch4yHF5wcmpfWzAtOWEtaGprbW5wLXR2LXpdezI2fSQSGgoJcGFnZV9zaXplGAMgASgFQge6SAQaAigAEhwKCnBhZ2VfdG9rZW4YBCABKAlCCLpIBXIDGIAIIocBChdMaXN0Q3JlZGVudGlhbHNSZXNwb25zZRI/CgtjcmVkZW50aWFscxgBIAMoCzIqLmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5DcmVkZW50aWFsEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRISCgp0b3RhbF9zaXplGAMgASgFIpICChdDcmVhdGVDcmVkZW50aWFsUmVxdWVzdBI3Cgpwcm9qZWN0X2lkGAEgASgJQiO6SCByHjIcXnByal9bMC05YS1oamttbnAtdHYtel17MjZ9JBJGCgpjcmVkZW50aWFsGAIgASgLMioua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLkNyZWRlbnRpYWxCBrpIA8gBARIaCgZzZWNyZXQYAyABKAlCCrpIB3IFEAEogEASHAoKcmVxdWVzdF9pZBgEIAEoCUIIukgFcgOwAQESPAoPb3JnYW5pc2F0aW9uX2lkGAUgASgJQiO6SCByHjIcXm9yZ19bMC05YS1oamttbnAtdHYtel17MjZ9JCJaChhDcmVhdGVDcmVkZW50aWFsUmVzcG9uc2USPgoKY3JlZGVudGlhbBgBIAEoCzIqLmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5DcmVkZW50aWFsIsoBChVTY2FuUmVwb3NpdG9yeVJlcXVlc3QSPAoPb3JnYW5pc2F0aW9uX2lkGAEgASgJQiO6SCByHjIcXm9yZ19bMC05YS1oamttbnAtdHYtel17MjZ9JBI3Cgpwcm9qZWN0X2lkGAIgASgJQiO6SCByHjIcXnByal9bMC05YS1oamttbnAtdHYtel17MjZ9JBI6Cg1yZXBvc2l0b3J5X2lkGAMgASgJQiO6SCByHjIcXnJlcF9bMC05YS1oamttbnAtdHYtel17MjZ9JCJYChZTY2FuUmVwb3NpdG9yeVJlc3BvbnNlEj4KCnJlcG9zaXRvcnkYASABKAsyKi5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuUmVwb3NpdG9yeSqsAQoKU2NhblN0YXR1cxIbChdTQ0FOX1NUQVRVU19VTlNQRUNJRklFRBAAEh0KGVNDQU5fU1RBVFVTX05FVkVSX1NDQU5ORUQQARIXChNTQ0FOX1NUQVRVU19TQ0FOTkVEEAISFwoTU0NBTl9TVEFUVVNfRkFJTElORxADEhYKElNDQU5fU1RBVFVTX1NMT1dFRBAEEhgKFFNDQU5fU1RBVFVTX1NDQU5OSU5HEAUq6AEKCVNjYW5FcnJvchIaChZTQ0FOX0VSUk9SX1VOU1BFQ0lGSUVEEAASIQodU0NBTl9FUlJPUl9DUkVERU5USUFMX1JFRlVTRUQQARIjCh9TQ0FOX0VSUk9SX1JFUE9TSVRPUllfTk9UX0ZPVU5EEAISHgoaU0NBTl9FUlJPUl9OT19NQVRDSElOR19SRUYQAxIdChlTQ0FOX0VSUk9SX0xJTUlUX0VYQ0VFREVEEAQSHwobU0NBTl9FUlJPUl9VTlNVUFBPUlRFRF9QQVRIEAUSFwoTU0NBTl9FUlJPUl9JTlRFUk5BTBAGKpkBCg5DcmVkZW50aWFsS2luZBIfChtDUkVERU5USUFMX0tJTkRfVU5TUEVDSUZJRUQQABIeChpDUkVERU5USUFMX0tJTkRfR0lUSFVCX0FQUBABEikKJUNSRURFTlRJQUxfS0lORF9QRVJTT05BTF9BQ0NFU1NfVE9LRU4QAhIbChdDUkVERU5USUFMX0tJTkRfU1NIX0tFWRADKlwKCVRva2VuVHlwZRIaChZUT0tFTl9UWVBFX1VOU1BFQ0lGSUVEEAASFgoSVE9LRU5fVFlQRV9DTEFTU0lDEAESGwoXVE9LRU5fVFlQRV9GSU5FX0dSQUlORUQQAipbChVSZXBvc2l0b3J5RXJyb3JSZWFzb24SJwojUkVQT1NJVE9SWV9FUlJPUl9SRUFTT05fVU5TUEVDSUZJRUQQABIZChVDUkVERU5USUFMX05BTUVfVEFLRU4QATLdDAoRUmVwb3NpdG9yeVNlcnZpY2US/wEKEExpc3RSZXBvc2l0b3JpZXMSNy5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuTGlzdFJlcG9zaXRvcmllc1JlcXVlc3QaOC5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuTGlzdFJlcG9zaXRvcmllc1Jlc3BvbnNlInjC8xgcChoKDHByb2plY3QucmVhZBIKcHJvamVjdF9pZILT5JMCUhJQL2FwaS92MWFscGhhMS9vcmdhbmlzYXRpb25zL3tvcmdhbmlzYXRpb25faWR9L3Byb2plY3RzL3twcm9qZWN0X2lkfS9yZXBvc2l0b3JpZXMShgIKEENyZWF0ZVJlcG9zaXRvcnkSNy5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuQ3JlYXRlUmVwb3NpdG9yeVJlcXVlc3QaOC5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuQ3JlYXRlUmVwb3NpdG9yeVJlc3BvbnNlIn/C8xggCh4KEGFwcGxpY2F0aW9uLmVkaXQSCnByb2plY3RfaWSC0+STAlU6ASoiUC9hcGkvdjFhbHBoYTEvb3JnYW5pc2F0aW9ucy97b3JnYW5pc2F0aW9uX2lkfS9wcm9qZWN0cy97cHJvamVjdF9pZH0vcmVwb3NpdG9yaWVzEqACChBVcGRhdGVSZXBvc2l0b3J5Ejcua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLlVwZGF0ZVJlcG9zaXRvcnlSZXF1ZXN0Gjgua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLlVwZGF0ZVJlcG9zaXRvcnlSZXNwb25zZSKYAcLzGCAKHgoQYXBwbGljYXRpb24uZWRpdBIKcHJvamVjdF9pZILT5JMCbjoKcmVwb3NpdG9yeTJgL2FwaS92MWFscGhhMS9vcmdhbmlzYXRpb25zL3tvcmdhbmlzYXRpb25faWR9L3Byb2plY3RzL3twcm9qZWN0X2lkfS9yZXBvc2l0b3JpZXMve3JlcG9zaXRvcnkuaWR9EvsBCg9MaXN0Q3JlZGVudGlhbHMSNi5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuTGlzdENyZWRlbnRpYWxzUmVxdWVzdBo3LmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5MaXN0Q3JlZGVudGlhbHNSZXNwb25zZSJ3wvMYHAoaCgxwcm9qZWN0LnJlYWQSCnByb2plY3RfaWSC0+STAlESTy9hcGkvdjFhbHBoYTEvb3JnYW5pc2F0aW9ucy97b3JnYW5pc2F0aW9uX2lkfS9wcm9qZWN0cy97cHJvamVjdF9pZH0vY3JlZGVudGlhbHMShQIKEENyZWF0ZUNyZWRlbnRpYWwSNy5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuQ3JlYXRlQ3JlZGVudGlhbFJlcXVlc3QaOC5rb25maWRlbmNlLnJlcG9zaXRvcnkudjFhbHBoYTEuQ3JlYXRlQ3JlZGVudGlhbFJlc3BvbnNlIn7C8xggCh4KEGFwcGxpY2F0aW9uLmVkaXQSCnByb2plY3RfaWSC0+STAlQ6ASoiTy9hcGkvdjFhbHBoYTEvb3JnYW5pc2F0aW9ucy97b3JnYW5pc2F0aW9uX2lkfS9wcm9qZWN0cy97cHJvamVjdF9pZH0vY3JlZGVudGlhbHMSkwIKDlNjYW5SZXBvc2l0b3J5EjUua29uZmlkZW5jZS5yZXBvc2l0b3J5LnYxYWxwaGExLlNjYW5SZXBvc2l0b3J5UmVxdWVzdBo2LmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMS5TY2FuUmVwb3NpdG9yeVJlc3BvbnNlIpEBwvMYIAoeChBhcHBsaWNhdGlvbi5lZGl0Egpwcm9qZWN0X2lkgtPkkwJnImUvYXBpL3YxYWxwaGExL29yZ2FuaXNhdGlvbnMve29yZ2FuaXNhdGlvbl9pZH0vcHJvamVjdHMve3Byb2plY3RfaWR9L3JlcG9zaXRvcmllcy97cmVwb3NpdG9yeV9pZH06c2NhbkKeAgoiY29tLmtvbmZpZGVuY2UucmVwb3NpdG9yeS52MWFscGhhMUIWUmVwb3NpdG9yeVNlcnZpY2VQcm90b1ABWkZrb25maWRlbmNlLmNsb3VkL2FwaS9rb25maWRlbmNlL3JlcG9zaXRvcnkvdjFhbHBoYTE7cmVwb3NpdG9yeXYxYWxwaGExogIDS1JYqgIeS29uZmlkZW5jZS5SZXBvc2l0b3J5LlYxYWxwaGExygIeS29uZmlkZW5jZVxSZXBvc2l0b3J5XFYxYWxwaGEx4gIqS29uZmlkZW5jZVxSZXBvc2l0b3J5XFYxYWxwaGExXEdQQk1ldGFkYXRh6gIgS29uZmlkZW5jZTo6UmVwb3NpdG9yeTo6VjFhbHBoYTFiBnByb3RvMw", [file_buf_validate_validate, file_google_api_annotations, file_google_protobuf_field_mask, file_google_protobuf_timestamp, file_konfidence_access_v1alpha1_access]);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.Repository
@@ -54,6 +54,13 @@ export type Repository = Message<"konfidence.repository.v1alpha1.Repository"> & 
    * @generated from field: string etag = 5;
    */
   etag: string;
+
+  /**
+   * Output only (D-1019).
+   *
+   * @generated from field: konfidence.repository.v1alpha1.ScanState scan_state = 6;
+   */
+  scanState?: ScanState | undefined;
 };
 
 /**
@@ -62,6 +69,56 @@ export type Repository = Message<"konfidence.repository.v1alpha1.Repository"> & 
  */
 export const RepositorySchema: GenMessage<Repository> = /*@__PURE__*/
   messageDesc(file_konfidence_repository_v1alpha1_repository_service, 0);
+
+/**
+ * @generated from message konfidence.repository.v1alpha1.ScanState
+ */
+export type ScanState = Message<"konfidence.repository.v1alpha1.ScanState"> & {
+  /**
+   * @generated from field: konfidence.repository.v1alpha1.ScanStatus status = 1;
+   */
+  status: ScanStatus;
+
+  /**
+   * The end of the last successful scan.
+   *
+   * @generated from field: google.protobuf.Timestamp scanned_at = 2;
+   */
+  scannedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp next_scan_at = 3;
+   */
+  nextScanAt?: Timestamp | undefined;
+
+  /**
+   * Failed scans in a row.
+   *
+   * @generated from field: int32 failures = 4;
+   */
+  failures: number;
+
+  /**
+   * Set when the last scan failed.
+   *
+   * @generated from field: konfidence.repository.v1alpha1.ScanError error = 5;
+   */
+  error: ScanError;
+
+  /**
+   * The ref, the limit, or the path of error.
+   *
+   * @generated from field: string error_param = 6;
+   */
+  errorParam: string;
+};
+
+/**
+ * Describes the message konfidence.repository.v1alpha1.ScanState.
+ * Use `create(ScanStateSchema)` to create a new message.
+ */
+export const ScanStateSchema: GenMessage<ScanState> = /*@__PURE__*/
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 1);
 
 /**
  * The metadata of a credential. No message carries its secret or its ciphertext.
@@ -113,6 +170,13 @@ export type Credential = Message<"konfidence.repository.v1alpha1.Credential"> & 
    * @generated from field: string etag = 7;
    */
   etag: string;
+
+  /**
+   * Output only, for a Personal Access Token.
+   *
+   * @generated from field: konfidence.repository.v1alpha1.TokenType token_type = 8;
+   */
+  tokenType: TokenType;
 };
 
 /**
@@ -120,7 +184,7 @@ export type Credential = Message<"konfidence.repository.v1alpha1.Credential"> & 
  * Use `create(CredentialSchema)` to create a new message.
  */
 export const CredentialSchema: GenMessage<Credential> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 1);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 2);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.ListRepositoriesRequest
@@ -152,7 +216,7 @@ export type ListRepositoriesRequest = Message<"konfidence.repository.v1alpha1.Li
  * Use `create(ListRepositoriesRequestSchema)` to create a new message.
  */
 export const ListRepositoriesRequestSchema: GenMessage<ListRepositoriesRequest> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 2);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 3);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.ListRepositoriesResponse
@@ -179,7 +243,7 @@ export type ListRepositoriesResponse = Message<"konfidence.repository.v1alpha1.L
  * Use `create(ListRepositoriesResponseSchema)` to create a new message.
  */
 export const ListRepositoriesResponseSchema: GenMessage<ListRepositoriesResponse> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 3);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 4);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.CreateRepositoryRequest
@@ -208,7 +272,7 @@ export type CreateRepositoryRequest = Message<"konfidence.repository.v1alpha1.Cr
  * Use `create(CreateRepositoryRequestSchema)` to create a new message.
  */
 export const CreateRepositoryRequestSchema: GenMessage<CreateRepositoryRequest> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 4);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 5);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.CreateRepositoryResponse
@@ -225,7 +289,7 @@ export type CreateRepositoryResponse = Message<"konfidence.repository.v1alpha1.C
  * Use `create(CreateRepositoryResponseSchema)` to create a new message.
  */
 export const CreateRepositoryResponseSchema: GenMessage<CreateRepositoryResponse> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 5);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 6);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.UpdateRepositoryRequest
@@ -259,7 +323,7 @@ export type UpdateRepositoryRequest = Message<"konfidence.repository.v1alpha1.Up
  * Use `create(UpdateRepositoryRequestSchema)` to create a new message.
  */
 export const UpdateRepositoryRequestSchema: GenMessage<UpdateRepositoryRequest> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 6);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 7);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.UpdateRepositoryResponse
@@ -276,7 +340,7 @@ export type UpdateRepositoryResponse = Message<"konfidence.repository.v1alpha1.U
  * Use `create(UpdateRepositoryResponseSchema)` to create a new message.
  */
 export const UpdateRepositoryResponseSchema: GenMessage<UpdateRepositoryResponse> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 7);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 8);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.ListCredentialsRequest
@@ -308,7 +372,7 @@ export type ListCredentialsRequest = Message<"konfidence.repository.v1alpha1.Lis
  * Use `create(ListCredentialsRequestSchema)` to create a new message.
  */
 export const ListCredentialsRequestSchema: GenMessage<ListCredentialsRequest> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 8);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 9);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.ListCredentialsResponse
@@ -335,7 +399,7 @@ export type ListCredentialsResponse = Message<"konfidence.repository.v1alpha1.Li
  * Use `create(ListCredentialsResponseSchema)` to create a new message.
  */
 export const ListCredentialsResponseSchema: GenMessage<ListCredentialsResponse> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 9);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 10);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.CreateCredentialRequest
@@ -376,7 +440,7 @@ export type CreateCredentialRequest = Message<"konfidence.repository.v1alpha1.Cr
  * Use `create(CreateCredentialRequestSchema)` to create a new message.
  */
 export const CreateCredentialRequestSchema: GenMessage<CreateCredentialRequest> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 10);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 11);
 
 /**
  * @generated from message konfidence.repository.v1alpha1.CreateCredentialResponse
@@ -393,7 +457,146 @@ export type CreateCredentialResponse = Message<"konfidence.repository.v1alpha1.C
  * Use `create(CreateCredentialResponseSchema)` to create a new message.
  */
 export const CreateCredentialResponseSchema: GenMessage<CreateCredentialResponse> = /*@__PURE__*/
-  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 11);
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 12);
+
+/**
+ * @generated from message konfidence.repository.v1alpha1.ScanRepositoryRequest
+ */
+export type ScanRepositoryRequest = Message<"konfidence.repository.v1alpha1.ScanRepositoryRequest"> & {
+  /**
+   * @generated from field: string organisation_id = 1;
+   */
+  organisationId: string;
+
+  /**
+   * @generated from field: string project_id = 2;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string repository_id = 3;
+   */
+  repositoryId: string;
+};
+
+/**
+ * Describes the message konfidence.repository.v1alpha1.ScanRepositoryRequest.
+ * Use `create(ScanRepositoryRequestSchema)` to create a new message.
+ */
+export const ScanRepositoryRequestSchema: GenMessage<ScanRepositoryRequest> = /*@__PURE__*/
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 13);
+
+/**
+ * @generated from message konfidence.repository.v1alpha1.ScanRepositoryResponse
+ */
+export type ScanRepositoryResponse = Message<"konfidence.repository.v1alpha1.ScanRepositoryResponse"> & {
+  /**
+   * @generated from field: konfidence.repository.v1alpha1.Repository repository = 1;
+   */
+  repository?: Repository | undefined;
+};
+
+/**
+ * Describes the message konfidence.repository.v1alpha1.ScanRepositoryResponse.
+ * Use `create(ScanRepositoryResponseSchema)` to create a new message.
+ */
+export const ScanRepositoryResponseSchema: GenMessage<ScanRepositoryResponse> = /*@__PURE__*/
+  messageDesc(file_konfidence_repository_v1alpha1_repository_service, 14);
+
+/**
+ * @generated from enum konfidence.repository.v1alpha1.ScanStatus
+ */
+export enum ScanStatus {
+  /**
+   * @generated from enum value: SCAN_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SCAN_STATUS_NEVER_SCANNED = 1;
+   */
+  NEVER_SCANNED = 1,
+
+  /**
+   * The last scan succeeded.
+   *
+   * @generated from enum value: SCAN_STATUS_SCANNED = 2;
+   */
+  SCANNED = 2,
+
+  /**
+   * The last scan failed, fewer than 3 in a row.
+   *
+   * @generated from enum value: SCAN_STATUS_FAILING = 3;
+   */
+  FAILING = 3,
+
+  /**
+   * 3 or more failures in a row, the interval grows.
+   *
+   * @generated from enum value: SCAN_STATUS_SLOWED = 4;
+   */
+  SLOWED = 4,
+
+  /**
+   * The job of scan_job_id waits or runs (D-1032).
+   *
+   * @generated from enum value: SCAN_STATUS_SCANNING = 5;
+   */
+  SCANNING = 5,
+}
+
+/**
+ * Describes the enum konfidence.repository.v1alpha1.ScanStatus.
+ */
+export const ScanStatusSchema: GenEnum<ScanStatus> = /*@__PURE__*/
+  enumDesc(file_konfidence_repository_v1alpha1_repository_service, 0);
+
+/**
+ * @generated from enum konfidence.repository.v1alpha1.ScanError
+ */
+export enum ScanError {
+  /**
+   * @generated from enum value: SCAN_ERROR_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SCAN_ERROR_CREDENTIAL_REFUSED = 1;
+   */
+  CREDENTIAL_REFUSED = 1,
+
+  /**
+   * @generated from enum value: SCAN_ERROR_REPOSITORY_NOT_FOUND = 2;
+   */
+  REPOSITORY_NOT_FOUND = 2,
+
+  /**
+   * @generated from enum value: SCAN_ERROR_NO_MATCHING_REF = 3;
+   */
+  NO_MATCHING_REF = 3,
+
+  /**
+   * @generated from enum value: SCAN_ERROR_LIMIT_EXCEEDED = 4;
+   */
+  LIMIT_EXCEEDED = 4,
+
+  /**
+   * @generated from enum value: SCAN_ERROR_UNSUPPORTED_PATH = 5;
+   */
+  UNSUPPORTED_PATH = 5,
+
+  /**
+   * @generated from enum value: SCAN_ERROR_INTERNAL = 6;
+   */
+  INTERNAL = 6,
+}
+
+/**
+ * Describes the enum konfidence.repository.v1alpha1.ScanError.
+ */
+export const ScanErrorSchema: GenEnum<ScanError> = /*@__PURE__*/
+  enumDesc(file_konfidence_repository_v1alpha1_repository_service, 1);
 
 /**
  * @generated from enum konfidence.repository.v1alpha1.CredentialKind
@@ -424,7 +627,37 @@ export enum CredentialKind {
  * Describes the enum konfidence.repository.v1alpha1.CredentialKind.
  */
 export const CredentialKindSchema: GenEnum<CredentialKind> = /*@__PURE__*/
-  enumDesc(file_konfidence_repository_v1alpha1_repository_service, 0);
+  enumDesc(file_konfidence_repository_v1alpha1_repository_service, 2);
+
+/**
+ * @generated from enum konfidence.repository.v1alpha1.TokenType
+ */
+export enum TokenType {
+  /**
+   * @generated from enum value: TOKEN_TYPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * ghp_...
+   *
+   * @generated from enum value: TOKEN_TYPE_CLASSIC = 1;
+   */
+  CLASSIC = 1,
+
+  /**
+   * github_pat_...
+   *
+   * @generated from enum value: TOKEN_TYPE_FINE_GRAINED = 2;
+   */
+  FINE_GRAINED = 2,
+}
+
+/**
+ * Describes the enum konfidence.repository.v1alpha1.TokenType.
+ */
+export const TokenTypeSchema: GenEnum<TokenType> = /*@__PURE__*/
+  enumDesc(file_konfidence_repository_v1alpha1_repository_service, 3);
 
 /**
  * @generated from enum konfidence.repository.v1alpha1.RepositoryErrorReason
@@ -447,7 +680,7 @@ export enum RepositoryErrorReason {
  * Describes the enum konfidence.repository.v1alpha1.RepositoryErrorReason.
  */
 export const RepositoryErrorReasonSchema: GenEnum<RepositoryErrorReason> = /*@__PURE__*/
-  enumDesc(file_konfidence_repository_v1alpha1_repository_service, 1);
+  enumDesc(file_konfidence_repository_v1alpha1_repository_service, 4);
 
 /**
  * RepositoryService serves the members of a project (repository spec §5).
@@ -494,6 +727,16 @@ export const RepositoryService: GenService<{
     methodKind: "unary";
     input: typeof CreateCredentialRequestSchema;
     output: typeof CreateCredentialResponseSchema;
+  },
+  /**
+   * ScanRepository starts a scan at once. A second press finds the waiting scan (D-1027, D-1028).
+   *
+   * @generated from rpc konfidence.repository.v1alpha1.RepositoryService.ScanRepository
+   */
+  scanRepository: {
+    methodKind: "unary";
+    input: typeof ScanRepositoryRequestSchema;
+    output: typeof ScanRepositoryResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_konfidence_repository_v1alpha1_repository_service, 0);

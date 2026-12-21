@@ -12,6 +12,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	_ "konfidence.cloud/api/konfidence/access/v1alpha1"
 	reflect "reflect"
 	sync "sync"
@@ -24,6 +25,129 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+type ScanStatus int32
+
+const (
+	ScanStatus_SCAN_STATUS_UNSPECIFIED   ScanStatus = 0
+	ScanStatus_SCAN_STATUS_NEVER_SCANNED ScanStatus = 1
+	// The last scan succeeded.
+	ScanStatus_SCAN_STATUS_SCANNED ScanStatus = 2
+	// The last scan failed, fewer than 3 in a row.
+	ScanStatus_SCAN_STATUS_FAILING ScanStatus = 3
+	// 3 or more failures in a row, the interval grows.
+	ScanStatus_SCAN_STATUS_SLOWED ScanStatus = 4
+	// The job of scan_job_id waits or runs (D-1032).
+	ScanStatus_SCAN_STATUS_SCANNING ScanStatus = 5
+)
+
+// Enum value maps for ScanStatus.
+var (
+	ScanStatus_name = map[int32]string{
+		0: "SCAN_STATUS_UNSPECIFIED",
+		1: "SCAN_STATUS_NEVER_SCANNED",
+		2: "SCAN_STATUS_SCANNED",
+		3: "SCAN_STATUS_FAILING",
+		4: "SCAN_STATUS_SLOWED",
+		5: "SCAN_STATUS_SCANNING",
+	}
+	ScanStatus_value = map[string]int32{
+		"SCAN_STATUS_UNSPECIFIED":   0,
+		"SCAN_STATUS_NEVER_SCANNED": 1,
+		"SCAN_STATUS_SCANNED":       2,
+		"SCAN_STATUS_FAILING":       3,
+		"SCAN_STATUS_SLOWED":        4,
+		"SCAN_STATUS_SCANNING":      5,
+	}
+)
+
+func (x ScanStatus) Enum() *ScanStatus {
+	p := new(ScanStatus)
+	*p = x
+	return p
+}
+
+func (x ScanStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ScanStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[0].Descriptor()
+}
+
+func (ScanStatus) Type() protoreflect.EnumType {
+	return &file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[0]
+}
+
+func (x ScanStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ScanStatus.Descriptor instead.
+func (ScanStatus) EnumDescriptor() ([]byte, []int) {
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{0}
+}
+
+type ScanError int32
+
+const (
+	ScanError_SCAN_ERROR_UNSPECIFIED          ScanError = 0
+	ScanError_SCAN_ERROR_CREDENTIAL_REFUSED   ScanError = 1
+	ScanError_SCAN_ERROR_REPOSITORY_NOT_FOUND ScanError = 2
+	ScanError_SCAN_ERROR_NO_MATCHING_REF      ScanError = 3
+	ScanError_SCAN_ERROR_LIMIT_EXCEEDED       ScanError = 4
+	ScanError_SCAN_ERROR_UNSUPPORTED_PATH     ScanError = 5
+	ScanError_SCAN_ERROR_INTERNAL             ScanError = 6
+)
+
+// Enum value maps for ScanError.
+var (
+	ScanError_name = map[int32]string{
+		0: "SCAN_ERROR_UNSPECIFIED",
+		1: "SCAN_ERROR_CREDENTIAL_REFUSED",
+		2: "SCAN_ERROR_REPOSITORY_NOT_FOUND",
+		3: "SCAN_ERROR_NO_MATCHING_REF",
+		4: "SCAN_ERROR_LIMIT_EXCEEDED",
+		5: "SCAN_ERROR_UNSUPPORTED_PATH",
+		6: "SCAN_ERROR_INTERNAL",
+	}
+	ScanError_value = map[string]int32{
+		"SCAN_ERROR_UNSPECIFIED":          0,
+		"SCAN_ERROR_CREDENTIAL_REFUSED":   1,
+		"SCAN_ERROR_REPOSITORY_NOT_FOUND": 2,
+		"SCAN_ERROR_NO_MATCHING_REF":      3,
+		"SCAN_ERROR_LIMIT_EXCEEDED":       4,
+		"SCAN_ERROR_UNSUPPORTED_PATH":     5,
+		"SCAN_ERROR_INTERNAL":             6,
+	}
+)
+
+func (x ScanError) Enum() *ScanError {
+	p := new(ScanError)
+	*p = x
+	return p
+}
+
+func (x ScanError) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ScanError) Descriptor() protoreflect.EnumDescriptor {
+	return file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[1].Descriptor()
+}
+
+func (ScanError) Type() protoreflect.EnumType {
+	return &file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[1]
+}
+
+func (x ScanError) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ScanError.Descriptor instead.
+func (ScanError) EnumDescriptor() ([]byte, []int) {
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{1}
+}
 
 type CredentialKind int32
 
@@ -61,11 +185,11 @@ func (x CredentialKind) String() string {
 }
 
 func (CredentialKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[0].Descriptor()
+	return file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[2].Descriptor()
 }
 
 func (CredentialKind) Type() protoreflect.EnumType {
-	return &file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[0]
+	return &file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[2]
 }
 
 func (x CredentialKind) Number() protoreflect.EnumNumber {
@@ -74,7 +198,58 @@ func (x CredentialKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CredentialKind.Descriptor instead.
 func (CredentialKind) EnumDescriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{0}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{2}
+}
+
+type TokenType int32
+
+const (
+	TokenType_TOKEN_TYPE_UNSPECIFIED TokenType = 0
+	// ghp_...
+	TokenType_TOKEN_TYPE_CLASSIC TokenType = 1
+	// github_pat_...
+	TokenType_TOKEN_TYPE_FINE_GRAINED TokenType = 2
+)
+
+// Enum value maps for TokenType.
+var (
+	TokenType_name = map[int32]string{
+		0: "TOKEN_TYPE_UNSPECIFIED",
+		1: "TOKEN_TYPE_CLASSIC",
+		2: "TOKEN_TYPE_FINE_GRAINED",
+	}
+	TokenType_value = map[string]int32{
+		"TOKEN_TYPE_UNSPECIFIED":  0,
+		"TOKEN_TYPE_CLASSIC":      1,
+		"TOKEN_TYPE_FINE_GRAINED": 2,
+	}
+)
+
+func (x TokenType) Enum() *TokenType {
+	p := new(TokenType)
+	*p = x
+	return p
+}
+
+func (x TokenType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TokenType) Descriptor() protoreflect.EnumDescriptor {
+	return file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[3].Descriptor()
+}
+
+func (TokenType) Type() protoreflect.EnumType {
+	return &file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[3]
+}
+
+func (x TokenType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TokenType.Descriptor instead.
+func (TokenType) EnumDescriptor() ([]byte, []int) {
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{3}
 }
 
 type RepositoryErrorReason int32
@@ -108,11 +283,11 @@ func (x RepositoryErrorReason) String() string {
 }
 
 func (RepositoryErrorReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[1].Descriptor()
+	return file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[4].Descriptor()
 }
 
 func (RepositoryErrorReason) Type() protoreflect.EnumType {
-	return &file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[1]
+	return &file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes[4]
 }
 
 func (x RepositoryErrorReason) Number() protoreflect.EnumNumber {
@@ -121,7 +296,7 @@ func (x RepositoryErrorReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RepositoryErrorReason.Descriptor instead.
 func (RepositoryErrorReason) EnumDescriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{1}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{4}
 }
 
 type Repository struct {
@@ -134,8 +309,10 @@ type Repository struct {
 	// The core stores and returns the canonical form.
 	Url string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
 	// crd_… of the same project, empty for a public repository.
-	CredentialId  string `protobuf:"bytes,4,opt,name=credential_id,json=credentialId,proto3" json:"credential_id,omitempty"`
-	Etag          string `protobuf:"bytes,5,opt,name=etag,proto3" json:"etag,omitempty"`
+	CredentialId string `protobuf:"bytes,4,opt,name=credential_id,json=credentialId,proto3" json:"credential_id,omitempty"`
+	Etag         string `protobuf:"bytes,5,opt,name=etag,proto3" json:"etag,omitempty"`
+	// Output only (D-1019).
+	ScanState     *ScanState `protobuf:"bytes,6,opt,name=scan_state,json=scanState,proto3" json:"scan_state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -205,6 +382,101 @@ func (x *Repository) GetEtag() string {
 	return ""
 }
 
+func (x *Repository) GetScanState() *ScanState {
+	if x != nil {
+		return x.ScanState
+	}
+	return nil
+}
+
+type ScanState struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Status ScanStatus             `protobuf:"varint,1,opt,name=status,proto3,enum=konfidence.repository.v1alpha1.ScanStatus" json:"status,omitempty"`
+	// The end of the last successful scan.
+	ScannedAt  *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=scanned_at,json=scannedAt,proto3" json:"scanned_at,omitempty"`
+	NextScanAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=next_scan_at,json=nextScanAt,proto3" json:"next_scan_at,omitempty"`
+	// Failed scans in a row.
+	Failures int32 `protobuf:"varint,4,opt,name=failures,proto3" json:"failures,omitempty"`
+	// Set when the last scan failed.
+	Error ScanError `protobuf:"varint,5,opt,name=error,proto3,enum=konfidence.repository.v1alpha1.ScanError" json:"error,omitempty"`
+	// The ref, the limit, or the path of error.
+	ErrorParam    string `protobuf:"bytes,6,opt,name=error_param,json=errorParam,proto3" json:"error_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScanState) Reset() {
+	*x = ScanState{}
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScanState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScanState) ProtoMessage() {}
+
+func (x *ScanState) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScanState.ProtoReflect.Descriptor instead.
+func (*ScanState) Descriptor() ([]byte, []int) {
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ScanState) GetStatus() ScanStatus {
+	if x != nil {
+		return x.Status
+	}
+	return ScanStatus_SCAN_STATUS_UNSPECIFIED
+}
+
+func (x *ScanState) GetScannedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ScannedAt
+	}
+	return nil
+}
+
+func (x *ScanState) GetNextScanAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NextScanAt
+	}
+	return nil
+}
+
+func (x *ScanState) GetFailures() int32 {
+	if x != nil {
+		return x.Failures
+	}
+	return 0
+}
+
+func (x *ScanState) GetError() ScanError {
+	if x != nil {
+		return x.Error
+	}
+	return ScanError_SCAN_ERROR_UNSPECIFIED
+}
+
+func (x *ScanState) GetErrorParam() string {
+	if x != nil {
+		return x.ErrorParam
+	}
+	return ""
+}
+
 // The metadata of a credential. No message carries its secret or its ciphertext.
 type Credential struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -220,13 +492,15 @@ type Credential struct {
 	// Only for GITHUB_APP.
 	GithubInstallationId int64  `protobuf:"varint,6,opt,name=github_installation_id,json=githubInstallationId,proto3" json:"github_installation_id,omitempty"`
 	Etag                 string `protobuf:"bytes,7,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Output only, for a Personal Access Token.
+	TokenType     TokenType `protobuf:"varint,8,opt,name=token_type,json=tokenType,proto3,enum=konfidence.repository.v1alpha1.TokenType" json:"token_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Credential) Reset() {
 	*x = Credential{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[1]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -238,7 +512,7 @@ func (x *Credential) String() string {
 func (*Credential) ProtoMessage() {}
 
 func (x *Credential) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[1]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -251,7 +525,7 @@ func (x *Credential) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Credential.ProtoReflect.Descriptor instead.
 func (*Credential) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{1}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Credential) GetId() string {
@@ -303,6 +577,13 @@ func (x *Credential) GetEtag() string {
 	return ""
 }
 
+func (x *Credential) GetTokenType() TokenType {
+	if x != nil {
+		return x.TokenType
+	}
+	return TokenType_TOKEN_TYPE_UNSPECIFIED
+}
+
 type ListRepositoriesRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
@@ -315,7 +596,7 @@ type ListRepositoriesRequest struct {
 
 func (x *ListRepositoriesRequest) Reset() {
 	*x = ListRepositoriesRequest{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[2]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -327,7 +608,7 @@ func (x *ListRepositoriesRequest) String() string {
 func (*ListRepositoriesRequest) ProtoMessage() {}
 
 func (x *ListRepositoriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[2]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -340,7 +621,7 @@ func (x *ListRepositoriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRepositoriesRequest.ProtoReflect.Descriptor instead.
 func (*ListRepositoriesRequest) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{2}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListRepositoriesRequest) GetOrganisationId() string {
@@ -382,7 +663,7 @@ type ListRepositoriesResponse struct {
 
 func (x *ListRepositoriesResponse) Reset() {
 	*x = ListRepositoriesResponse{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[3]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -394,7 +675,7 @@ func (x *ListRepositoriesResponse) String() string {
 func (*ListRepositoriesResponse) ProtoMessage() {}
 
 func (x *ListRepositoriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[3]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -407,7 +688,7 @@ func (x *ListRepositoriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRepositoriesResponse.ProtoReflect.Descriptor instead.
 func (*ListRepositoriesResponse) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{3}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListRepositoriesResponse) GetRepositories() []*Repository {
@@ -443,7 +724,7 @@ type CreateRepositoryRequest struct {
 
 func (x *CreateRepositoryRequest) Reset() {
 	*x = CreateRepositoryRequest{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[4]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -455,7 +736,7 @@ func (x *CreateRepositoryRequest) String() string {
 func (*CreateRepositoryRequest) ProtoMessage() {}
 
 func (x *CreateRepositoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[4]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -468,7 +749,7 @@ func (x *CreateRepositoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRepositoryRequest.ProtoReflect.Descriptor instead.
 func (*CreateRepositoryRequest) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{4}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateRepositoryRequest) GetOrganisationId() string {
@@ -501,7 +782,7 @@ type CreateRepositoryResponse struct {
 
 func (x *CreateRepositoryResponse) Reset() {
 	*x = CreateRepositoryResponse{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[5]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -513,7 +794,7 @@ func (x *CreateRepositoryResponse) String() string {
 func (*CreateRepositoryResponse) ProtoMessage() {}
 
 func (x *CreateRepositoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[5]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -526,7 +807,7 @@ func (x *CreateRepositoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRepositoryResponse.ProtoReflect.Descriptor instead.
 func (*CreateRepositoryResponse) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{5}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateRepositoryResponse) GetRepository() *Repository {
@@ -549,7 +830,7 @@ type UpdateRepositoryRequest struct {
 
 func (x *UpdateRepositoryRequest) Reset() {
 	*x = UpdateRepositoryRequest{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[6]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -561,7 +842,7 @@ func (x *UpdateRepositoryRequest) String() string {
 func (*UpdateRepositoryRequest) ProtoMessage() {}
 
 func (x *UpdateRepositoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[6]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -574,7 +855,7 @@ func (x *UpdateRepositoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRepositoryRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRepositoryRequest) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{6}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *UpdateRepositoryRequest) GetOrganisationId() string {
@@ -614,7 +895,7 @@ type UpdateRepositoryResponse struct {
 
 func (x *UpdateRepositoryResponse) Reset() {
 	*x = UpdateRepositoryResponse{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[7]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -626,7 +907,7 @@ func (x *UpdateRepositoryResponse) String() string {
 func (*UpdateRepositoryResponse) ProtoMessage() {}
 
 func (x *UpdateRepositoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[7]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -639,7 +920,7 @@ func (x *UpdateRepositoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRepositoryResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRepositoryResponse) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{7}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateRepositoryResponse) GetRepository() *Repository {
@@ -661,7 +942,7 @@ type ListCredentialsRequest struct {
 
 func (x *ListCredentialsRequest) Reset() {
 	*x = ListCredentialsRequest{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[8]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -673,7 +954,7 @@ func (x *ListCredentialsRequest) String() string {
 func (*ListCredentialsRequest) ProtoMessage() {}
 
 func (x *ListCredentialsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[8]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -686,7 +967,7 @@ func (x *ListCredentialsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCredentialsRequest.ProtoReflect.Descriptor instead.
 func (*ListCredentialsRequest) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{8}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListCredentialsRequest) GetOrganisationId() string {
@@ -728,7 +1009,7 @@ type ListCredentialsResponse struct {
 
 func (x *ListCredentialsResponse) Reset() {
 	*x = ListCredentialsResponse{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[9]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -740,7 +1021,7 @@ func (x *ListCredentialsResponse) String() string {
 func (*ListCredentialsResponse) ProtoMessage() {}
 
 func (x *ListCredentialsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[9]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -753,7 +1034,7 @@ func (x *ListCredentialsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCredentialsResponse.ProtoReflect.Descriptor instead.
 func (*ListCredentialsResponse) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{9}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListCredentialsResponse) GetCredentials() []*Credential {
@@ -792,7 +1073,7 @@ type CreateCredentialRequest struct {
 
 func (x *CreateCredentialRequest) Reset() {
 	*x = CreateCredentialRequest{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[10]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -804,7 +1085,7 @@ func (x *CreateCredentialRequest) String() string {
 func (*CreateCredentialRequest) ProtoMessage() {}
 
 func (x *CreateCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[10]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -817,7 +1098,7 @@ func (x *CreateCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCredentialRequest.ProtoReflect.Descriptor instead.
 func (*CreateCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{10}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateCredentialRequest) GetProjectId() string {
@@ -864,7 +1145,7 @@ type CreateCredentialResponse struct {
 
 func (x *CreateCredentialResponse) Reset() {
 	*x = CreateCredentialResponse{}
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[11]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -876,7 +1157,7 @@ func (x *CreateCredentialResponse) String() string {
 func (*CreateCredentialResponse) ProtoMessage() {}
 
 func (x *CreateCredentialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[11]
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -889,7 +1170,7 @@ func (x *CreateCredentialResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCredentialResponse.ProtoReflect.Descriptor instead.
 func (*CreateCredentialResponse) Descriptor() ([]byte, []int) {
-	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{11}
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CreateCredentialResponse) GetCredential() *Credential {
@@ -899,11 +1180,115 @@ func (x *CreateCredentialResponse) GetCredential() *Credential {
 	return nil
 }
 
+type ScanRepositoryRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	ProjectId      string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	RepositoryId   string                 `protobuf:"bytes,3,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ScanRepositoryRequest) Reset() {
+	*x = ScanRepositoryRequest{}
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScanRepositoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScanRepositoryRequest) ProtoMessage() {}
+
+func (x *ScanRepositoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScanRepositoryRequest.ProtoReflect.Descriptor instead.
+func (*ScanRepositoryRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ScanRepositoryRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *ScanRepositoryRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ScanRepositoryRequest) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+type ScanRepositoryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Repository    *Repository            `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScanRepositoryResponse) Reset() {
+	*x = ScanRepositoryResponse{}
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScanRepositoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScanRepositoryResponse) ProtoMessage() {}
+
+func (x *ScanRepositoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScanRepositoryResponse.ProtoReflect.Descriptor instead.
+func (*ScanRepositoryResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ScanRepositoryResponse) GetRepository() *Repository {
+	if x != nil {
+		return x.Repository
+	}
+	return nil
+}
+
 var File_konfidence_repository_v1alpha1_repository_service_proto protoreflect.FileDescriptor
 
 const file_konfidence_repository_v1alpha1_repository_service_proto_rawDesc = "" +
 	"\n" +
-	"7konfidence/repository/v1alpha1/repository_service.proto\x12\x1ekonfidence.repository.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a'konfidence/access/v1alpha1/access.proto\"\x9a\a\n" +
+	"7konfidence/repository/v1alpha1/repository_service.proto\x12\x1ekonfidence.repository.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"\xe4\a\n" +
 	"\n" +
 	"Repository\x126\n" +
 	"\x02id\x18\x01 \x01(\tB&\xbaH#r!2\x1f^(rep_[0-9a-hjkmnp-tv-z]{26})?$R\x02id\x12\x1d\n" +
@@ -912,7 +1297,19 @@ const file_konfidence_repository_v1alpha1_repository_service_proto_rawDesc = "" 
 	"\x03url\x18\x03 \x01(\tB\xc0\x05\xbaH\xbc\x05\xba\x01\xb0\x05\n" +
 	"\x13repository.url_form\x12Rurl must be https://github.com/<owner>/<name> or git@github.com:<owner>/<name>.git\x1a\xc4\x04this == '' || (this.matches('^(?i:https://github[.]com)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$|^git@github[.]com:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') && !(this.replace('git@github.com:', 'https://github.com/').split('/')[3] in ['.', '..']) && !((this.replace('git@github.com:', 'https://github.com/').split('/')[4].endsWith('.git') ? this.replace('git@github.com:', 'https://github.com/').split('/')[4].substring(0, size(this.replace('git@github.com:', 'https://github.com/').split('/')[4]) - 4) : this.replace('git@github.com:', 'https://github.com/').split('/')[4]) in ['', '.', '..']))\xd8\x01\x01r\x03\x18\x80\x04R\x03url\x12K\n" +
 	"\rcredential_id\x18\x04 \x01(\tB&\xbaH#r!2\x1f^(crd_[0-9a-hjkmnp-tv-z]{26})?$R\fcredentialId\x12\x12\n" +
-	"\x04etag\x18\x05 \x01(\tR\x04etag\"\x93\x04\n" +
+	"\x04etag\x18\x05 \x01(\tR\x04etag\x12H\n" +
+	"\n" +
+	"scan_state\x18\x06 \x01(\v2).konfidence.repository.v1alpha1.ScanStateR\tscanState\"\xc6\x02\n" +
+	"\tScanState\x12B\n" +
+	"\x06status\x18\x01 \x01(\x0e2*.konfidence.repository.v1alpha1.ScanStatusR\x06status\x129\n" +
+	"\n" +
+	"scanned_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tscannedAt\x12<\n" +
+	"\fnext_scan_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"nextScanAt\x12\x1a\n" +
+	"\bfailures\x18\x04 \x01(\x05R\bfailures\x12?\n" +
+	"\x05error\x18\x05 \x01(\x0e2).konfidence.repository.v1alpha1.ScanErrorR\x05error\x12\x1f\n" +
+	"\verror_param\x18\x06 \x01(\tR\n" +
+	"errorParam\"\xdd\x04\n" +
 	"\n" +
 	"Credential\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -923,7 +1320,9 @@ const file_konfidence_repository_v1alpha1_repository_service_proto_rawDesc = "" 
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04kind\x12+\n" +
 	"\rgithub_app_id\x18\x05 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\vgithubAppId\x12=\n" +
 	"\x16github_installation_id\x18\x06 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x14githubInstallationId\x12\x12\n" +
-	"\x04etag\x18\a \x01(\tR\x04etag:\xe6\x01\xbaH\xe2\x01\x1a\xdf\x01\n" +
+	"\x04etag\x18\a \x01(\tR\x04etag\x12H\n" +
+	"\n" +
+	"token_type\x18\b \x01(\x0e2).konfidence.repository.v1alpha1.TokenTypeR\ttokenType:\xe6\x01\xbaH\xe2\x01\x1a\xdf\x01\n" +
 	"\x12credential.app_ids\x12:a GitHub App needs both IDs, and another kind carries none\x1a\x8c\x01this.kind == 1 ? (this.github_app_id > 0 && this.github_installation_id > 0) : (this.github_app_id == 0 && this.github_installation_id == 0)\"\xfa\x01\n" +
 	"\x17ListRepositoriesRequest\x12L\n" +
 	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
@@ -990,16 +1389,44 @@ const file_konfidence_repository_v1alpha1_repository_service_proto_rawDesc = "" 
 	"\x18CreateCredentialResponse\x12J\n" +
 	"\n" +
 	"credential\x18\x01 \x01(\v2*.konfidence.repository.v1alpha1.CredentialR\n" +
-	"credential*\x99\x01\n" +
+	"credential\"\xf3\x01\n" +
+	"\x15ScanRepositoryRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^prj_[0-9a-hjkmnp-tv-z]{26}$R\tprojectId\x12H\n" +
+	"\rrepository_id\x18\x03 \x01(\tB#\xbaH r\x1e2\x1c^rep_[0-9a-hjkmnp-tv-z]{26}$R\frepositoryId\"d\n" +
+	"\x16ScanRepositoryResponse\x12J\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\v2*.konfidence.repository.v1alpha1.RepositoryR\n" +
+	"repository*\xac\x01\n" +
+	"\n" +
+	"ScanStatus\x12\x1b\n" +
+	"\x17SCAN_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19SCAN_STATUS_NEVER_SCANNED\x10\x01\x12\x17\n" +
+	"\x13SCAN_STATUS_SCANNED\x10\x02\x12\x17\n" +
+	"\x13SCAN_STATUS_FAILING\x10\x03\x12\x16\n" +
+	"\x12SCAN_STATUS_SLOWED\x10\x04\x12\x18\n" +
+	"\x14SCAN_STATUS_SCANNING\x10\x05*\xe8\x01\n" +
+	"\tScanError\x12\x1a\n" +
+	"\x16SCAN_ERROR_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dSCAN_ERROR_CREDENTIAL_REFUSED\x10\x01\x12#\n" +
+	"\x1fSCAN_ERROR_REPOSITORY_NOT_FOUND\x10\x02\x12\x1e\n" +
+	"\x1aSCAN_ERROR_NO_MATCHING_REF\x10\x03\x12\x1d\n" +
+	"\x19SCAN_ERROR_LIMIT_EXCEEDED\x10\x04\x12\x1f\n" +
+	"\x1bSCAN_ERROR_UNSUPPORTED_PATH\x10\x05\x12\x17\n" +
+	"\x13SCAN_ERROR_INTERNAL\x10\x06*\x99\x01\n" +
 	"\x0eCredentialKind\x12\x1f\n" +
 	"\x1bCREDENTIAL_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aCREDENTIAL_KIND_GITHUB_APP\x10\x01\x12)\n" +
 	"%CREDENTIAL_KIND_PERSONAL_ACCESS_TOKEN\x10\x02\x12\x1b\n" +
-	"\x17CREDENTIAL_KIND_SSH_KEY\x10\x03*[\n" +
+	"\x17CREDENTIAL_KIND_SSH_KEY\x10\x03*\\\n" +
+	"\tTokenType\x12\x1a\n" +
+	"\x16TOKEN_TYPE_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12TOKEN_TYPE_CLASSIC\x10\x01\x12\x1b\n" +
+	"\x17TOKEN_TYPE_FINE_GRAINED\x10\x02*[\n" +
 	"\x15RepositoryErrorReason\x12'\n" +
 	"#REPOSITORY_ERROR_REASON_UNSPECIFIED\x10\x00\x12\x19\n" +
-	"\x15CREDENTIAL_NAME_TAKEN\x10\x012\xc7\n" +
-	"\n" +
+	"\x15CREDENTIAL_NAME_TAKEN\x10\x012\xdd\f\n" +
 	"\x11RepositoryService\x12\xff\x01\n" +
 	"\x10ListRepositories\x127.konfidence.repository.v1alpha1.ListRepositoriesRequest\x1a8.konfidence.repository.v1alpha1.ListRepositoriesResponse\"x\xc2\xf3\x18\x1c\n" +
 	"\x1a\n" +
@@ -1021,7 +1448,11 @@ const file_konfidence_repository_v1alpha1_repository_service_proto_rawDesc = "" 
 	"\x10CreateCredential\x127.konfidence.repository.v1alpha1.CreateCredentialRequest\x1a8.konfidence.repository.v1alpha1.CreateCredentialResponse\"~\xc2\xf3\x18 \n" +
 	"\x1e\n" +
 	"\x10application.edit\x12\n" +
-	"project_id\x82\xd3\xe4\x93\x02T:\x01*\"O/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/credentialsB\x9e\x02\n" +
+	"project_id\x82\xd3\xe4\x93\x02T:\x01*\"O/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/credentials\x12\x93\x02\n" +
+	"\x0eScanRepository\x125.konfidence.repository.v1alpha1.ScanRepositoryRequest\x1a6.konfidence.repository.v1alpha1.ScanRepositoryResponse\"\x91\x01\xc2\xf3\x18 \n" +
+	"\x1e\n" +
+	"\x10application.edit\x12\n" +
+	"project_id\x82\xd3\xe4\x93\x02g\"e/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/repositories/{repository_id}:scanB\x9e\x02\n" +
 	"\"com.konfidence.repository.v1alpha1B\x16RepositoryServiceProtoP\x01ZFkonfidence.cloud/api/konfidence/repository/v1alpha1;repositoryv1alpha1\xa2\x02\x03KRX\xaa\x02\x1eKonfidence.Repository.V1alpha1\xca\x02\x1eKonfidence\\Repository\\V1alpha1\xe2\x02*Konfidence\\Repository\\V1alpha1\\GPBMetadata\xea\x02 Konfidence::Repository::V1alpha1b\x06proto3"
 
 var (
@@ -1036,51 +1467,67 @@ func file_konfidence_repository_v1alpha1_repository_service_proto_rawDescGZIP() 
 	return file_konfidence_repository_v1alpha1_repository_service_proto_rawDescData
 }
 
-var file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_konfidence_repository_v1alpha1_repository_service_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_konfidence_repository_v1alpha1_repository_service_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_konfidence_repository_v1alpha1_repository_service_proto_goTypes = []any{
-	(CredentialKind)(0),              // 0: konfidence.repository.v1alpha1.CredentialKind
-	(RepositoryErrorReason)(0),       // 1: konfidence.repository.v1alpha1.RepositoryErrorReason
-	(*Repository)(nil),               // 2: konfidence.repository.v1alpha1.Repository
-	(*Credential)(nil),               // 3: konfidence.repository.v1alpha1.Credential
-	(*ListRepositoriesRequest)(nil),  // 4: konfidence.repository.v1alpha1.ListRepositoriesRequest
-	(*ListRepositoriesResponse)(nil), // 5: konfidence.repository.v1alpha1.ListRepositoriesResponse
-	(*CreateRepositoryRequest)(nil),  // 6: konfidence.repository.v1alpha1.CreateRepositoryRequest
-	(*CreateRepositoryResponse)(nil), // 7: konfidence.repository.v1alpha1.CreateRepositoryResponse
-	(*UpdateRepositoryRequest)(nil),  // 8: konfidence.repository.v1alpha1.UpdateRepositoryRequest
-	(*UpdateRepositoryResponse)(nil), // 9: konfidence.repository.v1alpha1.UpdateRepositoryResponse
-	(*ListCredentialsRequest)(nil),   // 10: konfidence.repository.v1alpha1.ListCredentialsRequest
-	(*ListCredentialsResponse)(nil),  // 11: konfidence.repository.v1alpha1.ListCredentialsResponse
-	(*CreateCredentialRequest)(nil),  // 12: konfidence.repository.v1alpha1.CreateCredentialRequest
-	(*CreateCredentialResponse)(nil), // 13: konfidence.repository.v1alpha1.CreateCredentialResponse
-	(*fieldmaskpb.FieldMask)(nil),    // 14: google.protobuf.FieldMask
+	(ScanStatus)(0),                  // 0: konfidence.repository.v1alpha1.ScanStatus
+	(ScanError)(0),                   // 1: konfidence.repository.v1alpha1.ScanError
+	(CredentialKind)(0),              // 2: konfidence.repository.v1alpha1.CredentialKind
+	(TokenType)(0),                   // 3: konfidence.repository.v1alpha1.TokenType
+	(RepositoryErrorReason)(0),       // 4: konfidence.repository.v1alpha1.RepositoryErrorReason
+	(*Repository)(nil),               // 5: konfidence.repository.v1alpha1.Repository
+	(*ScanState)(nil),                // 6: konfidence.repository.v1alpha1.ScanState
+	(*Credential)(nil),               // 7: konfidence.repository.v1alpha1.Credential
+	(*ListRepositoriesRequest)(nil),  // 8: konfidence.repository.v1alpha1.ListRepositoriesRequest
+	(*ListRepositoriesResponse)(nil), // 9: konfidence.repository.v1alpha1.ListRepositoriesResponse
+	(*CreateRepositoryRequest)(nil),  // 10: konfidence.repository.v1alpha1.CreateRepositoryRequest
+	(*CreateRepositoryResponse)(nil), // 11: konfidence.repository.v1alpha1.CreateRepositoryResponse
+	(*UpdateRepositoryRequest)(nil),  // 12: konfidence.repository.v1alpha1.UpdateRepositoryRequest
+	(*UpdateRepositoryResponse)(nil), // 13: konfidence.repository.v1alpha1.UpdateRepositoryResponse
+	(*ListCredentialsRequest)(nil),   // 14: konfidence.repository.v1alpha1.ListCredentialsRequest
+	(*ListCredentialsResponse)(nil),  // 15: konfidence.repository.v1alpha1.ListCredentialsResponse
+	(*CreateCredentialRequest)(nil),  // 16: konfidence.repository.v1alpha1.CreateCredentialRequest
+	(*CreateCredentialResponse)(nil), // 17: konfidence.repository.v1alpha1.CreateCredentialResponse
+	(*ScanRepositoryRequest)(nil),    // 18: konfidence.repository.v1alpha1.ScanRepositoryRequest
+	(*ScanRepositoryResponse)(nil),   // 19: konfidence.repository.v1alpha1.ScanRepositoryResponse
+	(*timestamppb.Timestamp)(nil),    // 20: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),    // 21: google.protobuf.FieldMask
 }
 var file_konfidence_repository_v1alpha1_repository_service_proto_depIdxs = []int32{
-	0,  // 0: konfidence.repository.v1alpha1.Credential.kind:type_name -> konfidence.repository.v1alpha1.CredentialKind
-	2,  // 1: konfidence.repository.v1alpha1.ListRepositoriesResponse.repositories:type_name -> konfidence.repository.v1alpha1.Repository
-	2,  // 2: konfidence.repository.v1alpha1.CreateRepositoryRequest.repository:type_name -> konfidence.repository.v1alpha1.Repository
-	2,  // 3: konfidence.repository.v1alpha1.CreateRepositoryResponse.repository:type_name -> konfidence.repository.v1alpha1.Repository
-	2,  // 4: konfidence.repository.v1alpha1.UpdateRepositoryRequest.repository:type_name -> konfidence.repository.v1alpha1.Repository
-	14, // 5: konfidence.repository.v1alpha1.UpdateRepositoryRequest.update_mask:type_name -> google.protobuf.FieldMask
-	2,  // 6: konfidence.repository.v1alpha1.UpdateRepositoryResponse.repository:type_name -> konfidence.repository.v1alpha1.Repository
-	3,  // 7: konfidence.repository.v1alpha1.ListCredentialsResponse.credentials:type_name -> konfidence.repository.v1alpha1.Credential
-	3,  // 8: konfidence.repository.v1alpha1.CreateCredentialRequest.credential:type_name -> konfidence.repository.v1alpha1.Credential
-	3,  // 9: konfidence.repository.v1alpha1.CreateCredentialResponse.credential:type_name -> konfidence.repository.v1alpha1.Credential
-	4,  // 10: konfidence.repository.v1alpha1.RepositoryService.ListRepositories:input_type -> konfidence.repository.v1alpha1.ListRepositoriesRequest
-	6,  // 11: konfidence.repository.v1alpha1.RepositoryService.CreateRepository:input_type -> konfidence.repository.v1alpha1.CreateRepositoryRequest
-	8,  // 12: konfidence.repository.v1alpha1.RepositoryService.UpdateRepository:input_type -> konfidence.repository.v1alpha1.UpdateRepositoryRequest
-	10, // 13: konfidence.repository.v1alpha1.RepositoryService.ListCredentials:input_type -> konfidence.repository.v1alpha1.ListCredentialsRequest
-	12, // 14: konfidence.repository.v1alpha1.RepositoryService.CreateCredential:input_type -> konfidence.repository.v1alpha1.CreateCredentialRequest
-	5,  // 15: konfidence.repository.v1alpha1.RepositoryService.ListRepositories:output_type -> konfidence.repository.v1alpha1.ListRepositoriesResponse
-	7,  // 16: konfidence.repository.v1alpha1.RepositoryService.CreateRepository:output_type -> konfidence.repository.v1alpha1.CreateRepositoryResponse
-	9,  // 17: konfidence.repository.v1alpha1.RepositoryService.UpdateRepository:output_type -> konfidence.repository.v1alpha1.UpdateRepositoryResponse
-	11, // 18: konfidence.repository.v1alpha1.RepositoryService.ListCredentials:output_type -> konfidence.repository.v1alpha1.ListCredentialsResponse
-	13, // 19: konfidence.repository.v1alpha1.RepositoryService.CreateCredential:output_type -> konfidence.repository.v1alpha1.CreateCredentialResponse
-	15, // [15:20] is the sub-list for method output_type
-	10, // [10:15] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	6,  // 0: konfidence.repository.v1alpha1.Repository.scan_state:type_name -> konfidence.repository.v1alpha1.ScanState
+	0,  // 1: konfidence.repository.v1alpha1.ScanState.status:type_name -> konfidence.repository.v1alpha1.ScanStatus
+	20, // 2: konfidence.repository.v1alpha1.ScanState.scanned_at:type_name -> google.protobuf.Timestamp
+	20, // 3: konfidence.repository.v1alpha1.ScanState.next_scan_at:type_name -> google.protobuf.Timestamp
+	1,  // 4: konfidence.repository.v1alpha1.ScanState.error:type_name -> konfidence.repository.v1alpha1.ScanError
+	2,  // 5: konfidence.repository.v1alpha1.Credential.kind:type_name -> konfidence.repository.v1alpha1.CredentialKind
+	3,  // 6: konfidence.repository.v1alpha1.Credential.token_type:type_name -> konfidence.repository.v1alpha1.TokenType
+	5,  // 7: konfidence.repository.v1alpha1.ListRepositoriesResponse.repositories:type_name -> konfidence.repository.v1alpha1.Repository
+	5,  // 8: konfidence.repository.v1alpha1.CreateRepositoryRequest.repository:type_name -> konfidence.repository.v1alpha1.Repository
+	5,  // 9: konfidence.repository.v1alpha1.CreateRepositoryResponse.repository:type_name -> konfidence.repository.v1alpha1.Repository
+	5,  // 10: konfidence.repository.v1alpha1.UpdateRepositoryRequest.repository:type_name -> konfidence.repository.v1alpha1.Repository
+	21, // 11: konfidence.repository.v1alpha1.UpdateRepositoryRequest.update_mask:type_name -> google.protobuf.FieldMask
+	5,  // 12: konfidence.repository.v1alpha1.UpdateRepositoryResponse.repository:type_name -> konfidence.repository.v1alpha1.Repository
+	7,  // 13: konfidence.repository.v1alpha1.ListCredentialsResponse.credentials:type_name -> konfidence.repository.v1alpha1.Credential
+	7,  // 14: konfidence.repository.v1alpha1.CreateCredentialRequest.credential:type_name -> konfidence.repository.v1alpha1.Credential
+	7,  // 15: konfidence.repository.v1alpha1.CreateCredentialResponse.credential:type_name -> konfidence.repository.v1alpha1.Credential
+	5,  // 16: konfidence.repository.v1alpha1.ScanRepositoryResponse.repository:type_name -> konfidence.repository.v1alpha1.Repository
+	8,  // 17: konfidence.repository.v1alpha1.RepositoryService.ListRepositories:input_type -> konfidence.repository.v1alpha1.ListRepositoriesRequest
+	10, // 18: konfidence.repository.v1alpha1.RepositoryService.CreateRepository:input_type -> konfidence.repository.v1alpha1.CreateRepositoryRequest
+	12, // 19: konfidence.repository.v1alpha1.RepositoryService.UpdateRepository:input_type -> konfidence.repository.v1alpha1.UpdateRepositoryRequest
+	14, // 20: konfidence.repository.v1alpha1.RepositoryService.ListCredentials:input_type -> konfidence.repository.v1alpha1.ListCredentialsRequest
+	16, // 21: konfidence.repository.v1alpha1.RepositoryService.CreateCredential:input_type -> konfidence.repository.v1alpha1.CreateCredentialRequest
+	18, // 22: konfidence.repository.v1alpha1.RepositoryService.ScanRepository:input_type -> konfidence.repository.v1alpha1.ScanRepositoryRequest
+	9,  // 23: konfidence.repository.v1alpha1.RepositoryService.ListRepositories:output_type -> konfidence.repository.v1alpha1.ListRepositoriesResponse
+	11, // 24: konfidence.repository.v1alpha1.RepositoryService.CreateRepository:output_type -> konfidence.repository.v1alpha1.CreateRepositoryResponse
+	13, // 25: konfidence.repository.v1alpha1.RepositoryService.UpdateRepository:output_type -> konfidence.repository.v1alpha1.UpdateRepositoryResponse
+	15, // 26: konfidence.repository.v1alpha1.RepositoryService.ListCredentials:output_type -> konfidence.repository.v1alpha1.ListCredentialsResponse
+	17, // 27: konfidence.repository.v1alpha1.RepositoryService.CreateCredential:output_type -> konfidence.repository.v1alpha1.CreateCredentialResponse
+	19, // 28: konfidence.repository.v1alpha1.RepositoryService.ScanRepository:output_type -> konfidence.repository.v1alpha1.ScanRepositoryResponse
+	23, // [23:29] is the sub-list for method output_type
+	17, // [17:23] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_konfidence_repository_v1alpha1_repository_service_proto_init() }
@@ -1093,8 +1540,8 @@ func file_konfidence_repository_v1alpha1_repository_service_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_konfidence_repository_v1alpha1_repository_service_proto_rawDesc), len(file_konfidence_repository_v1alpha1_repository_service_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   12,
+			NumEnums:      5,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

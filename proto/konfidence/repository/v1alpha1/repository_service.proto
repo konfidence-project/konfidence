@@ -5,6 +5,7 @@ package konfidence.repository.v1alpha1;
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
 import "konfidence/access/v1alpha1/access.proto";
 
 // RepositoryService serves the members of a project (repository spec §5).
@@ -53,6 +54,14 @@ service RepositoryService {
       body: "*"
     };
   }
+  // ScanRepository starts a scan at once. A second press finds the waiting scan (D-1027, D-1028).
+  rpc ScanRepository(ScanRepositoryRequest) returns (ScanRepositoryResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "application.edit"
+      scope_field: "project_id"
+    };
+    option (google.api.http) = {post: "/api/v1alpha1/organisations/{organisation_id}/projects/{project_id}/repositories/{repository_id}:scan"};
+  }
 }
 
 message Repository {
@@ -74,6 +83,44 @@ message Repository {
   // crd_… of the same project, empty for a public repository.
   string credential_id = 4 [(buf.validate.field).string.pattern = "^(crd_[0-9a-hjkmnp-tv-z]{26})?$"];
   string etag = 5;
+  // Output only (D-1019).
+  ScanState scan_state = 6;
+}
+
+message ScanState {
+  ScanStatus status = 1;
+  // The end of the last successful scan.
+  google.protobuf.Timestamp scanned_at = 2;
+  google.protobuf.Timestamp next_scan_at = 3;
+  // Failed scans in a row.
+  int32 failures = 4;
+  // Set when the last scan failed.
+  ScanError error = 5;
+  // The ref, the limit, or the path of error.
+  string error_param = 6;
+}
+
+enum ScanStatus {
+  SCAN_STATUS_UNSPECIFIED = 0;
+  SCAN_STATUS_NEVER_SCANNED = 1;
+  // The last scan succeeded.
+  SCAN_STATUS_SCANNED = 2;
+  // The last scan failed, fewer than 3 in a row.
+  SCAN_STATUS_FAILING = 3;
+  // 3 or more failures in a row, the interval grows.
+  SCAN_STATUS_SLOWED = 4;
+  // The job of scan_job_id waits or runs (D-1032).
+  SCAN_STATUS_SCANNING = 5;
+}
+
+enum ScanError {
+  SCAN_ERROR_UNSPECIFIED = 0;
+  SCAN_ERROR_CREDENTIAL_REFUSED = 1;
+  SCAN_ERROR_REPOSITORY_NOT_FOUND = 2;
+  SCAN_ERROR_NO_MATCHING_REF = 3;
+  SCAN_ERROR_LIMIT_EXCEEDED = 4;
+  SCAN_ERROR_UNSUPPORTED_PATH = 5;
+  SCAN_ERROR_INTERNAL = 6;
 }
 
 enum CredentialKind {
@@ -109,6 +156,16 @@ message Credential {
   // Only for GITHUB_APP.
   int64 github_installation_id = 6 [(buf.validate.field).int64.gte = 0];
   string etag = 7;
+  // Output only, for a Personal Access Token.
+  TokenType token_type = 8;
+}
+
+enum TokenType {
+  TOKEN_TYPE_UNSPECIFIED = 0;
+  // ghp_...
+  TOKEN_TYPE_CLASSIC = 1;
+  // github_pat_...
+  TOKEN_TYPE_FINE_GRAINED = 2;
 }
 
 message ListRepositoriesRequest {
@@ -194,6 +251,16 @@ message CreateCredentialRequest {
 
 message CreateCredentialResponse {
   Credential credential = 1;
+}
+
+message ScanRepositoryRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string project_id = 2 [(buf.validate.field).string.pattern = "^prj_[0-9a-hjkmnp-tv-z]{26}$"];
+  string repository_id = 3 [(buf.validate.field).string.pattern = "^rep_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message ScanRepositoryResponse {
+  Repository repository = 1;
 }
 
 enum RepositoryErrorReason {
