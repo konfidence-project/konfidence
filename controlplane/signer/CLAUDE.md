@@ -16,4 +16,5 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A staged envelope counts as a reference until `PublishKeyset` switches the release to it.
 - The signer verifies an old envelope before it signs its payload again.
 - `konfidence signer keys init` and `rotate-root` never overwrite a file and never print a seed.
-- Intent and checkpoint signing wait for the transparency log spec.
+- In the MVP, the signer signs an intent without a proof check. The intent spec of M4 defines `SignIntent` (D-1250).
+- `SignCheckpoint` and the proof check come with the log after the MVP. Each keyset still holds its log key.

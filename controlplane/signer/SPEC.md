@@ -1,6 +1,6 @@
 # Signer specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-079 to D-081, D-114, D-177, D-198, D-347, D-349, D-352, D-353, D-359, D-383. Also D-422, D-462, D-464, D-466, D-555, D-884, D-893 to D-910, D-912. Also D-974, D-976, D-994, D-1001, D-1012, D-1013, D-1016, D-1200 to D-1208
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-079 to D-081, D-114, D-177, D-198, D-347, D-349, D-352, D-353, D-359, D-383. Also D-422, D-462, D-464, D-466, D-555, D-884, D-893 to D-910, D-912. Also D-974, D-976, D-994, D-1001, D-1012, D-1013, D-1016, D-1200 to D-1208, D-1250
 **Implementation plan:** none yet
 
 The signer holds the root key of an installation and the keysets of every organisation, and signs releases with them.
@@ -243,15 +243,18 @@ The signer then runs these checks, in this order:
 - When `SignRelease` dies, a hook of the broker sets the release row to `failed` (release spec §7, D-1012).
 - A retry on the jobs page sets it back to `signing`.
 
-## 10. Intent and checkpoint signing follow the log spec
+## 10. The intent spec of M4 defines intent signing, and the log comes after the MVP
 
 | Kind | Queue | Settled now |
 | --- | --- | --- |
-| `SignIntent` | `sign-intent` | the queue, and the proof check before each signature (D-114, D-422, D-423) |
-| `SignCheckpoint` | `sign-checkpoint` | the queue, and the log key of the organisation (D-462, D-909) |
+| `SignIntent` | `sign-intent` | the queue. The intent spec of M4 defines the kind and its methods (D-1250). |
+| `SignCheckpoint` | `sign-checkpoint` | the queue name only. It comes with the log after the MVP (D-1250 to D-1255). |
 
-- Version 0.3.0 MUST NOT declare these kinds in the catalog. The spec of the transparency log defines them (D-901).
-- Every keyset MUST already hold the intent key and the log key. A later version then needs no new keyset format.
+- In the MVP, the signer MUST sign an intent without a proof check (D-1250).
+- The proof check before each signature comes with the log after the MVP (D-1251).
+- D-114 and D-422 hold only after the MVP (D-1250).
+- Version 0.4.0 MUST NOT declare these kinds in the catalog.
+- Every keyset MUST still hold the intent key and the log key, so the keyset format stays stable (D-1250).
 
 ## 11. SignerService serves the signer only
 
@@ -333,11 +336,12 @@ The package `signertest` MUST offer a signer with test keys, for tests of the co
 | add a field to `ReleaseManifest` | no | Add a payload type version. Bridges accept both for three minor versions (D-128). |
 | move the signer into its own pod | yes | Mount the KEK and the root files only there, and remove them from the core. |
 
-## 14. Version 0.3.0 does not cover these cases
+## 14. Version 0.4.0 does not cover these cases
 
-- Intent and checkpoint signing. The spec of the transparency log adds them (D-901).
+- Intent signing. The intent spec of M4 adds `SignIntent` (D-1250).
+- Checkpoint signing and the proof check. They come with the log after the MVP (D-1250 to D-1255).
 - A root or a KEK in a KMS. They follow the order of D-736 (D-894).
 - A scheduled job that rotates the root without an operator (D-908).
 - The replacement of the signer KEK.
-- A source of capabilities and engines per release. Version 0.3.0 uses constants (D-912).
+- A source of capabilities and engines per release. Version 0.4.0 uses constants (D-912).
 - Keysets of an organisation after its deletion (KR-10).
