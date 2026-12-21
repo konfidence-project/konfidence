@@ -1,6 +1,6 @@
 # Registry entry specification
 
-**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-079, D-541, D-652, D-735, D-982, D-984, D-985, D-987. Also D-997, D-998, D-999, D-1005, D-1006, D-1009, D-1016, D-1018
+**Version:** 0.2.3 · **Status:** draft · **Decisions:** D-079, D-541, D-652, D-735, D-982, D-984, D-985, D-987. Also D-997, D-998, D-999, D-1005, D-1006, D-1009, D-1016, D-1018, D-1107
 **Implementation plan:** none yet
 
 The capability `registry` owns the registry entries of a project and picks the pull credential of each image reference.
@@ -109,6 +109,7 @@ message DeleteRegistryEntryResponse {}
 
 - Every request MUST carry `organisation_id` beside the project, because the REST path names both (D-543).
 - A list MUST order by `pattern`, then by `id`.
+- The page Project settings › Registries shows the entries as web spec §9r states (D-1107).
 - An update with `token` in its mask MUST call the keyring before its transaction, with the same context.
 - An update without `token` in its mask MUST keep the stored ciphertext.
 - A delete MUST NOT reach a build that already holds its sealed token. That build ends with the token it got.
@@ -261,10 +262,9 @@ The kind of the credential of the chart repository picks one path to `ghcr.io` (
 | Add a credential kind, such as workload identity | yes | Add a column for the kind, and its hand-over to section 8. |
 | Change the match rules | no | Existing entries then serve other references. Announce it, and list the affected entries first. |
 
-## 12. Version 0.2.2 does not cover these cases
+## 12. Version 0.2.3 does not cover these cases
 
 - Cloud workload identity. Amazon's registry stays unusable until it exists (D-998).
 - Vault as a store of registry credentials (D-005, D-054, D-989).
 - A login test of an entry at save (D-998).
-- The Registries page. It waits for its Figma frame (web spec §6, D-816, D-999).
 - An audit entry for a change of an entry.
