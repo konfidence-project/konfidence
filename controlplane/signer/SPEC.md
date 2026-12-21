@@ -1,6 +1,6 @@
 # Signer specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-079 to D-081, D-114, D-177, D-198, D-347, D-349, D-352, D-353, D-359, D-383. Also D-422, D-462, D-464, D-466, D-555, D-884, D-893 to D-910, D-912. Also D-974, D-976, D-994, D-1001
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-079 to D-081, D-114, D-177, D-198, D-347, D-349, D-352, D-353, D-359, D-383. Also D-422, D-462, D-464, D-466, D-555, D-884, D-893 to D-910, D-912. Also D-974, D-976, D-994, D-1001, D-1012, D-1013, D-1016
 **Implementation plan:** none yet
 
 The signer holds the root key of an installation and the keysets of every organisation, and signs releases with them.
@@ -232,6 +232,8 @@ The signer then runs these checks, in this order:
 - One transaction MUST move the row to `released`, and store the manifest digest, the envelope, and the keyset (release spec §6).
 - The same transaction MUST complete the job `SignRelease`.
 - The release exists once `FinishRelease` committed. Only then MUST the core send "bundle done" (D-528).
+- When `SignRelease` dies, a hook of the broker sets the release row to `failed` (release spec §7, D-1012).
+- A retry on the jobs page sets it back to `signing`.
 
 ## 10. Intent and checkpoint signing follow the log spec
 
@@ -240,7 +242,7 @@ The signer then runs these checks, in this order:
 | `SignIntent` | `sign-intent` | the queue, and the proof check before each signature (D-114, D-422, D-423) |
 | `SignCheckpoint` | `sign-checkpoint` | the queue, and the log key of the organisation (D-462, D-909) |
 
-- Version 0.2.0 MUST NOT declare these kinds in the catalog. The spec of the transparency log defines them (D-901).
+- Version 0.2.1 MUST NOT declare these kinds in the catalog. The spec of the transparency log defines them (D-901).
 - Every keyset MUST already hold the intent key and the log key. A later version then needs no new keyset format.
 
 ## 11. SignerService serves the signer only
@@ -262,6 +264,8 @@ service SignerService {
 }
 ```
 
+- `release` MUST serve `SignerService` (release spec §7a, D-1016).
+- It answers `PrepareManifest` through `blob`, and the keyset methods through `keyset`.
 - Every method except `CheckKeys` MUST take the lease token of the job (internal API spec §6).
 - Every method MUST serve only the organisation of its job. Another one MUST get `permission_denied`.
 - `ListManifests` MUST return at most 500 releases per call, with a page token.
@@ -278,6 +282,11 @@ The core stores the keysets in a capability `keyset`, with these tables:
 | --- | --- |
 | `keyset.keyset` | organisation, number, state `staged` or `published`, the envelope, the root key IDs |
 | `keyset.key` | key ID, organisation, keyset number, purpose, public key, wrapped key or NULL, KEK ID, `expires_at` |
+| staged envelopes | each envelope that `StoreManifests` stored for a staged keyset, until `PublishKeyset` |
+
+- A staged envelope MUST count as a reference for the collection of blob spec §10 (D-1013).
+- `PublishKeyset` MUST switch each release to its staged envelope, and then drop the staged rows.
+- The keyset spec of M2b names the table of staged envelopes and its export.
 
 - A bridge sync MUST return only published keysets (protocol spec §6).
 - The internal API spec adds the rows of this section. The catalog adds the kinds of sections 8 and 9.
@@ -321,13 +330,11 @@ The package `signertest` MUST offer a signer with test keys, for tests of the co
 | add a field to `ReleaseManifest` | no | Add a payload type version. Bridges accept both for three minor versions (D-128). |
 | move the signer into its own pod | yes | Mount the KEK and the root files only there, and remove them from the core. |
 
-## 14. Version 0.2.0 does not cover these cases
+## 14. Version 0.2.1 does not cover these cases
 
 - Intent and checkpoint signing. The spec of the transparency log adds them (D-901).
 - A root or a KEK in a KMS. They follow the order of D-736 (D-894).
 - A scheduled job that rotates the root without an operator (D-908).
 - The replacement of the signer KEK.
-- A source of capabilities and engines per release. Version 0.2.0 uses constants (D-912).
+- A source of capabilities and engines per release. Version 0.2.1 uses constants (D-912).
 - Keysets of an organisation after its deletion (KR-10).
-- The death and retry of `SignRelease`, and the state of its release row.
-- Where the staged envelopes of a rotation live until `PublishKeyset`.
