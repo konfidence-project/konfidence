@@ -170,7 +170,7 @@ export function StepReview() {
       </section>
       {wizard.createError === undefined ? null : <Alert>{wizard.createError}</Alert>}
       <div>
-        <Button isDisabled={wizard.creating} onPress={() => void wizard.create()}>
+        <Button isDisabled={wizard.creating} onPress={() => void wizard.create(nameOf)}>
           {t`Create application`}
         </Button>
       </div>

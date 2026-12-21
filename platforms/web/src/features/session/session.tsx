@@ -195,7 +195,12 @@ function Guarded(props: { value: GuardContextValue; missingNow: boolean }) {
     <SessionSudo>
       <GuardContext.Provider value={props.value}>
         <ShellProvider value={props.value.shell}>
-          {props.missingNow ? <MissingInShell {...props.value} /> : <Outlet />}
+          {props.missingNow ? (
+            <MissingInShell {...props.value} />
+          ) : (
+            // A page of one project never keeps its state, or the data it holds, for another.
+            <Outlet key={props.value.project?.project.id} />
+          )}
         </ShellProvider>
       </GuardContext.Provider>
     </SessionSudo>

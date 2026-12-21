@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { CreateApplicationRequestSchema } from "kden-api/konfidence/application/v1alpha1/application_service_pb";
 import { CreateRepositoryRequestSchema } from "kden-api/konfidence/repository/v1alpha1/repository_service_pb";
 import {
@@ -60,10 +61,10 @@ export function checkApplication(draft: DraftBody): Errors {
     if (violation.path === "application.name" || violation.ruleId === "application.name_required") {
       errors.name =
         draft.application.name === ""
-          ? "Enter a name."
-          : "Use lowercase letters, digits, and hyphens, and start with a letter. At most 63 characters.";
+          ? t`Enter a name.`
+          : t`Use lowercase letters, digits, and hyphens, and start with a letter. At most 63 characters.`;
     } else if (violation.path === "application.description") {
-      errors.description = "Use at most 500 characters.";
+      errors.description = t`Use at most 500 characters.`;
     }
   }
   return errors;
@@ -71,13 +72,13 @@ export function checkApplication(draft: DraftBody): Errors {
 
 function pathsError(source: DraftSource, ruleId: string): string {
   if (source.role === "VALUES") {
-    if (ruleId === "source.path_no_parent") return "A file must not hold ..";
-    if (ruleId === "string.pattern") return "Use a path relative to the repository root.";
-    return "Enter files that end in .yaml or .yml.";
+    if (ruleId === "source.path_no_parent") return t`A file must not hold ..`;
+    if (ruleId === "string.pattern") return t`Use a path relative to the repository root.`;
+    return t`Enter files that end in .yaml or .yml.`;
   }
-  if (ruleId === "source.path_no_parent") return "The path must not hold ..";
-  if (ruleId === "string.pattern") return "Use a path relative to the repository root.";
-  return "Enter the chart path.";
+  if (ruleId === "source.path_no_parent") return t`The path must not hold ..`;
+  if (ruleId === "string.pattern") return t`Use a path relative to the repository root.`;
+  return t`Enter the chart path.`;
 }
 
 export function checkSources(draft: DraftBody): Errors {
@@ -85,7 +86,7 @@ export function checkSources(draft: DraftBody): Errors {
   draft.sources.forEach((source, index) => {
     const url = source.url.trim();
     if (url === "") {
-      errors[`sources.${index}.url`] = "Enter a repository.";
+      errors[`sources.${index}.url`] = t`Enter a repository.`;
     } else {
       const bad = violations(CreateRepositoryRequestSchema, {
         organisationId: placeholder("org"),
@@ -94,7 +95,7 @@ export function checkSources(draft: DraftBody): Errors {
       }).some(({ path }) => path.startsWith("repository"));
       if (bad) {
         errors[`sources.${index}.url`] =
-          "Enter a GitHub repository, such as github.com/<owner>/<name>.";
+          t`Enter a GitHub repository, such as github.com/<owner>/<name>.`;
       }
     }
   });
@@ -104,7 +105,7 @@ export function checkSources(draft: DraftBody): Errors {
     const index = match[1] === undefined ? undefined : Number(match[1]);
     const source = index === undefined ? undefined : draft.sources[index];
     if (index === undefined || !source) {
-      errors.sources = "Add one chart source.";
+      errors.sources = t`Add one chart source.`;
       continue;
     }
     const field = match[2];
@@ -112,11 +113,11 @@ export function checkSources(draft: DraftBody): Errors {
       errors[`sources.${index}.paths`] = pathsError(source, violation.ruleId);
     } else if (field === "branch" || field === "tag_pattern" || field === undefined) {
       errors[`sources.${index}.ref`] =
-        source.ref.kind === "BRANCH" ? "Enter a branch." : "Enter a tag pattern.";
+        source.ref.kind === "BRANCH" ? t`Enter a branch.` : t`Enter a tag pattern.`;
     }
   }
   if (!draft.sources.some((source) => source.role === "CHART")) {
-    errors.sources = "Add one chart source.";
+    errors.sources = t`Add one chart source.`;
   }
   return errors;
 }
@@ -126,7 +127,7 @@ export function checkLandscapes(draft: DraftBody): Errors {
     (ring) => ring.groupIds.length + ring.landscapeIds.length > 0,
   );
   const picked = inRing || leftOver(draft).length > 0;
-  return picked ? {} : { landscapes: "Pick a landscape group or a landscape." };
+  return picked ? {} : { landscapes: t`Pick a landscape group or a landscape.` };
 }
 
 // `nameOf` gives the name of a target for the text of a target that is left over (Q-560).
@@ -134,25 +135,32 @@ export function checkGraph(draft: DraftBody, nameOf: (target: Target) => string)
   const errors: Errors = {};
   const left = leftOver(draft);
   if (left.length > 0) {
-    errors.graph = `${left.map(nameOf).join(", ")} sit in no ring. Put each one into a ring, or remove it in step 3.`;
+    const names = left.map(nameOf).join(", ");
+    errors.graph = t`${names} sit in no ring.`;
+  }
+  // The schema judges the form of a ring name, so the UI and the core never disagree.
+  const badNames = new Set<number>();
+  for (const violation of violations(CreateApplicationRequestSchema, applicationInit(draft))) {
+    const match = /^application\.graph\.rings\[(\d+)\]\.name$/.exec(violation.path);
+    if (match) badNames.add(Number(match[1]));
   }
   const names = draft.graph.rings.map((ring) => ring.name);
   draft.graph.rings.forEach((ring, index) => {
     if (ring.groupIds.length + ring.landscapeIds.length === 0) {
-      errors[`rings.${index}`] =
-        `${ring.name || "This ring"} holds nothing. Pick a target for it, or remove it.`;
+      const label = ring.name || t`This ring`;
+      errors[`rings.${index}`] = t`${label} holds nothing. Pick a target for it, or remove it.`;
     }
     if (names.indexOf(ring.name) !== index) {
-      errors[`rings.${index}.name`] = "Another ring has this name.";
-    } else if (!/^[a-z0-9-]{1,63}$/.test(ring.name)) {
+      errors[`rings.${index}.name`] = t`Another ring has this name.`;
+    } else if (badNames.has(index)) {
       errors[`rings.${index}.name`] =
         ring.name === ""
-          ? "Enter a name."
-          : "Use lowercase letters, digits, and hyphens. At most 63 characters.";
+          ? t`Enter a name.`
+          : t`Use lowercase letters, digits, and hyphens. At most 63 characters.`;
     }
   });
   if (draft.graph.rings.length === 0 && left.length === 0) {
-    errors.graph = "Add a ring.";
+    errors.graph = t`Add a ring.`;
   }
   return errors;
 }

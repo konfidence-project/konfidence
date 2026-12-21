@@ -57,7 +57,7 @@ type Wizard = {
   discard: () => Promise<boolean>;
   // Creates the application, and opens its overview. A failure shows in `createError`, or leads
   // back to step 1 with `errors.name`.
-  create: () => Promise<void>;
+  create: (nameOf: (target: Target) => string) => Promise<void>;
   creating: boolean;
   createError: string | undefined;
   // The errors by field of the step, as `rules.ts` names the fields.
@@ -170,6 +170,9 @@ function LoadedWizard(props: { children: ReactNode }) {
           }
           draftRef.current = body;
           reachedRef.current = Math.min(Math.max(stored.step, 1), lastStep);
+          if (stored.updateTime !== undefined) {
+            setSaveState({ savedAt: timestampDate(stored.updateTime), failed: false });
+          }
         }
         setDraft(draftRef.current);
         setReached(reachedRef.current);
@@ -186,7 +189,14 @@ function LoadedWizard(props: { children: ReactNode }) {
   }, [client, organisationId, projectId, attempt]);
 
   const save = useCallback(async () => {
-    if (!readyRef.current || stoppedRef.current || finishedRef.current || !dirtyRef.current) {
+    // An edit during the create must not bring the draft back after the create deleted it.
+    if (
+      !readyRef.current ||
+      stoppedRef.current ||
+      finishedRef.current ||
+      creatingRef.current ||
+      !dirtyRef.current
+    ) {
       return;
     }
     // The input is read now, so a save that waited carries the newest one.
@@ -297,68 +307,84 @@ function LoadedWizard(props: { children: ReactNode }) {
     return true;
   }, [client, organisationId, projectId, queryClient, history, base]);
 
-  const create = useCallback(async () => {
-    if (creatingRef.current) return;
-    creatingRef.current = true;
-    setCreating(true);
-    setCreateError(undefined);
-    // The create waits for the save that runs, and no later save may write the draft again.
-    stoppedRef.current = true;
-    clearTimeout(timerRef.current);
-    await chainRef.current;
-    try {
-      const application = applicationOf(draftRef.current);
-      const input = JSON.stringify(application);
-      if (requestRef.current?.input !== input) {
-        requestRef.current = { input, id: crypto.randomUUID() };
+  const create = useCallback(
+    async (nameOf: (target: Target) => string) => {
+      if (creatingRef.current) return;
+      // The step links skip the checks of Continue, so the create runs them again (D-839).
+      for (let checked = 1; checked < lastStep; checked++) {
+        const found = checkStep(checked, draftRef.current, nameOf);
+        if (Object.keys(found).length > 0) {
+          goTo(checked);
+          setErrors(found);
+          return;
+        }
       }
-      const response = await client.createApplication({
-        organisationId,
-        projectId,
-        requestId: requestRef.current.id,
-        application,
-      });
-      finishedRef.current = true;
-      await invalidateApplications(queryClient);
-      const created = response.application;
-      // Going back from the overview must open the page before the wizard (spec §9l.5).
-      const state = history.location.state as WizardHistoryState;
-      if (state.wizardStart !== undefined && state.__TSR_index !== undefined) {
-        const steps = state.__TSR_index - state.wizardStart;
-        if (steps > 0) await goBack(history, steps);
-      }
-      history.replace(
-        created === undefined ? base : `${base}/${formatResourceSegment(created.name, created.id)}`,
-        {},
-      );
-    } catch (err) {
-      const reason = reasonOf(err);
-      const code = ConnectError.from(err).code;
-      // The core refused the create, so the draft is still there and the answer is not lost.
-      let refused = true;
-      if (reason === "APPLICATION_NAME_TAKEN") {
-        goTo(1);
-        setErrors({ name: t`This name is taken in the project` });
-      } else if (reason === "NOT_FOUND" || code === Code.NotFound) {
-        setCreateError(
-          t`A repository or a landscape no longer exists. Check the sources and the landscapes.`,
+      let resave = false;
+      creatingRef.current = true;
+      setCreating(true);
+      setCreateError(undefined);
+      // The create waits for the save that runs, and no later save may write the draft again.
+      stoppedRef.current = true;
+      clearTimeout(timerRef.current);
+      await chainRef.current;
+      try {
+        const application = applicationOf(draftRef.current);
+        const input = JSON.stringify(application);
+        if (requestRef.current?.input !== input) {
+          requestRef.current = { input, id: crypto.randomUUID() };
+        }
+        const response = await client.createApplication({
+          organisationId,
+          projectId,
+          requestId: requestRef.current.id,
+          application,
+        });
+        finishedRef.current = true;
+        await invalidateApplications(queryClient);
+        const created = response.application;
+        // Going back from the overview must open the page before the wizard (spec §9l.5).
+        const state = history.location.state as WizardHistoryState;
+        if (state.wizardStart !== undefined && state.__TSR_index !== undefined) {
+          const steps = state.__TSR_index - state.wizardStart;
+          if (steps > 0) await goBack(history, steps);
+        }
+        history.replace(
+          created === undefined
+            ? base
+            : `${base}/${formatResourceSegment(created.name, created.id)}`,
+          {},
         );
-      } else if (reason === "INVALID_REQUEST" || code === Code.InvalidArgument) {
-        setCreateError(t`The application was not created. Check your input.`);
-      } else {
-        refused = false;
-        setCreateError(t`The application was not created. Try again.`);
+      } catch (err) {
+        const reason = reasonOf(err);
+        const code = ConnectError.from(err).code;
+        // The core refused the create, so the draft is still there and the answer is not lost.
+        let refused = true;
+        if (reason === "APPLICATION_NAME_TAKEN") {
+          goTo(1);
+          setErrors({ name: t`This name is taken in the project` });
+        } else if (reason === "NOT_FOUND" || code === Code.NotFound) {
+          setCreateError(
+            t`A repository or a landscape no longer exists. Check the sources and the landscapes.`,
+          );
+        } else if (reason === "INVALID_REQUEST" || code === Code.InvalidArgument) {
+          setCreateError(t`The application was not created. Check your input.`);
+        } else {
+          refused = false;
+          setCreateError(t`The application was not created. Try again.`);
+        }
+        if (refused) {
+          stoppedRef.current = false;
+          dirtyRef.current = true;
+          resave = true;
+        }
+      } finally {
+        creatingRef.current = false;
+        setCreating(false);
+        if (resave) void flushRef.current();
       }
-      if (refused) {
-        stoppedRef.current = false;
-        dirtyRef.current = true;
-        void flushRef.current();
-      }
-    } finally {
-      creatingRef.current = false;
-      setCreating(false);
-    }
-  }, [client, organisationId, projectId, queryClient, history, base, goTo, t]);
+    },
+    [client, organisationId, projectId, queryClient, history, base, goTo, t],
+  );
 
   const wizard: Wizard = {
     draft,
