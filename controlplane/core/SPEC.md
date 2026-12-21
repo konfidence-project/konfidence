@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799. Also D-856, D-868, D-872, D-879
+**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799. Also D-856, D-868, D-872, D-879. Also D-959, D-964
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -138,11 +138,15 @@ controlplane/core/internal/webui/
 | `core.sudo.length` | duration | `1h` | How long sudo mode lasts after a second factor, from `5m` to `12h` (D-451, D-793). |
 | `core.http.trustedProxies` | list of CIDRs | empty | Hops whose `X-Forwarded-For` entry names the client (login spec §5.2, D-795). |
 | `core.jobs.*` | durations and an integer | jobs spec §11 | The settings of the job broker. A value of zero or less stops the start (D-868). |
+| `core.enrolment.codeLifetime` | duration | `24h` | How long a one-time code of an enrolment waits for its first use (landscape spec §3, D-964). |
+| `core.bridge.publicAddress` | host and port | empty | The address that bridges dial, behind the gateway. Required by the core. The audience of a bridge proof (issuer spec §10.1, D-959). |
 | `publicURL` | URL | empty | Top-level key of the runtime, runtime spec §11.3. Required by the core. |
 
 - The runtime owns `address`, `listen`, and `upstreams`, and strips them before it decodes the section (runtime §11).
 - `Validate` of the core MUST reject an empty `database.url`, a negative `maxConns`, and a `devServer` that is no HTTP URL.
 - `Validate` MUST reject a `sudo.length` below `5m` or above `12h`. The upper end is the life of a session (D-391).
+- `Validate` MUST reject an `enrolment.codeLifetime` of zero or less.
+- `Validate` MUST reject an empty `bridge.publicAddress`, and one that is no host and port.
 - `Validate` MUST reject an entry of `http.trustedProxies` that `netip.ParsePrefix` refuses, such as a bare address.
   The refusal MUST name the entry by its index, such as `core.http.trustedProxies[2]`.
 - D-451 lets a superadmin set the sudo length. The configuration file of the installation satisfies it (D-793).
@@ -264,7 +268,7 @@ The test of the handler call counts no calls. It reads a value that only the han
 | Add a migration | yes | Run `schema migrate` before the new replicas. Old replicas stay ready. |
 | Rename a key | no | Accept both for one release with a warning, then drop the old one. |
 
-## 12. Version 0.9.0 does not cover these cases
+## 12. Version 0.10.0 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
 - The content of `/auth/`, of the OIDC metadata, and of Client ID Metadata Documents. The issuer spec adds them.
@@ -291,6 +295,8 @@ core:
   listen:
     public:   { address: ":8443", tls: { cert: /tls/public.crt, key: /tls/public.key } }
     bridge:   { address: ":8444", tls: { cert: /tls/bridge.crt, key: /tls/bridge.key } }
+  bridge:
+    publicAddress: bridge.konfidence.example.com:443
   database:
     url: "${KONFIDENCE_DATABASE_URL}"
     maxConns: 20
@@ -309,6 +315,8 @@ core:
   listen:
     public:   { address: "127.0.0.1:${KONFIDENCE_PUBLIC_PORT}", tls: disabled }
     bridge:   { address: "127.0.0.1:${KONFIDENCE_BRIDGE_PORT}", tls: disabled }
+  bridge:
+    publicAddress: "127.0.0.1:${KONFIDENCE_BRIDGE_PORT}"
   database:
     url: "${KONFIDENCE_DATABASE_URL}"
   ui:
