@@ -10421,3 +10421,113 @@ D-988 answers RG-13 and RG-14 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-989 answers RG-16 to RG-18 of the planning round on 2026-12-21.
+
+## D-990 lets plan 12 build the start of a release
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Plan 12 builds part of `release`: the row in `building`, a number counter, the commit table, and `StartBuild`. Each application gets one counter row, which starts at 1. The scanner enqueues `BuildRelease` before a builder exists. The jobs wait for M2c and use up no attempts. Plan 12 writes the commit rows with the signed-commit mark unset. M2c checks the signature and writes the mark (D-761). M2a adds the rest of `release`.
+- Rejected: The whole capability in M2a, which blocks the scanner. The highest number plus one, which hands out a number again (D-495, D-980).
+- Replaces: D-952 in part
+
+D-990 answers RL-1 to RL-3 and RL-13 of the planning round on 2026-12-21.
+
+## D-991 sends a build with a known hash to the existing release
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A build that matches a released hash deletes its own row and leaves a gap. Its commits move to the matched release. Its number answers `not_found`. A match on a row in `building` or `signing` fails the attempt. The attempt retries until that row ends. A release without its bundle never matches, so a revert to old content builds again.
+- Rejected: A pointer to a running build, which loses the commits if that build fails.
+- Replaces: none
+
+D-991 answers RL-4 to RL-6 of the planning round on 2026-12-21.
+
+## D-992 marks a failed build through a hook of the broker
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The broker calls a hook per job kind in the transaction that kills a job. It calls the hook in `RetryJob` too. The hook of `BuildRelease` sets the row to `failed`, or back to `building`. It copies the public failure message onto the row.
+- Rejected: Failure messages read from dead jobs, which go after 14 days.
+- Replaces: none
+
+D-992 answers RL-7 and RL-8 of the planning round on 2026-12-21.
+
+## D-993 shapes the release API
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `ListReleases` returns released rows by default. A `state` filter shows running and failed builds. A `number` filter resolves the URL of D-979. `GetRelease` takes the ID. `CreateRelease(application_id, request_id)` builds from the last scanned commits. Without a scan, it answers `failed_precondition`.
+- Rejected: A number as the key of the API.
+- Replaces: none
+
+D-993 answers RL-9 to RL-11 of the planning round on 2026-12-21.
+
+## D-994 fills the release row
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: One protobuf column holds the build record. The row records whether a scan or a person started the build, plus the account ID. The manifest field `created_at` holds the build start. A separate `released_at` serves the display. A removed bundle keeps its envelope, because the envelope pointer counts as a reference. A key rotation signs again only releases that keep their bundle.
+- Rejected: Tables for chart, images, and digests. The release time in the manifest.
+- Replaces: none
+
+D-994 answers RL-12 and RL-14 to RL-16 of the planning round on 2026-12-21.
+
+## D-995 cleans up failed builds through the bundle store
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `ApplyLifecycle` in `blob` deletes failed rows beyond the limit of D-980. The key reads `core.builder.keepFailed`, default 20, from 1 to 100. The cleanup preview token is an unsigned SHA-256 over the project, the rules version, and the release list. A forged token can only match the real list. A slot always names a release in slot 0.1.0.
+- Rejected: `core.release.keepFailedBuilds`. A signed token. A slot without a release before M4.
+- Replaces: D-955 in part
+
+D-995 answers RL-17, RL-18, RL-20, and RL-21 of the planning round on 2026-12-21.
+
+## D-996 keeps the full log of every build for 14 days
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Every build keeps its full log for 14 days. The release spec defines the place, the rights, and how secrets stay out.
+- Rejected: The failure message alone.
+- Replaces: none
+
+D-996 answers a request of the operator in the planning round on 2026-12-21.
+
+## D-997 matches registry entries by host and path
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A core spec at `controlplane/core/internal/registry/SPEC.md` covers entries, API, rights, matching, and hand-over. The builder spec of D-989 covers pulls. A pattern holds a host, an optional leading `*.` label, and an optional path prefix. The longest match wins, and a pattern is unique per project. The Docker Hub host set includes `auth.docker.io`.
+- Rejected: An order set by the user. Refused overlaps.
+- Replaces: none
+
+D-997 answers RG-20 to RG-23 of the planning round on 2026-12-21.
+
+## D-998 gives each registry entry its own secret
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: An entry holds a username plus a token, in its own table. The keyring encrypts it under a new purpose `REGISTRY_CREDENTIAL`. Cloud workload identity comes later, so Amazon's registry stays unusable in the MVP. The `ghcr.io` fallback tries a GitHub App token first, then pulls anonymously. A PAT shows `classic` or `fine-grained`, read from its prefix at create. An entry for `ghcr.io` refuses a `github_pat_` secret at save. Saving tests nothing; the first build reports.
+- Rejected: An entry that points at a repository credential. `GIT_CREDENTIAL` as the purpose. A login test at save.
+- Replaces: none
+
+D-998 answers RG-24 to RG-30 of the planning round on 2026-12-21.
+
+## D-999 hands the worker only the credentials its references need
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The worker calls `GetPullCredentials(references)` before the pulls. The core matches the patterns and returns ciphertext for matching entries only. An entry wins over a mirror. `project.read` views entries without secrets, and `project.edit` changes them. The public API offers List, Create, Update, and Delete, at most 50 entries, and secrets up to 8 KiB. The Registries page gets a Figma frame first. It also holds the `images` setting of D-988.
+- Rejected: Every entry in `GetBuild`. The mirror first. Edit through `application.edit`.
+- Replaces: none
+
+D-999 answers RG-31 to RG-36 of the planning round on 2026-12-21.
+
+## D-1000 confirms each uploaded blob before the build finishes
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The worker confirms its blobs after each image upload. The core checks each blob in the bucket and sets it `live`. The blob keeps the collection time of its claim until `FinishBuild` links it. A retry sees `live` blobs and skips them. A failed build leaves unlinked blobs to the normal collection. Resume covers whole blobs and reads manifests again. The jobs backoff stays; a mirror answers the Docker Hub window.
+- Rejected: `PrepareUpload` checks every `pending` blob in the bucket on each retry. Resume inside a blob. A retry at the reset time of a registry.
+- Replaces: none
+
+D-1000 answers RG-37 to RG-39 of the planning round on 2026-12-21.
