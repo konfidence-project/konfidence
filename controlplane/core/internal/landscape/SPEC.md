@@ -1,6 +1,6 @@
 # Landscape specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920, D-922, D-932, D-937. Also D-957 to D-959, D-964 to D-969
+**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920, D-922, D-932, D-937. Also D-957 to D-959, D-964 to D-969
 **Implementation plan:** `docs/plans/10-applications-api.md`
 
 The capability `landscape` owns the landscapes of an organisation, their landscape groups, and the approval of their enrolment.
@@ -53,10 +53,12 @@ application ──── ring holds the landscape ──────────
 - A code MUST reach its first `Enrol` within `core.enrolment.codeLifetime`, 24 h by default (D-964).
 - `Enrol` MUST store the bridge key and its fingerprint, and bind the code to that key.
 - A repeat with the bound key MUST work after the lifetime. It answers as the bridge-protocol spec §7 states.
+- `Enrol` of an enrolled landscape MUST return `Chain(org, 0)` of keyset spec §9 (D-968).
+- With an empty chain, `Enrol` MUST answer `failed_precondition`, as for a waiting enrolment.
 - A mode that differs from the landscape MUST leave the code unbound and store no key (D-965).
 - A landscape MUST reach `ENROLLED` once a person confirmed its key and an Administrator approved it (D-966).
 - An approval MAY come before the confirmation, also before the key arrives (D-966).
-- Version 0.3.0 MUST build approved enrolment only (D-967). Every organisation keeps the rule `APPROVED`.
+- Version 0.3.1 MUST build approved enrolment only (D-967). Every organisation keeps the rule `APPROVED`.
 - A new landscape MUST start in open-deploy mode (D-827).
 
 ## 4. Three tables hold landscapes, groups, and the enrolment rule
@@ -206,7 +208,7 @@ Tests drive the bridge through the fake of `bridge/bridgefake` (D-960). Tests th
 | Change the selector of a group | yes | The same as above, for every landscape of the organisation. |
 | Change the default deploy mode | no | Record a decision first. D-827 fixes open deploy. |
 
-## 9. Version 0.3.0 does not cover these cases
+## 9. Version 0.3.1 does not cover these cases
 
 - Maintenance windows, freeze periods, cadence, owners, reviewers, and approvals of a group (D-050).
 - Removing a landscape, and its slots on the side of the core (D-458).
