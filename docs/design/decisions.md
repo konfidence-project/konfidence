@@ -10998,3 +10998,93 @@ D-1108 answers the Bundle store round of the Figma round of M2 on 2026-12-21.
 - Replaces: none
 
 D-1109 answers RG-48 of the planning round on 2026-12-21.
+
+## D-1200 splits keysets from the re-signing of kept releases
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: M2b builds keysets, staging, publication, the chain, `CheckKeys`, and the read API. The re-signing of kept releases lands in M2f. It needs the release and blob columns of M2a. M2b ships the migration of `keyset.keyset` first, and M2a rebases on it for its foreign key.
+- Rejected: M2b after M2a merges. A foreign key of M2a to a table that does not exist yet.
+- Replaces: D-952 in part
+
+D-1200 answers KS-1 of the planning round on 2026-12-21.
+
+## D-1201 adds the right key.read for signing keys
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A new right `key.read` reads keysets, keys, fingerprints, and the rotation state. Administrators hold it. A custom role can hold it without the rights that read members.
+- Rejected: `organisation.read`. Any member of the organisation. Reading with `key.edit`.
+- Replaces: none
+
+D-1201 answers KS-2 of the planning round on 2026-12-21.
+
+## D-1202 lets an administrator start a keyset rotation
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The public call `StartKeysetRotation` enqueues the rotation job of the organisation. It needs `key.edit`, sudo mode, and a `request_id`. While a rotation is staged, a second call changes nothing. It adds to the daily job of D-897 and replaces nothing of it.
+- Rejected: Rotation only through the CLI. No manual rotation.
+- Replaces: none
+
+D-1202 answers KS-3 of the planning round on 2026-12-21.
+
+## D-1203 shows the root warning to superadmins and in metrics
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The signer reports each configured root with its ID, `sign_until`, and whether it is current or next. It reports them in `CheckKeys` and in `EnqueueDueKeysets`. The core stores them in `keyset.root`. Superadmins see the warning and the count of organisations on the old root. Metrics on the operations port carry the time left per root and the organisations per rotation state. Organisation admins see only the effect: a blocked rotation and the expiry of their keys.
+- Rejected: The root warning for organisation admins. Logs only.
+- Replaces: none
+
+D-1203 answers KS-4 of the planning round on 2026-12-21.
+
+## D-1204 keeps one rotation row per organisation
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `keyset.rotation` holds one row per organisation with the ID of its last rotation job. The core reads that job through the broker. The page shows five states. Idle shows the next due time. Running shows the staged number and the releases re-signed out of all. Waiting means the job is not claimed. Failed shows the message of the dead job. Blocked means the rotation is due, but the root no longer signs.
+- Rejected: A hook on a dead job. A search of the broker by kind and scope.
+- Replaces: none
+
+D-1204 answers KS-5 of the planning round on 2026-12-21.
+
+## D-1205 serves keysets by number through KeysetService
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The public area `keyset` holds `KeysetService` with `ListKeysets`, `GetKeysetRotation`, and `StartKeysetRotation`. `ListKeysets` includes staged keysets and flags the current one. A keyset goes by its number within the organisation and has no public ID. A key carries the prefix `key_`. A fingerprint is the SHA-256 of the encoded public key in lowercase hex, as the bridge prints it. The page also shows the key ID and the root ID.
+- Rejected: A public ID per keyset. Key IDs without fingerprints.
+- Replaces: none
+
+D-1205 answers KS-6 and KS-7 of the planning round on 2026-12-21.
+
+## D-1206 stops only the affected organisations on a root mismatch
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `CheckKeys` stops every job only on a KEK mismatch, or when no current keyset names a configured root. A partial mismatch fails the jobs of those organisations, and the message names them. `CheckKeysets` runs once per period, and at the first start of the core in a period. It runs with the right `installation.operate`. A method of an installation job serves every organisation.
+- Rejected: One stop of every job for any mismatch. A `CheckKeysets` at every start.
+- Replaces: D-903 in part, the run "at each start of the core"
+
+D-1206 answers KS-8 to KS-11 of the planning round on 2026-12-21.
+
+## D-1207 settles races of keysets and releases
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Keyset 1 names the newest configured root, so a new organisation is not due at once. Two rotation jobs of one organisation may run, and they converge. `StageKeyset` answers `aborted` when another staged keyset of that number exists. `PublishKeyset` of a published number completes the job. Publication drops the staged envelopes of releases whose bundle is removed, and their blobs get a collection time. `keyset` exports `LockCurrent`. `FinishRelease` locks the current keyset `FOR SHARE`. `PublishKeyset` locks it `FOR UPDATE` before its check.
+- Rejected: Keyset 1 on the old root. A skip of organisations with an open job. A release signed by the old key after publication.
+- Replaces: none
+
+D-1207 answers KS-12 to KS-15 of the planning round on 2026-12-21.
+
+## D-1208 keeps the keyset spec free of new config and public chains
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The keyset spec adds no config key. Lifetimes and the root warning stay under `signer.*`, and the period stays a code constant. Only a Go export serves the chain to Enrol, Sync, and the archive builder. The keyset spec defines the messages of the seven keyset methods, and the signer spec refers to them. The audit of rotations waits for Q-398.
+- Rejected: A config key for the period. The chain in the public API.
+- Replaces: none
+
+D-1208 answers KS-16 to KS-18 and KS-21 of the planning round on 2026-12-21.
