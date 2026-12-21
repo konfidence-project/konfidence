@@ -88,9 +88,16 @@ function ChartScanRow(props: { state: ScanState | undefined; newCredential: bool
           <ScanCauseLine state={state} className="min-w-0 sm:flex-1" />
         )}
         {canEdit ? (
-          <Button variant="plain" isDisabled={disabled} onPress={() => void scan()}>
-            {t`Scan now`}
-          </Button>
+          // Figma shows the disabled button with its fill, and the enabled one as text only.
+          <span className="sm:ml-auto">
+            <Button
+              variant={disabled ? "secondary" : "plain"}
+              isDisabled={disabled}
+              onPress={() => void scan()}
+            >
+              {t`Scan now`}
+            </Button>
+          </span>
         ) : null}
       </div>
       {failed ? <Alert>{t`The scan did not start. Try again.`}</Alert> : null}

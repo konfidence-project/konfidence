@@ -65,7 +65,11 @@ function SourcesCard() {
       title={t`Sources`}
       action={
         canEdit ? (
-          <Button variant="plain" isDisabled={disabled} onPress={() => void scan()}>
+          <Button
+            variant={disabled ? "secondary" : "plain"}
+            isDisabled={disabled}
+            onPress={() => void scan()}
+          >
             {t`Scan now`}
           </Button>
         ) : undefined
