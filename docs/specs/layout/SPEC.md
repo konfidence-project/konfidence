@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.11.5 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, D-472, D-583, and D-774.
+**Version:** 0.12.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, D-472, D-583, D-774, and D-960.
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -30,6 +30,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 ```text
 cmd/konfidence ──► controlplane/<component> ──┐
 cmd/konfidence-bridge ──► bridge ─────────────┼──► internal ──► api
+cmd/konfidence-bridge-fake ──► bridge/bridgefake ┤
 cmd/konfidence-adapter-<engine> ──► adapters/<engine> ──┘          ▲
 cmd/kden ──► kden ─────────────────────────────────────────────────┘
 
@@ -37,6 +38,7 @@ proto/ ──buf generate──► api/ (Go) and platforms/kden-api/ (TypeScript
 ```
 
 An arrow means "imports".
+The tests of a component and of `cmd/konfidence` also import `bridge/bridgefake` (section 7, D-960).
 No arrow points back up, and no arrow joins two boxes on the same level.
 
 ## 4. The repository has twelve top-level folders
@@ -87,6 +89,7 @@ folder      = <the path of the module's folder, relative to the repository root>
 - A component, the bridge, an adapter, and `kden` MUST follow the layout "package with supporting packages" of `go.dev/doc/modules/layout`.
 - Its root package MUST carry the name of its folder, such as `package builder`.
 - Every other package of such a module MUST live under its `internal/`.
+- One exception holds: the bridge keeps the package `bridgefake` at `bridge/bridgefake` (D-960).
 - A binary module MUST keep only `main.go` at its root, in `package main` (D-194).
 - Its commands MUST live under `cmd/`, nested as the Cobra user guide suggests.
 - A command with subcommands MUST be a package of its own. Each command MUST have a file of its own.
@@ -126,6 +129,7 @@ The core shares one database across its packages:
 | `kden` | `api`, `internal` | `controlplane`, `bridge`, `adapters` |
 | `cmd/konfidence` | `internal`, the root packages of the components | `bridge`, `adapters`, `kden` |
 | `cmd/konfidence-bridge` | `internal`, `bridge` | `controlplane`, `adapters`, `kden` |
+| `cmd/konfidence-bridge-fake` | `internal`, `bridge/bridgefake` | `controlplane`, `adapters`, `kden`, other packages of `bridge` |
 | `cmd/konfidence-adapter-<engine>` | `internal`, its adapter | every other module |
 | `cmd/kden` | `internal`, `kden` | `controlplane`, `bridge`, `adapters` |
 | a module under `tools/` | nothing | everything |
@@ -136,6 +140,9 @@ The core shares one database across its packages:
 - A `_test.go` file follows the same rules, with one exception.
 - A `_test.go` file of `cmd/konfidence` MAY import a Postgres driver (D-774).
   The tests of the binary run every component on one database, and read stored rows.
+- A `_test.go` file of a component or of `cmd/konfidence` MAY import `konfidence.cloud/bridge/bridgefake` (D-960).
+  Tests of the control plane drive the bridge port through it. They MUST NOT import another package of `bridge`.
+- `bridge/bridgefake` MUST NOT import a Kubernetes client, so these tests pull in no cluster library.
 
 ## 8. Shared code needs a spec
 
@@ -149,6 +156,7 @@ The core shares one database across its packages:
 | --- | --- |
 | an import against section 7 | golangci-lint import rules of the module |
 | a Postgres driver outside `controlplane/core` and the tests of `cmd/konfidence` | golangci-lint import rules of the module |
+| an import of `bridge` outside `bridge/bridgefake` in a test of the control plane | golangci-lint import rules of the module |
 | a package named after a layer | golangci-lint rule on package names (D-294) |
 | a write to, or a read of an unexported column of, a table of another package | the ownership test of the core (D-308) |
 
