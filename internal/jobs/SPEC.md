@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992
 **Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 A job is work that the core hands to one component, such as building a release.
@@ -33,6 +33,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Right | The right that starts the work of a kind. Seeing and retrying its jobs needs it too (D-252). |
 | Schedule | A draft that the core enqueues once per period (D-254). |
 | Public message | The text of a failed attempt that the job API may show (D-267). |
+| Hook | The function of the owner of a kind that runs when a job of that kind dies or comes back (D-992). |
 
 ## 3. A job travels from a transaction to a lease and back
 
@@ -118,7 +119,7 @@ var BuildRelease = jobs.NewKind[*jobsv1alpha1.BuildRelease](Builds).
 - A panic fires at program start, so `task test` of the catalog catches every bad declaration.
 - Every kind MUST declare `Timeout`, `Attempts`, `Priority`, and `Right`. No library default exists (D-242, D-246, D-252).
 - `catalog.Queues()` MUST return every queue of the catalog. The broker reads it at start.
-- Version 0.6.0 of the catalog holds no queue, no kind, and no schedule (D-855).
+- Version 0.7.0 of the catalog holds no queue, no kind, and no schedule (D-855).
 - An argument message MUST carry only IDs (D-241). Review checks this rule.
 - D-251 names the four priorities.
 
@@ -459,6 +460,39 @@ FOR UPDATE OF job SKIP LOCKED;
 - A replica MUST NOT sweep until it has held database access for one full lease time (D-271).
 - That wait MUST start again after every loss of database access, and at the start of the replica.
 
+### 10.1 A hook lets the owner of a kind follow its deaths and retries
+
+```go
+// package broker, in controlplane/core
+type Hook struct {
+	// Dead runs in the transaction that moves a job of the kind to dead.
+	Dead func(ctx context.Context, tx db.Tx, job HookJob) error
+	// Revived runs in the transaction of RetryJob.
+	Revived func(ctx context.Context, tx db.Tx, job HookJob) error
+}
+
+type HookJob struct {
+	ID      uuid.UUID
+	Kind    string
+	Args    []byte // Protobuf binary of the argument message
+	Scope   jobs.Scope
+	Message string // the public message of the attempt that killed the job, empty for Revived
+}
+
+func WithHook(kind string, h Hook) Option
+```
+
+- The core MUST register a hook at the construction of the broker. A kind has at most one hook.
+- `WithHook` MUST fail the construction for a kind that no queue of the broker holds.
+- The broker MUST call `Dead` in the same transaction for every move to dead of the table in section 10.
+- That covers a give-up, a fail on the last attempt, and a lease that expired on the last attempt.
+- The broker MUST call `Revived` in the transaction of `RetryJob`, after the job turned `available`.
+- An error of a hook MUST roll back its transaction. The job then keeps its earlier state.
+- After a rolled-back `Dead`, the sweep fails the job again at its next run.
+- After a rolled-back `Revived`, `RetryJob` answers the error of the hook.
+- A hook MUST change only tables of its own capability, through the functions of that capability.
+- `BuildRelease` has a hook (release spec §7). Other kinds have none in version 0.7.0.
+
 ## 11. The defaults hold until a load test changes them
 
 | Setting | Default | Reason |
@@ -569,6 +603,8 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | a failure shows no secret in the UI | fail with an error that holds a password, expect the fixed text | both |
 | a developer of another project sees none of its jobs | list and read as that user, expect an empty list and `not_found` | broker |
 | a viewer cannot retry a dead build | retry as a Viewer of its project, expect `not_found` (D-859) | broker |
+| a build that dies shows as failed, and a retry shows it as running | kill a job with a hook through give-up, last fail, and sweep, then retry. Expect each hook call | broker |
+| a failing hook loses no death | let `Dead` fail once, expect the job leased until the sweep, then dead with one hook call | broker |
 
 ## 16. Kinds and queues change safely in these steps
 
@@ -584,7 +620,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.6.0 does not cover these cases
+## 17. Version 0.7.0 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
@@ -592,6 +628,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 - A lost `Claim` answer, which costs the jobs an attempt.
 - A job that every drain releases again. It never dies and never raises an alarm.
 - Cancelling a queued or a running job through the API.
+- A hook when the retention deletes a completed or a dead job.
 - Metrics of dead jobs and of the oldest available job. They come with M1 and its alert (D-857).
 - The test row "a builder cannot read a release of another organisation". The first component service adds it (D-858).
 - The code of the `permission_denied` check on data outside the scope of a job. The first component service adds it with that row.

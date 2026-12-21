@@ -14,6 +14,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Storing a result accepts the same result twice, because a job may run twice.
 - Subscribers claim through any core replica and report outcomes with the lease token through any replica.
 - The broker shares each priority round-robin across organisations. Only Interactive jobs send a notification.
+- The owner of a kind MAY register one `broker.WithHook`. It runs in the transaction of each death and of `RetryJob`, and its error rolls back.
 - Only the broker in `controlplane/core` touches the job table. It takes its queues and schedules at construction, by default from the catalog.
 - A job with an empty scope is visible only to a superadmin. Scopes stop at the project until the core stores applications.
 - A lease works only for the component that owns its queue, and only until its deadline. The broker refuses another outcome under the same token.
