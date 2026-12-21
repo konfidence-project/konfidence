@@ -162,15 +162,14 @@ var _ = Describe("the public API of the core", func() {
 			Expect(linesWith(p.logs.String(), chaintest.FailureText)).To(ContainElement(ContainSubstring("/Failing")))
 		})
 
-		It("names the invalid input first when an anonymous caller sends it to a method for signed-in callers", func() {
+		It("refuses an anonymous caller of a method for signed-in callers before it checks the input", func() {
 			authenticated := methodNamed(service.Methods(), "Authenticated")
 
 			err := p.callWithText(authenticated, "")
 
-			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInvalidArgument))
-			info, bad := errorDetails(err)
-			Expect(info.GetReason()).To(Equal("INVALID_REQUEST"))
-			Expect(violatedFields(bad)).To(ContainElement("text"))
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeUnauthenticated))
+			info, _ := errorDetails(err)
+			Expect(info.GetReason()).To(Equal("UNAUTHENTICATED"))
 		})
 	})
 

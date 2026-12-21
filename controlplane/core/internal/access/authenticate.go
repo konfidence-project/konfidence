@@ -8,6 +8,8 @@ import (
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+
+	accessv1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
 )
 
 // CallerKind says what the authenticate step found.
@@ -60,6 +62,14 @@ func Authenticate(cookieName string, s Sessions) connect.ServerInterceptor {
 				}
 				caller = found
 			}
+			// Refusing here keeps an anonymous caller away from the validation
+			// step, whose cost grows with the request (D-942). A method
+			// without a usable rule falls through to the denial in Check.
+			if caller.Kind == Anonymous && !openToAnonymous(spec) {
+				if rule := ruleOf(spec); hasUsableRule(rule) {
+					return errUnauthenticated()
+				}
+			}
 			return next(context.WithValue(ctx, callerKey{}, caller), spec, stream)
 		}
 	}
@@ -76,4 +86,9 @@ func cookieValue(ctx context.Context, name string) string {
 		return ""
 	}
 	return c.Value
+}
+
+func openToAnonymous(spec connect.Spec) bool {
+	open, ok := ruleOf(spec).GetRule().(*accessv1alpha1.AccessRule_Open)
+	return ok && open.Open == accessv1alpha1.Open_OPEN_ANONYMOUS
 }
