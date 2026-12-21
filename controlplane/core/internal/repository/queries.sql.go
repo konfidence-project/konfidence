@@ -128,6 +128,34 @@ func (q *Queries) CreateRepository(ctx context.Context, arg CreateRepositoryPara
 	return i, err
 }
 
+const deleteStalePathStates = `-- name: DeleteStalePathStates :exec
+DELETE FROM repository.path_state AS ps
+WHERE ps.repository_id = $1
+  AND NOT EXISTS (
+        SELECT 1 FROM application.source AS s
+        WHERE s.repository_id = ps.repository_id AND s.application_id = ps.application_id
+          AND s.ref = ps.ref AND ps.path = ANY(s.paths)
+    )
+`
+
+// A source that changed its ref or its paths leaves a state that nothing reads.
+func (q *Queries) DeleteStalePathStates(ctx context.Context, repositoryID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteStalePathStates, repositoryID)
+	return err
+}
+
+const deleteStaleRefTips = `-- name: DeleteStaleRefTips :exec
+DELETE FROM repository.ref_tip AS t
+WHERE t.repository_id = $1
+  AND NOT EXISTS (SELECT 1 FROM application.source AS s WHERE s.repository_id = t.repository_id AND s.ref = t.ref)
+`
+
+// A source that changed its ref leaves a tip that nothing reads.
+func (q *Queries) DeleteStaleRefTips(ctx context.Context, repositoryID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteStaleRefTips, repositoryID)
+	return err
+}
+
 const findCredential = `-- name: FindCredential :one
 SELECT id, project_id, name, kind, github_app_id, github_installation_id, created_at, version
 FROM repository.credential
@@ -236,6 +264,96 @@ func (q *Queries) FindRepositoryByURL(ctx context.Context, arg FindRepositoryByU
 	return i, err
 }
 
+const getScanCredential = `-- name: GetScanCredential :one
+SELECT c.id, c.kind, c.github_app_id, c.github_installation_id, c.ciphertext
+FROM repository.credential AS c
+WHERE c.id = $1
+`
+
+type GetScanCredentialRow struct {
+	ID                   uuid.UUID
+	Kind                 RepositoryCredentialKind
+	GithubAppID          pgtype.Int8
+	GithubInstallationID pgtype.Int8
+	Ciphertext           []byte
+}
+
+// The one query that returns a ciphertext. Only the function that seals it for a scan job calls it.
+func (q *Queries) GetScanCredential(ctx context.Context, id uuid.UUID) (GetScanCredentialRow, error) {
+	row := q.db.QueryRow(ctx, getScanCredential, id)
+	var i GetScanCredentialRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.GithubAppID,
+		&i.GithubInstallationID,
+		&i.Ciphertext,
+	)
+	return i, err
+}
+
+const getScanRepository = `-- name: GetScanRepository :one
+SELECT r.id, r.project_id, r.url, r.credential_id, r.scan_started_at
+FROM repository.repository AS r
+WHERE r.id = $1
+`
+
+type GetScanRepositoryRow struct {
+	ID            uuid.UUID
+	ProjectID     uuid.UUID
+	Url           string
+	CredentialID  uuid.NullUUID
+	ScanStartedAt pgtype.Timestamptz
+}
+
+// A repository of another project matches no row. The project is the scope of the job.
+func (q *Queries) GetScanRepository(ctx context.Context, id uuid.UUID) (GetScanRepositoryRow, error) {
+	row := q.db.QueryRow(ctx, getScanRepository, id)
+	var i GetScanRepositoryRow
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Url,
+		&i.CredentialID,
+		&i.ScanStartedAt,
+	)
+	return i, err
+}
+
+const listApplicationSources = `-- name: ListApplicationSources :many
+SELECT s.application_id, s.repository_id, s.ref
+FROM application.source AS s
+WHERE s.application_id = ANY($1::uuid[]) AND s.repository_id IS NOT NULL
+ORDER BY s.application_id, s.rank
+`
+
+type ListApplicationSourcesRow struct {
+	ApplicationID uuid.UUID
+	RepositoryID  uuid.NullUUID
+	Ref           string
+}
+
+// The sources of the applications on every repository, from the exported columns of application.source (D-1025).
+func (q *Queries) ListApplicationSources(ctx context.Context, applicationIds []uuid.UUID) ([]ListApplicationSourcesRow, error) {
+	rows, err := q.db.Query(ctx, listApplicationSources, applicationIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListApplicationSourcesRow
+	for rows.Next() {
+		var i ListApplicationSourcesRow
+		if err := rows.Scan(&i.ApplicationID, &i.RepositoryID, &i.Ref); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCredentials = `-- name: ListCredentials :many
 SELECT id, project_id, name, kind, github_app_id, github_installation_id, created_at, version
 FROM repository.credential
@@ -286,6 +404,176 @@ func (q *Queries) ListCredentials(ctx context.Context, arg ListCredentialsParams
 			&i.GithubInstallationID,
 			&i.CreatedAt,
 			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDueRepositories = `-- name: ListDueRepositories :many
+SELECT r.id, r.project_id, p.organisation_id, r.scan_job_id
+FROM repository.repository AS r
+JOIN project.project AS p ON p.id = r.project_id
+WHERE EXISTS (SELECT 1 FROM application.source AS s WHERE s.repository_id = r.id)
+  AND (
+        r.next_scan_at <= now()
+     OR EXISTS (
+            SELECT 1
+            FROM application.source AS s
+            CROSS JOIN LATERAL unnest(s.paths) AS sp (path)
+            WHERE s.repository_id = r.id
+              AND NOT EXISTS (
+                    SELECT 1 FROM repository.path_state AS ps
+                    WHERE ps.application_id = s.application_id AND ps.repository_id = r.id
+                      AND ps.ref = s.ref AND ps.path = sp.path
+                )
+        )
+  )
+ORDER BY r.next_scan_at, r.id
+LIMIT $1
+FOR UPDATE OF r SKIP LOCKED
+`
+
+type ListDueRepositoriesRow struct {
+	ID             uuid.UUID
+	ProjectID      uuid.UUID
+	OrganisationID uuid.UUID
+	ScanJobID      uuid.NullUUID
+}
+
+// A repository is due when its time has come, or when a source names a path of it without a recorded path state (D-1035).
+// The sources come from the exported columns of application.source (D-1025). The row lock keeps two sweeps from enqueuing twice.
+func (q *Queries) ListDueRepositories(ctx context.Context, maxRows int32) ([]ListDueRepositoriesRow, error) {
+	rows, err := q.db.Query(ctx, listDueRepositories, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDueRepositoriesRow
+	for rows.Next() {
+		var i ListDueRepositoriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.OrganisationID,
+			&i.ScanJobID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPathStates = `-- name: ListPathStates :many
+SELECT application_id, ref, path, object_id, commit_sha
+FROM repository.path_state
+WHERE repository_id = $1
+ORDER BY application_id, ref, path
+`
+
+type ListPathStatesRow struct {
+	ApplicationID uuid.UUID
+	Ref           string
+	Path          string
+	ObjectID      pgtype.Text
+	CommitSha     string
+}
+
+func (q *Queries) ListPathStates(ctx context.Context, repositoryID uuid.UUID) ([]ListPathStatesRow, error) {
+	rows, err := q.db.Query(ctx, listPathStates, repositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPathStatesRow
+	for rows.Next() {
+		var i ListPathStatesRow
+		if err := rows.Scan(
+			&i.ApplicationID,
+			&i.Ref,
+			&i.Path,
+			&i.ObjectID,
+			&i.CommitSha,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRefTips = `-- name: ListRefTips :many
+SELECT ref, matched_ref, commit_sha
+FROM repository.ref_tip
+WHERE repository_id = $1
+ORDER BY ref
+`
+
+type ListRefTipsRow struct {
+	Ref        string
+	MatchedRef string
+	CommitSha  string
+}
+
+func (q *Queries) ListRefTips(ctx context.Context, repositoryID uuid.UUID) ([]ListRefTipsRow, error) {
+	rows, err := q.db.Query(ctx, listRefTips, repositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRefTipsRow
+	for rows.Next() {
+		var i ListRefTipsRow
+		if err := rows.Scan(&i.Ref, &i.MatchedRef, &i.CommitSha); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRefTipsOfRepositories = `-- name: ListRefTipsOfRepositories :many
+SELECT repository_id, ref, matched_ref, commit_sha
+FROM repository.ref_tip
+WHERE repository_id = ANY($1::uuid[])
+`
+
+type ListRefTipsOfRepositoriesRow struct {
+	RepositoryID uuid.UUID
+	Ref          string
+	MatchedRef   string
+	CommitSha    string
+}
+
+func (q *Queries) ListRefTipsOfRepositories(ctx context.Context, repositoryIds []uuid.UUID) ([]ListRefTipsOfRepositoriesRow, error) {
+	rows, err := q.db.Query(ctx, listRefTipsOfRepositories, repositoryIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRefTipsOfRepositoriesRow
+	for rows.Next() {
+		var i ListRefTipsOfRepositoriesRow
+		if err := rows.Scan(
+			&i.RepositoryID,
+			&i.Ref,
+			&i.MatchedRef,
+			&i.CommitSha,
 		); err != nil {
 			return nil, err
 		}
@@ -354,6 +642,209 @@ func (q *Queries) ListRepositories(ctx context.Context, arg ListRepositoriesPara
 	return items, nil
 }
 
+const listScanSources = `-- name: ListScanSources :many
+SELECT s.application_id, s.role, s.rank, s.ref_kind, s.ref, s.paths
+FROM application.source AS s
+WHERE s.repository_id = $1
+ORDER BY s.application_id, s.rank
+`
+
+type ListScanSourcesRow struct {
+	ApplicationID uuid.UUID
+	Role          ApplicationSourceRole
+	Rank          int32
+	RefKind       ApplicationRefKind
+	Ref           string
+	Paths         []string
+}
+
+// The sources that name the repository, one row per source, from the exported columns of application.source (D-1025).
+func (q *Queries) ListScanSources(ctx context.Context, repositoryID uuid.NullUUID) ([]ListScanSourcesRow, error) {
+	rows, err := q.db.Query(ctx, listScanSources, repositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListScanSourcesRow
+	for rows.Next() {
+		var i ListScanSourcesRow
+		if err := rows.Scan(
+			&i.ApplicationID,
+			&i.Role,
+			&i.Rank,
+			&i.RefKind,
+			&i.Ref,
+			&i.Paths,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScanStates = `-- name: ListScanStates :many
+SELECT id, next_scan_at, scan_started_at, scanned_at, failures, last_error, last_error_param, failure_notified, scan_job_id
+FROM repository.repository
+WHERE id = ANY($1::uuid[])
+`
+
+type ListScanStatesRow struct {
+	ID              uuid.UUID
+	NextScanAt      pgtype.Timestamptz
+	ScanStartedAt   pgtype.Timestamptz
+	ScannedAt       pgtype.Timestamptz
+	Failures        int32
+	LastError       NullRepositoryScanError
+	LastErrorParam  pgtype.Text
+	FailureNotified bool
+	ScanJobID       uuid.NullUUID
+}
+
+// The scan state of repositories, for the sources of GetApplication. A repository of any project matches by ID only.
+func (q *Queries) ListScanStates(ctx context.Context, ids []uuid.UUID) ([]ListScanStatesRow, error) {
+	rows, err := q.db.Query(ctx, listScanStates, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListScanStatesRow
+	for rows.Next() {
+		var i ListScanStatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NextScanAt,
+			&i.ScanStartedAt,
+			&i.ScannedAt,
+			&i.Failures,
+			&i.LastError,
+			&i.LastErrorParam,
+			&i.FailureNotified,
+			&i.ScanJobID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const recordScanFailure = `-- name: RecordScanFailure :one
+UPDATE repository.repository
+SET scan_started_at = $1,
+    failures = failures + 1,
+    last_error = $2,
+    last_error_param = $3,
+    failure_notified = failure_notified OR failures + 1 >= 3,
+    next_scan_at = now() + make_interval(secs => LEAST(180 * power(2, GREATEST(0, failures + 1 - 2)), 3600)::float8),
+    updated_at = now(),
+    version = version + 1
+WHERE id = $4 AND (scan_started_at IS NULL OR scan_started_at < $1)
+RETURNING failures, failure_notified
+`
+
+type RecordScanFailureParams struct {
+	StartedAt      pgtype.Timestamptz
+	LastError      NullRepositoryScanError
+	LastErrorParam pgtype.Text
+	ID             uuid.UUID
+}
+
+type RecordScanFailureRow struct {
+	Failures        int32
+	FailureNotified bool
+}
+
+// The wait is 3 min × 2^max(0, failures − 2) after the new count, at most 1 h (D-521).
+// The third failure in a row sets failure_notified (D-1021).
+func (q *Queries) RecordScanFailure(ctx context.Context, arg RecordScanFailureParams) (RecordScanFailureRow, error) {
+	row := q.db.QueryRow(ctx, recordScanFailure,
+		arg.StartedAt,
+		arg.LastError,
+		arg.LastErrorParam,
+		arg.ID,
+	)
+	var i RecordScanFailureRow
+	err := row.Scan(&i.Failures, &i.FailureNotified)
+	return i, err
+}
+
+const recordScanSuccess = `-- name: RecordScanSuccess :one
+UPDATE repository.repository
+SET scan_started_at = $1,
+    scanned_at = now(),
+    failures = 0,
+    last_error = NULL,
+    last_error_param = NULL,
+    failure_notified = false,
+    next_scan_at = now() + make_interval(secs => $2::float8),
+    updated_at = now(),
+    version = version + 1
+WHERE id = $3 AND (scan_started_at IS NULL OR scan_started_at < $1)
+RETURNING id
+`
+
+type RecordScanSuccessParams struct {
+	StartedAt       pgtype.Timestamptz
+	IntervalSeconds float64
+	ID              uuid.UUID
+}
+
+// No row means the result is not newer than the last recorded scan, and nothing changed (D-1036).
+// The end of the scan is the time of this call.
+func (q *Queries) RecordScanSuccess(ctx context.Context, arg RecordScanSuccessParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, recordScanSuccess, arg.StartedAt, arg.IntervalSeconds, arg.ID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const setScanJob = `-- name: SetScanJob :exec
+UPDATE repository.repository
+SET scan_job_id = $1,
+    updated_at = now(),
+    version = version + 1
+WHERE id = $2
+`
+
+type SetScanJobParams struct {
+	ScanJobID uuid.NullUUID
+	ID        uuid.UUID
+}
+
+// Interactive starts: ScanRepository and a new credential. next_scan_at stays as it is.
+func (q *Queries) SetScanJob(ctx context.Context, arg SetScanJobParams) error {
+	_, err := q.db.Exec(ctx, setScanJob, arg.ScanJobID, arg.ID)
+	return err
+}
+
+const setScanJobAndDefer = `-- name: SetScanJobAndDefer :exec
+UPDATE repository.repository
+SET scan_job_id = $1,
+    next_scan_at = now() + make_interval(secs => $2::float8),
+    updated_at = now(),
+    version = version + 1
+WHERE id = $3
+`
+
+type SetScanJobAndDeferParams struct {
+	ScanJobID    uuid.NullUUID
+	DeferSeconds float64
+	ID           uuid.UUID
+}
+
+// The sweep moves next_scan_at forward with the enqueue, so the next sweep skips the repository.
+func (q *Queries) SetScanJobAndDefer(ctx context.Context, arg SetScanJobAndDeferParams) error {
+	_, err := q.db.Exec(ctx, setScanJobAndDefer, arg.ScanJobID, arg.DeferSeconds, arg.ID)
+	return err
+}
+
 const updateRepositoryCredential = `-- name: UpdateRepositoryCredential :one
 UPDATE repository.repository
 SET credential_id = $1,
@@ -398,4 +889,70 @@ func (q *Queries) UpdateRepositoryCredential(ctx context.Context, arg UpdateRepo
 		&i.Version,
 	)
 	return i, err
+}
+
+const upsertPathStates = `-- name: UpsertPathStates :exec
+INSERT INTO repository.path_state (application_id, repository_id, ref, path, object_id, commit_sha)
+SELECT t.application_id, $1, t.ref, t.path, CASE WHEN t.missing THEN NULL ELSE t.object_id END, t.commit_sha
+FROM (
+    SELECT unnest($2::uuid[]) AS application_id, unnest($3::text[]) AS ref, unnest($4::text[]) AS path,
+           unnest($5::text[]) AS object_id, unnest($6::bool[]) AS missing, unnest($7::text[]) AS commit_sha
+) AS t
+ON CONFLICT (application_id, repository_id, ref, path) DO UPDATE
+SET object_id = excluded.object_id,
+    commit_sha = excluded.commit_sha,
+    updated_at = now(),
+    version = repository.path_state.version + 1
+`
+
+type UpsertPathStatesParams struct {
+	RepositoryID   uuid.UUID
+	ApplicationIds []uuid.UUID
+	Refs           []string
+	Paths          []string
+	ObjectIds      []string
+	Missing        []bool
+	CommitShas     []string
+}
+
+// A path is missing when its flag is true, and its object ID is then ignored.
+func (q *Queries) UpsertPathStates(ctx context.Context, arg UpsertPathStatesParams) error {
+	_, err := q.db.Exec(ctx, upsertPathStates,
+		arg.RepositoryID,
+		arg.ApplicationIds,
+		arg.Refs,
+		arg.Paths,
+		arg.ObjectIds,
+		arg.Missing,
+		arg.CommitShas,
+	)
+	return err
+}
+
+const upsertRefTips = `-- name: UpsertRefTips :exec
+INSERT INTO repository.ref_tip (repository_id, ref, matched_ref, commit_sha)
+SELECT $1, t.ref, t.matched_ref, t.commit_sha
+FROM (SELECT unnest($2::text[]) AS ref, unnest($3::text[]) AS matched_ref, unnest($4::text[]) AS commit_sha) AS t
+ON CONFLICT (repository_id, ref) DO UPDATE
+SET matched_ref = excluded.matched_ref,
+    commit_sha = excluded.commit_sha,
+    updated_at = now(),
+    version = repository.ref_tip.version + 1
+`
+
+type UpsertRefTipsParams struct {
+	RepositoryID uuid.UUID
+	Refs         []string
+	MatchedRefs  []string
+	CommitShas   []string
+}
+
+func (q *Queries) UpsertRefTips(ctx context.Context, arg UpsertRefTipsParams) error {
+	_, err := q.db.Exec(ctx, upsertRefTips,
+		arg.RepositoryID,
+		arg.Refs,
+		arg.MatchedRefs,
+		arg.CommitShas,
+	)
+	return err
 }

@@ -24,11 +24,13 @@ import (
 	"konfidence.cloud/api/konfidence/repository/v1alpha1/repositoryv1alpha1connect"
 	"konfidence.cloud/controlplane/core/internal/access"
 	"konfidence.cloud/controlplane/core/internal/apierror"
+	"konfidence.cloud/controlplane/core/internal/broker"
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/keyring"
 	"konfidence.cloud/controlplane/core/internal/project"
 	"konfidence.cloud/controlplane/core/internal/publicid"
 	"konfidence.cloud/controlplane/core/internal/request"
+	"konfidence.cloud/internal/jobs"
 )
 
 const (
@@ -46,14 +48,15 @@ var tokenEnc = base64.RawURLEncoding.Strict()
 type Service struct {
 	pool    *db.Pool
 	keyring *keyring.Client
+	broker  *broker.Broker
 	log     *slog.Logger
 }
 
 var _ repositoryv1alpha1connect.RepositoryServiceHandler = (*Service)(nil)
 
 // NewService returns the repository service. sqlc owns the name New in this package.
-func NewService(pool *db.Pool, kr *keyring.Client, log *slog.Logger) *Service {
-	return &Service{pool: pool, keyring: kr, log: log}
+func NewService(pool *db.Pool, kr *keyring.Client, jobBroker *broker.Broker, log *slog.Logger) *Service {
+	return &Service{pool: pool, keyring: kr, broker: jobBroker, log: log}
 }
 
 func errNotFound() error {
@@ -107,8 +110,9 @@ func requireProject(ctx context.Context, r db.Reader, org, prj uuid.UUID) error 
 	return err
 }
 
-func repositoryToProto(r Repository) *repositoryv1alpha1.Repository {
+func repositoryToProto(r Repository, state ScanState) *repositoryv1alpha1.Repository {
 	out := &repositoryv1alpha1.Repository{
+		ScanState: state,
 		Id:        publicid.Format(publicid.Repository, r.ID),
 		ProjectId: publicid.Format(publicid.Project, r.ProjectID),
 		Url:       r.URL,
@@ -226,8 +230,16 @@ func (s *Service) ListRepositories(ctx context.Context, req *repositoryv1alpha1.
 				return err
 			}
 		}
+		ids := make([]uuid.UUID, len(rows))
+		for i, row := range rows {
+			ids[i] = row.ID
+		}
+		states, err := ScanStates(ctx, r, s.broker, ids)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
-			resp.Repositories = append(resp.Repositories, repositoryToProto(repositoryOf(row.ID, row.ProjectID, row.Url, row.CredentialID, row.CreatedAt, row.Version)))
+			resp.Repositories = append(resp.Repositories, repositoryToProto(repositoryOf(row.ID, row.ProjectID, row.Url, row.CredentialID, row.CreatedAt, row.Version), states[row.ID]))
 		}
 		return nil
 	})
@@ -257,6 +269,7 @@ func (s *Service) CreateRepository(ctx context.Context, req *repositoryv1alpha1.
 	}
 
 	var repo Repository
+	var state ScanState
 	var created bool
 	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.ReadCommitted}, func(ctx context.Context, tx db.Tx) error {
 		if err := requireProject(ctx, tx, org, prj); err != nil {
@@ -285,6 +298,9 @@ func (s *Service) CreateRepository(ctx context.Context, req *repositoryv1alpha1.
 		repo = repositoryOf(known.ID, known.ProjectID, known.Url, known.CredentialID, known.CreatedAt, known.Version)
 		return nil
 	})
+	if err == nil {
+		state, err = s.stateOf(ctx, repo.ID)
+	}
 	if err := notFoundOf(err); err != nil {
 		return nil, err
 	}
@@ -294,7 +310,7 @@ func (s *Service) CreateRepository(ctx context.Context, req *repositoryv1alpha1.
 			"repository_id", publicid.Format(publicid.Repository, repo.ID),
 			"by_account_id", publicid.Format(publicid.Account, access.CallerFrom(ctx).AccountID))
 	}
-	return &repositoryv1alpha1.CreateRepositoryResponse{Repository: repositoryToProto(repo)}, nil
+	return &repositoryv1alpha1.CreateRepositoryResponse{Repository: repositoryToProto(repo, state)}, nil
 }
 
 // notFoundOf maps the not-found errors of this package to the client error, and passes everything else on.
@@ -330,11 +346,13 @@ func (s *Service) UpdateRepository(ctx context.Context, req *repositoryv1alpha1.
 	}
 
 	var updated Repository
+	var state ScanState
 	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.ReadCommitted}, func(ctx context.Context, tx db.Tx) error {
 		if err := requireProject(ctx, tx, org, prj); err != nil {
 			return err
 		}
-		if _, err := FindInProject(ctx, tx, prj, id); err != nil {
+		before, err := FindInProject(ctx, tx, prj, id)
+		if err != nil {
 			return err
 		}
 		if credentialID.Valid {
@@ -352,7 +370,14 @@ func (s *Service) UpdateRepository(ctx context.Context, req *repositoryv1alpha1.
 			return fmt.Errorf("repository: update: %w", err)
 		}
 		updated = repositoryOf(row.ID, row.ProjectID, row.Url, row.CredentialID, row.CreatedAt, row.Version)
-		return nil
+		// A new credential may fix a failing scan, so it scans at once (repository spec §6a).
+		if before.CredentialID != updated.CredentialID {
+			if err := startScanOf(ctx, tx, s.broker, org, prj, id, jobs.PriorityInteractive); err != nil {
+				return err
+			}
+		}
+		state, err = scanStateOf(ctx, tx, s.broker, id)
+		return err
 	})
 	if errors.Is(err, db.ErrStale) {
 		return nil, errStale()
@@ -364,7 +389,59 @@ func (s *Service) UpdateRepository(ctx context.Context, req *repositoryv1alpha1.
 		"project_id", publicid.Format(publicid.Project, prj),
 		"repository_id", publicid.Format(publicid.Repository, id),
 		"by_account_id", publicid.Format(publicid.Account, access.CallerFrom(ctx).AccountID))
-	return &repositoryv1alpha1.UpdateRepositoryResponse{Repository: repositoryToProto(updated)}, nil
+	return &repositoryv1alpha1.UpdateRepositoryResponse{Repository: repositoryToProto(updated, state)}, nil
+}
+
+// ScanRepository starts a scan at the priority Interactive, or raises the scan that waits (repository spec §6a).
+func (s *Service) ScanRepository(ctx context.Context, req *repositoryv1alpha1.ScanRepositoryRequest) (*repositoryv1alpha1.ScanRepositoryResponse, error) {
+	org, prj, err := scopeOf(req.GetOrganisationId(), req.GetProjectId())
+	if err != nil {
+		return nil, err
+	}
+	id, err := publicid.Parse(publicid.Repository, req.GetRepositoryId())
+	if err != nil {
+		return nil, errNotFound()
+	}
+	var repo Repository
+	var state ScanState
+	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.ReadCommitted}, func(ctx context.Context, tx db.Tx) error {
+		if err := requireProject(ctx, tx, org, prj); err != nil {
+			return err
+		}
+		var err error
+		if repo, err = FindInProject(ctx, tx, prj, id); err != nil {
+			return err
+		}
+		if err := startScanOf(ctx, tx, s.broker, org, prj, id, jobs.PriorityInteractive); err != nil {
+			return err
+		}
+		state, err = scanStateOf(ctx, tx, s.broker, id)
+		return err
+	})
+	if err := notFoundOf(err); err != nil {
+		return nil, err
+	}
+	s.log.InfoContext(ctx, "repository scan requested",
+		"project_id", publicid.Format(publicid.Project, prj),
+		"repository_id", publicid.Format(publicid.Repository, id),
+		"by_account_id", publicid.Format(publicid.Account, access.CallerFrom(ctx).AccountID))
+	return &repositoryv1alpha1.ScanRepositoryResponse{Repository: repositoryToProto(repo, state)}, nil
+}
+
+// stateOf reads the scan state of one repository in a read transaction.
+func (s *Service) stateOf(ctx context.Context, id uuid.UUID) (ScanState, error) {
+	var st ScanState
+	err := s.pool.InReadTx(ctx, func(ctx context.Context, r db.Reader) error {
+		var err error
+		st, err = scanStateOf(ctx, r, s.broker, id)
+		return err
+	})
+	return st, err
+}
+
+func scanStateOf(ctx context.Context, r db.Reader, b *broker.Broker, id uuid.UUID) (ScanState, error) {
+	states, err := ScanStates(ctx, r, b, []uuid.UUID{id})
+	return states[id], err
 }
 
 // ListCredentials lists the metadata of the credentials of a project ordered by name, then by ID.
