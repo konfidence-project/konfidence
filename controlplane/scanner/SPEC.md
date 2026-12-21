@@ -1,6 +1,6 @@
 # Scanner specification
 
-**Version:** 0.3.2 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033
+**Version:** 0.3.3 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033, D-1035, D-1036
 **Implementation plan:** `docs/plans/12-scanner.md`
 
 The scanner finds out which applications changed in Git and reports them to the core.
@@ -51,6 +51,8 @@ scan ──1── credential ◄── core ◄── keyring
 - `SweepRepositories` MUST run every minute through `jobs.Every` (D-254, D-519).
 - The sweep handler MUST ask the core to start the due scans. The core selects them and enqueues the jobs in one transaction.
 - A repository is due when its `next_scan_at` has passed (repository spec §6a). The interval is 3 min (D-018).
+- A repository is also due when a source names a path of it that has no recorded path state (D-1035).
+  A new application on a scanned repository therefore gets its first scan within one sweep.
 - The core MUST start scans only for repositories that a source of an application names.
 - `StartDueScans` MUST move `next_scan_at` of each started repository forward by its interval, in the same transaction.
 - The core MUST NOT enqueue a scan for a repository of a project while another one waits. The waiting scan reads the latest state anyway.
@@ -118,7 +120,7 @@ message GetScanRequest {
 message GetScanResponse {
   string url = 1;                    // the canonical URL, repository spec §2
   repeated WatchedRef refs = 2;
-  CredentialKind credential_kind = 3; // NONE for a public repository
+  konfidence.repository.v1alpha1.CredentialKind credential_kind = 3; // UNSPECIFIED for a public repository
   bytes sealed_credential = 4;       // the token, the installation token, or the SSH key
   google.protobuf.Timestamp scan_started_at = 5; // the time of the core, echoed by RecordScan
 }
@@ -166,6 +168,9 @@ message RecordScanResponse {}
 - An application without a recorded state counts as changed. It MUST wait until each of its repositories has one scan.
 - `RecordScan` MUST store the path states of each application on the scanned repository, also while it waits (repository spec §4).
 - The core MUST refuse the result of a scan that started before the last recorded scan of the same repository.
+  It MUST answer OK, change nothing, and finish the job (D-1036).
+- `repository_id` of the job argument, of `GetScan`, and of `RecordScan` MUST hold the UUID as text (D-1036).
+- `ScanFailure.param` of a limit MUST hold the name of its setting, such as `limits.repositorySize`.
 - `RecordScan` MUST accept the same result twice.
 - Path states only decide whether a build starts. They are no part of the release hash, which the builder spec defines.
 - A build with the content of an earlier release joins that release at its hash (release spec §6, D-991).
@@ -230,7 +235,7 @@ A later slice builds this section (D-1020). Plan 12 builds no webhook.
 | `concurrency` | 10 scans per process |
 | `limits.listTimeout` | 15 s |
 | `limits.fetchTimeout` | 60 s |
-| `limits.repositorySize` | 500 MB |
+| `limits.repositorySize` | 500 MB, a count of bytes: 500 × 10^6 |
 | `workDir` | a folder below the temporary directory of the system |
 
 - D-530 fixes these values. They are starting values and no result of a load test.
@@ -269,7 +274,7 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | change how a path state is computed | no | Version the state. Record the new version without a build, then compare. |
 | add another Git host | yes | Add its host keys, its credential form, and its webhook check. |
 
-## 14. Version 0.3.2 does not cover these cases
+## 14. Version 0.3.3 does not cover these cases
 
 - Webhooks (D-1020), and the notifier job at the third failure (D-1021).
 - The rate limits of GitHub for listing and fetching. Check them before the first load test.

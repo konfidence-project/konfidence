@@ -10939,3 +10939,23 @@ D-1033 answers finding 8 of the plan adversary of plan 12 on 2026-12-21.
 - Replaces: the 10 s timeout of D-1018
 
 D-1034 answers finding 13 of the plan adversary of plan 12 on 2026-12-21.
+
+## D-1035 makes a repository due when a source names an unrecorded path
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `StartDueScans` selects a repository when its `next_scan_at` has passed, or when a source names a path of it without a recorded path state. A new application on a repository that another application already scans therefore gets its first build within one sweep, as scanner §12 states.
+- Rejected: A call from `application` into `repository` that moves `next_scan_at` on create. It writes a table of another package from a third.
+- Replaces: none
+
+D-1035 answers a question of the test agents of plan 12 on 2026-12-21.
+
+## D-1036 fixes the details of the scanner protocol that the specs left open
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A repository ID in the job argument, in `GetScan`, and in `RecordScan` holds the UUID as text. A result of an older scan answers OK, changes nothing, and finishes the job. The end of a scan is the time at which the core records `RecordScan`. `GetScanResponse` uses `CredentialKind` of the repository package, and `UNSPECIFIED` marks a public repository. The parameter of a limit names its setting. `limits.repositorySize` counts bytes, and 500 MB means 500 × 10^6.
+- Rejected: The public ID `rep_…` on the internal API, which the core would decode on every call. An error for an older scan, which makes the scanner retry a result nobody needs.
+- Replaces: none
+
+D-1036 answers questions of the test agents of plan 12 on 2026-12-21.

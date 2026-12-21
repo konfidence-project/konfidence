@@ -1,6 +1,6 @@
 # Repository specification
 
-**Version:** 0.5.1 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938. Also D-984, D-998, D-1005, D-1016, D-1018, D-1019, D-1021, D-1025 to D-1028
+**Version:** 0.5.2 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938. Also D-984, D-998, D-1005, D-1016, D-1018, D-1019, D-1021, D-1025 to D-1028, D-1035, D-1036
 **Implementation plan:** `docs/plans/10-applications-api.md`. Plan 12 adds the scan state, the scan tables, `ScanRepository`, and `ScannerService`.
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.
@@ -228,6 +228,7 @@ func ScanStates(ctx context.Context, q db.Reader, repositoryIDs []uuid.UUID) (ma
 - If a scan of the repository waits, `ScanRepository` MUST raise it through `broker.Raise` and enqueue no second one (D-1028).
 - `UpdateRepository` with a new `credential_id` MUST start a scan as `ScanRepository` does, in its transaction.
 - A success MUST set `scanned_at`, `failures` to 0, `last_error` to `NULL`, and `failure_notified` to false.
+- The end of a scan MUST be the time at which the core records `RecordScan` (D-1036).
 - A success MUST set `next_scan_at` to the end of the scan plus 3 min (D-018).
 - A failure MUST add 1 to `failures` and store the code and its parameter.
 - A failure MUST set `next_scan_at` to its end plus 3 min × 2^max(0, `failures` − 2), at most 1 h (D-521).
