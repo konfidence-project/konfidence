@@ -11095,7 +11095,7 @@ D-1208 answers KS-16 to KS-18 and KS-21 of the planning round on 2026-12-21.
 - Stage: 8
 - Decision: The MVP ships without the transparency log. In the MVP, the signer signs an intent without a proof check. The intent spec of M4 defines `SignIntent`. The protocol drops the checkpoint rules and reserves their field numbers. The bridge keeps no checkpoint. Each keyset keeps its log key, so the keyset format stays stable. D-1251 to D-1255 hold the design for the later build. No log spec gets written before then. TL-10 stays open: the log must keep working after a database restore.
 - Rejected: The log in the MVP. Nobody outside the core reads it without witnesses or an auditor API. In single-binary mode the core reaches the intent key. A restore and a rewrite look the same to a bridge.
-- Replaces: D-114 and D-422 for the MVP. D-116 and D-132 hold after the MVP.
+- Replaces: D-114 and D-422 for the MVP. D-901: the intent spec of M4 defines `SignIntent`. D-902 in part: the MVP has no queue `sign-checkpoint`. D-116 and D-132 hold after the MVP.
 
 D-1250 answers LOG-1 to LOG-3 of the planning round on 2026-12-21.
 
@@ -11155,6 +11155,6 @@ D-1255 answers TL-15 to TL-20 of the planning round on 2026-12-21.
 - Stage: 8
 - Decision: The audit log comes after the MVP, together with the transparency log. In the MVP, the domain rows record who acted. A release records whether a person or a scan started it, and a promotion records its author. Q-398 stays open.
 - Rejected: An audit log in the MVP as the replacement for the transparency log.
-- Replaces: none
+- Replaces: D-444 in part: the audit entry of an override comes after the MVP
 
 D-1256 answers LOG-4 of the planning round on 2026-12-21.
