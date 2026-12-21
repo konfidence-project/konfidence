@@ -1,6 +1,6 @@
 # Builder specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905. Also D-974, D-977, D-982 to D-991, D-994, D-997 to D-1000
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905. Also D-974, D-977, D-982 to D-991, D-994, D-997 to D-1000, D-1008
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The builder turns the commits of one build into a bundle: one chart and its images, each pinned by digest.
@@ -167,8 +167,12 @@ The release hash is the SHA-256 over one canonical list:
 | source values | the SHA-256 of the merged source values |
 | images | each reference with its digest, sorted |
 | settings | the Kubernetes version of the render |
+| image mode | `copy` or `source`, as the build used it (project spec, D-988, D-1008) |
 
 - The core MUST compute the hash from the report of the builder.
+- The worker MUST report the image mode that `GetBuild` gave it. The build record keeps it, so the signer recomputes the same hash.
+- A switch of the image mode gives a new release at the next build, also for unchanged content (D-1008).
+- The switch itself starts no build. It counts from the next build on (project spec).
 - The core MUST match the hash as release spec §6 states (D-991).
 - A released match with its bundle ends the build, and its commits join that release.
 - A match on a row in `building` or `signing` fails the attempt with `aborted`. The jobs backoff retries it.
@@ -261,11 +265,14 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 | Change | Safe in one deploy | How |
 | --- | --- | --- |
 | update the Helm library | yes | Run the sample charts first. A changed image list gives a new release. |
-| change the archive format or the entries of the hash | no | Version the hash. Otherwise the next build of every application gives a new release. |
+| change the archive format or the entries of the hash | no | Version the hash. The next build of every application then gives a new release, also for unchanged content. Existing releases keep their stored hash and their signature. Nothing signs them again. |
 | accept one more OCM input type | yes | Add it to section 5 with a test. |
 | tighten the seccomp filter | yes | Run the sandbox tests on every supported kernel. |
 
-## 16. Version 0.4.0 does not cover these cases
+- The image mode joins the hash before the first builder of M2c (D-1008). No stored hash lacks it, so 0.5.0 needs no hash version.
+
+## 16. Version 0.5.0 does not cover these cases
+
 
 - The check of OCM component signatures (D-498).
 - References between OCM components (D-499).
