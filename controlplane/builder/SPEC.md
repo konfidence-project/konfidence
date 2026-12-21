@@ -1,6 +1,6 @@
 # Builder specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905. Also D-974, D-977, D-982 to D-991, D-994, D-997 to D-1000, D-1008
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905. Also D-974, D-977, D-982 to D-991, D-994, D-997 to D-1000, D-1008, D-1014 to D-1016
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The builder turns the commits of one build into a bundle: one chart and its images, each pinned by digest.
@@ -66,11 +66,14 @@ service BuilderService {
   rpc ResolveBuild(ResolveBuildRequest) returns (ResolveBuildResponse); // pins in, hash or known release out
   rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse); // blobs in, upload links out
   rpc ConfirmUpload(ConfirmUploadRequest) returns (ConfirmUploadResponse); // uploaded digests in, digests to redo out
+  rpc AppendLog(AppendLogRequest) returns (AppendLogResponse);             // log bytes by offset in, bytes stored out
   rpc FinishBuild(FinishBuildRequest) returns (FinishBuildResponse);    // digests in, job done, signing job out
 }
 ```
 
-- The registry entry spec §8 defines the messages of `GetPullCredentials` (D-999).
+- The registry entry spec §8 defines the messages of `GetPullCredentials` (D-999). Release spec §10 defines `AppendLog`.
+- `release` serves `BuilderService` in the core (release spec §7a, D-1016).
+- `blob` answers `PrepareUpload` and `ConfirmUpload`, and `registry` answers `GetPullCredentials`.
 
 ## 5. A chart comes from Git, OCI, or HTTP
 
@@ -218,6 +221,20 @@ The release hash is the SHA-256 over one canonical list:
 - A give-up MUST carry a public message that names the source, chart, or image and the next step (D-267).
 - An error message of Helm MAY reach the UI. It comes from the renderer, which holds no secret. The worker cuts it at the limit of the jobs spec.
 
+## 12a. The worker sends a redacted log of each attempt
+
+- The worker MUST send the log of each attempt through `AppendLog` (release spec §10, D-1015).
+- It MUST send a batch every 2 s, or as soon as 64 KiB wait, whichever comes first.
+- It MUST send its last batch before it reports the outcome or calls the finishing method.
+- On `failed_precondition`, it MUST resend from the offset that `received` names.
+- Before a batch leaves, the worker MUST replace every credential that it holds with `[redacted]`.
+- That covers the Git credential, each registry token, and each token that a registry issued for a pull.
+- It MUST replace each one raw, and in base64, base64url, and URL encoding.
+- It MUST redact before it cuts batches, so a credential never splits across two batches.
+- It MUST NOT log a header, and it MUST NOT log a URL that carries a credential (D-1015).
+- The output of the renderer MUST pass the same redaction. Helm errors may quote values.
+- The core MUST NOT redact. It never holds the plain credentials (D-1015).
+
 ## 13. Every limit is a setting
 
 | Setting in the section `builder` | Default | Source |
@@ -249,6 +266,7 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 | two builds run, and the older commit finishes last | the older commit keeps the lower number |
 | a chart without `Chart.lock` and with a range | the bundle holds the newest match, and the release names its digest |
 | an image does not exist | the build ends after one attempt, and the message names the image |
+| a registry echoes the token of the pull in its error | the log of the attempt shows `[redacted]` in its place |
 | a registry answers with a rate limit | the build succeeds on a later attempt |
 | a build fails after it uploaded half its images | the next attempt uploads only the other half |
 | an OCM component pins an image whose tag moved | the release uses the digest of the component |
@@ -271,7 +289,7 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 
 - The image mode joins the hash before the first builder of M2c (D-1008). No stored hash lacks it, so 0.5.0 needs no hash version.
 
-## 16. Version 0.5.0 does not cover these cases
+## 16. Version 0.6.0 does not cover these cases
 
 
 - The check of OCM component signatures (D-498).
