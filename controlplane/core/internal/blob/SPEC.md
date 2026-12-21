@@ -1,6 +1,6 @@
 # Bundle store specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911, D-955. Also D-974 to D-976, D-980, D-994, D-995, D-1000
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911, D-955. Also D-974 to D-976, D-980, D-994, D-995, D-1000
 **Implementation plan:** none yet
 
 The bundle store keeps the charts, images, and source values of every release in one S3 bucket.
@@ -133,7 +133,7 @@ CREATE INDEX release_blob_blob ON blob.release_blob (blob_id);
 
 CREATE TABLE blob.lifecycle_override (
     id         uuid PRIMARY KEY DEFAULT uuidv7(),
-    project_id uuid NOT NULL UNIQUE REFERENCES project.project (id) ON DELETE CASCADE,
+    project_id uuid NOT NULL UNIQUE REFERENCES project.project (id) ON DELETE RESTRICT,
     keep       integer CHECK (keep BETWEEN 3 AND 50),   -- NULL: the configuration file counts
     max_age    interval CHECK (max_age >= interval '0'), -- NULL: the configuration file counts
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -400,7 +400,7 @@ The package `blobtest` MUST offer a store on MinIO for tests of other packages, 
 | add the web identity of Konfidence to `auth.mode` | yes | Add the value. Old files keep their mode. |
 | change the object key | no | Write a new key format beside the old one, and copy before the switch. |
 
-## 15. Version 0.2.0 does not cover these cases
+## 15. Version 0.2.1 does not cover these cases
 
 - Uploads in several parts, for a blob above 5 GiB.
 - The deletion of every blob of an organisation after its grace period (KR-10). The slice of organisation deletion adds it.
