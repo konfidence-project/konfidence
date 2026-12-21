@@ -1,12 +1,13 @@
 # Web UI specification
 
-**Version:** 0.10.2 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999
+**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104
 **Implementation plan:** `docs/plans/11-application-wizard.md`
 
 The web UI is the browser client of the control plane.
 This version covers the setup, login, invites, organisations, and the sign-in settings.
 It also covers projects, members, roles, and sudo mode.
 It also covers the wizard, the list, the overview, and the first settings of an application.
+It also covers the background jobs of a project and the job page with its build log.
 Engineers and AI agents read this spec before they add a route, a feature, a component, or a test.
 The folder `platforms/web` implements it.
 
@@ -192,7 +193,7 @@ The project switcher opens a menu (D-788):
 ```text
 Applications
 Fleet       Overview · Landscapes · Landscape groups
-Insights    Metrics · Audit
+Insights    Metrics · Audit · Background jobs
 ──────────
 Project settings                       (pinned to the bottom)
 ```
@@ -219,7 +220,7 @@ Project settings                       (pinned to the bottom)
 
 | Place | Entry and icon |
 | --- | --- |
-| Project sidebar | Applications: Applications, Overview: Fleet, Landscapes: Server, Landscape groups: ClusterGroup, Metrics: Chart, Audit: Audit, Project settings: Settings |
+| Project sidebar | Applications: Applications, Overview: Fleet, Landscapes: Server, Landscape groups: ClusterGroup, Metrics: Chart, Audit: Audit, Background jobs: Jobs, Project settings: Settings |
 | Project settings | General: Sliders, People: People, Repositories and credentials: Branch, Values: Braces, Registries: Box, Bundle store: Archive, Workload identity: Key |
 | Application settings | General: Settings, Sources: Branch, Values: Braces, Landscapes: Server, Rings: Share, Rollout rules: Approve, People and roles: People, Danger zone: Archive |
 | Organisation settings | Members: People, Roles: IdCard, Sign-in: LogIn, Security: Shield, Webhooks: Webhook |
@@ -252,6 +253,8 @@ Project settings                       (pinned to the bottom)
 | `/<slug>/projects/<p>/applications/<a>/settings/{values,landscapes,rings,rollout-rules,people,danger-zone}` | Inactive pages | D-926 |
 | `/<slug>/projects/<p>/fleet/overview`, `…/fleet/landscapes`, `…/fleet/landscape-groups` | Inactive pages | D-790, D-800 |
 | `/<slug>/projects/<p>/insights/metrics`, `…/insights/audit` | Inactive pages | D-790, D-800 |
+| `/<slug>/projects/<p>/insights/background-jobs` | The background jobs of the project and its applications | D-243, D-1100 |
+| `/<slug>/projects/<p>/jobs/<job>` | One job, its attempts, and the log of a build | D-1017, D-1101 |
 | `/<slug>/projects/<p>/settings/general` | Name and description of the project | D-777, D-783 |
 | `/<slug>/projects/<p>/settings/people` | The people of the project, and the invite dialog | D-777, D-792 |
 | `/<slug>/projects/<p>/settings/registries` | The registry entries and the image mode of the project. An inactive page until its Figma frame exists | D-816, D-984, D-999 |
@@ -273,6 +276,7 @@ Project settings                       (pinned to the bottom)
 - `…/applications/<a>/settings` MUST lead to `…/settings/general`.
 - `/account` MUST lead to `/account/overview`.
 - `<p>` is the resource segment of a project, `<m>` that of a member, and `<a>` that of an application.
+- `<job>` is the public ID of a job, such as `job_01jf…`. A job has no name part.
 - The first path segment of every page without a slug MUST be a reserved slug (organisation spec §5, D-637).
 
 A resource segment follows these rules (D-638, D-639):
@@ -640,7 +644,7 @@ action ── call ── SUDO_REQUIRED ──► "Confirm it's you" ── Begi
 ## 9i. Inactive elements send no request
 
 - Search and Approvals MUST show as disabled controls in the top bar (D-800).
-- Fleet, Insights, the later project and application sections, Sign-in, Security, and `/account/overview` MUST open an empty canvas.
+- Fleet, Metrics, Audit, the later project and application sections, Sign-in, Security, and `/account/overview` MUST open an empty canvas.
 - The Releases tab of an application MUST show as a disabled tab (D-934).
 - Sign-in stays inactive until single sign-on arrives (D-685). Section 8 holds its rules for that slice.
 - An inactive page MUST NOT name a later slice (D-800).
@@ -862,6 +866,55 @@ Sources follows Figma frame A9 `249:950`. General follows frame P3 `211:158` of 
 - `Discard` MUST return to the stored sources. Without a change, the page MUST say "No unsaved changes" and disable both buttons.
 - A stale etag MUST show the banner of section 9j.
 
+## 9o. Background jobs and the job page show what runs, what waits, and what died
+
+The pages follow the Figma page "Jobs · 2026-12" `258:2`.
+
+| Frame | Node | Shows |
+| --- | --- | --- |
+| J1 · Build job · running | `258:4` | the log of a running attempt |
+| J2 · Build job · dead | `259:116` | a dead build, its message, the dropped bytes, and Retry |
+| J3 · Build job · attempt menu | `259:257` | the menu of attempts after a retry |
+| J4 · Background jobs · dead | `260:264` | the list of the project |
+| J5 · Signing job · dead | `260:452` | a job without a log |
+| JM1 · Build job · 375 | `261:445` | the job page below 640 px |
+| JM2 · Background jobs · 375 | `261:500` | the list below 1024 px |
+
+The list of background jobs follows these rules (D-243, D-1100):
+
+- The list MUST call `ListJobs` for the project, with the filter of the chosen state. Dead is the default.
+- The filters MUST offer Dead, Running, Queued, and Done, and also the application and the kind.
+- A row MUST show the job, its application or repository, the last public message, the attempts, and the time.
+- A row MUST open the job page.
+- "Retry" MUST show only on a dead job, for holders of its `required_right` on the scope of the job (D-1104).
+- The list MUST show only what `ListJobs` returns. A job that the person may not see stays away.
+
+The job page follows these rules (D-1017, D-1101, D-1102):
+
+- The page MUST read the job through `GetJob`. A job that the person may not see MUST show the page that does not exist.
+- The title MUST name the job, such as "Build of @129", with its state.
+- Opened from a release, the breadcrumbs MUST run through the application, Releases, and the release.
+- The attempt menu MUST list every attempt, newest first, grouped by run, with the time and the public message.
+- A run MUST name who started it: a scan, or the person who retried the job.
+- The page MUST open the newest attempt. Another attempt opens through the menu.
+- "Retry" MUST call `RetryJob` without a dialog. After it, the page MUST show the new attempt (D-1104).
+- A `failed_precondition` of a build MUST show "The build no longer exists", and the job stays dead (D-1012).
+
+The log of a build follows these rules (D-1015, D-1102):
+
+- Only `BuildRelease` has a log. The page MUST call `GetBuildLog` with the job and the attempt.
+- The log MUST show only with `release.create` on the application. Without it, the page shows the attempts only.
+- The panel MUST show a line number before each line, and MUST keep dark colours in both themes.
+- The panel MUST show `head`, then the line "<n> bytes dropped" when `dropped_bytes` is above 0, then `tail`.
+- The UI MUST replace a broken UTF-8 sequence at a cut. It MUST render the log as text, never as HTML.
+- While the attempt runs, the page MUST poll `GetBuildLog` every 2 s, and stop once the attempt ended.
+- "Follow" MUST keep the last line in view. Scrolling up MUST end it.
+- Search MUST find text within the shown log. "Download" MUST save the shown text as a `.txt` file.
+- A dead attempt MUST show its public message above the log, and the line of the error in red.
+- Below 640 px, long lines MUST wrap. The attempt menu MUST open as a sheet.
+
+A job without a log, such as `SignRelease`, shows a table of its attempts with the time and the message (D-1104).
+
 ## 10. The build runs the compiler, the linter, and the formatter
 
 - `vite.config.ts` MUST run `babel-plugin-react-compiler` through `@rolldown/plugin-babel`, with the `reactCompilerPreset` of `@vitejs/plugin-react` (D-412).
@@ -898,6 +951,11 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | The login page stays open for longer than 5 minutes | The passkey login still works. |
 | A member of two organisations opens `/` | They pick one, and the user menu switches to the other. |
 | A member opens an unknown page or `/admin/organisations` | The page does not exist, and it names no detail. |
+| A build of an application dies | The list of background jobs shows it under Dead, with its message. |
+| A person retries a dead build on the job page | The page shows the next attempt, and the attempt menu keeps the earlier ones. |
+| A person without `release.create` opens a build job | The attempts show, and the log does not. |
+| A build writes more than 1 MiB of log | The page shows the head, the count of dropped bytes, and the tail. |
+| A log line holds `<script>` | The page shows the text, and nothing runs. |
 | A superadmin opens `/<slug>` | The page does not exist, and the button leads to the organisations. |
 | A superadmin resets an active administrator | The page of the organisation shows the reset link once. |
 | A superadmin resets a member by address | The link card shows the reset link once. |
@@ -1001,7 +1059,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.10.2 does not cover these cases
+## 13. Version 0.11.0 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
 - A check of a new password against common passwords (D-683).
@@ -1009,7 +1067,8 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - The content of search and approvals in the top bar (D-800).
 - The account settings beyond an empty Overview. P4c builds them (D-749).
 - The removal of a project (D-777).
-- The content of Fleet, Insights, and the project sections after People (D-786, D-790).
+- The content of Fleet, Metrics, Audit, and the project sections after People (D-786, D-790).
+- The lists of background jobs of an organisation and of the installation (D-1100).
 - The content of Registries, which waits for its Figma frame (D-816, D-999). Until then, the API changes entries and the image mode.
 - The SCIM mark, and the SCIM and single sign-on rules of the member page (D-795). They wait for SCIM (D-395).
 - Custom roles, group bindings, and service accounts (D-779).
