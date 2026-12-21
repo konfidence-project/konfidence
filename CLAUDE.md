@@ -30,8 +30,10 @@ The full rules are in [`docs/specs/layout/SPEC.md`](docs/specs/layout/SPEC.md). 
 
 - A module path is `konfidence.cloud/` plus its folder. `go.work` lists every module.
 - A component lives in `controlplane/<name>`, with a root package and everything else under `internal/`.
+- One exception: the bridge keeps the test fake at `bridge/bridgefake`, outside `internal/` (D-960).
 - Components never import each other. They talk only through the API of the core.
 - Only `controlplane/core` imports a Postgres driver. The test files of `cmd/konfidence` may import one too.
+- Test files of a component or of `cmd/konfidence` may import `bridge/bridgefake`, and nothing else of `bridge`.
 - Shared Go code lives only in `internal/` or `api/`. No module has a `pkg` folder.
 - Packages under `internal/` follow capabilities, never layers. Keep them one level deep where possible.
 - One package of the core writes each table. Write functions run in the transaction of their caller.
