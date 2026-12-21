@@ -452,7 +452,7 @@ core ◄── sealed token, expires_at
 - It MUST NOT cache a token. Every call gets a new token, which GitHub limits to 1 h.
 - It MUST NOT return, log, or put into an error the App key, the JWT, or the token. A GitHub answer body MUST stay out of errors.
 - This call is the only one that leaves the process of the core. The keyring reaches no host but `api.github.com`.
-- Tests MAY point the call at another address and CA through a Go option of the runtime test environment (D-1022). No configuration key sets them.
+- Tests MAY point the call at another address and CA through an option of `keyring.ComponentWith` (D-1022). No configuration key sets them.
 
 GitHub documents the call in "Create an installation access token for an app" (REST API, Apps).
 The JWT follows "Generating a JSON Web Token (JWT) for a GitHub App".

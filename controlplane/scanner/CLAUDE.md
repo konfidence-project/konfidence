@@ -13,4 +13,4 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A webhook only starts a scan. Read nothing from it but the repository name. A later slice builds webhooks (D-1020).
 - "Scan now" is `RepositoryService.ScanRepository`. It raises a waiting scan to Interactive instead of adding one.
 - Report a failed scan through `RecordScan` with a `ScanError` code and return nil. The core slows the repository down; the UI writes the text.
-- Tests reach a local Git server only through a Go option of the runtime test environment, never a configuration key.
+- Tests reach a local Git server from `internal/gittest` only through an option of `scanner.ComponentWith`, never a configuration key.

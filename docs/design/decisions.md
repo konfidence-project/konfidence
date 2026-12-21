@@ -10746,8 +10746,8 @@ D-1021 answers SG-4 of the spec gate of plan 12 on 2026-12-21.
 
 - Date: 2026-12-21
 - Stage: 8
-- Decision: `controlplane/scanner/internal/gittest` serves HTTPS through `git http-backend` behind `net/http/cgi`, with Basic auth and protocol version 2. It allows `--filter`. It also serves SSH through `golang.org/x/crypto/ssh`, which runs `git-upload-pack` with a host key per test. A Go option of the runtime test environment points the scanner at it. It sets the address of `github.com`, the CA, and the host keys. No YAML key changes them.
-- Rejected: Gitea or Soft Serve in a container. A YAML key, which lets an installation redirect `github.com`.
+- Decision: `internal/gittest` serves HTTPS through `git http-backend` behind `net/http/cgi`, with Basic auth and protocol version 2. It allows `--filter`. It also serves SSH through `golang.org/x/crypto/ssh`, which runs `git-upload-pack` with a host key per test. `scanner.ComponentWith` takes a Go option that points the scanner at it. The option sets the address of `github.com`, the CA, and the host keys. `keyring.ComponentWith` takes the same kind of option for the GitHub API. The registry of `cmd/konfidence` passes none. No YAML key changes them.
+- Rejected: Gitea or Soft Serve in a container. A YAML key, which lets an installation redirect `github.com`. A package under `controlplane/scanner/internal`, which the end-to-end test of `cmd/konfidence` cannot import.
 - Replaces: none
 
 D-1022 answers SG-6 of the spec gate of plan 12 on 2026-12-21.

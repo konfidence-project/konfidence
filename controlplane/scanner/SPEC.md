@@ -199,7 +199,7 @@ A later slice builds this section (D-1020). Plan 12 builds no webhook.
 - It MUST NOT write a credential to disk, to a log, to a command line, or into a Git URL.
 - For SSH, it MUST accept only the host keys of GitHub that ship with Konfidence (D-034, D-504).
 - It MUST refuse a redirect to another host.
-- Tests MAY point the scanner at a local Git server through a Go option of the runtime test environment (D-1022).
+- Tests MAY point the scanner at a local Git server through an option of `scanner.ComponentWith` (D-1022).
   The option sets the address of `github.com`, the CA, and the SSH host keys. No configuration key sets them.
 
 ## 10. A failing repository gets fewer scans
