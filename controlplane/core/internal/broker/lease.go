@@ -7,9 +7,13 @@ import (
 	"strings"
 
 	connect "connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
 
+	jobsv1alpha1 "konfidence.cloud/api/konfidence/jobs/v1alpha1"
 	"konfidence.cloud/internal/jobs"
+	"konfidence.cloud/internal/jobs/catalog"
 	"konfidence.cloud/internal/runtime"
 )
 
@@ -26,6 +30,15 @@ type scopeKey struct{}
 func ScopeFromContext(ctx context.Context) (jobs.Scope, bool) {
 	s, ok := ctx.Value(scopeKey{}).(jobs.Scope)
 	return s, ok
+}
+
+type scanRepositoryKey struct{}
+
+// ScanRepositoryFromContext returns the repository that the leased job names,
+// and reports false unless the lease holds a ScanRepository job (D-1259).
+func ScanRepositoryFromContext(ctx context.Context) (uuid.UUID, bool) {
+	id, ok := ctx.Value(scanRepositoryKey{}).(uuid.UUID)
+	return id, ok
 }
 
 // Lease is the interceptor of the internal port that checks Konfidence-Lease
@@ -73,6 +86,18 @@ func (b *Broker) Lease(next connect.ServerFunc) connect.ServerFunc {
 			Project:      nullUUIDString(job.ProjectID),
 			Application:  nullUUIDString(job.ApplicationID),
 		})
+		if job.Kind == catalog.ScanRepository.Name() {
+			full, err := queries(b.pool).ReadJob(ctx, id)
+			if err != nil {
+				return storeError(err)
+			}
+			args := &jobsv1alpha1.ScanRepository{}
+			if proto.Unmarshal(full.Args, args) == nil {
+				if repoID, err := uuid.Parse(args.GetRepositoryId()); err == nil {
+					ctx = context.WithValue(ctx, scanRepositoryKey{}, repoID)
+				}
+			}
+		}
 		return next(ctx, spec, stream)
 	}
 }

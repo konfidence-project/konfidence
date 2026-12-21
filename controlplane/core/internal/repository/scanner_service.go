@@ -9,13 +9,17 @@ import (
 	"time"
 
 	connect "connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	keyringv1 "konfidence.cloud/api/konfidence/internalapi/keyring/v1"
 	scannerv1 "konfidence.cloud/api/konfidence/internalapi/scanner/v1"
 	"konfidence.cloud/api/konfidence/internalapi/scanner/v1/scannerv1connect"
+	repositoryv1alpha1 "konfidence.cloud/api/konfidence/repository/v1alpha1"
 	"konfidence.cloud/controlplane/core/internal/broker"
 	"konfidence.cloud/controlplane/core/internal/db"
 	"konfidence.cloud/controlplane/core/internal/project"
@@ -84,11 +88,22 @@ type scanRead struct {
 	refs   []*scannerv1.WatchedRef
 }
 
+// checkScanLease refuses every lease but the one of the job that scans this repository (D-1259).
+func checkScanLease(ctx context.Context, id uuid.UUID) error {
+	if leased, ok := broker.ScanRepositoryFromContext(ctx); !ok || leased != id {
+		return errPermissionDenied()
+	}
+	return nil
+}
+
 // GetScan names the refs of a repository to watch and seals its credential for the job (scanner spec §7, §9).
 func (s *Service) GetScan(ctx context.Context, req *scannerv1.GetScanRequest) (*scannerv1.GetScanResponse, error) {
 	id, err := uuid.Parse(req.GetRepositoryId())
 	if err != nil {
 		return nil, errInvalid("repository_id", "repository_id is invalid")
+	}
+	if err := checkScanLease(ctx, id); err != nil {
+		return nil, err
 	}
 	jobID, _, ok := runtime.Lease(ctx)
 	if !ok {
@@ -139,9 +154,61 @@ func (s *Service) GetScan(ctx context.Context, req *scannerv1.GetScanRequest) (*
 	out.CredentialKind = kindToProto(read.cred.Kind)
 	out.SealedCredential, err = s.seal(ctx, read, req.GetJobPublicKey(), []byte(sealInfoPrefix+jobID))
 	if err != nil {
-		return nil, err
+		return nil, s.failHandOver(ctx, id, out.GetScanStartedAt(), err)
 	}
 	return out, nil
+}
+
+// failHandOver records a credential that the keyring could not seal as a failed scan with the
+// time of the core, and finishes the job (D-1260). It runs after the keyring call, outside its
+// transaction. A cancelled call or a lost lease records nothing.
+func (s *Service) failHandOver(ctx context.Context, id uuid.UUID, startedAt *timestamppb.Timestamp, cause error) error {
+	if ctx.Err() != nil {
+		return cause
+	}
+	code := repositoryv1alpha1.ScanError_SCAN_ERROR_INTERNAL
+	if reasonOf(cause) == reasonGitHubRefused {
+		code = repositoryv1alpha1.ScanError_SCAN_ERROR_CREDENTIAL_REFUSED
+	}
+	started := pgtype.Timestamptz{Time: startedAt.AsTime(), Valid: true}
+	failure := &scannerv1.ScanFailure{Error: code}
+	err := s.pool.InTx(ctx, db.TxOptions{Isolation: db.ReadCommitted}, func(ctx context.Context, tx db.Tx) error {
+		return s.recordFailure(ctx, tx, id, started, failure)
+	})
+	if err != nil {
+		return err
+	}
+	return errScanFailed()
+}
+
+const reasonGitHubRefused = "GITHUB_REFUSED"
+
+// reasonOf returns the reason of the ErrorInfo that err carries.
+func reasonOf(err error) string {
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		return ""
+	}
+	for _, d := range ce.Details() {
+		msg, uerr := connectproto.UnmarshalErrorDetail(d)
+		if uerr != nil {
+			continue
+		}
+		if info, ok := msg.(*errdetails.ErrorInfo); ok {
+			return info.GetReason()
+		}
+	}
+	return ""
+}
+
+// errScanFailed names a scan that the core recorded as failed. No proto enum holds the reason yet.
+func errScanFailed() error {
+	err := connect.NewError(connect.CodeFailedPrecondition, "the scan failed and the core recorded it")
+	detail, perr := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Domain: "konfidence.cloud", Reason: "SCAN_FAILED"})
+	if perr != nil {
+		return err
+	}
+	return err.WithDetail(detail)
 }
 
 // seal hands the secret to the job key through the keyring. It runs outside any transaction.

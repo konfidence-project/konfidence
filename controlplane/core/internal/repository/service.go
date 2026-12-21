@@ -69,6 +69,10 @@ func errInvalid(field, description string) error {
 	return apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "request is invalid", bad)
 }
 
+func errPermissionDenied() error {
+	return apierror.New(connect.CodePermissionDenied, apiv1alpha1.ApiErrorReason_PERMISSION_DENIED, "the lease does not hold a scan of this repository")
+}
+
 func errStale() error {
 	return apierror.New(connect.CodeAborted, apiv1alpha1.ApiErrorReason_STALE_ETAG, "the repository changed, read it again")
 }

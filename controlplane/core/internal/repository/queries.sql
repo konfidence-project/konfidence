@@ -73,6 +73,7 @@ WHERE id = ANY(@ids::uuid[]);
 
 -- A repository is due when its time has come, or when a source names a path of it without a recorded path state (D-1035).
 -- The sources come from the exported columns of application.source (D-1025). The row lock keeps two sweeps from enqueuing twice.
+-- A failing repository is due only by next_scan_at: a failure records no path state (D-1258).
 -- name: ListDueRepositories :many
 SELECT r.id, r.project_id, p.organisation_id, r.scan_job_id
 FROM repository.repository AS r
@@ -80,7 +81,7 @@ JOIN project.project AS p ON p.id = r.project_id
 WHERE EXISTS (SELECT 1 FROM application.source AS s WHERE s.repository_id = r.id)
   AND (
         r.next_scan_at <= now()
-     OR EXISTS (
+     OR (r.last_error IS NULL AND EXISTS (
             SELECT 1
             FROM application.source AS s
             CROSS JOIN LATERAL unnest(s.paths) AS sp (path)
@@ -90,7 +91,7 @@ WHERE EXISTS (SELECT 1 FROM application.source AS s WHERE s.repository_id = r.id
                     WHERE ps.application_id = s.application_id AND ps.repository_id = r.id
                       AND ps.ref = s.ref AND ps.path = sp.path
                 )
-        )
+        ))
   )
 ORDER BY r.next_scan_at, r.id
 LIMIT @max_rows

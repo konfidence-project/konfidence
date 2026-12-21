@@ -31,6 +31,9 @@ func (s *Service) RecordScan(ctx context.Context, req *scannerv1.RecordScanReque
 	if !req.GetScanStartedAt().IsValid() {
 		return nil, errInvalid("scan_started_at", "scan_started_at is required")
 	}
+	if err := checkScanLease(ctx, id); err != nil {
+		return nil, err
+	}
 	started := pgtype.Timestamptz{Time: req.GetScanStartedAt().AsTime(), Valid: true}
 	var failure *scannerv1.ScanFailure
 	var success *scannerv1.ScanSuccess
