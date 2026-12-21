@@ -48,6 +48,7 @@ var (
 	jobFilterFields = map[string]listfilter.Ops{
 		"organisation_id": listfilter.Equal,
 		"project_id":      listfilter.Equal,
+		"application_id":  listfilter.Equal,
 		"queue":           listfilter.Equal,
 		"kind":            listfilter.Equal,
 		"state":           listfilter.Equal,
@@ -155,6 +156,7 @@ func toJob(r jobRow) (*jobsv1alpha1.Job, error) {
 		Deadline:       optionalTime(r.Deadline),
 		OrganisationId: optionalID(publicid.Organisation, r.OrganisationID),
 		ProjectId:      optionalID(publicid.Project, r.ProjectID),
+		ApplicationId:  optionalID(publicid.Application, r.ApplicationID),
 		RequiredRight:  r.RequiredRight,
 		PeriodStart:    optionalTime(r.PeriodStart),
 		CreateTime:     optionalTime(r.CreatedAt),
@@ -178,9 +180,10 @@ func hiddenByAccess(err error) bool {
 }
 
 // seesScope reports whether the caller holds right on the scope of a job
-// (D-856). A superadmin sees only a job without a scope, and a member never
+// (D-856). A job with an application counts the chain application, project,
+// organisation (D-1010), which access.Allowed walks. A superadmin sees only a job without a scope, and a member never
 // sees one.
-func seesScope(ctx context.Context, caller access.Caller, org, project uuid.NullUUID, right string) (bool, error) {
+func seesScope(ctx context.Context, caller access.Caller, org, project, application uuid.NullUUID, right string) (bool, error) {
 	switch caller.Kind {
 	case access.Superadmin:
 		return !org.Valid && !project.Valid, nil
@@ -188,7 +191,7 @@ func seesScope(ctx context.Context, caller access.Caller, org, project uuid.Null
 		if !org.Valid {
 			return false, nil
 		}
-		err := access.Allowed(ctx, right, access.Scope{OrganisationID: org.UUID, ProjectID: project.UUID})
+		err := access.Allowed(ctx, right, access.Scope{OrganisationID: org.UUID, ProjectID: project.UUID, ApplicationID: application.UUID})
 		if err == nil {
 			return true, nil
 		}
@@ -200,14 +203,15 @@ func seesScope(ctx context.Context, caller access.Caller, org, project uuid.Null
 	return false, apierror.New(connect.CodeUnauthenticated, apiv1alpha1.ApiErrorReason_UNAUTHENTICATED, "sign in first")
 }
 
-// visibleKey joins the triple that queries.sql compares. A zero UUID stands for no project.
-func visibleKey(org, project uuid.UUID, right string) string {
-	return org.String() + "|" + project.String() + "|" + right
+// visibleKey joins the four parts that queries.sql compares. A zero UUID stands for no project or no application.
+func visibleKey(org, project, application uuid.UUID, right string) string {
+	return org.String() + "|" + project.String() + "|" + application.String() + "|" + right
 }
 
 type jobFilter struct {
 	queues, kinds, states []string
 	orgs, projects        []uuid.UUID
+	applications          []uuid.UUID
 }
 
 func parseJobFilter(expr string) (jobFilter, error) {
@@ -232,6 +236,7 @@ func parseJobFilter(expr string) (jobFilter, error) {
 	}{
 		{"organisation_id", publicid.Organisation, &out.orgs},
 		{"project_id", publicid.Project, &out.projects},
+		{"application_id", publicid.Application, &out.applications},
 	} {
 		*spec.dst = []uuid.UUID{} // an empty array matches every row, a nil one is NULL
 		for _, v := range f.Values(spec.field) {
@@ -303,7 +308,7 @@ func (s background) ListJobs(ctx context.Context, req *jobsv1alpha1.ListJobsRequ
 		q := queries(r)
 		params := brokerdb.ListVisibleJobsParams{
 			Queues: filter.queues, Kinds: filter.kinds, States: filter.states,
-			OrganisationIds: filter.orgs, ProjectIds: filter.projects,
+			OrganisationIds: filter.orgs, ProjectIds: filter.projects, ApplicationIds: filter.applications,
 			IncludeUnscoped: includeUnscoped, VisibleKeys: keys,
 			MaxRows: int32(size + 1), //nolint:gosec // size is at most maxJobPageSize
 		}
@@ -317,7 +322,7 @@ func (s background) ListJobs(ctx context.Context, req *jobsv1alpha1.ListJobsRequ
 		}
 		total, err := q.CountVisibleJobs(ctx, brokerdb.CountVisibleJobsParams{
 			Queues: filter.queues, Kinds: filter.kinds, States: filter.states,
-			OrganisationIds: filter.orgs, ProjectIds: filter.projects,
+			OrganisationIds: filter.orgs, ProjectIds: filter.projects, ApplicationIds: filter.applications,
 			IncludeUnscoped: includeUnscoped, VisibleKeys: keys,
 		})
 		if err != nil {
@@ -366,18 +371,18 @@ func (s background) visibleKeys(ctx context.Context, caller access.Caller, filte
 	scopes, err := queries(s.b.pool).ListJobScopes(ctx, brokerdb.ListJobScopesParams{
 		MemberOrganisationIds: memberOf,
 		Queues:                filter.queues, Kinds: filter.kinds, States: filter.states,
-		OrganisationIds: filter.orgs, ProjectIds: filter.projects,
+		OrganisationIds: filter.orgs, ProjectIds: filter.projects, ApplicationIds: filter.applications,
 	})
 	if err != nil {
 		return nil, storeError(err)
 	}
 	for _, sc := range scopes {
-		ok, err := seesScope(ctx, caller, sc.OrganisationID, sc.ProjectID, sc.RequiredRight)
+		ok, err := seesScope(ctx, caller, sc.OrganisationID, sc.ProjectID, sc.ApplicationID, sc.RequiredRight)
 		if err != nil {
 			return nil, err
 		}
 		if ok {
-			keys = append(keys, visibleKey(sc.OrganisationID.UUID, sc.ProjectID.UUID, sc.RequiredRight))
+			keys = append(keys, visibleKey(sc.OrganisationID.UUID, sc.ProjectID.UUID, sc.ApplicationID.UUID, sc.RequiredRight))
 		}
 	}
 	return keys, nil
@@ -396,12 +401,11 @@ func (s background) visibleJob(ctx context.Context, id string) (uuid.UUID, broke
 	if err != nil {
 		return uuid.Nil, brokerdb.ReadJobRow{}, storeError(err)
 	}
-	ok, err := seesScope(ctx, access.CallerFrom(ctx), row.OrganisationID, row.ProjectID, row.RequiredRight)
+	ok, err := seesScope(ctx, access.CallerFrom(ctx), row.OrganisationID, row.ProjectID, row.ApplicationID, row.RequiredRight)
 	if err != nil {
 		return uuid.Nil, brokerdb.ReadJobRow{}, err
 	}
-	// A job with an application stays hidden until the core stores applications (D-866).
-	if !ok || row.ApplicationID.Valid {
+	if !ok {
 		return uuid.Nil, brokerdb.ReadJobRow{}, errJobNotFound()
 	}
 	return jobID, row, nil

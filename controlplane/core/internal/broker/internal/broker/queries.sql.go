@@ -90,10 +90,11 @@ WHERE job.queue = ALL($1::text[])
   AND job.state = ALL($3::text[])
   AND job.organisation_id = ALL($4::uuid[])
   AND job.project_id = ALL($5::uuid[])
-  AND job.application_id IS NULL
+  AND job.application_id = ALL($6::uuid[])
   AND (
-        ($6::bool AND job.organisation_id IS NULL AND job.project_id IS NULL)
-     OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY($7::text[])
+        ($7::bool AND job.organisation_id IS NULL AND job.project_id IS NULL)
+     OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|'
+         || coalesce(job.application_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY($8::text[])
   )
 `
 
@@ -103,6 +104,7 @@ type CountVisibleJobsParams struct {
 	States          []string
 	OrganisationIds []uuid.UUID
 	ProjectIds      []uuid.UUID
+	ApplicationIds  []uuid.UUID
 	IncludeUnscoped bool
 	VisibleKeys     []string
 }
@@ -114,6 +116,7 @@ func (q *Queries) CountVisibleJobs(ctx context.Context, arg CountVisibleJobsPara
 		arg.States,
 		arg.OrganisationIds,
 		arg.ProjectIds,
+		arg.ApplicationIds,
 		arg.IncludeUnscoped,
 		arg.VisibleKeys,
 	)
@@ -557,15 +560,15 @@ func (q *Queries) LeaseJobs(ctx context.Context, arg LeaseJobsParams) ([]LeaseJo
 
 const listJobScopes = `-- name: ListJobScopes :many
 
-SELECT DISTINCT organisation_id, project_id, required_right
+SELECT DISTINCT organisation_id, project_id, application_id, required_right
 FROM broker.job
-WHERE application_id IS NULL
-  AND organisation_id = ANY($1::uuid[])
+WHERE organisation_id = ANY($1::uuid[])
   AND queue = ALL($2::text[])
   AND kind = ALL($3::text[])
   AND state = ALL($4::text[])
   AND organisation_id = ALL($5::uuid[])
   AND project_id = ALL($6::uuid[])
+  AND application_id = ALL($7::uuid[])
 `
 
 type ListJobScopesParams struct {
@@ -575,19 +578,22 @@ type ListJobScopesParams struct {
 	States                []string
 	OrganisationIds       []uuid.UUID
 	ProjectIds            []uuid.UUID
+	ApplicationIds        []uuid.UUID
 }
 
 type ListJobScopesRow struct {
 	OrganisationID uuid.NullUUID
 	ProjectID      uuid.NullUUID
+	ApplicationID  uuid.NullUUID
 	RequiredRight  string
 }
 
-// The API for background jobs. A job with an application stays hidden from everyone (D-866, D-879). Each list filter is an array that compares with = ALL, so an
+// The API for background jobs. A job with an application counts its scope chain: the application, its project, then
+// the organisation (D-1010). Each list filter is an array that compares with = ALL, so an
 // empty array filters nothing (listfilter spec §6). A job is visible when the caller sees
-// jobs without a scope and the job has none, or when its organisation, project, and right
+// jobs without a scope and the job has none, or when its organisation, project, application, and right
 // are among the keys that the handler checked with access.Allowed. A key is the organisation,
-// the project, and the right, joined by "|", with a zero UUID for no project.
+// the project, the application, and the right, joined by "|", with a zero UUID for no project or no application.
 func (q *Queries) ListJobScopes(ctx context.Context, arg ListJobScopesParams) ([]ListJobScopesRow, error) {
 	rows, err := q.db.Query(ctx, listJobScopes,
 		arg.MemberOrganisationIds,
@@ -596,6 +602,7 @@ func (q *Queries) ListJobScopes(ctx context.Context, arg ListJobScopesParams) ([
 		arg.States,
 		arg.OrganisationIds,
 		arg.ProjectIds,
+		arg.ApplicationIds,
 	)
 	if err != nil {
 		return nil, err
@@ -604,7 +611,12 @@ func (q *Queries) ListJobScopes(ctx context.Context, arg ListJobScopesParams) ([
 	var items []ListJobScopesRow
 	for rows.Next() {
 		var i ListJobScopesRow
-		if err := rows.Scan(&i.OrganisationID, &i.ProjectID, &i.RequiredRight); err != nil {
+		if err := rows.Scan(
+			&i.OrganisationID,
+			&i.ProjectID,
+			&i.ApplicationID,
+			&i.RequiredRight,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -625,17 +637,18 @@ WHERE job.queue = ALL($1::text[])
   AND job.state = ALL($3::text[])
   AND job.organisation_id = ALL($4::uuid[])
   AND job.project_id = ALL($5::uuid[])
-  AND job.application_id IS NULL
+  AND job.application_id = ALL($6::uuid[])
   AND (
-        ($6::bool AND job.organisation_id IS NULL AND job.project_id IS NULL)
-     OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY($7::text[])
+        ($7::bool AND job.organisation_id IS NULL AND job.project_id IS NULL)
+     OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|'
+         || coalesce(job.application_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY($8::text[])
   )
   AND (
-        $8::timestamptz IS NULL
-     OR (job.created_at, job.id) < ($8::timestamptz, $9::uuid)
+        $9::timestamptz IS NULL
+     OR (job.created_at, job.id) < ($9::timestamptz, $10::uuid)
   )
 ORDER BY job.created_at DESC, job.id DESC
-LIMIT $10
+LIMIT $11
 `
 
 type ListVisibleJobsParams struct {
@@ -644,6 +657,7 @@ type ListVisibleJobsParams struct {
 	States          []string
 	OrganisationIds []uuid.UUID
 	ProjectIds      []uuid.UUID
+	ApplicationIds  []uuid.UUID
 	IncludeUnscoped bool
 	VisibleKeys     []string
 	AfterCreatedAt  pgtype.Timestamptz
@@ -682,6 +696,7 @@ func (q *Queries) ListVisibleJobs(ctx context.Context, arg ListVisibleJobsParams
 		arg.States,
 		arg.OrganisationIds,
 		arg.ProjectIds,
+		arg.ApplicationIds,
 		arg.IncludeUnscoped,
 		arg.VisibleKeys,
 		arg.AfterCreatedAt,
@@ -776,6 +791,28 @@ SELECT pg_notify('jobs', $1::text)
 func (q *Queries) NotifyJobs(ctx context.Context, queue string) error {
 	_, err := q.db.Exec(ctx, notifyJobs, queue)
 	return err
+}
+
+const raiseJob = `-- name: RaiseJob :one
+UPDATE broker.job
+SET priority = $1,
+    updated_at = now(),
+    version = version + 1
+WHERE id = $2 AND state = 'available' AND priority > $1
+RETURNING queue
+`
+
+type RaiseJobParams struct {
+	Priority int16
+	ID       uuid.UUID
+}
+
+// Priority 1 runs first. A job that already runs as early stays as it is, and so does a leased job (jobs spec §6).
+func (q *Queries) RaiseJob(ctx context.Context, arg RaiseJobParams) (string, error) {
+	row := q.db.QueryRow(ctx, raiseJob, arg.Priority, arg.ID)
+	var queue string
+	err := row.Scan(&queue)
+	return queue, err
 }
 
 const readJob = `-- name: ReadJob :one

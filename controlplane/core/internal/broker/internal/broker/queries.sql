@@ -164,22 +164,23 @@ WHERE (
         )
   );
 
--- The API for background jobs. A job with an application stays hidden from everyone (D-866, D-879). Each list filter is an array that compares with = ALL, so an
+-- The API for background jobs. A job with an application counts its scope chain: the application, its project, then
+-- the organisation (D-1010). Each list filter is an array that compares with = ALL, so an
 -- empty array filters nothing (listfilter spec §6). A job is visible when the caller sees
--- jobs without a scope and the job has none, or when its organisation, project, and right
+-- jobs without a scope and the job has none, or when its organisation, project, application, and right
 -- are among the keys that the handler checked with access.Allowed. A key is the organisation,
--- the project, and the right, joined by "|", with a zero UUID for no project.
+-- the project, the application, and the right, joined by "|", with a zero UUID for no project or no application.
 
 -- name: ListJobScopes :many
-SELECT DISTINCT organisation_id, project_id, required_right
+SELECT DISTINCT organisation_id, project_id, application_id, required_right
 FROM broker.job
-WHERE application_id IS NULL
-  AND organisation_id = ANY(@member_organisation_ids::uuid[])
+WHERE organisation_id = ANY(@member_organisation_ids::uuid[])
   AND queue = ALL(@queues::text[])
   AND kind = ALL(@kinds::text[])
   AND state = ALL(@states::text[])
   AND organisation_id = ALL(@organisation_ids::uuid[])
-  AND project_id = ALL(@project_ids::uuid[]);
+  AND project_id = ALL(@project_ids::uuid[])
+  AND application_id = ALL(@application_ids::uuid[]);
 
 -- name: ListVisibleJobs :many
 SELECT job.id, job.queue, job.kind, job.priority, job.state, job.attempt, job.max_attempts, job.timeout, job.run_at,
@@ -191,10 +192,11 @@ WHERE job.queue = ALL(@queues::text[])
   AND job.state = ALL(@states::text[])
   AND job.organisation_id = ALL(@organisation_ids::uuid[])
   AND job.project_id = ALL(@project_ids::uuid[])
-  AND job.application_id IS NULL
+  AND job.application_id = ALL(@application_ids::uuid[])
   AND (
         (@include_unscoped::bool AND job.organisation_id IS NULL AND job.project_id IS NULL)
-     OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY(@visible_keys::text[])
+     OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|'
+         || coalesce(job.application_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY(@visible_keys::text[])
   )
   AND (
         sqlc.narg('after_created_at')::timestamptz IS NULL
@@ -211,11 +213,21 @@ WHERE job.queue = ALL(@queues::text[])
   AND job.state = ALL(@states::text[])
   AND job.organisation_id = ALL(@organisation_ids::uuid[])
   AND job.project_id = ALL(@project_ids::uuid[])
-  AND job.application_id IS NULL
+  AND job.application_id = ALL(@application_ids::uuid[])
   AND (
         (@include_unscoped::bool AND job.organisation_id IS NULL AND job.project_id IS NULL)
-     OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY(@visible_keys::text[])
+     OR (job.organisation_id::text || '|' || coalesce(job.project_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|'
+         || coalesce(job.application_id, '00000000-0000-0000-0000-000000000000'::uuid)::text || '|' || job.required_right) = ANY(@visible_keys::text[])
   );
+
+-- Priority 1 runs first. A job that already runs as early stays as it is, and so does a leased job (jobs spec §6).
+-- name: RaiseJob :one
+UPDATE broker.job
+SET priority = @priority,
+    updated_at = now(),
+    version = version + 1
+WHERE id = @id AND state = 'available' AND priority > @priority
+RETURNING queue;
 
 -- name: ReadJob :one
 SELECT id, queue, kind, args, priority, state, attempt, max_attempts, timeout, run_at, lease_expires_at, deadline, errors,

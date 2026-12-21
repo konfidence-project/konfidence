@@ -487,6 +487,135 @@ func (ns NullLandscapeEnrolmentState) Value() (driver.Value, error) {
 	return string(ns.LandscapeEnrolmentState), nil
 }
 
+type ReleaseSignature string
+
+const (
+	ReleaseSignatureUnchecked ReleaseSignature = "unchecked"
+	ReleaseSignatureUnsigned  ReleaseSignature = "unsigned"
+	ReleaseSignatureSigned    ReleaseSignature = "signed"
+)
+
+func (e *ReleaseSignature) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ReleaseSignature(s)
+	case string:
+		*e = ReleaseSignature(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ReleaseSignature: %T", src)
+	}
+	return nil
+}
+
+type NullReleaseSignature struct {
+	ReleaseSignature ReleaseSignature
+	Valid            bool // Valid is true if ReleaseSignature is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullReleaseSignature) Scan(value interface{}) error {
+	if value == nil {
+		ns.ReleaseSignature, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ReleaseSignature.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullReleaseSignature) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ReleaseSignature), nil
+}
+
+type ReleaseState string
+
+const (
+	ReleaseStateBuilding ReleaseState = "building"
+	ReleaseStateSigning  ReleaseState = "signing"
+	ReleaseStateReleased ReleaseState = "released"
+	ReleaseStateFailed   ReleaseState = "failed"
+)
+
+func (e *ReleaseState) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ReleaseState(s)
+	case string:
+		*e = ReleaseState(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ReleaseState: %T", src)
+	}
+	return nil
+}
+
+type NullReleaseState struct {
+	ReleaseState ReleaseState
+	Valid        bool // Valid is true if ReleaseState is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullReleaseState) Scan(value interface{}) error {
+	if value == nil {
+		ns.ReleaseState, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ReleaseState.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullReleaseState) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ReleaseState), nil
+}
+
+type ReleaseTrigger string
+
+const (
+	ReleaseTriggerScan   ReleaseTrigger = "scan"
+	ReleaseTriggerPerson ReleaseTrigger = "person"
+)
+
+func (e *ReleaseTrigger) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ReleaseTrigger(s)
+	case string:
+		*e = ReleaseTrigger(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ReleaseTrigger: %T", src)
+	}
+	return nil
+}
+
+type NullReleaseTrigger struct {
+	ReleaseTrigger ReleaseTrigger
+	Valid          bool // Valid is true if ReleaseTrigger is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullReleaseTrigger) Scan(value interface{}) error {
+	if value == nil {
+		ns.ReleaseTrigger, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ReleaseTrigger.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullReleaseTrigger) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ReleaseTrigger), nil
+}
+
 type RepositoryCredentialKind string
 
 const (
@@ -528,6 +657,52 @@ func (ns NullRepositoryCredentialKind) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.RepositoryCredentialKind), nil
+}
+
+type RepositoryScanError string
+
+const (
+	RepositoryScanErrorCREDENTIALREFUSED  RepositoryScanError = "CREDENTIAL_REFUSED"
+	RepositoryScanErrorREPOSITORYNOTFOUND RepositoryScanError = "REPOSITORY_NOT_FOUND"
+	RepositoryScanErrorNOMATCHINGREF      RepositoryScanError = "NO_MATCHING_REF"
+	RepositoryScanErrorLIMITEXCEEDED      RepositoryScanError = "LIMIT_EXCEEDED"
+	RepositoryScanErrorUNSUPPORTEDPATH    RepositoryScanError = "UNSUPPORTED_PATH"
+	RepositoryScanErrorINTERNAL           RepositoryScanError = "INTERNAL"
+)
+
+func (e *RepositoryScanError) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = RepositoryScanError(s)
+	case string:
+		*e = RepositoryScanError(s)
+	default:
+		return fmt.Errorf("unsupported scan type for RepositoryScanError: %T", src)
+	}
+	return nil
+}
+
+type NullRepositoryScanError struct {
+	RepositoryScanError RepositoryScanError
+	Valid               bool // Valid is true if RepositoryScanError is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullRepositoryScanError) Scan(value interface{}) error {
+	if value == nil {
+		ns.RepositoryScanError, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.RepositoryScanError.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullRepositoryScanError) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.RepositoryScanError), nil
 }
 
 type AccountAccount struct {
@@ -881,6 +1056,43 @@ type ProjectProject struct {
 	Description    string
 }
 
+type ReleaseCommit struct {
+	ID           uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+	Version      int64
+	ReleaseID    uuid.UUID
+	RepositoryID uuid.UUID
+	Ref          string
+	CommitSha    string
+	Signature    ReleaseSignature
+	SignedBy     uuid.NullUUID
+}
+
+type ReleaseCounter struct {
+	ID            uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	Version       int64
+	ApplicationID uuid.UUID
+	LastNumber    int64
+}
+
+type ReleaseRelease struct {
+	ID             uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	Version        int64
+	OrganisationID uuid.UUID
+	ProjectID      uuid.UUID
+	ApplicationID  uuid.UUID
+	Number         int64
+	State          ReleaseState
+	Trigger        ReleaseTrigger
+	StartedBy      uuid.NullUUID
+	BuildJobID     uuid.UUID
+}
+
 type RepositoryCredential struct {
 	ID                   uuid.UUID
 	CreatedAt            pgtype.Timestamptz
@@ -894,14 +1106,46 @@ type RepositoryCredential struct {
 	Ciphertext           []byte
 }
 
-type RepositoryRepository struct {
+type RepositoryPathState struct {
+	ID            uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	Version       int64
+	ApplicationID uuid.UUID
+	RepositoryID  uuid.UUID
+	Ref           string
+	Path          string
+	ObjectID      pgtype.Text
+	CommitSha     string
+}
+
+type RepositoryRefTip struct {
 	ID           uuid.UUID
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
 	Version      int64
-	ProjectID    uuid.UUID
-	Url          string
-	CredentialID uuid.NullUUID
+	RepositoryID uuid.UUID
+	Ref          string
+	MatchedRef   string
+	CommitSha    string
+}
+
+type RepositoryRepository struct {
+	ID              uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	Version         int64
+	ProjectID       uuid.UUID
+	Url             string
+	CredentialID    uuid.NullUUID
+	NextScanAt      pgtype.Timestamptz
+	ScanStartedAt   pgtype.Timestamptz
+	ScannedAt       pgtype.Timestamptz
+	Failures        int32
+	LastError       NullRepositoryScanError
+	LastErrorParam  pgtype.Text
+	FailureNotified bool
+	ScanJobID       uuid.NullUUID
 }
 
 type RequestRequest struct {
