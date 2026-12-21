@@ -5,10 +5,12 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Only the leader of the Lease syncs, applies, attests, writes the Secret, and runs adapters.
 - Repeat `Enrol` with the same code and key while the core answers `failed_precondition`.
 - On `CONNECTION_MODE_MISMATCH` or `permission_denied` from `Enrol`, log the cause and exit with a non-zero code.
-- At enrolment, verify the keyset chain from keyset 1 and pin its roots. A failed chain stores no landscape ID and exits.
+- At enrolment, verify the keyset chain from keyset 1 and pin its roots. The configuration holds no control-plane fingerprint (D-972).
+- A failed chain at enrolment stores no landscape ID, and the bridge exits.
 - Verify an intent in the order of section 11. A failed signature, landscape, number, checkpoint, or manifest refuses the whole intent.
 - Trust control-plane keys only through the keyset chain. Never accept a lower keyset number.
 - Each `spec.grants` entry names one project or every project, with `approved` or `refused`. The chart ships the every-project entry.
+- A refusal of one project wins over the every-project entry (D-970). Enforce `spec.grants` in every deploy mode (D-973).
 - Send the full set of `spec.grants` through `ReportGrants` after each change, and once after enrolment.
 - Tests of the control plane use `bridgefake`. Tests of the bridge run the real bridge with the fake adapter.
 - An expired intent key refuses new intents and keeps reconciling applied slots.

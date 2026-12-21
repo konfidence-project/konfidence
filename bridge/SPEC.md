@@ -1,6 +1,6 @@
 # Bridge specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-385, D-445, D-454 to D-466, D-899. Also D-960 to D-962, D-964, D-965, D-968
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-337, D-339–D-385, D-445, D-454 to D-466, D-899. Also D-960 to D-962, D-964, D-965, D-968, D-970, D-972, D-973
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The bridge runs on a landscape. It verifies the signed intent of the control plane, hands each slot to an engine adapter, and signs attestations back.
@@ -79,7 +79,6 @@ bridge:
   namespace: konfidence-system # Secret, Lease, and custom resources
   controlPlane:
     address: bridge.konfidence.example.com:443
-    fingerprint: ""            # D-338: empty pins the root key on first contact
     roots: []                  # D-342: root public keys, required for airgapped and offline
     threshold: 1               # D-352
   enrolment:
@@ -104,6 +103,7 @@ flux:
 - A key that the mode does not use MUST stay empty. `Validate` MUST reject a filled one.
 - `Validate` MUST reject an airgapped or offline configuration without `controlPlane.roots`.
 - `Validate` MUST reject a `threshold` above the number of `roots`.
+- The configuration MUST hold no fingerprint of the control plane (D-972).
 - The local API MUST listen on a loopback address only (D-200).
 - The local API MUST serve import and export only (D-356).
 
@@ -112,7 +112,7 @@ flux:
 | Path | Online | Airgapped | Offline |
 | --- | --- | --- | --- |
 | Enrolment | Enrol call with a one-time code. The operator confirms the fingerprint (D-325). | The operator uploads the bridge key or a CA (D-326). | `konfidence-bridge enrol`, then upload (D-357). |
-| First root key | Pinned at enrolment from keyset 1 (D-001, D-968), or by `fingerprint` (D-338). | `controlPlane.roots` (D-384) | `controlPlane.roots` (D-342) |
+| First root key | Pinned at enrolment from keyset 1 (D-001, D-968, D-972). | `controlPlane.roots` (D-384) | `controlPlane.roots` (D-342) |
 | Intent and files | Sync and FetchFile | Offline archive | Offline archive |
 | Keyset | Sync | Offline archive, or the renewal call (D-351) | Offline archive |
 | Attestation | Sync | `kden` export | `kden` export |
@@ -143,7 +143,7 @@ flux:
 ## 7. The bridge trusts control-plane keys only through the keyset chain
 
 - At enrolment, the bridge MUST verify the keyset chain of the response from keyset 1 upward (D-968).
-- Keyset 1 MUST carry signatures of its own roots. With `controlPlane.fingerprint` empty, the bridge pins those roots (D-001).
+- Keyset 1 MUST carry signatures of its own roots. The bridge pins those roots, and no fingerprint (D-001, D-972).
 - After the walk, the bridge MUST store the roots of the newest keyset, its number, and the newest signed time.
 - A chain that fails at enrolment MUST stop the enrolment. The bridge stores no landscape ID, logs the check, and exits.
 - The bridge MUST accept a keyset only with signatures of at least `threshold` keys of its current root (D-347, D-352).
@@ -257,6 +257,8 @@ spec:
 - A decision MUST read `approved` or `refused`. An every-project entry MUST read `approved`.
 - The schema of `LandscapePolicy` MUST reject a second entry for one project and a second every-project entry.
 - The bridge chart MUST create the policy `landscape` with the every-project entry (D-961).
+- A refusal of one project MUST win over the every-project entry (D-970).
+- The bridge MUST enforce `spec.grants` in every deploy mode of the control plane. It never learns that mode (D-973).
 - The bridge MUST send the full set of entries through `ReportGrants` after each change of `spec.grants` (D-962).
 - The bridge MUST also send the set once after it enrolled.
 - The bridge MUST apply the policy after step 5 of section 11 and before it writes a `Slot`.
@@ -387,6 +389,8 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | An enrolment response whose keyset chain fails | The bridge stores no landscape and exits. |
 | A bridge whose mode differs from its landscape | The bridge exits, and its log names both modes. |
 | An operator refuses a project in the landscape policy | The slots of that project wait, and the control plane shows the refusal. |
+| An operator refuses one project beside the every-project entry | The slots of that project wait. Every other project applies. |
+| A landscape in open-deploy mode whose policy refuses a project | The slots of that project still wait (D-973). |
 
 - The suite MUST run the bridge with the fake adapter against envtest.
 - Tests of the control plane MUST use the protocol fake `bridge/bridgefake` instead (D-960, bridgefake spec).
@@ -404,10 +408,7 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | Rotate the root key | Yes | Ship a keyset with signatures of both roots. |
 | Upgrade the bridge | Yes | The landscape operator upgrades it, within three minor versions (D-028, D-128). |
 
-## 19. Version 0.6.0 does not cover these cases
+## 19. Version 0.7.0 does not cover these cases
 
 - The rewrite of image references to the landscape registry (D-376).
 - An audit log of key events and operator decisions (Q-398).
-- How a set `controlPlane.fingerprint` (D-338) matches the chain at enrolment: a root of keyset 1, or of the newest keyset.
-- Which entry wins when the every-project entry meets a refusal of one project.
-- What the removal of the every-project entry does in the control plane. The grant spec §8 lists it.
