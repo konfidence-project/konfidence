@@ -64,7 +64,7 @@ message Project {
     (buf.validate.field).string = {
       min_len: 1
       max_len: 100
-      pattern: "\\S"
+      pattern: "[^\\s\\p{Z}\\x{0085}\\x{000B}]"
     },
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];

@@ -8586,7 +8586,7 @@
             "title": "name",
             "maxLength": 100,
             "minLength": 1,
-            "pattern": "\\S",
+            "pattern": "[^\\s\\p{Z}\\x{0085}\\x{000B}]",
             "description": "1 to 100 characters, not only spaces."
           },
           "description": {

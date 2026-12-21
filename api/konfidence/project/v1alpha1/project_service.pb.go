@@ -723,11 +723,11 @@ var File_konfidence_project_v1alpha1_project_service_proto protoreflect.FileDesc
 
 const file_konfidence_project_v1alpha1_project_service_proto_rawDesc = "" +
 	"\n" +
-	"1konfidence/project/v1alpha1/project_service.proto\x12\x1bkonfidence.project.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"\xe5\x01\n" +
+	"1konfidence/project/v1alpha1/project_service.proto\x12\x1bkonfidence.project.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'konfidence/access/v1alpha1/access.proto\"\xfd\x01\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
-	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12$\n" +
-	"\x04name\x18\x03 \x01(\tB\x10\xbaH\r\xd8\x01\x01r\b\x10\x01\x18d2\x02\\SR\x04name\x12*\n" +
+	"\x0forganisation_id\x18\x02 \x01(\tR\x0eorganisationId\x12<\n" +
+	"\x04name\x18\x03 \x01(\tB(\xbaH%\xd8\x01\x01r \x10\x01\x18d2\x1a[^\\s\\p{Z}\\x{0085}\\x{000B}]R\x04name\x12*\n" +
 	"\vdescription\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\vdescription\x12;\n" +
 	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x12\n" +
