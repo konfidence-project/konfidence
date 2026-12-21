@@ -1,6 +1,6 @@
 # Release specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001, D-1008, D-1011 to D-1016, D-1103, D-1105
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001, D-1008, D-1011 to D-1016, D-1103, D-1105, D-1200, D-1207
 **Implementation plan:** plan 12 builds sections 4 and 5 in part (D-990). M2a builds the rest.
 
 The capability `release` owns every build and every release of an application, one row per release number.
@@ -93,7 +93,7 @@ CREATE TYPE release.signature AS ENUM ('unchecked', 'unsigned', 'signed');
 | `failure_message` | `text` | the public message of the attempt that killed the job, at most 2 KiB | M2a |
 | `manifest_digest` | `bytea` | `CHECK (length(manifest_digest) = 32)`, the SHA-256 of the manifest payload (D-906) | M2a |
 | `envelope_blob_id` | `bigint` | references `blob.blob (id)` `ON DELETE RESTRICT`. The current envelope (D-976) | M2a |
-| `keyset_id` | `uuid` | references `keyset.keyset (id)`. The keyset of the current envelope | M2a |
+| `keyset_id` | `uuid` | references `keyset.keyset (id)`. The keyset of the current envelope. M2b creates that table first (D-1200) | M2a |
 | `kept_by_hand` | `boolean` | `NOT NULL DEFAULT false` (D-975) | M2a |
 | `build_job_id` | `uuid` | `NOT NULL`, the job `BuildRelease`. No foreign key, because the broker deletes old jobs | plan 12 |
 | `sign_job_id` | `uuid` | the job `SignRelease`, set by `FinishBuild`. No foreign key | M2a |
@@ -126,7 +126,7 @@ CREATE TYPE release.signature AS ENUM ('unchecked', 'unsigned', 'signed');
 
 | Table | Columns | Reader |
 | --- | --- | --- |
-| `release.release` | `id`, `organisation_id`, `project_id`, `application_id`, `number`, `state`, `kept_by_hand`, `bundle_removed_at`, `envelope_blob_id`, `manifest_digest`, `created_at` | `blob`, `slot`, `registry` |
+| `release.release` | `id`, `organisation_id`, `project_id`, `application_id`, `number`, `state`, `kept_by_hand`, `bundle_removed_at`, `envelope_blob_id`, `manifest_digest`, `keyset_id`, `created_at` | `blob`, `slot`, `registry`, `keyset` |
 
 - `registry` MUST find the application and the project of a build through this export (registry entry spec §8).
   The job `BuildRelease` names the release row, and the row names both.
@@ -198,21 +198,23 @@ type Build struct {
 `FinishRelease` (signer spec §9) MUST answer `aborted` when the keyset of the signature is no longer current (D-1001).
 The signer then signs again with the current keyset. Otherwise `FinishRelease` MUST, in one transaction:
 
+- call `LockCurrent` of `keyset` first, and compare the keyset of the signature with the current one (D-1207),
 - move the row from `signing` to `released`,
 - store `manifest_digest`, `envelope_blob_id`, `keyset_id`, and `released_at = now()`,
 - complete `SignRelease`.
 
-The package exports these write functions for `blob`. Each runs in the transaction of its caller:
+The package exports these write functions for `blob` and for the publication of a keyset. Each runs in the transaction of its caller:
 
 ```go
 func (r *Releases) MarkBundleRemoved(ctx context.Context, tx db.Tx, release uuid.UUID) error
 func (r *Releases) SetKeptByHand(ctx context.Context, tx db.Tx, release uuid.UUID, kept bool) error
-func (r *Releases) SwitchEnvelope(ctx context.Context, tx db.Tx, release uuid.UUID, envelope int64, keyset uuid.UUID) error
+func (r *Releases) SwitchEnvelope(ctx context.Context, tx db.Tx, release uuid.UUID, envelope int64, keyset uuid.UUID) (int64, error)
 func (r *Releases) DeleteFailedBuilds(ctx context.Context, tx db.Tx, application uuid.UUID, keep int) ([]uuid.UUID, error)
 ```
 
 - `SetKeptByHand` MUST refuse a row that is not `released`, with `failed_precondition`.
-- `SwitchEnvelope` serves `PublishKeyset` (signer spec §8). It MUST return the old envelope ID, so `blob` sets its collection time.
+- `SwitchEnvelope` serves `PublishKeyset` (keyset spec §8). It MUST return the old envelope ID.
+  The handler of `PublishKeyset` hands that ID to `HintCollection` of `blob` (D-976).
 - `DeleteFailedBuilds` MUST delete the failed rows of the application beyond the newest `keep` by number (section 9).
 
 The package exports the locks of its rows. No other package locks a release row itself (db spec §8, D-1013):
@@ -256,12 +258,14 @@ For a call whose data another capability owns, the handler calls a function of t
 | `BuilderService` | `GetPullCredentials` | `registry` (registry entry spec §8) |
 | `SignerService` | `GetRelease`, `FinishRelease` | `release`, with links and checks of `blob` |
 | `SignerService` | `PrepareManifest` | `blob` |
-| `SignerService` | `CheckKeys`, `EnqueueDueKeysets`, `GetKeysetWork`, `StageKeyset`, `ListManifests`, `StoreManifests`, `PublishKeyset` | `keyset`, whose spec comes with M2b (D-1013) |
+| `SignerService` | `CheckKeys`, `EnqueueDueKeysets`, `GetKeysetWork`, `StageKeyset`, `ListManifests`, `StoreManifests`, `PublishKeyset` | `keyset` (keyset spec §6, D-1013) |
 
 - The handler MUST check the lease and its scope before it calls the owner (internal API spec §6).
 - The core MUST hand the functions of `blob`, `registry`, and `keyset` to `release` at construction, as interfaces.
 - `release` MUST NOT import `blob`, because `blob` imports `release` (D-911).
 - The finishing methods stay `FinishBuild` and `FinishRelease`. Each completes its job in its own transaction (D-555).
+- `EnqueueDueKeysets` and `PublishKeyset` finish their jobs inside the functions of `keyset` (keyset spec §6).
+- The handler of `PublishKeyset` calls `Publish` of `keyset`, then `SwitchEnvelope`, then `blob`, in one transaction.
 
 ## 8. ReleaseService serves the members of a project
 
@@ -441,12 +445,11 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | add a field to the build record | yes | Old rows lack it. The signer reads only fields of the manifest. |
 | add a filter field to `ListReleases` | yes | Old clients send none. |
 
-## 13. Version 0.3.0 does not cover these cases
+## 13. Version 0.4.0 does not cover these cases
 
 - Deleting an application, and what happens to its releases.
 - `CreateRelease` with a chosen commit per repository (D-1011).
   The scanner fetches depth 1, so Git cannot check that a commit lies on the tracked branch.
   An old commit would also take a new, higher number. A later slice MAY check reachability through the GitHub compare call.
-- The table of staged envelopes. The keyset spec of M2b defines it (D-1013).
 - A log of `SignRelease` attempts. The signer reports its failures through the public message only.
 - The event "new release" and the notice "bundle done" (D-528, D-704).

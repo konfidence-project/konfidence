@@ -12,12 +12,12 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The broker hooks of `BuildRelease` and `SignRelease` set `failed` and copy the public message. `RetryJob` sets `building` or `signing` again.
 - A retry whose row the cleanup removed fails in the hook, and `RetryJob` answers `failed_precondition`.
 - The manifest field `created_at` is the row's `created_at`, the build start. `released_at` serves the display only.
-- `FinishRelease` answers `aborted` when a newer keyset got published during the signature (D-1001).
+- `FinishRelease` calls `LockCurrent` of `keyset` first. It answers `aborted` when a newer keyset got published during the signature (D-1001, D-1207).
 - The envelope pointer counts as a reference, so a removed bundle keeps its envelope.
 - `blob`, `slot`, and `registry` read rows only through `exports.sql`. `registry` finds the application of a build there.
 - `release` serves `BuilderService` and `SignerService`. It calls `blob`, `registry`, and `keyset` through interfaces handed in at construction.
 - Lock a release row only through `LockForRemoval` or `LockForPromotion`. No other package locks it.
-- `blob` calls `MarkBundleRemoved`, `SetKeptByHand`, `SwitchEnvelope`, and `DeleteFailedBuilds`. `release` never imports `blob`.
+- `blob` calls `MarkBundleRemoved`, `SetKeptByHand`, and `DeleteFailedBuilds`. The handler of `PublishKeyset` calls `SwitchEnvelope`. `release` never imports `blob`.
 - `release.build_log` keeps one log per attempt. It holds at most the first and the last 512 KiB. `AppendLog` is idempotent by offset. `ApplyLifecycle` drops logs after 14 days.
 - `GetBuildLog` needs `release.create`. The worker redacts before it sends; the core never redacts.
 - `CreateRelease` takes no commit (D-1011).
