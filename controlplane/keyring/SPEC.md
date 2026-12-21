@@ -1,6 +1,6 @@
 # Keyring specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-669, D-673, D-675, D-684, D-711, D-730 to D-732, D-734, D-735, D-741, D-764 to D-771, D-773, D-913. Also D-998, D-999
+**Version:** 0.5.1 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-669, D-673, D-675, D-684, D-711, D-730 to D-732, D-734, D-735, D-741, D-764 to D-771, D-773, D-913. Also D-998, D-999, D-1007
 **Implementation plan:** `docs/plans/07-keyring-envelope.md`
 
 The keyring uses every secret key of an installation for the core, and holds only the key that wraps them.
@@ -400,12 +400,11 @@ message SealForWorkerResponse { bytes sealed = 1; }   // the encapsulated key, t
 
 | Part of the suite | Value | Source |
 | --- | --- | --- |
-| KEM | ML-KEM-768 with X25519 (X-Wing), `MLKEM768X25519` of `crypto/hpke` | proposal |
-| KDF | HKDF-SHA256 | proposal |
-| AEAD | AES-256-GCM | proposal |
+| KEM | ML-KEM-768 with X25519 (X-Wing), `MLKEM768X25519` of `crypto/hpke` | D-1007 |
+| KDF | HKDF-SHA256 | D-1007 |
+| AEAD | AES-256-GCM | D-1007 |
 
 - The suite MUST be the same in the keyring and in every worker. A worker opens a seal only with this suite.
-- A proposal MUST be confirmed before the first release.
 
 ## 7. The core stores the wrapped keys and passes one with each call
 
@@ -552,12 +551,12 @@ The tests of `cmd/konfidence` start `konfidence run all` as two processes on one
 | Go back to version 0.2.0 | no | The key file lacks every key that the database got later. Restore the backup from before the upgrade. |
 | Change the wrapping | no | Use a new first line of the additional data, and read the old one for one minor version. |
 
-## 10. Version 0.5.0 does not cover these cases
+## 10. Version 0.5.1 does not cover these cases
 
 - The caller of `WEBHOOK_SECRET`, `HmacWithSecret`, and `VerifyWithSecret` in the core, and their rows of the access table.
   The slice of webhook endpoints and the scanner add them (notifier spec §12, scanner spec §8).
 - The caller of `SealForWorker` for a Git credential of the scanner. The scanner slice adds it (scanner spec §9).
-- An installation token of a GitHub App for a worker. The scanner slice adds the call (scanner spec §9).
+- An installation token of a GitHub App for a worker. Plan 12 specifies the call (D-1009).
 - A KEK in a KMS (D-736).
 - The rotation of a key and of the KEK (D-733). Each row already names its KEK, so a second KEK can follow.
 - Keys of a project (D-737), and ES256 for the purpose `OIDC` (D-738).
