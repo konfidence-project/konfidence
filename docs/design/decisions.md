@@ -11088,3 +11088,63 @@ D-1207 answers KS-12 to KS-15 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-1208 answers KS-16 to KS-18 and KS-21 of the planning round on 2026-12-21.
+
+## D-1250 defers the transparency log past the MVP
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The MVP ships without the transparency log. In the MVP, the signer signs an intent without a proof check. The intent spec of M4 defines `SignIntent`. The protocol drops the checkpoint rules and reserves their field numbers. The bridge keeps no checkpoint. Each keyset keeps its log key, so the keyset format stays stable. D-1251 to D-1255 hold the design for the later build. No log spec gets written before then. TL-10 stays open: the log must keep working after a database restore.
+- Rejected: The log in the MVP. Nobody outside the core reads it without witnesses or an auditor API. In single-binary mode the core reaches the intent key. A restore and a rewrite look the same to a bridge.
+- Replaces: D-114 and D-422 for the MVP. D-116 and D-132 hold after the MVP.
+
+D-1250 answers LOG-1 to LOG-3 of the planning round on 2026-12-21.
+
+## D-1251 lets the log spec add the proof check and three entry kinds
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: When the log is built, its spec adds the proof check to `SignIntent`. It defines `SignCheckpoint`, the SignerService methods, and the entry formats. Version 0.1.0 holds promotion, intent, and keyset entries. Approval and gate result entries stay reserved until their own specs exist.
+- Rejected: `SignIntent` left to the promoter spec. All five entry kinds at once. Grant reports and bridge key events as entries.
+- Replaces: none
+
+D-1251 answers TL-1 and TL-2 of the planning round on 2026-12-21.
+
+## D-1252 makes the bridge check that its intent is in the log
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: When the log is built, the core logs each signed intent. A sync carries an inclusion proof, and the bridge refuses an intent outside the checkpoint. For each changed slot, the signer checks the promotion entry against the slot. A checkpoint signed by the log key must include that entry. The order is promotion entry, checkpoint, intent, intent entry, checkpoint, sync. Checkpoint jobs merge to one pending job per organisation. Before it signs a checkpoint, the signer checks the previous signature and a consistency proof. A checkpoint gets signed when the log grew, or when a new keyset carries a newer log key.
+- Rejected: Consistency checks only. A content check without inclusion. A fixed interval of checkpoints.
+- Replaces: none
+
+D-1252 answers TL-3 to TL-7 of the planning round on 2026-12-21.
+
+## D-1253 names the log and its checkpoint key
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: When the log is built, `Checkpoint` carries `keyset_number`. The bridge verifies with the log key of that keyset. It accepts numbers from its stored keyset up to its newest one, with an unexpired key. The origin is `konfidence.cloud/log/<org public ID>`. A bridge without a stored checkpoint pins the first one it receives, online or offline.
+- Rejected: Trying the log keys of two keysets. An origin from `publicURL` or the slug. A checkpoint in `EnrolResponse`.
+- Replaces: none
+
+D-1253 answers TL-8, TL-9, and TL-14 of the planning round on 2026-12-21.
+
+## D-1254 reports a refused checkpoint and carries proofs offline
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: When the log is built, a bridge that refuses a checkpoint logs it. It also raises a Kubernetes Event and a status condition. Its `Heartbeat` carries the reason and both sizes, and offline bridges put it in the attestation. The attestation head carries the checkpoint size and root of the bridge. An archive carries one consistency proof from each size the landscape may hold.
+- Rejected: Reports on the landscape only. One proof from the newest attested size. No log check offline.
+- Replaces: none
+
+D-1254 answers TL-11 to TL-13 of the planning round on 2026-12-21.
+
+## D-1255 stores the log insert-only and accepts the split view
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: When the log is built, it lives in `controlplane/core/internal/translog`, schema `translog`. Core, signer, and bridge use `golang.org/x/mod/sumdb/tlog`. Rows are insert-only, and a trigger refuses UPDATE, DELETE, and TRUNCATE. The log keeps every entry, with no config key. The fake bridge gets its sync in the round on trust. Witnesses, an auditor API, approval and gate content, and personal data stay out. Without witnesses, a compromised core can show different logs to different bridges. Konfidence accepts this risk. Bridges sign the size and root they hold, so a comparison of signed views reveals the split.
+- Rejected: Tiles in rows. Merkle code of our own. A review in place of the trigger. Pruning before growth is measured.
+- Replaces: none
+
+D-1255 answers TL-15 to TL-20 of the planning round on 2026-12-21.
