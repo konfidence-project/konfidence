@@ -1,6 +1,6 @@
 # Bridge specification
 
-**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-337, D-339–D-385, D-445, D-454 to D-466, D-899. Also D-960 to D-962, D-964, D-965, D-968, D-970, D-972, D-973
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-337, D-339–D-341, D-343–D-383, D-385, D-445, D-454 to D-466, D-899. Also D-960 to D-962, D-964, D-965, D-968, D-970, D-972, D-973. Also D-1002, D-1003
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The bridge runs on a landscape. It verifies the signed intent of the control plane, hands each slot to an engine adapter, and signs attestations back.
@@ -79,8 +79,6 @@ bridge:
   namespace: konfidence-system # Secret, Lease, and custom resources
   controlPlane:
     address: bridge.konfidence.example.com:443
-    roots: []                  # D-342: root public keys, required for airgapped and offline
-    threshold: 1               # D-352
   enrolment:
     code: "${KONFIDENCE_ENROLMENT_CODE:-}"
   heartbeat: 60s               # D-358
@@ -101,9 +99,8 @@ flux:
 - `cmd/konfidence-bridge` MUST register the component `bridge` and no other.
 - Each adapter MUST read its own top-level section, named after its engine.
 - A key that the mode does not use MUST stay empty. `Validate` MUST reject a filled one.
-- `Validate` MUST reject an airgapped or offline configuration without `controlPlane.roots`.
-- `Validate` MUST reject a `threshold` above the number of `roots`.
-- The configuration MUST hold no fingerprint of the control plane (D-972).
+- The configuration MUST hold no fingerprint and no root key of the control plane (D-972, D-1002).
+- The keyset chain alone names the roots and their threshold (section 7).
 - The local API MUST listen on a loopback address only (D-200).
 - The local API MUST serve import and export only (D-356).
 
@@ -112,7 +109,7 @@ flux:
 | Path | Online | Airgapped | Offline |
 | --- | --- | --- | --- |
 | Enrolment | Enrol call with a one-time code. The operator confirms the fingerprint (D-325). | The operator uploads the bridge key or a CA (D-326). | `konfidence-bridge enrol`, then upload (D-357). |
-| First root key | Pinned at enrolment from keyset 1 (D-001, D-968, D-972). | `controlPlane.roots` (D-384) | `controlPlane.roots` (D-342) |
+| First root key | Pinned at enrolment from keyset 1 (D-001, D-968, D-972). | Pinned from the first import file (D-1002) | Pinned from the first import file (D-1002) |
 | Intent and files | Sync and FetchFile | Offline archive | Offline archive |
 | Keyset | Sync | Offline archive, or the renewal call (D-351) | Offline archive |
 | Attestation | Sync | `kden` export | `kden` export |
@@ -144,6 +141,7 @@ flux:
 
 - At enrolment, the bridge MUST verify the keyset chain of the response from keyset 1 upward (D-968).
 - Keyset 1 MUST carry signatures of its own roots. The bridge pins those roots, and no fingerprint (D-001, D-972).
+- An airgapped or offline bridge MUST verify and pin the chain of its first import file the same way (D-1002).
 - After the walk, the bridge MUST store the roots of the newest keyset, its number, and the newest signed time.
 - A chain that fails at enrolment MUST stop the enrolment. The bridge stores no landscape ID, logs the check, and exits.
 - The bridge MUST accept a keyset only with signatures of at least `threshold` keys of its current root (D-347, D-352).
@@ -341,6 +339,7 @@ The bridge chart ships two ClusterRoles for people on the landscape (D-445):
 - An application with images from their source brings its pull credential on its service account.
 - `kden import` MUST hand an offline archive to the local API of the leader (D-382).
 - The bridge MUST verify the keyset chain of an archive first, then its intent, then its files.
+- A bridge without a pin MUST pin the chain of its first archive from keyset 1 (section 7, D-1002).
 - The bridge MUST push images from the archive without a network path.
 
 ## 16. The attestation reports every slot in a Merkle tree
@@ -365,6 +364,15 @@ signature  = ML-DSA-65 over the head, with the bridge key
 - `kden` MUST export an attestation as JSON and as Protobuf binary (D-367).
 - An online bridge MUST send the full attestation only when its counter rose (D-456).
 
+## 16a. The bridge accepts trust on first contact
+
+- An online bridge trusts its first contact through TLS and the one-time code (D-1003).
+- An airgapped or offline bridge trusts its first import file (D-1002, D-1003).
+- Whoever controls that channel can plant a keyset chain. Konfidence accepts this risk.
+- The landscape operator controls that channel, and no control-plane data enters the configuration (D-972).
+- After the pin, the bridge MUST accept only keysets that chain to the pinned roots (section 7, D-1003).
+- The pin limits the risk to the first contact. A later channel cannot swap the chain.
+
 ## 17. Conformance is tested through the binary and envtest
 
 Each row guards an outcome that a landscape operator or the control plane notices (TC-39).
@@ -386,6 +394,8 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | A link that expires mid-download | The download resumes at its offset. |
 | A bridge key rotation | The control plane accepts attestations of the new key and refuses the old key above the switch. |
 | An offline archive | The bridge applies it without a network path. |
+| The first archive of an offline bridge | The bridge pins its keyset chain and applies the intent. |
+| A keyset chain that does not extend the pinned roots | The bridge refuses it, and applied slots keep reconciling. |
 | An enrolment response whose keyset chain fails | The bridge stores no landscape and exits. |
 | A bridge whose mode differs from its landscape | The bridge exits, and its log names both modes. |
 | An operator refuses a project in the landscape policy | The slots of that project wait, and the control plane shows the refusal. |
@@ -408,7 +418,7 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | Rotate the root key | Yes | Ship a keyset with signatures of both roots. |
 | Upgrade the bridge | Yes | The landscape operator upgrades it, within three minor versions (D-028, D-128). |
 
-## 19. Version 0.7.0 does not cover these cases
+## 19. Version 0.8.0 does not cover these cases
 
 - The rewrite of image references to the landscape registry (D-376).
 - An audit log of key events and operator decisions (Q-398).

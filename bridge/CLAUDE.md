@@ -5,7 +5,9 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Only the leader of the Lease syncs, applies, attests, writes the Secret, and runs adapters.
 - Repeat `Enrol` with the same code and key while the core answers `failed_precondition`.
 - On `CONNECTION_MODE_MISMATCH` or `permission_denied` from `Enrol`, log the cause and exit with a non-zero code.
-- At enrolment, verify the keyset chain from keyset 1 and pin its roots. The configuration holds no control-plane fingerprint (D-972).
+- At enrolment, verify the keyset chain from keyset 1 and pin its roots. The configuration holds no control-plane fingerprint or root key (D-972, D-1002).
+- An airgapped or offline bridge pins the chain of its first import file the same way (D-1002).
+- Trust on first contact is an accepted risk. Every later keyset must chain to the pin (D-1003).
 - A failed chain at enrolment stores no landscape ID, and the bridge exits.
 - Verify an intent in the order of section 11. A failed signature, landscape, number, checkpoint, or manifest refuses the whole intent.
 - Trust control-plane keys only through the keyset chain. Never accept a lower keyset number.
