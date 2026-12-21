@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846, D-915, D-916, D-919 to D-921, D-963, D-966, D-999, D-1201, D-1202
+**Version:** 0.12.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846, D-915, D-916, D-919 to D-921, D-963, D-966, D-999, D-1201, D-1202, D-1256
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -382,7 +382,7 @@ message GetMyAccessResponse {
 - The configuration key `core.sudo.length` MUST set that length for the installation (D-793).
 - An approval rule that needs a second factor MUST accept sudo mode.
   Outside it, the core answers `SUDO_REQUIRED`, and the dialog of D-757 renews sudo mode.
-- `gate.override` MUST always need sudo mode and MUST enter the audit log (D-444).
+- `gate.override` MUST always need sudo mode (D-444).
 
 ## 14. The compiled table authorizes components
 
@@ -458,9 +458,10 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.11.0 does not cover these cases
+## 18. Version 0.12.0 does not cover these cases
 
 - The events of the audit log (Q-398). P4b writes none, also not for "log out everywhere" (D-794).
+- The audit entry of a gate override (D-444). It comes with the audit log after the MVP (D-1256).
 - Custom roles, group bindings, and service accounts (D-779). The caller `service account` does not exist yet.
 - Bindings on applications, landscape groups, and landscapes (D-571). Until they exist, a landscape group is no scope.
 - An RPC that uses `webhook.edit` (D-710).
