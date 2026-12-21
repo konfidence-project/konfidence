@@ -7,6 +7,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A route whose owner does not run in the process answers 404.
 - Every public call passes authenticate, validate, access, and the handler, over Connect, gRPC, and REST alike.
 - The validation step refuses U+0000 in any string of a request (D-931). An update needs no value outside its mask (D-932).
+- Authenticate refuses a caller without a session before validation, unless the method is open to anonymous callers. A request message holds at most 4 MiB and 32 levels (D-942).
 - The core refuses to start when a public method lacks an access rule.
 - Build every error of the public API with `internal/apierror`. Pass the error of an internal call on only through `apierror.Forward`. An error without a reason reaches the client only as `INTERNAL`.
 - With `core.ui.devServer` set, UI paths go to Vite, WebSockets included. Otherwise the embedded UI answers.

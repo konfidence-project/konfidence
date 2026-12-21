@@ -30,7 +30,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The wizard has five steps below `…/applications/new/`. A step beyond the reached one leads back to it.
 - The draft has `version: 1` and the shape of spec §9l.1. It never holds a secret or any input of "New credential".
 - Saves of the draft run one at a time. `Create application` waits for the last one, so no late save brings the draft back.
-- A known repository shows its stored credential. Another choice calls `UpdateRepository` after a warning.
+- A known repository shows its stored credential, also in a resumed draft. Another choice calls `UpdateRepository` after a warning, once for every source with that repository (D-943).
 - Picking a landscape group or a landscape creates its ring. Count distinct landscapes by label, also pending ones.
 - The rollout graph is our own SVG with a control for every edit. Below 640 px it is a list in rollout order.
 - The overview and the list show only what the API returns. No state, release, or scan time exists yet.
