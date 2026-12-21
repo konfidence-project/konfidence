@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992, D-1010, D-1012, D-1027, D-1028, D-1030
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992, D-1010, D-1012, D-1027, D-1028, D-1030, D-1103
 **Implementation plan:** `docs/plans/09-jobs-broker.md`. Plan 12 adds the first catalog entries and `Raise`.
 
 A job is work that the core hands to one component, such as building a release.
@@ -401,6 +401,7 @@ The table `broker.job` lives in the schema of the broker, as the database spec s
 | `lease_expires_at` | `timestamptz` | end of the current lease |
 | `deadline` | `timestamptz` | end of the current attempt |
 | `errors` | `jsonb` | one entry per failed attempt: attempt, time, and public message |
+| `retries` | `jsonb` | one entry per `RetryJob`: the last attempt before it, time, and account (D-1103) |
 | `organisation_id`, `project_id`, `application_id` | `uuid` | the scope, or null for the whole installation |
 | `required_right` | `text` | the right of the kind when the core enqueued the job |
 | `period_start` | `timestamptz` | the period of a scheduled job, or null |
@@ -461,7 +462,7 @@ FOR UPDATE OF job SKIP LOCKED;
 | leased | give up | dead | kept | kept |
 | leased | release | available | minus 1 | kept |
 | leased | lease expiry or deadline | as for fail | kept | as for fail |
-| dead | retry through the API | available | reset to 0 | now |
+| dead | retry through the API | available | kept | now |
 | completed or dead | retention ends | deleted | none | none |
 
 - The backoff MUST be attempt⁴ seconds with 10 % jitter either way (D-247).
@@ -554,6 +555,9 @@ service BackgroundJobService {
 - `GetJob` MUST return every field of section 9 except `args` and `lease_token`, plus the decoded arguments.
 - `RetryJob` MUST accept only a dead job, and MUST answer `failed_precondition` for any other.
 - A retry MUST keep the `errors` of earlier attempts.
+- A retry MUST keep `attempt`, and MUST add the attempts of the kind to `max_attempts` (D-1103).
+- An attempt number MUST therefore never repeat within one job. Each attempt keeps its own build log.
+- A retry MUST append its entry to `retries`. `GetJob` returns it, so the UI groups attempts by run.
 
 ## 13. Both sides drain without losing a job
 
@@ -606,7 +610,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | a waiting scan that a person asks for runs before other waiting scans | enqueue normal jobs, raise the last to Interactive, expect it first | broker |
 | one organisation's backlog does not starve another organisation | enqueue 50 jobs for one, then 1 for another, claim 2 at once, expect it among them | both |
 | a worker deploy hands back its build without using an attempt | release a job, expect it first and attempt 0 | both |
-| a build that fails 10 times shows among dead jobs, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease of attempt 1 that keeps the 10 errors | both |
+| a build that fails 10 times shows among dead jobs, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease of attempt 11 that keeps the 10 errors and one entry of `retries` | both |
 | a builder cannot change the reported outcome of a build | release a job, then fail it under the same token, expect `failed_precondition` | both |
 | a rolling deploy never hands a new kind of work to an old builder | claim without the kind, expect no lease of it | both |
 | a builder cannot take the scans of the scanner | claim the queue of the scanner as the builder, expect `permission_denied` | both |
@@ -636,7 +640,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.8.0 does not cover these cases
+## 17. Version 0.9.0 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
