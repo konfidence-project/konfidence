@@ -1,6 +1,6 @@
 # Grant specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-040, D-068, D-356, D-821, D-827, D-831, D-833, D-838, D-844. Also D-957, D-958, D-960 to D-963, D-970, D-971, D-973
+**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-040, D-068, D-356, D-821, D-827, D-831, D-833, D-838, D-844. Also D-957, D-958, D-960 to D-963, D-970, D-971, D-973
 **Implementation plan:** none
 
 The capability `grant` decides whether a project may deploy to a landscape, and keeps the grants of landscapes in grant mode.
@@ -45,7 +45,7 @@ bridge ────── ReportGrants, the full set ──► core ── Repor
 - One approval MUST cover every application of the project, now and later (D-833).
 - The bridge enforces its grants in every deploy mode (D-973). Open deploy changes only what the control plane counts as granted.
 
-## 4. One table holds the grants of landscapes in grant mode
+## 4. Two tables hold the grants of landscapes in grant mode and their reports
 
 `grant.grant`, with the common columns of db spec §7 and `version`:
 
