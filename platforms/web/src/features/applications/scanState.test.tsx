@@ -445,43 +445,39 @@ describe("the scan state of the sources of an application", () => {
     );
   });
 
-  it(
-    "starts one scan per repository when a Developer presses Scan now, shows each source scanning, and keeps the button disabled until the scans end",
-    async () => {
-      const stored = storedWith(scanned(), scanned());
-      open(overview, installation(stored));
-      const button = await eventually(() => {
-        const found = scanNow(card("Sources"));
-        expect(found).toBeDefined();
-        return found as HTMLButtonElement;
-      });
+  it("starts one scan per repository when a Developer presses Scan now, shows each source scanning, and keeps the button disabled until the scans end", async () => {
+    const stored = storedWith(scanned(), scanned());
+    open(overview, installation(stored));
+    const button = await eventually(() => {
+      const found = scanNow(card("Sources"));
+      expect(found).toBeDefined();
+      return found as HTMLButtonElement;
+    });
 
-      press(button, "Scan now");
+    press(button, "Scan now");
 
-      await eventually(() => {
-        for (const entry of sourceEntries()) expect(textOf(entry)).toContain("scanning");
-      });
-      expect([...stored.scanCalls].sort()).toEqual([stored.chart.id, stored.values.id].sort());
-      expect(isDisabled(scanNow(card("Sources")) as HTMLButtonElement)).toBe(true);
+    await eventually(() => {
+      for (const entry of sourceEntries()) expect(textOf(entry)).toContain("scanning");
+    });
+    expect([...stored.scanCalls].sort()).toEqual([stored.chart.id, stored.values.id].sort());
+    expect(isDisabled(scanNow(card("Sources")) as HTMLButtonElement)).toBe(true);
 
-      // The page reads the application again every 5 s while a source scans (web spec §9p).
-      await wait(1000);
-      expect(isDisabled(scanNow(card("Sources")) as HTMLButtonElement)).toBe(true);
+    // The page reads the application again every 5 s while a source scans (web spec §9p).
+    await wait(1000);
+    expect(isDisabled(scanNow(card("Sources")) as HTMLButtonElement)).toBe(true);
 
-      const endedAt = new Date("2026-12-21T09:52:00Z");
-      stored.chart.scan = { ...scanned(), scannedAt: endedAt };
-      stored.values.scan = { ...scanned(), scannedAt: endedAt };
+    const endedAt = new Date("2026-12-21T09:52:00Z");
+    stored.chart.scan = { ...scanned(), scannedAt: endedAt };
+    stored.values.scan = { ...scanned(), scannedAt: endedAt };
 
-      await eventually(() => {
-        for (const entry of sourceEntries()) {
-          expect(textOf(entry)).toContain(`scanned ${hhmm(endedAt)}`);
-        }
-        expect(isDisabled(scanNow(card("Sources")) as HTMLButtonElement)).toBe(false);
-      }, 8000);
-      expect(stored.scanCalls).toHaveLength(2);
-    },
-    15000,
-  );
+    await eventually(() => {
+      for (const entry of sourceEntries()) {
+        expect(textOf(entry)).toContain(`scanned ${hhmm(endedAt)}`);
+      }
+      expect(isDisabled(scanNow(card("Sources")) as HTMLButtonElement)).toBe(false);
+    }, 8000);
+    expect(stored.scanCalls).toHaveLength(2);
+  }, 15000);
 
   it("shows a Viewer the scan state of each source, and no Scan now", async () => {
     open(overview, installation(storedWith(scanned(), scanned(), viewer)));
