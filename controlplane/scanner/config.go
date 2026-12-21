@@ -22,6 +22,8 @@ type Limits struct {
 	FetchTimeout time.Duration `yaml:"fetchTimeout"`
 	// RepositorySize is a count of bytes.
 	RepositorySize int64 `yaml:"repositorySize"`
+	// ListSize is the most bytes a ref listing may print, as a count of bytes (D-1261).
+	ListSize int64 `yaml:"listSize"`
 }
 
 // defaultConfig holds the starting values of D-530.
@@ -33,6 +35,7 @@ func defaultConfig() Config {
 			ListTimeout:    15 * time.Second,
 			FetchTimeout:   60 * time.Second,
 			RepositorySize: 500 * 1000 * 1000,
+			ListSize:       10 * 1000 * 1000,
 		},
 	}
 }
@@ -54,6 +57,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Limits.RepositorySize <= 0 {
 		errs = append(errs, errors.New("limits.repositorySize must be positive"))
+	}
+	if c.Limits.ListSize <= 0 {
+		errs = append(errs, errors.New("limits.listSize must be positive"))
 	}
 	return errors.Join(errs...)
 }

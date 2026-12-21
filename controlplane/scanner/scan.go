@@ -25,8 +25,8 @@ import (
 )
 
 const (
-	githubHost         = "github.com"
-	reasonGitHubRefuse = "GITHUB_REFUSED"
+	githubHost       = "github.com"
+	reasonScanFailed = "SCAN_FAILED"
 )
 
 type handlers struct {
@@ -59,9 +59,10 @@ func (h *handlers) scan(ctx context.Context, job jobs.Job[*jobsv1alpha1.ScanRepo
 	}
 	res, err := h.core.GetScan(ctx, &scannerv1.GetScanRequest{RepositoryId: repoID, JobPublicKey: key.PublicKey()})
 	if err != nil {
-		if reasonOf(err) == reasonGitHubRefuse {
-			// GetScan answered no scan_started_at, so the clock of this process stands in.
-			return h.record(ctx, repoID, timestamppb.Now(), nil, &git.Error{Code: repositoryv1alpha1.ScanError_SCAN_ERROR_CREDENTIAL_REFUSED}, log)
+		if connect.CodeOf(err) == connect.CodeFailedPrecondition && reasonOf(err) == reasonScanFailed {
+			// The core recorded the failure with its own time and finished the job (D-1260).
+			log.Warn("the core recorded the failed scan")
+			return nil
 		}
 		return fmt.Errorf("get the scan: %w", err)
 	}

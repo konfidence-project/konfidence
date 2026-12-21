@@ -1,7 +1,9 @@
 package git
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"io/fs"
 	"path/filepath"
 	"sync/atomic"
@@ -16,6 +18,8 @@ type Settings struct {
 	ListTimeout, FetchTimeout time.Duration
 	// RepositorySize is the most bytes a fetch may bring, counted on disk while it runs.
 	RepositorySize int64
+	// ListSize is the most bytes a ref listing may print.
+	ListSize int64
 }
 
 // Names of the settings that ScanFailure.param carries (D-1036).
@@ -23,7 +27,28 @@ const (
 	LimitListTimeout    = "limits.listTimeout"
 	LimitFetchTimeout   = "limits.fetchTimeout"
 	LimitRepositorySize = "limits.repositorySize"
+	LimitListSize       = "limits.listSize"
 )
+
+// cappedWriter keeps what it gets and cancels the command at the first byte
+// above limit, so a huge listing never sits in memory (D-1261).
+type cappedWriter struct {
+	buf      bytes.Buffer
+	limit    int64
+	cancel   context.CancelFunc
+	exceeded atomic.Bool
+}
+
+func (w *cappedWriter) Write(p []byte) (int, error) {
+	if int64(w.buf.Len())+int64(len(p)) > w.limit {
+		w.exceeded.Store(true)
+		w.cancel()
+		return 0, errListTooLarge
+	}
+	return w.buf.Write(p)
+}
+
+var errListTooLarge = errors.New("the listing exceeds the limit")
 
 const sizePollInterval = 25 * time.Millisecond
 

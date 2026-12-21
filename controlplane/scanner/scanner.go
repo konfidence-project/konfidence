@@ -70,6 +70,7 @@ func New(_ context.Context, env runtime.Env, cfg Config, opts ...Option) (runtim
 		ListTimeout:    cfg.Limits.ListTimeout,
 		FetchTimeout:   cfg.Limits.FetchTimeout,
 		RepositorySize: cfg.Limits.RepositorySize,
+		ListSize:       cfg.Limits.ListSize,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("scanner: %w", err)

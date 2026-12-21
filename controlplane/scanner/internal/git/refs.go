@@ -40,6 +40,7 @@ func (s *Scan) List(ctx context.Context, remote Remote, refs []Ref) ([]Tip, erro
 		dir:     s.dir,
 		timeout: s.c.set.ListTimeout,
 		limit:   LimitListTimeout,
+		listMax: s.c.set.ListSize,
 	})
 	if err != nil {
 		return nil, err

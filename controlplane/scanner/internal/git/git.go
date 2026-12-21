@@ -236,6 +236,7 @@ type cmd struct {
 
 	sizeDir     string
 	sizeLimit   int64
+	listMax     int64 // caps stdout when above zero
 	noLazyFetch bool
 	pathParam   string // path that a failure of the command names
 }
@@ -297,8 +298,13 @@ func (s *Scan) run(ctx context.Context, remote Remote, c cmd) ([]byte, error) {
 	}
 	cm.WaitDelay = 2 * time.Second
 	var stdout bytes.Buffer
+	var capped *cappedWriter
 	stderr := &cappedBuffer{limit: maxStderr}
 	cm.Stdout, cm.Stderr = &stdout, stderr
+	if c.listMax > 0 {
+		capped = &cappedWriter{limit: c.listMax, cancel: cancelSize}
+		cm.Stdout = capped
+	}
 
 	var w *sizeWatch
 	if c.sizeDir != "" {
@@ -312,7 +318,13 @@ func (s *Scan) run(ctx context.Context, remote Remote, c cmd) ([]byte, error) {
 	if err == nil && c.sizeDir != "" && c.sizeLimit > 0 && dirSize(c.sizeDir) > c.sizeLimit {
 		return nil, &Error{Code: codeLimitExceeded, Param: LimitRepositorySize}
 	}
+	if capped != nil && capped.exceeded.Load() {
+		return nil, &Error{Code: codeLimitExceeded, Param: LimitListSize}
+	}
 	if err == nil {
+		if capped != nil {
+			return capped.buf.Bytes(), nil
+		}
 		return stdout.Bytes(), nil
 	}
 	switch {
