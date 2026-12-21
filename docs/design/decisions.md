@@ -9961,3 +9961,43 @@ D-942 answers finding 4 of gate B of plan 11.
 - Replaces: none
 
 D-943 refines D-938.
+
+## D-944 saves the draft again after a failed create
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: After a refusal of the core, the wizard saves the draft at once. After a lost answer, it saves with the next edit.
+- Rejected: A save after a lost answer, which can bring back a draft that the create deleted.
+- Replaces: none
+
+D-944 answers Q-557.
+
+## D-945 names the file endings of a values source
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A wrong file of a values source shows "Enter files that end in .yaml or .yml."
+- Rejected: A message that names the rule of the schema.
+- Replaces: none
+
+D-945 answers Q-558.
+
+## D-946 lists every ring of the review in rollout order
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The review shows a row "Order" below the summary. It lists every ring in rollout order.
+- Rejected: A review that counts the rings only.
+- Replaces: none
+
+D-946 answers Q-559.
+
+## D-947 names a left-over target in one sentence
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The alert of the rollout graph step reads "<names> sit in no ring", with no hint sentence after it.
+- Rejected: A second sentence that tells the person what to do.
+- Replaces: none
+
+D-947 answers Q-560.
