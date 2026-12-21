@@ -348,6 +348,30 @@ function sourceEntries(): HTMLElement[] {
   return entries;
 }
 
+// On Sources, each values source is the element that holds its path and no path of another source.
+function valuesSourceEntries(): HTMLElement[] {
+  const values = card("Values sources");
+  const paths = ["values/prod.yaml", "values/eu.yaml"];
+  return paths.map((path) => {
+    const others = paths.filter((other) => other !== path);
+    let entry = Array.from(values.querySelectorAll<HTMLElement>("*")).find(
+      (element) => element.children.length === 0 && textOf(element).includes(path),
+    );
+    if (!entry) throw new Error(`no values source ${path}`);
+    for (;;) {
+      const parent: HTMLElement | null = entry.parentElement;
+      if (!parent || parent === values) break;
+      if (others.some((other) => textOf(parent).includes(other))) break;
+      entry = parent;
+    }
+    return entry;
+  });
+}
+
+function occurrences(text: string, part: RegExp): number {
+  return (text.match(new RegExp(part.source, `${part.flags.replace("g", "")}g`)) ?? []).length;
+}
+
 function scanNow(within: ParentNode): HTMLButtonElement | undefined {
   return Array.from(within.querySelectorAll<HTMLButtonElement>("button")).find(
     (button) => textOf(button) === "Scan now",
@@ -401,12 +425,12 @@ describe("the scan state of the sources of an application", () => {
   });
 
   it("shows the source of a repository whose credential stopped working as failed with its cause, and the other sources stay scanned", async () => {
-    const failedAt = new Date("2026-12-21T09:44:00Z");
+    const nextScanAt = new Date("2026-12-21T09:59:00Z");
     const refused: Scan = {
       status: ScanStatus.FAILING,
       scannedAt,
-      nextScanAt: new Date(failedAt.getTime() + 3 * 60 * 1000),
-      failures: 1,
+      nextScanAt,
+      failures: 2,
       error: ScanError.CREDENTIAL_REFUSED,
       errorParam: "",
     };
@@ -418,10 +442,14 @@ describe("the scan state of the sources of an application", () => {
       return found;
     });
 
-    expect(textOf(card("Sources"))).toContain("the credential cannot read the repository");
+    // The line starts with a capital letter, as Figma shows (D-1262).
+    expect(textOf(chart)).toContain(
+      `The credential cannot read the repository · 2 failures in a row · next scan ${hhmm(nextScanAt)}`,
+    );
     for (const entry of values) {
       expect(textOf(entry)).toContain(`scanned ${hhmm(scannedAt)}`);
       expect(textOf(entry)).not.toContain("scan failed");
+      expect(textOf(entry)).not.toMatch(/cannot read the repository/i);
     }
     expect(textOf(chart)).not.toContain(`scanned ${hhmm(scannedAt)}`);
   });
@@ -440,9 +468,25 @@ describe("the scan state of the sources of an application", () => {
 
     await eventually(() => expect(textOf(sourceEntries()[0])).toContain("scans slowed"));
 
-    expect(textOf(card("Sources"))).toContain(
-      `the repository exceeds the limit limits.repositorySize · 3 failures in a row · next scan ${hhmm(nextScanAt)}`,
+    const [chart, ...values] = sourceEntries();
+    expect(textOf(chart)).toContain(
+      `The repository exceeds the limit limits.repositorySize · 3 failures in a row · next scan ${hhmm(nextScanAt)}`,
     );
+    for (const entry of values) expect(textOf(entry)).not.toMatch(/exceeds the limit/i);
+  });
+
+  it("shows the ref of each source as given, without a prefix", async () => {
+    open(overview, installation(storedWith(scanned(), scanned())));
+
+    const entries = await eventually(() => {
+      const found = sourceEntries();
+      for (const entry of found) expect(textOf(entry)).toContain(`scanned ${hhmm(scannedAt)}`);
+      return found;
+    });
+    for (const entry of entries) {
+      expect(textOf(entry)).not.toContain("branch main");
+      expect(textOf(entry)).toContain("· main");
+    }
   });
 
   it("starts one scan per repository when a Developer presses Scan now, shows each source scanning, and keeps the button disabled until the scans end", async () => {
@@ -488,6 +532,54 @@ describe("the scan state of the sources of an application", () => {
       }
     });
     expect(scanNow(document)).toBeUndefined();
+  });
+
+  it("shows on Sources the cause of a failing chart repository once, beside its pill", async () => {
+    const slowed: Scan = {
+      status: ScanStatus.SLOWED,
+      scannedAt,
+      nextScanAt: new Date("2026-12-21T09:56:00Z"),
+      failures: 3,
+      error: ScanError.CREDENTIAL_REFUSED,
+      errorParam: "",
+    };
+    open(sourcesSettings, installation(storedWith(slowed, scanned())));
+
+    const chart = await eventually(() => {
+      const found = card("Chart source");
+      expect(textOf(found)).toContain("scans slowed");
+      return found;
+    });
+    expect(occurrences(textOf(chart), /the credential cannot read the repository/i)).toBe(1);
+  });
+
+  it("shows on Sources the scan state of every values source, and the cause of a failing values repository", async () => {
+    const nextScanAt = new Date("2026-12-21T09:47:00Z");
+    const notFound: Scan = {
+      status: ScanStatus.FAILING,
+      scannedAt,
+      nextScanAt,
+      failures: 1,
+      error: ScanError.REPOSITORY_NOT_FOUND,
+      errorParam: "",
+    };
+    open(sourcesSettings, installation(storedWith(scanned(), notFound)));
+    await eventually(() => expect(textOf(card("Chart source"))).toContain("scanned"));
+
+    const entries = await eventually(() => {
+      const found = valuesSourceEntries();
+      for (const entry of found) expect(textOf(entry)).toContain("scan failed");
+      return found;
+    });
+    for (const entry of entries) {
+      expect(textOf(entry)).toMatch(
+        new RegExp(
+          `the repository does not exist, or the credential cannot see it · 1 failure in a row · next scan ${hhmm(nextScanAt)}`,
+          "i",
+        ),
+      );
+    }
+    expect(textOf(card("Chart source"))).not.toMatch(/does not exist/i);
   });
 
   it("tells a Developer who saved a new credential on Sources that the chart source scans with it", async () => {

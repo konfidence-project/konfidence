@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/hpke"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/pem"
 	"fmt"
 	"log/slog"
@@ -16,10 +17,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/gbytes"
 	"golang.org/x/crypto/ssh"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -90,10 +93,12 @@ var _ = Describe("Scanning a repository", func() {
 		enqueueScan(core, checkoutAPIRepo)
 
 		failed := scans.awaitResult(monorepoRepo)
+		expectRead(scans.awaitResult(checkoutAPIRepo), tip, checkoutAPIChart)
+		Expect(scans.reportOrder()).To(Equal([]string{monorepoRepo, checkoutAPIRepo}),
+			"with one scan at a time, checkout-api waits until the failed monorepo scan is reported")
 		Expect(failed.GetSuccess()).To(BeNil())
 		Expect(failed.GetFailure().GetError()).To(Equal(repositoryv1alpha1.ScanError_SCAN_ERROR_LIMIT_EXCEEDED))
 		Expect(failed.GetFailure().GetParam()).To(ContainSubstring("repositorySize"))
-		expectRead(scans.awaitResult(checkoutAPIRepo), tip, checkoutAPIChart)
 	})
 
 	It("reads a repository with the installation token of a GitHub App", func(ctx SpecContext) {
@@ -135,47 +140,140 @@ var _ = Describe("Scanning a repository", func() {
 
 			result := scans.awaitResult(checkoutAPIRepo)
 			Expect(result.GetSuccess()).To(BeNil())
-			Expect(result.GetFailure()).NotTo(BeNil())
+			Expect(result.GetFailure().GetError()).To(Equal(repositoryv1alpha1.ScanError_SCAN_ERROR_INTERNAL),
+				"the UI tells the user to read the log of the scanner, which names the unknown host key")
 		})
 	})
 
 	DescribeTable("keeps the secret of the credential out of the log, the arguments of git, and the scan directory",
 		func(ctx SpecContext, kind repositoryv1alpha1.CredentialKind) {
-			credential, leak := secretFor(git, kind)
+			credential, leaks := secretFor(git, kind)
 			tip := git.Repo("northwind", "checkout-api").Commit(map[string]string{checkoutAPIChart + "/Chart.yaml": chartYAML("1.4.2")}, "release checkout-api 1.4.2")
 			scans.serve(checkoutAPIRepo, privateRepository(kind, credential))
-			spy := spyOnGit(workDir)
+			// The temporary directory of the process is one more place where a secret could land on disk.
+			tmpDir := GinkgoT().TempDir()
+			spy := spyOnGit(workDir, tmpDir)
+			GinkgoT().Setenv("TMPDIR", tmpDir)
 			log := startScanner(ctx, core, scannerConfig(workDir), git, git.HostKey())
 
 			enqueueScan(core, checkoutAPIRepo)
 
 			expectRead(scans.awaitResult(checkoutAPIRepo), tip, checkoutAPIChart)
 			Expect(spy.arguments()).NotTo(BeEmpty(), "the scan ran no git through PATH, so nothing was observed")
-			Expect(string(log.Contents())).NotTo(ContainSubstring(leak))
-			Expect(spy.arguments()).NotTo(ContainSubstring(leak))
-			Expect(spy.files()).NotTo(ContainSubstring(leak))
+			Expect(spy.environment()).NotTo(BeEmpty(), "the spy recorded no environment of git")
+			for _, leak := range leaks {
+				Expect(string(log.Contents())).NotTo(ContainSubstring(leak), "the log holds the secret")
+				Expect(spy.arguments()).NotTo(ContainSubstring(leak), "an argument of git holds the secret")
+				Expect(spy.environment()).NotTo(ContainSubstring(leak), "the environment of git holds the secret")
+				Expect(spy.files()).NotTo(ContainSubstring(leak), "a file in the scan directory or the temporary directory holds the secret")
+				Expect(filesBelow(tmpDir)).NotTo(ContainSubstring(leak), "the temporary directory holds the secret after the scan")
+			}
 		},
 		Entry("a Personal Access Token", repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_PERSONAL_ACCESS_TOKEN),
 		Entry("the installation token of a GitHub App", repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP),
 		Entry("an SSH key", repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_SSH_KEY),
 	)
+
+	Context("with a tag pattern", func() {
+		It("reports a repository whose matching tags exceed the list size limit as failed with the name of the limit", func(ctx SpecContext) {
+			repo := git.Repo("northwind", "checkout-api")
+			tip := repo.Commit(map[string]string{checkoutAPIChart + "/Chart.yaml": chartYAML("1.4.2")}, "release checkout-api 1.4.2")
+			// Each listed tag takes about 60 bytes, so 300 tags take about 18 kB.
+			for i := range 300 {
+				repo.Tag(fmt.Sprintf("v1.0.%d", i), tip)
+			}
+			scans.serve(checkoutAPIRepo, taggedRepository("v1.*"))
+			cfg := scannerConfig(workDir)
+			cfg.Limits.ListSize = 4 * 1000
+			startScanner(ctx, core, cfg, git, git.HostKey())
+
+			enqueueScan(core, checkoutAPIRepo)
+
+			failed := scans.awaitResult(checkoutAPIRepo)
+			Expect(failed.GetSuccess()).To(BeNil())
+			Expect(failed.GetFailure().GetError()).To(Equal(repositoryv1alpha1.ScanError_SCAN_ERROR_LIMIT_EXCEEDED))
+			Expect(failed.GetFailure().GetParam()).To(Equal("limits.listSize"))
+		})
+
+		It("picks the highest matching tag and ignores tags that do not match the pattern", func(ctx SpecContext) {
+			repo := git.Repo("northwind", "checkout-api")
+			old := repo.Commit(map[string]string{checkoutAPIChart + "/Chart.yaml": chartYAML("1.4.2")}, "release checkout-api 1.4.2")
+			repo.Tag("v1.4.2", old)
+			next := repo.Commit(map[string]string{checkoutAPIChart + "/Chart.yaml": chartYAML("2.0.0")}, "release checkout-api 2.0.0")
+			repo.Tag("v2.0.0", next)
+			repo.Tag("nightly-20261221", next)
+			scans.serve(checkoutAPIRepo, taggedRepository("v1.*"))
+			startScanner(ctx, core, scannerConfig(workDir), git, git.HostKey())
+
+			enqueueScan(core, checkoutAPIRepo)
+
+			result := scans.awaitResult(checkoutAPIRepo)
+			Expect(result.GetFailure()).To(BeNil(), "the scan failed: %v", result.GetFailure())
+			Expect(result.GetSuccess().GetRefs()).To(ConsistOf(And(
+				HaveField("GetTagPattern()", "v1.*"),
+				HaveField("GetMatchedRef()", "v1.4.2"),
+				HaveField("GetCommitSha()", old),
+			)))
+		})
+	})
+
+	Context("when the core cannot hand over the credential", func() {
+		It("records nothing itself and finishes the job, because the core recorded the failure with its own time", func(ctx SpecContext) {
+			scans.serve(checkoutAPIRepo, refusedRepository(scanFailed(connect.CodeFailedPrecondition, "SCAN_FAILED")))
+			startScanner(ctx, core, scannerConfig(workDir), git, git.HostKey())
+
+			job := enqueueScan(core, checkoutAPIRepo)
+
+			Eventually(func() runtimetest.State { return core.Jobs().Get(job).State }).
+				WithTimeout(scanResultTimeout).Should(BeElementOf(runtimetest.Completed, runtimetest.Dead))
+			Expect(core.Jobs().Get(job).State).To(Equal(runtimetest.Completed), "the scan job ended as failed")
+			Expect(core.Jobs().Get(job).Errors).To(BeEmpty(), "the scan job failed an attempt and would run again")
+			Expect(scans.reportOrder()).To(BeEmpty(), "the scanner recorded a result with its own clock")
+		})
+
+		DescribeTable("records no result with its own clock for any other error of GetScan",
+			func(ctx SpecContext, getScanErr error) {
+				scans.serve(checkoutAPIRepo, refusedRepository(getScanErr))
+				startScanner(ctx, core, scannerConfig(workDir), git, git.HostKey())
+
+				job := enqueueScan(core, checkoutAPIRepo)
+
+				Eventually(func() runtimetest.State { return core.Jobs().Get(job).State }).
+					WithTimeout(scanResultTimeout).Should(BeElementOf(runtimetest.Completed, runtimetest.Dead))
+				Expect(scans.reportOrder()).To(BeEmpty(), "the scanner recorded a result without a start time of the core")
+			},
+			Entry("a refused GitHub App", scanFailed(connect.CodeFailedPrecondition, "GITHUB_REFUSED")),
+			Entry("an unavailable core", connect.NewError(connect.CodeUnavailable, "the core restarts")),
+			Entry("an internal error of the core", connect.NewError(connect.CodeInternal, "the keyring failed")),
+		)
+	})
 })
 
 // secretFor makes the Git server accept a credential of the kind. It returns
-// the secret that the core seals, and the text whose appearance is a leak.
-func secretFor(git *gittest.Server, kind repositoryv1alpha1.CredentialKind) (credential []byte, leak string) {
+// the secret that the core seals, and every text whose appearance is a leak.
+func secretFor(git *gittest.Server, kind repositoryv1alpha1.CredentialKind) (credential []byte, leaks []string) {
 	GinkgoHelper()
 	switch kind {
 	case repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_SSH_KEY:
 		key := newSSHKey()
 		git.RequireSSHKey(key.public)
-		return key.private, key.leak()
+		return key.private, []string{key.leak()}
 	case repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP:
 		git.RequireToken(string(installationToken))
-		return installationToken, string(installationToken)
+		return installationToken, tokenLeaks(installationToken)
 	default:
 		git.RequireToken(string(personalAccessToken))
-		return personalAccessToken, string(personalAccessToken)
+		return personalAccessToken, tokenLeaks(personalAccessToken)
+	}
+}
+
+// tokenLeaks are the token itself, and the forms in which HTTP carries it:
+// base64 of the token, and the Basic credentials of x-access-token.
+func tokenLeaks(token []byte) []string {
+	return []string{
+		string(token),
+		base64.StdEncoding.EncodeToString(token),
+		base64.StdEncoding.EncodeToString([]byte("x-access-token:" + string(token))),
 	}
 }
 
@@ -186,13 +284,17 @@ type fakeScannerService struct {
 	mu      sync.Mutex
 	repos   map[string]watchedRepository
 	results map[string][]*scannerv1.RecordScanRequest
+	order   []string // the repository of each result, in the order of arrival
 }
 
 type watchedRepository struct {
 	url    string
 	paths  []string
+	tag    string // a tag pattern instead of the branch main
 	kind   repositoryv1alpha1.CredentialKind
 	secret []byte
+	// refusal is the error of GetScan when the core cannot hand over the credential.
+	refusal error
 }
 
 func newFakeScannerService() *fakeScannerService {
@@ -208,6 +310,27 @@ func publicRepository(url string, paths ...string) watchedRepository {
 
 func privateRepository(kind repositoryv1alpha1.CredentialKind, secret []byte) watchedRepository {
 	return watchedRepository{url: "github.com/northwind/checkout-api", paths: []string{checkoutAPIChart}, kind: kind, secret: secret}
+}
+
+func taggedRepository(pattern string) watchedRepository {
+	r := publicRepository("github.com/northwind/checkout-api", checkoutAPIChart)
+	r.tag = pattern
+	return r
+}
+
+func refusedRepository(err error) watchedRepository {
+	r := privateRepository(repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP, installationToken)
+	r.refusal = err
+	return r
+}
+
+// scanFailed is an error of the core with an ErrorInfo that carries the reason.
+func scanFailed(code connect.Code, reason string) error {
+	GinkgoHelper()
+	err := connect.NewError(code, "the core could not seal the credential")
+	detail, derr := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Domain: "konfidence.cloud", Reason: reason})
+	Expect(derr).NotTo(HaveOccurred())
+	return err.WithDetail(detail)
 }
 
 func (f *fakeScannerService) serve(id string, r watchedRepository) {
@@ -231,9 +354,16 @@ func (f *fakeScannerService) GetScan(ctx context.Context, req *scannerv1.GetScan
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, "no such repository")
 	}
+	if repo.refusal != nil {
+		return nil, repo.refusal
+	}
+	ref := &scannerv1.WatchedRef{Ref: &scannerv1.WatchedRef_Branch{Branch: "main"}, Paths: repo.paths}
+	if repo.tag != "" {
+		ref.Ref = &scannerv1.WatchedRef_TagPattern{TagPattern: repo.tag}
+	}
 	res := &scannerv1.GetScanResponse{
 		Url:            repo.url,
-		Refs:           []*scannerv1.WatchedRef{{Ref: &scannerv1.WatchedRef_Branch{Branch: "main"}, Paths: repo.paths}},
+		Refs:           []*scannerv1.WatchedRef{ref},
 		CredentialKind: repo.kind,
 		ScanStartedAt:  timestamppb.Now(),
 	}
@@ -255,7 +385,15 @@ func (f *fakeScannerService) RecordScan(_ context.Context, req *scannerv1.Record
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.results[req.GetRepositoryId()] = append(f.results[req.GetRepositoryId()], proto.CloneOf(req))
+	f.order = append(f.order, req.GetRepositoryId())
 	return &scannerv1.RecordScanResponse{}, nil
+}
+
+// reportOrder returns the repository of each reported result, in the order of arrival.
+func (f *fakeScannerService) reportOrder() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.order...)
 }
 
 // awaitResult waits for the first result that the scanner reports for a repository.
@@ -301,6 +439,7 @@ func scannerConfig(workDir string) scanner.Config {
 	cfg := scanner.Config{Concurrency: 10, WorkDir: workDir}
 	cfg.Limits.ListTimeout = 15 * time.Second
 	cfg.Limits.FetchTimeout = 60 * time.Second
+	cfg.Limits.ListSize = 10 * 1000 * 1000
 	cfg.Limits.RepositorySize = 500 * 1000 * 1000
 	return cfg
 }
@@ -360,28 +499,63 @@ func (k sshKey) leak() string {
 	return lines[len(lines)/2]
 }
 
-// gitSpy is a git on PATH that records its arguments and the content of every
-// regular file in the scan directory before it hands over to the real git.
-type gitSpy struct{ argsLog, filesLog string }
+// gitSpy is a git on PATH that records, for every call, its arguments, its
+// environment, and the content of every regular file in the watched folders
+// before it hands over to the real git.
+type gitSpy struct{ argsLog, envLog, filesLog string }
 
-func spyOnGit(workDir string) gitSpy {
+func spyOnGit(watched ...string) gitSpy {
 	GinkgoHelper()
 	realGit, err := exec.LookPath("git")
 	Expect(err).NotTo(HaveOccurred())
 	dir := GinkgoT().TempDir()
-	spy := gitSpy{argsLog: filepath.Join(dir, "args.log"), filesLog: filepath.Join(dir, "files.log")}
+	spy := gitSpy{
+		argsLog:  filepath.Join(dir, "args.log"),
+		envLog:   filepath.Join(dir, "env.log"),
+		filesLog: filepath.Join(dir, "files.log"),
+	}
 	bin := filepath.Join(dir, "bin")
 	Expect(os.Mkdir(bin, 0o755)).To(Succeed())
+	var folders []string
+	for _, w := range watched {
+		folders = append(folders, fmt.Sprintf("%q", w))
+	}
 	// The paths are baked in, because the scanner may hand git a clean environment.
-	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %q\nfind %q -type f -exec cat {} + >> %q 2>/dev/null\nexec %q \"$@\"\n",
-		spy.argsLog, workDir, spy.filesLog, realGit)
+	script := fmt.Sprintf("#!/bin/sh\n"+
+		"printf '%%s\\n' \"$*\" >> %q\n"+
+		"env >> %q\n"+
+		"find %s -type f -exec cat {} + >> %q 2>/dev/null\n"+
+		"exec %q \"$@\"\n",
+		spy.argsLog, spy.envLog, strings.Join(folders, " "), spy.filesLog, realGit)
 	Expect(os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755)).To(Succeed())
 	GinkgoT().Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return spy
 }
 
-func (s gitSpy) arguments() string { return readOrEmpty(s.argsLog) }
-func (s gitSpy) files() string     { return readOrEmpty(s.filesLog) }
+func (s gitSpy) arguments() string   { return readOrEmpty(s.argsLog) }
+func (s gitSpy) environment() string { return readOrEmpty(s.envLog) }
+func (s gitSpy) files() string       { return readOrEmpty(s.filesLog) }
+
+// filesBelow returns the content of every regular file below dir.
+func filesBelow(dir string) string {
+	GinkgoHelper()
+	var b strings.Builder
+	Expect(filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		content, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		b.Write(content)
+		return nil
+	})).To(Succeed())
+	return b.String()
+}
 
 func readOrEmpty(path string) string {
 	GinkgoHelper()

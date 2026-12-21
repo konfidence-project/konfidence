@@ -21,7 +21,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
 	"github.com/google/uuid"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
@@ -53,13 +55,64 @@ type testKeyringConfig struct{}
 // keyringRecord belongs to one process. A test holds Unlock through it, as a
 // slow keyring does, to see what the core answers before its start passed. It
 // also keeps the Git secrets that the core sent, to see which of them reached
-// the keyring.
+// the keyring. It plays GitHub for the Apps that a test installs, and fails
+// the seals of a credential that a test chooses.
 type keyringRecord struct {
-	mu         sync.Mutex
-	gitSecrets []string
-	gitOpeners []func(context string, ciphertext []byte) ([]byte, error)
-	release    chan struct{} // nil while Unlock is not held
-	waiting    chan struct{} // closed once an Unlock waits for release
+	mu           sync.Mutex
+	gitSecrets   []string
+	gitOpeners   []func(context string, ciphertext []byte) ([]byte, error)
+	release      chan struct{}             // nil while Unlock is not held
+	waiting      chan struct{}             // closed once an Unlock waits for release
+	installed    map[string]testGitHubApp // by credential ID
+	sealFailures map[string]error         // by credential ID
+}
+
+// testGitHubApp is what GitHub knows of an App credential: its App, its
+// installation, and the one repository the installation covers, by name.
+type testGitHubApp struct {
+	appID          int64
+	installationID int64
+	repository     string
+}
+
+// installApp lets GitHub hand out installation tokens for the App credential,
+// for the one repository only. GitHub refuses every App that no test installs.
+func (r *keyringRecord) installApp(credentialID string, app testGitHubApp) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.installed == nil {
+		r.installed = map[string]testGitHubApp{}
+	}
+	r.installed[credentialID] = app
+}
+
+// failSeals makes every seal of the credential fail with err, as a keyring
+// that GitHub refuses or that cannot reach GitHub answers.
+func (r *keyringRecord) failSeals(credentialID string, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.sealFailures == nil {
+		r.sealFailures = map[string]error{}
+	}
+	r.sealFailures[credentialID] = err
+}
+
+func (r *keyringRecord) sealFailure(credentialID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.sealFailures[credentialID]
+}
+
+// gitHubGrants tells whether GitHub hands out a token as the request asks:
+// for an installed App and installation, for exactly the repository of the
+// installation by its name, and only to read contents.
+func (r *keyringRecord) gitHubGrants(req *keyringv1.SealGitHubAppTokenRequest) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	app, ok := r.installed[req.GetContext()]
+	return ok && app.appID == req.GetAppId() && app.installationID == req.GetInstallationId() &&
+		len(req.GetRepositories()) == 1 && req.GetRepositories()[0] == app.repository &&
+		req.GetPermission() == keyringv1.GitHubPermission_GIT_HUB_PERMISSION_CONTENTS_READ
 }
 
 // holdUnlock keeps every Unlock of the process waiting until release runs.
@@ -612,6 +665,9 @@ func (k *testKeys) SealForWorker(_ context.Context, req *keyringv1.SealForWorker
 	if err != nil {
 		return nil, err
 	}
+	if err := k.record.sealFailure(req.GetContext()); err != nil {
+		return nil, err
+	}
 	sealed, err := sealForJob(recipient, req.GetInfo(), secret)
 	if err != nil {
 		return nil, err
@@ -621,7 +677,8 @@ func (k *testKeys) SealForWorker(_ context.Context, req *keyringv1.SealForWorker
 
 // SealGitHubAppToken opens the key of the App as Decrypt does, and seals an
 // installation token to the job key (keyring spec §6.6). The suite reaches no
-// GitHub, so the token is the one testInstallationToken names.
+// GitHub, so the token is the one testInstallationToken names, and GitHub
+// refuses what installApp did not allow.
 func (k *testKeys) SealGitHubAppToken(_ context.Context, req *keyringv1.SealGitHubAppTokenRequest) (*keyringv1.SealGitHubAppTokenResponse, error) {
 	permission := req.GetPermission()
 	if !validSecretCall(req.GetOrganisationId(), req.GetKey(), req.GetContext(), req.GetCiphertext(), req.GetInfo()) ||
@@ -641,6 +698,12 @@ func (k *testKeys) SealGitHubAppToken(_ context.Context, req *keyringv1.SealGitH
 	if _, err := k.open(keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL, req.GetOrganisationId(), req.GetKey(),
 		req.GetContext(), req.GetCiphertext()); err != nil {
 		return nil, err
+	}
+	if err := k.record.sealFailure(req.GetContext()); err != nil {
+		return nil, err
+	}
+	if !k.record.gitHubGrants(req) {
+		return nil, gitHubRefused()
 	}
 	token := testInstallationToken(req.GetAppId(), req.GetInstallationId())
 	sealed, err := sealForJob(recipient, req.GetInfo(), []byte(token))
@@ -687,6 +750,23 @@ func sizeWithin(size, minimum, maximum int) bool {
 
 func invalidKeyringCall() error {
 	return apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "the keyring refused the request")
+}
+
+// gitHubRefused is the answer of keyring spec §6.4 when GitHub refuses the
+// App, the installation, or a repository. No proto enum holds the reason yet.
+func gitHubRefused() error {
+	err := connect.NewError(connect.CodeFailedPrecondition, "github refused the App, the installation, or a repository")
+	detail, packErr := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Domain: "konfidence.cloud", Reason: "GITHUB_REFUSED"})
+	if packErr != nil {
+		return err
+	}
+	return err.WithDetail(detail)
+}
+
+// keyringUnavailable is the answer of a keyring that cannot seal right now,
+// such as one that GitHub does not answer in time (keyring spec §6.4).
+func keyringUnavailable() error {
+	return connect.NewError(connect.CodeUnavailable, "the keyring cannot seal right now")
 }
 
 // unusableKey is failed_precondition without a reason (keyring spec §6.4).

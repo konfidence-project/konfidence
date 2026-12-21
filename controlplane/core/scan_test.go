@@ -228,12 +228,16 @@ var _ = Describe("a commit in Git that starts a release build", func() {
 		fast := scanner.claimScans(ctx, 1)[0]
 		Expect(scanner.record(ctx, fast, scanner.get(ctx, fast), charts)).To(Succeed())
 
-		// The spec names no answer for the refused result, only that no build
-		// of it starts (scanner spec §7).
-		_ = scanner.recordResult(ctx, slow, slowSaw, slowResult)
+		// The core answers OK to the stale result, and changes nothing
+		// (scanner spec §7, D-1036).
+		Expect(scanner.recordResult(ctx, slow, slowSaw, slowResult)).To(Succeed(), "the core answers OK to the older scan")
+		// The next scan finds the newer tip unchanged, so the stale result
+		// must have left the recorded state at the newer commit.
+		scanNow(ctx, charts)
+		scanner.scanAll(ctx, scanner.claimScans(ctx, 1), charts)
 
 		builds := p.scanBuilds(checkout)
-		Expect(scanNumbers(builds)).To(Equal([]int64{1, 2}))
+		Expect(scanNumbers(builds)).To(Equal([]int64{1, 2}), "a scan of the unchanged newer tip starts no build")
 		Expect(builds[1].Commits).To(ConsistOf(scanCommit(charts, newer)))
 		for _, build := range builds {
 			Expect(build.Commits).NotTo(ContainElement(scanCommit(charts, older)), "release %d", build.Number)
@@ -295,6 +299,121 @@ var _ = Describe("a commit in Git that starts a release build", func() {
 
 		Expect(errs).To(HaveEach(Succeed()))
 		Expect(scanNumbers(p.scanBuilds(checkout))).To(Equal([]int64{1, 2, 3}))
+	})
+
+	It("keeps the slowed interval of a failing repository when a new application names a path of it that no scan recorded", func(ctx SpecContext) {
+		charts := newRepository("https://github.com/fourth-coffee/storefront-deploy", map[string]string{
+			"charts/checkout-api": scanObjectID(), "charts/cart-api": scanObjectID(),
+		})
+		newApplication("checkout-api", scanChart(charts.id, "charts/checkout-api"))
+		Expect(scanner.sweep(ctx)).To(Equal(int32(1)), "the sweep starts the first scan")
+		failed := scanner.claimScans(ctx, 1)[0]
+		Expect(scanner.fail(ctx, failed, scanner.get(ctx, failed), repositoryv1alpha1.ScanError_SCAN_ERROR_REPOSITORY_NOT_FOUND)).To(Succeed())
+		cart := newApplication("cart-api", scanChart(charts.id, "charts/cart-api"))
+
+		Expect(scanner.sweep(ctx)).To(BeZero(), "the failing repository waits for its next scan")
+		Expect(p.count(`SELECT count(*) FROM broker.job WHERE kind = $1 AND state IN ('available', 'leased')`,
+			catalog.ScanRepository.Name())).To(BeZero(), "no scan of the failing repository waits")
+		Expect(p.scanBuilds(cart)).To(BeEmpty())
+	})
+
+	It("gives the scan of one repository neither the credential of another repository of the project nor a record of it", func(ctx SpecContext) {
+		charts := newRepository("https://github.com/fourth-coffee/storefront-deploy", map[string]string{
+			"charts/checkout-api": scanObjectID(),
+		})
+		newApplication("checkout-api", scanChart(charts.id, "charts/checkout-api"))
+		Expect(scanner.sweep(ctx)).To(Equal(int32(1)), "the sweep starts the scan of the charts repository")
+		lease := scanner.claimScans(ctx, 1)[0]
+		seen := scanner.get(ctx, lease)
+		token := scanStateCredential(developer, storefront, "payments-deploy-token", credentialWithToken(repositoryToken()))
+		payments := newScanRepo(scanRepositoryWith(developer, storefront, "https://github.com/fourth-coffee/payments-deploy", token),
+			map[string]string{"charts/payments-api": scanObjectID()})
+		paymentsApp := newApplication("payments-api", scanChart(payments.id, "charts/payments-api"))
+		paymentsUUID := scanUUID(publicid.Repository, payments.id)
+
+		other := lease
+		other.repositoryID = paymentsUUID
+		got, getErr := scanner.getWith(ctx, other, scanJobKey())
+		_, recordErr := scanner.scans.RecordScan(lease.in(ctx), &scannerv1.RecordScanRequest{
+			RepositoryId:  paymentsUUID,
+			ScanStartedAt: seen.GetScanStartedAt(),
+			Result: &scannerv1.RecordScanRequest_Success{Success: &scannerv1.ScanSuccess{Refs: []*scannerv1.RefResult{{
+				Ref:        &scannerv1.RefResult_Branch{Branch: scanBranch},
+				MatchedRef: scanBranch,
+				CommitSha:  payments.commit,
+				Paths:      []*scannerv1.PathState{{Path: "charts/payments-api", ObjectId: payments.objects["charts/payments-api"]}},
+			}}}},
+		})
+
+		Expect(outcome(getErr)).To(HavePrefix("permission_denied"))
+		Expect(got.GetSealedCredential()).To(BeEmpty(), "the scan gets no credential of the payments repository")
+		Expect(outcome(recordErr)).To(HavePrefix("permission_denied"))
+		Expect(p.scanBuilds(paymentsApp)).To(BeEmpty())
+		Expect(scanStateOf(developer, storefront, &repositoryv1alpha1.Repository{Id: payments.id}).GetStatus()).
+			To(Equal(repositoryv1alpha1.ScanStatus_SCAN_STATUS_NEVER_SCANNED), "nothing is recorded for the payments repository")
+	})
+
+	// handOverFails lets the keyring fail every seal of the credential, starts
+	// the scan of a repository that reads with it, and returns the answer of
+	// GetScan and the scan state afterwards, with the time around GetScan.
+	handOverFails := func(ctx context.Context, credentialID string, cause error) (*repositoryv1alpha1.ScanState, time.Time, time.Time, error) {
+		GinkgoHelper()
+		p.keyring.failSeals(credentialID, cause)
+		payments := scanRepositoryWith(developer, storefront, "https://github.com/fourth-coffee/payments-deploy", credentialID)
+		newApplication("payments-api", scanChart(payments, "charts/payments-api"))
+		Expect(scanner.sweep(ctx)).To(Equal(int32(1)), "the sweep starts the scan")
+		lease := scanner.claimScans(ctx, 1)[0]
+		before := time.Now()
+		_, err := scanner.getWith(ctx, lease, scanJobKey())
+		after := time.Now()
+		return scanStateOf(developer, storefront, &repositoryv1alpha1.Repository{Id: payments}), before, after, err
+	}
+
+	It("records a credential that the keyring cannot seal as a failed scan at the time of the core, and slows the scans", func(ctx SpecContext) {
+		token := scanStateCredential(developer, storefront, "payments-deploy-token", credentialWithToken(repositoryToken()))
+
+		state, before, after, err := handOverFails(ctx, token, keyringUnavailable())
+
+		Expect(outcome(err)).To(Equal("failed_precondition SCAN_FAILED"))
+		Expect(p.count(`SELECT count(*) FROM broker.job WHERE kind = $1 AND state IN ('available', 'leased')`,
+			catalog.ScanRepository.Name())).To(BeZero(), "the core finished the scan")
+		Expect(state.GetStatus()).To(Equal(repositoryv1alpha1.ScanStatus_SCAN_STATUS_FAILING))
+		Expect(state.GetError()).To(Equal(repositoryv1alpha1.ScanError_SCAN_ERROR_INTERNAL))
+		Expect(state.GetFailures()).To(Equal(int32(1)))
+		Expect(state.GetNextScanAt().AsTime()).To(BeTemporally(">=", before.Add(scanStateInterval-scanStateSlack)))
+		Expect(state.GetNextScanAt().AsTime()).To(BeTemporally("<=", after.Add(scanStateInterval+scanStateSlack)))
+	})
+
+	It("records a GitHub App that GitHub refuses as a refused credential, and finishes the scan", func(ctx SpecContext) {
+		app := scanAppCredential(developer, storefront, 482913, 57120386)
+		p.keyring.installApp(app, testGitHubApp{appID: 482913, installationID: 57120386, repository: "payments-deploy"})
+
+		state, _, _, err := handOverFails(ctx, app, gitHubRefused())
+
+		Expect(outcome(err)).To(Equal("failed_precondition SCAN_FAILED"))
+		Expect(p.count(`SELECT count(*) FROM broker.job WHERE kind = $1 AND state IN ('available', 'leased')`,
+			catalog.ScanRepository.Name())).To(BeZero(), "the core finished the scan")
+		Expect(state.GetStatus()).To(Equal(repositoryv1alpha1.ScanStatus_SCAN_STATUS_FAILING))
+		Expect(state.GetError()).To(Equal(repositoryv1alpha1.ScanError_SCAN_ERROR_CREDENTIAL_REFUSED))
+	})
+
+	It("hands the scan of a repository with a GitHub App credential an installation token that only its job key opens", func(ctx SpecContext) {
+		app := scanAppCredential(developer, storefront, 482913, 57120386)
+		p.keyring.installApp(app, testGitHubApp{appID: 482913, installationID: 57120386, repository: "storefront-deploy"})
+		charts := scanRepositoryWith(developer, storefront, "https://github.com/fourth-coffee/storefront-deploy", app)
+		newApplication("checkout-api", scanChart(charts, "charts/checkout-api"))
+		Expect(scanner.sweep(ctx)).To(Equal(int32(1)), "the sweep starts the scan")
+		lease := scanner.claimScans(ctx, 1)[0]
+		key := scanJobKey()
+
+		seen, err := scanner.getWith(ctx, lease, key)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(seen.GetCredentialKind()).To(Equal(repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP))
+		token, err := hpke.Open(key, hpke.HKDFSHA256(), hpke.AES256GCM(),
+			[]byte("konfidence.scan.v1:"+lease.ref.GetJobId()), seen.GetSealedCredential())
+		Expect(err).NotTo(HaveOccurred(), "the job key opens the seal")
+		Expect(string(token)).To(Equal(testInstallationToken(482913, 57120386)))
 	})
 
 	It("refuses the builder every call of the scanner, and starts neither a scan nor a build", func(ctx SpecContext) {
@@ -514,13 +633,36 @@ func (w *scanWorker) claim(ctx context.Context, queue, kind string, n int) []*jo
 // get asks the core what the scan reads, with a new job key.
 func (w *scanWorker) get(ctx context.Context, lease scanLease) *scannerv1.GetScanResponse {
 	GinkgoHelper()
-	key, err := hpke.MLKEM768X25519().GenerateKey()
-	Expect(err).NotTo(HaveOccurred())
-	seen, err := w.scans.GetScan(lease.in(ctx), &scannerv1.GetScanRequest{
-		RepositoryId: lease.repositoryID, JobPublicKey: key.PublicKey().Bytes(),
-	})
+	seen, err := w.getWith(ctx, lease, scanJobKey())
 	Expect(err).NotTo(HaveOccurred())
 	return seen
+}
+
+// getWith asks the core what the scan of the repository that lease names
+// reads, with the job key of the scanner.
+func (w *scanWorker) getWith(ctx context.Context, lease scanLease, key hpke.PrivateKey) (*scannerv1.GetScanResponse, error) {
+	return w.scans.GetScan(lease.in(ctx), &scannerv1.GetScanRequest{
+		RepositoryId: lease.repositoryID, JobPublicKey: key.PublicKey().Bytes(),
+	})
+}
+
+// fail reports that the scan failed, as the scanner does when Git refuses it.
+func (w *scanWorker) fail(ctx context.Context, lease scanLease, seen *scannerv1.GetScanResponse, code repositoryv1alpha1.ScanError) error {
+	_, err := w.scans.RecordScan(lease.in(ctx), &scannerv1.RecordScanRequest{
+		RepositoryId:  lease.repositoryID,
+		ScanStartedAt: seen.GetScanStartedAt(),
+		Result:        &scannerv1.RecordScanRequest_Failure{Failure: &scannerv1.ScanFailure{Error: code}},
+	})
+	return err
+}
+
+// scanJobKey is the throwaway key pair that the scanner creates for each job
+// (scanner spec §9).
+func scanJobKey() hpke.PrivateKey {
+	GinkgoHelper()
+	key, err := hpke.MLKEM768X25519().GenerateKey()
+	Expect(err).NotTo(HaveOccurred())
+	return key
 }
 
 // record reports what Git shows of the repository now, for the refs that the
@@ -557,6 +699,41 @@ func scanRepoOf(lease scanLease, repos ...*scanRepo) *scanRepo {
 	}
 	Fail("the scan reads a repository of no test: " + lease.repositoryID)
 	return nil
+}
+
+// scanRepositoryWith adds a repository to the project that the scanner reads
+// with the credential, and returns its ID.
+func scanRepositoryWith(m *member, project *projectv1alpha1.Project, url, credentialID string) string {
+	GinkgoHelper()
+	res, err := repositoryv1alpha1connect.NewRepositoryServiceClient(m.b.client).CreateRepository(context.Background(),
+		&repositoryv1alpha1.CreateRepositoryRequest{
+			OrganisationId: m.organisationID,
+			ProjectId:      project.GetId(),
+			Repository:     &repositoryv1alpha1.Repository{Url: url, CredentialId: credentialID},
+		})
+	Expect(err).NotTo(HaveOccurred())
+	return res.GetRepository().GetId()
+}
+
+// scanAppCredential creates a GitHub App credential of the project for the
+// App and its installation, and returns its ID.
+func scanAppCredential(m *member, project *projectv1alpha1.Project, appID, installationID int64) string {
+	GinkgoHelper()
+	res, err := repositoryv1alpha1connect.NewRepositoryServiceClient(m.b.client).CreateCredential(context.Background(),
+		&repositoryv1alpha1.CreateCredentialRequest{
+			OrganisationId: m.organisationID,
+			ProjectId:      project.GetId(),
+			Credential: &repositoryv1alpha1.Credential{
+				Name:                 "storefront-github-app",
+				Kind:                 repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP,
+				GithubAppId:          appID,
+				GithubInstallationId: installationID,
+			},
+			Secret:    repositoryGitHubAppKey(),
+			RequestId: uuid.NewString(),
+		})
+	Expect(err).NotTo(HaveOccurred())
+	return res.GetCredential().GetId()
 }
 
 // scanBuild is one release row of an application, read with SQL as plan 12

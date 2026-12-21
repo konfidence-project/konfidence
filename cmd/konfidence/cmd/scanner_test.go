@@ -158,6 +158,7 @@ var _ = Describe("Scans of the Git repositories of an application", Ordered, fun
 		dev.moveRepository(chartRepoID, readerID)
 		Eventually(dev.chartSummary, oneScan, time.Second).WithArguments(app).
 			Should(Equal(scanSummary{status: scanned}))
+		Expect(inst.releaseNumbers("checkout-api")).To(Equal([]int64{1, 2}), "a scan of the unchanged tip starts no build")
 	})
 
 	It("starts one build, for the newest commit, when three commits arrive between two scans", func() {
