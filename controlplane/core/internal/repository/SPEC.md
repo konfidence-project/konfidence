@@ -1,7 +1,7 @@
 # Repository specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938. Also D-984, D-998, D-1005
-**Implementation plan:** `docs/plans/10-applications-api.md`
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938. Also D-984, D-998, D-1005, D-1016, D-1018, D-1019, D-1021, D-1025 to D-1028
+**Implementation plan:** `docs/plans/10-applications-api.md`. Plan 12 adds the scan state, the scan tables, `ScanRepository`, and `ScannerService`.
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.
 Engineers and AI agents read this spec before they add a source, a credential, or a scan.
@@ -23,6 +23,9 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Secret | The private part of a credential: the App key, the token, or the SSH key. Only the keyring reads it (D-079). |
 | Canonical URL | `github.com/<owner>/<name>` in lowercase, without a scheme, a user, or `.git`. |
 | Token type | `classic` or `fine-grained` for a Personal Access Token, read from its prefix (D-998, D-1005). |
+| Scan state | The outcome of the last scan of a repository, its failures in a row, and its next scan (D-1019). |
+| Recorded tip | The commit of a ref that the last successful scan reported (scanner spec §2). |
+| Recorded path state | The object ID of one configured path of one application at a recorded tip (D-1025). |
 
 ## 3. A secret goes to the keyring before any row names it
 
@@ -34,7 +37,7 @@ UI ── CreateCredential(project, kind, metadata, secret) ──► core chain
                                      InTx: request.Do ── repository.credential INSERT (metadata, ciphertext)
 UI ◄── credential ID, never the secret
 
-scan job ── credential for one job ──► core ── Decrypt to the worker key (D-735) ──► keyring
+scan job ── GetScan(job key) ──► core ── SealForWorker or SealGitHubAppToken (D-735, D-1018) ──► keyring
 ```
 
 - `CreateCredential` MUST call the keyring before it opens its transaction (core rules: never inside a transaction).
@@ -51,8 +54,42 @@ scan job ── credential for one job ──► core ── Decrypt to the work
 | `project_id` | `uuid` | `NOT NULL`, references `project.project (id)` `ON DELETE RESTRICT` |
 | `url` | `text` | `NOT NULL`, the canonical URL |
 | `credential_id` | `uuid` | references `repository.credential (id)`. `NULL` reads a public repository |
+| `next_scan_at` | `timestamptz` | `NOT NULL DEFAULT now()`, when the sweep next starts a scan |
+| `scan_started_at` | `timestamptz` | the start of the last scan whose result the core recorded |
+| `scanned_at` | `timestamptz` | the end of the last successful scan |
+| `failures` | `integer` | `NOT NULL DEFAULT 0`, failed scans in a row |
+| `last_error` | `repository.scan_error` | the code of the last failure. `NULL` after a success |
+| `last_error_param` | `text` | the ref, the limit, or the path of the last failure, at most 1 KiB |
+| `failure_notified` | `boolean` | `NOT NULL DEFAULT false`, set at the third failure in a row (D-1021) |
 
 - `(project_id, url)` MUST be unique. Two applications of a project share one repository and one scan (D-520).
+- `repository.scan_error` MUST hold `CREDENTIAL_REFUSED`, `REPOSITORY_NOT_FOUND`, `NO_MATCHING_REF`, `LIMIT_EXCEEDED`, `UNSUPPORTED_PATH`, and `INTERNAL`.
+- Only `repository` MUST write the scan columns (D-1019).
+
+`repository.ref_tip`, with the common columns of db spec §7 and `version`:
+
+| Column | Type | Constraint |
+| --- | --- | --- |
+| `repository_id` | `uuid` | `NOT NULL`, references `repository.repository (id)` `ON DELETE CASCADE` |
+| `ref` | `text` | `NOT NULL`, the branch or the tag pattern of a source |
+| `matched_ref` | `text` | `NOT NULL`, the branch, or the tag that matched the pattern |
+| `commit_sha` | `text` | `NOT NULL`, 40 or 64 lowercase hex digits |
+
+- `(repository_id, ref)` MUST be unique.
+
+`repository.path_state`, with the common columns of db spec §7 and `version`:
+
+| Column | Type | Constraint |
+| --- | --- | --- |
+| `application_id` | `uuid` | `NOT NULL`, references `application.application (id)` `ON DELETE CASCADE` |
+| `repository_id` | `uuid` | `NOT NULL`, references `repository.repository (id)` `ON DELETE CASCADE` |
+| `ref` | `text` | `NOT NULL`, the branch or the tag pattern of the source |
+| `path` | `text` | `NOT NULL`, a configured path of the source |
+| `object_id` | `text` | the Git object ID. `NULL` means "missing" |
+| `commit_sha` | `text` | `NOT NULL`, the tip at which the scan read it |
+
+- `(application_id, repository_id, ref, path)` MUST be unique.
+- The rows of an application MUST hold its own state. A new application has none, even on a path that another application reads (D-1025).
 
 `repository.credential`, with the common columns of db spec §7 and `version`:
 
@@ -68,6 +105,7 @@ scan job ── credential for one job ──► core ── Decrypt to the work
 
 - `exports.sql` MUST grant `id`, `project_id`, and `url` of `repository.repository`.
 - `repository.credential` MUST NOT be exported. The scan handler and `registry` get a credential through a function of `repository`.
+- `repository.ref_tip` and `repository.path_state` MUST NOT be exported. `release` gets the commits of a build from `StartBuild` arguments.
 
 ```go
 // PullSecret returns the credential of the repository for the GitHub fallback of registry entry spec §8.
@@ -94,9 +132,40 @@ service RepositoryService {
   rpc UpdateRepository(UpdateRepositoryRequest) returns (UpdateRepositoryResponse);  // PATCH …/projects/{project_id}/repositories/{repository.id}
   rpc ListCredentials(ListCredentialsRequest) returns (ListCredentialsResponse);     // GET   …/projects/{project_id}/credentials
   rpc CreateCredential(CreateCredentialRequest) returns (CreateCredentialResponse);  // POST  …/projects/{project_id}/credentials
+  rpc ScanRepository(ScanRepositoryRequest) returns (ScanRepositoryResponse);        // POST  …/projects/{project_id}/repositories/{repository_id}:scan
 }
 
-message Repository { string id = 1; string project_id = 2; string url = 3; string credential_id = 4; string etag = 5; }
+message Repository {
+  string id = 1; string project_id = 2; string url = 3; string credential_id = 4; string etag = 5;
+  ScanState scan_state = 6;         // output only (D-1019)
+}
+
+message ScanState {
+  ScanStatus status = 1;
+  google.protobuf.Timestamp scanned_at = 2;    // the end of the last successful scan
+  google.protobuf.Timestamp next_scan_at = 3;
+  int32 failures = 4;                          // failed scans in a row
+  ScanError error = 5;                         // set when the last scan failed
+  string error_param = 6;                      // the ref, the limit, or the path of error
+}
+enum ScanStatus {
+  SCAN_STATUS_UNSPECIFIED = 0;
+  SCAN_STATUS_NEVER_SCANNED = 1;
+  SCAN_STATUS_SCANNED = 2;                     // the last scan succeeded
+  SCAN_STATUS_FAILING = 3;                     // the last scan failed, fewer than 3 in a row
+  SCAN_STATUS_SLOWED = 4;                      // 3 or more failures in a row, the interval grows
+}
+enum ScanError {
+  SCAN_ERROR_UNSPECIFIED = 0;
+  SCAN_ERROR_CREDENTIAL_REFUSED = 1;
+  SCAN_ERROR_REPOSITORY_NOT_FOUND = 2;
+  SCAN_ERROR_NO_MATCHING_REF = 3;
+  SCAN_ERROR_LIMIT_EXCEEDED = 4;
+  SCAN_ERROR_UNSUPPORTED_PATH = 5;
+  SCAN_ERROR_INTERNAL = 6;
+}
+message ScanRepositoryRequest { string organisation_id = 1; string project_id = 2; string repository_id = 3; }
+message ScanRepositoryResponse { Repository repository = 1; }
 message Credential {
   string id = 1;                    // crd_…, output only
   string project_id = 2;
@@ -128,6 +197,7 @@ message CreateCredentialRequest {
 | `CreateRepository` | `Permission{application.edit, project_id}` | returns the existing row for a known URL, no `request_id` (D-918) |
 | `UpdateRepository` | `Permission{application.edit, project_id}` | etag, mask `credential_id` only |
 | `CreateCredential` | `Permission{application.edit, project_id}` | `request_id`, `request.Find` before the keyring (D-541, D-917) |
+| `ScanRepository` | `Permission{application.edit, project_id}` | none: a second press finds the waiting scan (D-1027, D-1028) |
 
 - Every request MUST carry `organisation_id` beside `project_id`, because the REST path names both (D-543).
 - A Developer creates credentials and repositories, because the wizard creates them in place (D-825).
@@ -142,6 +212,27 @@ message CreateCredentialRequest {
 - The schema MUST hold the URL forms and the rule on the two App IDs (D-930, public API spec §11).
 - A change of the credential MUST apply to every application that reads the repository (D-938).
 - A change of the credential MUST start a scan of the repository at once (scanner spec §10).
+
+## 6a. The scan state follows each recorded scan
+
+```go
+// ScanStates returns the scan state of each repository, for the sources of GetApplication.
+func ScanStates(ctx context.Context, q db.Reader, repositoryIDs []uuid.UUID) (map[uuid.UUID]ScanState, error)
+```
+
+- `ScanRepository` MUST start a scan with the priority Interactive, whatever `next_scan_at` holds (scanner spec §10).
+- If a scan of the repository waits, `ScanRepository` MUST raise it through `broker.Raise` and enqueue no second one (D-1028).
+- `UpdateRepository` with a new `credential_id` MUST start a scan as `ScanRepository` does, in its transaction.
+- A success MUST set `scanned_at`, `failures` to 0, `last_error` to `NULL`, and `failure_notified` to false.
+- A success MUST set `next_scan_at` to the end of the scan plus 3 min (D-018).
+- A failure MUST add 1 to `failures` and store the code and its parameter.
+- A failure MUST set `next_scan_at` to its end plus 3 min × 2^max(0, `failures` − 2), at most 1 h (D-521).
+  The third failure in a row waits 6 min, the fourth 12 min.
+- The third failure in a row MUST set `failure_notified`. Plan 12 enqueues no notifier job (D-1021).
+- `ScanStatus` MUST follow the columns: no `scan_started_at` is `NEVER_SCANNED`, no `last_error` is `SCANNED`.
+  A `last_error` with fewer than 3 failures is `FAILING`, otherwise `SLOWED`.
+- `ScanState` MUST NOT carry a text. The UI writes the text of each code (scanner spec §10).
+- `GetApplication` MUST fill the scan state of each source through `ScanStates` (application spec §5).
 
 ## 7. A credential keeps its secret write-only
 
@@ -185,6 +276,11 @@ message CreateCredentialRequest {
 | a retried create calls the keyring once | create twice with one `request_id`, expect one credential and one keyring call |
 | a Viewer cannot add a credential | create one as a Viewer, expect `permission_denied` |
 | a new credential rescans at once | point a failing repository at a new credential, expect a scan within one sweep |
+| a broken credential names its cause | scan with a refused token, expect `FAILING` with `CREDENTIAL_REFUSED` on the repository and the source |
+| three failures slow the scans down | fail three scans, expect `SLOWED` and `next_scan_at` 6 min after the third |
+| "Scan now" on a slowed repository scans at once | press it, expect a scan within seconds and `SCANNED` with 3 min to the next |
+| a second press starts no second scan | press twice while a scan waits, expect one waiting scan of priority Interactive |
+| a Viewer cannot start a scan | call `ScanRepository` as a Viewer, expect `permission_denied` |
 | the log names no secret | create every kind, expect no secret, URL, or name in the log |
 
 ## 9. A repository changes safely in these steps
@@ -195,9 +291,9 @@ message CreateCredentialRequest {
 | Add a credential kind | yes | Add its secret shape to section 7 and its hand-over to scanner spec §9. |
 | Rotate the secret of a credential in place | no | Specify the rotation with the keyring first (D-733). |
 
-## 10. Version 0.4.0 does not cover these cases
+## 10. Version 0.5.0 does not cover these cases
 
 - Deleting a repository or a credential while a source names it.
 - Rotating the secret of a credential.
-- The scan state, the backoff, and the error of a repository. The scan slice adds them (D-521, scanner spec §10).
-- Webhook endpoints and their secrets (D-503).
+- The notifier job at the third failure. P5c adds it (D-1021).
+- Webhook endpoints and their secrets (D-503). A slice of their own adds them (D-1020).

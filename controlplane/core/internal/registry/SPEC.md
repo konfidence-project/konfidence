@@ -1,6 +1,6 @@
 # Registry entry specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-079, D-541, D-652, D-735, D-982, D-984, D-985, D-987. Also D-997, D-998, D-999, D-1005, D-1006, D-1009, D-1016
+**Version:** 0.2.2 · **Status:** draft · **Decisions:** D-079, D-541, D-652, D-735, D-982, D-984, D-985, D-987. Also D-997, D-998, D-999, D-1005, D-1006, D-1009, D-1016, D-1018
 **Implementation plan:** none yet
 
 The capability `registry` owns the registry entries of a project and picks the pull credential of each image reference.
@@ -214,7 +214,7 @@ The kind of the credential of the chart repository picks one path to `ghcr.io` (
 | Credential of the chart repository | Credential of the pull |
 | --- | --- |
 | Personal Access Token, `classic` | the token (repository spec §7) |
-| GitHub App | an installation token of the App. Plan 12 specifies the call (D-1009). |
+| GitHub App | an installation token of the App with `packages: read`, from `SealGitHubAppToken` (keyring spec §6.6, D-1018) |
 | Personal Access Token, `fine-grained` | none |
 | SSH key, or no credential | none |
 
@@ -226,6 +226,7 @@ The kind of the credential of the chart repository picks one path to `ghcr.io` (
 
 - The core MUST call `SealForWorker` of the keyring once per credential of the response (keyring spec §6.5).
 - An entry MUST use the purpose `REGISTRY_CREDENTIAL`, and the GitHub fallback the purpose `GIT_CREDENTIAL`.
+- For a GitHub App, the core MUST call `SealGitHubAppToken` with `PACKAGES_READ` instead (keyring spec §6.6).
 - `info` of the seal MUST be the text `konfidence.pull-credential.v1`, a line feed, and the public ID of the job.
 - The worker MUST open each token with its private job key and the same `info`.
 - The worker MUST keep the private job key and each token in memory only, for the job only.
@@ -260,10 +261,9 @@ The kind of the credential of the chart repository picks one path to `ghcr.io` (
 | Add a credential kind, such as workload identity | yes | Add a column for the kind, and its hand-over to section 8. |
 | Change the match rules | no | Existing entries then serve other references. Announce it, and list the affected entries first. |
 
-## 12. Version 0.2.1 does not cover these cases
+## 12. Version 0.2.2 does not cover these cases
 
 - Cloud workload identity. Amazon's registry stays unusable until it exists (D-998).
-- The call that gets an installation token of a GitHub App. Plan 12 specifies it (D-1009).
 - Vault as a store of registry credentials (D-005, D-054, D-989).
 - A login test of an entry at save (D-998).
 - The Registries page. It waits for its Figma frame (web spec §6, D-816, D-999).

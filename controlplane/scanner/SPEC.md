@@ -1,7 +1,7 @@
 # Scanner specification
 
-**Version:** 0.2.3 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016
-**Implementation plan:** `docs/design/build-plan.md`: phase 6
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030
+**Implementation plan:** `docs/plans/12-scanner.md`
 
 The scanner finds out which applications changed in Git and reports them to the core.
 It builds nothing and decides nothing about a rollout.
@@ -30,8 +30,8 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 
 ```text
 sweep, every 1 min ──► core: which repositories are due? ──► one scan job each
-GitHub webhook ──► core ──► keyring checks the signature ──► one scan job
-"Scan now" in the UI ──► core ──────────────────────────────► one scan job
+GitHub webhook ──► core ──► keyring checks the signature ──► one scan job   (a later slice, D-1020)
+"Scan now" in the UI ──► RepositoryService.ScanRepository ──► one scan job, or the waiting one raised
 
 scan ──1── credential ◄── core ◄── keyring
      ──2── list refs ───► GitHub        same tip as last time: report it, done
@@ -45,14 +45,17 @@ scan ──1── credential ◄── core ◄── keyring
 | Kind | Queue | Timeout | Attempts | Priority | Right |
 | --- | --- | --- | --- | --- | --- |
 | `SweepRepositories` | `scan-sweeps` | 30 s | 3 | Background | `installation.operate` |
-| `ScanRepository` | `scans` | 3 min | 3 | Normal | `project.edit` |
+| `ScanRepository` | `scans` | 3 min | 3 | Normal | `application.edit` |
 
 - The scanner MUST own both queues. A slow scan never delays a sweep (D-238).
 - `SweepRepositories` MUST run every minute through `jobs.Every` (D-254, D-519).
 - The sweep handler MUST ask the core to start the due scans. The core selects them and enqueues the jobs in one transaction.
-- A repository is due when its last scan started at least its scan interval ago. The interval is 3 min (D-018).
+- A repository is due when its `next_scan_at` has passed (repository spec §6a). The interval is 3 min (D-018).
+- The core MUST start scans only for repositories that a source of an application names.
+- `StartDueScans` MUST move `next_scan_at` of each started repository forward by its interval, in the same transaction.
 - The core MUST NOT enqueue a scan for a repository of a project while another one waits. The waiting scan reads the latest state anyway.
-- A scan that a person starts MUST have the priority Interactive.
+- A scan that a person starts MUST have the priority Interactive. A waiting scan MUST be raised to it (D-1028).
+- A person starts a scan through `RepositoryService.ScanRepository` (repository spec §5, D-1027).
 - `ScanRepository` MUST carry only the ID of the repository. Its scope is the project.
 
 ## 5. Listing refs answers most scans
@@ -62,6 +65,8 @@ scan ──1── credential ◄── core ◄── keyring
 - For a tag pattern, the tip MUST be the commit of the matching tag with the highest semantic version.
 - The scanner MUST ignore a matching tag that is no semantic version.
 - If every tip equals the recorded one, the scanner MUST report that and stop without a fetch.
+- `GetScan` MUST name no recorded tip for a ref with a configured path that has no recorded state (D-1025).
+  A new application on an unchanged branch then gets its path states from a fetch.
 - If several commits arrived since the last scan, only the tip counts (D-492).
 - The scanner MUST NOT compare histories. A force push is a changed tip like any other (D-505).
 
@@ -95,14 +100,58 @@ Measured on 2026-12-17 against `github.com/kubernetes/kubernetes`, from one deve
 ## 7. The core starts a build for each changed application
 
 ```proto
-// proto/konfidence/internal/scanner/v1/scanner_service.proto (D-552, D-553)
-// The caller holds the lease of its job (D-258).
+// proto/konfidence/internal/scanner/v1/scanner_service.proto (D-552, D-553, D-1026)
+// The caller holds the lease of its job in the header Konfidence-Lease (D-258).
 service ScannerService {
-  rpc StartDueScans(StartDueScansRequest) returns (StartDueScansResponse);
-  rpc GetScan(GetScanRequest) returns (GetScanResponse);          // sources, recorded tips, credential
-  rpc RecordScan(RecordScanRequest) returns (RecordScanResponse); // tips and path states, or a failure
+  rpc StartDueScans(StartDueScansRequest) returns (StartDueScansResponse); // lease of SweepRepositories
+  rpc GetScan(GetScanRequest) returns (GetScanResponse);                   // lease of ScanRepository
+  rpc RecordScan(RecordScanRequest) returns (RecordScanResponse);          // lease of ScanRepository, finishes it
 }
+
+message StartDueScansRequest {}
+message StartDueScansResponse { int32 started = 1; }
+
+message GetScanRequest {
+  string repository_id = 1;
+  bytes job_public_key = 2;          // the throwaway job key, section 9
+}
+message GetScanResponse {
+  string url = 1;                    // the canonical URL, repository spec §2
+  repeated WatchedRef refs = 2;
+  CredentialKind credential_kind = 3; // NONE for a public repository
+  bytes sealed_credential = 4;       // the token, the installation token, or the SSH key
+  google.protobuf.Timestamp scan_started_at = 5; // the time of the core, echoed by RecordScan
+}
+message WatchedRef {
+  oneof ref { string branch = 1; string tag_pattern = 2; }
+  repeated string paths = 3;         // every configured path of every application on this ref
+  string recorded_commit = 4;        // empty when a path has no recorded state
+}
+
+message RecordScanRequest {
+  string repository_id = 1;
+  google.protobuf.Timestamp scan_started_at = 2;
+  oneof result { ScanSuccess success = 3; ScanFailure failure = 4; }
+}
+message ScanSuccess { repeated RefResult refs = 1; }
+message RefResult {
+  oneof ref { string branch = 1; string tag_pattern = 2; }
+  string matched_ref = 3;            // the branch, or the matching tag
+  string commit_sha = 4;
+  repeated PathState paths = 5;      // empty when the tip equals recorded_commit
+}
+message PathState { string path = 1; string object_id = 2; } // empty object_id means "missing"
+message ScanFailure {
+  konfidence.repository.v1alpha1.ScanError error = 1;
+  string param = 2;                  // the ref, the limit, or the path
+}
+message RecordScanResponse {}
 ```
+
+- `GetScan` MUST seal the credential for the job, as section 9 states. A refused App MUST answer `failed_precondition` with `GITHUB_REFUSED`.
+- The scanner MUST report `GITHUB_REFUSED` of `GetScan` through `RecordScan` as `CREDENTIAL_REFUSED`.
+- `RecordScan` MUST refuse paths of a ref that `GetScan` did not name, with `invalid_argument`.
+- The access table MUST allow the three calls to `scanner` only (internal API spec §5).
 
 - `repository` MUST serve `ScannerService` in the core (D-1016). It calls `StartBuild` of `release` for each build.
 - `RecordScan` MUST compare the path states of each application with the recorded ones, and store the new ones.
@@ -115,12 +164,15 @@ service ScannerService {
 - `RecordScan` MUST complete the job `ScanRepository` in the same transaction (D-555). The ack of the jobs library afterwards changes nothing.
 - An application whose path states stay the same MUST get no build, even if its repository has a new commit.
 - An application without a recorded state counts as changed. It MUST wait until each of its repositories has one scan.
+- `RecordScan` MUST store the path states of each application on the scanned repository, also while it waits (repository spec §4).
 - The core MUST refuse the result of a scan that started before the last recorded scan of the same repository.
 - `RecordScan` MUST accept the same result twice.
 - Path states only decide whether a build starts. They are no part of the release hash, which the builder spec defines.
 - A build with the content of an earlier release joins that release at its hash (release spec §6, D-991).
 
 ## 8. A webhook only asks for a scan
+
+A later slice builds this section (D-1020). Plan 12 builds no webhook.
 
 - The core MUST receive webhooks of GitHub on its public port, at one URL per project (D-146, D-503).
 - The core MUST hand the raw body and the header `X-Hub-Signature-256` to the keyring, which checks the HMAC-SHA-256.
@@ -135,16 +187,20 @@ service ScannerService {
 | --- | --- |
 | Personal Access Token | the token, sealed to the job key |
 | SSH key | the private key, sealed to the job key, for the lifetime of the job |
-| GitHub App | an installation token. The key of the App stays in the keyring. The call that gets the token is open. Plan 12 specifies it (D-1009). |
+| GitHub App | an installation token for this repository with `contents: read`, from `SealGitHubAppToken` (keyring spec §6.6, D-1018). The key of the App stays in the keyring. |
 
 - The first release MUST read from `github.com` only (D-504).
 - The scanner MUST get the credential through the core from the keyring, for each job (D-522).
 - The scanner MUST create a throwaway job key pair per job, and send its public key with `GetScan` (D-735).
 - The core MUST hand over a token or an SSH key only through `SealForWorker` of the keyring (keyring spec §6.5).
+- For a GitHub App, the core MUST call `SealGitHubAppToken` with the name of the repository and `CONTENTS_READ`.
+- Over HTTPS, the scanner MUST send a token as the password of `x-access-token`, through a credential helper on a pipe.
 - The scanner MUST open the seal with its private job key, and keep both in memory only.
 - It MUST NOT write a credential to disk, to a log, to a command line, or into a Git URL.
 - For SSH, it MUST accept only the host keys of GitHub that ship with Konfidence (D-034, D-504).
 - It MUST refuse a redirect to another host.
+- Tests MAY point the scanner at a local Git server through a Go option of the runtime test environment (D-1022).
+  The option sets the address of `github.com`, the CA, and the SSH host keys. No configuration key sets them.
 
 ## 10. A failing repository gets fewer scans
 
@@ -152,16 +208,18 @@ service ScannerService {
 - After 3 failures in a row, each further failure MUST double the scan interval, up to 1 h (D-521).
 - A success MUST reset the interval to 3 min.
 - A webhook and "Scan now" MUST start a scan at once, whatever the interval.
-- On the third failure, the core MUST start one job for the notifier. It MUST NOT repeat that message before a success.
+- On the third failure, the core MUST set `failure_notified`. P5c starts one job for the notifier there (D-1021).
+- The core MUST NOT repeat that message before a success.
+- The interval after a failure follows repository spec §6a: 6 min after the third failure, then doubling.
 
-| Failure | Text in the UI |
-| --- | --- |
-| GitHub refuses the credential | the credential cannot read the repository |
-| the repository does not exist | the repository does not exist, or the credential cannot see it |
-| no ref matches | no branch or tag matches `<ref>` |
-| a limit or a timeout | the repository exceeds the limit `<name>` |
-| a submodule or a missing object | the path `<path>` needs a feature that Konfidence does not support |
-| anything else | the fixed text of D-267 |
+| Failure | `ScanError` | Text in the UI |
+| --- | --- | --- |
+| GitHub refuses the credential | `CREDENTIAL_REFUSED` | the credential cannot read the repository |
+| the repository does not exist | `REPOSITORY_NOT_FOUND` | the repository does not exist, or the credential cannot see it |
+| no ref matches | `NO_MATCHING_REF` | no branch or tag matches `<ref>` |
+| a limit or a timeout | `LIMIT_EXCEEDED` | the repository exceeds the limit `<name>` |
+| a submodule or a missing object | `UNSUPPORTED_PATH` | the path `<path>` needs a feature that Konfidence does not support |
+| anything else | `INTERNAL` | the fixed text of D-267 |
 
 ## 11. Every limit is a setting
 
@@ -191,9 +249,11 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | a commit in the values repository only | one build starts, with the newest commit of both repositories |
 | an older scan reports after a newer one | no build of the older commit starts |
 | a new tag `v1.10.0` next to `v1.9.0` | the build uses `v1.10.0` |
-| a webhook with a wrong signature | the caller gets `401`, and no scan starts |
-| a webhook that names a commit which does not exist | a scan starts and finds the real tip |
-| an expired credential | the UI names the cause, the project gets one message, and scans slow down |
+| a webhook with a wrong signature | the caller gets `401`, and no scan starts. A later slice (D-1020) |
+| a webhook that names a commit which does not exist | a scan starts and finds the real tip. A later slice (D-1020) |
+| an expired credential | the UI names the cause, and scans slow down. P5c adds the one message (D-1021) |
+| a new application on a repository that another application already scans | its first build starts within one sweep |
+| a GitHub App credential | the scan reads the repository with an installation token |
 | the credential works again, and someone presses "Scan now" | the scan runs at once, and the interval is back at 3 min |
 | a repository above the size limit | the scan fails with the name of the limit, and other repositories continue |
 
@@ -205,9 +265,9 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | change how a path state is computed | no | Version the state. Record the new version without a build, then compare. |
 | add another Git host | yes | Add its host keys, its credential form, and its webhook check. |
 
-## 14. Version 0.2.3 does not cover these cases
+## 14. Version 0.3.0 does not cover these cases
 
-- The call that gets an installation token of a GitHub App for a job. Plan 12 specifies it (D-1009).
+- Webhooks (D-1020), and the notifier job at the third failure (D-1021).
 - The rate limits of GitHub for listing and fetching. Check them before the first load test.
 - GitHub Enterprise Server, and every Git host other than `github.com`.
 - Submodules and LFS (D-531).

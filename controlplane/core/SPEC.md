@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.10.3 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799. Also D-856, D-868, D-872, D-879. Also D-959, D-964, D-989. Also D-735, D-911, D-1007, D-1016
+**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799. Also D-856, D-868, D-872, D-879. Also D-959, D-964, D-989. Also D-735, D-911, D-1007, D-1016, D-1018
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -226,7 +226,8 @@ Workers reach these internal services on the internal port (D-1016):
 - An ID of the public API MUST be built and read only by `controlplane/core/internal/publicid` (public API spec §6).
 - The component registry of `cmd/konfidence` MUST hold `core`, `issuer`, and `keyring` (D-588, D-600, D-661).
 - `controlplane/core/internal/keyring` MUST forward `Sign`, `Hmac`, `Encrypt`, and `Decrypt` ([spec](../keyring/SPEC.md), section 7).
-- It MUST call `SealForWorker` only for the core itself (keyring spec §6.5, internal API spec §7, D-735, D-1007).
+- It MUST call `SealForWorker` and `SealGitHubAppToken` only for the core itself.
+  Keyring spec §6.5 and §6.6, internal API spec §7, D-735, D-1007, and D-1018 hold their rules.
 - The core MUST dial the keyring at start, like the issuer. Without a keyring in the process, the start fails.
 - The core MUST unlock the keyring before it turns ready, as section 7.1 of that spec states (D-765, D-767).
 - `controlplane/core/internal/keyring` MUST own the schema `keyring` with the table `keyring.key` (D-766).
@@ -289,7 +290,7 @@ The test of the handler call counts no calls. It reads a value that only the han
 | Add a migration | yes | Run `schema migrate` before the new replicas. Old replicas stay ready. |
 | Rename a key | no | Accept both for one release with a warning, then drop the old one. |
 
-## 12. Version 0.10.3 does not cover these cases
+## 12. Version 0.11.0 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
 - The content of `/auth/`, of the OIDC metadata, and of Client ID Metadata Documents. The issuer spec adds them.

@@ -8,6 +8,9 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Report tips and path states through `RecordScan`. The core compares them and starts the builds.
 - `repository` serves `ScannerService` in the core.
 - The core starts each build through `StartBuild` of `release`, in the transaction of `RecordScan`. Its commit rows stay unchecked.
-- Take the credential from the job, sealed to a throwaway job key through `SealForWorker`. Never write it to disk, a log, a command line, or a URL.
-- A webhook only starts a scan. Read nothing from it but the repository name.
-- Report a failed scan through `RecordScan` and return nil. The core slows the repository down.
+- Take the credential from `GetScan`, sealed to a throwaway job key through `SealForWorker` or `SealGitHubAppToken`. Never write it to disk, a log, a command line, or a URL.
+- A ref without a recorded tip gets a fetch, also when the listed tip looks known. A new application needs its path states.
+- A webhook only starts a scan. Read nothing from it but the repository name. A later slice builds webhooks (D-1020).
+- "Scan now" is `RepositoryService.ScanRepository`. It raises a waiting scan to Interactive instead of adding one.
+- Report a failed scan through `RecordScan` with a `ScanError` code and return nil. The core slows the repository down; the UI writes the text.
+- Tests reach a local Git server only through a Go option of the runtime test environment, never a configuration key.

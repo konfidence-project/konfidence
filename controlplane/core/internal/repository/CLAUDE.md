@@ -13,4 +13,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The schema checks the URL forms and the App IDs. Only the shape of a secret stays in Go (D-930).
 - A new credential of a repository applies to every application that reads it (D-938).
 - `CreateRepository` takes no `request_id`. A known URL already returns the first row (D-918).
+- `repository` serves `ScannerService` (scanner spec §7) and owns the scan state, `ref_tip`, and `path_state`. Path states are per application.
+- A success resets the interval to 3 min. From the third failure in a row it doubles, from 6 min up to 1 h. The third sets `failure_notified`.
+- `ScanRepository` and a new credential start an Interactive scan, or raise the waiting one. `ScanState` carries a code, never a text.
 - Test outcomes through the public API, as section 8 lists.

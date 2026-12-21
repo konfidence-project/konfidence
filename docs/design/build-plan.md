@@ -122,6 +122,17 @@ Each slice follows the skill `.claude/skills/feature-delivery/` (D-561).
   - [x] M1b: a Developer creates an application in the wizard A1 to A6 and keeps a draft (A10). The overview A7 shows it. Its settings change the name and the sources (D-926). The slice is `application-wizard`. Plan 11.
   - [ ] Follow-up of M1b: every page notices an expired session through one interceptor of the transport, and leads to the login. An old tab then overwrites no draft of another person.
   - [ ] M1c: the scanner sweeps and scans the repositories, and a credential reaches the worker through HPKE (D-735). The slice is `scanner`. Plan 12.
+    It also starts release builds through `StartBuild` (D-990). Webhooks get a slice of their own (D-1020).
+  - [ ] Follow-up of M1c: F-1 of plan 10, the keyed MAC of the request hash. A small slice builds it before the first release (D-1023).
+  - [ ] Follow-up of M1c: webhooks, with the secret of each project, its public URL, and its page (D-1020).
+- [ ] M2 runs as seven slices (D-952, D-990). M2a and M2b wait for M1c.
+  - [ ] M2a: the store and the rest of `release`. Move the release checks of plan 12 to `GetRelease` and `ListReleases`, and drop its SQL exception (D-1029).
+  - [ ] M2b: keysets. It runs in parallel with M2a.
+  - [ ] M2c: chart to release. The builder subscribes to `builds` and checks commit signatures (D-761). It follows M2a.
+  - [ ] M2d: images, with the `ghcr.io` fallback through `SealGitHubAppToken` (D-1018). It follows M2c.
+  - [ ] M2e: the sandbox of the builder. It follows M2c.
+  - [ ] M2f: the signature of a release. It follows M2c.
+  - [ ] M2g: the pages of releases and values (D-953). It comes last.
 - [ ] Split mode: components run in processes of their own and call over the network (D-587). It has no slice yet.
 
 Exit check: one end-to-end test runs these steps against a local Postgres in CI.

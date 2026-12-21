@@ -14,5 +14,6 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The schema checks the input rules through CEL. The cycle check, the one-ring rule of a target, and the YAML parse stay in Go (D-930).
 - The promoter reads the graph through `Graph` and writes nothing.
 - Log IDs only. Never log a name, a path, a ref, or a value.
+- `GetApplication` fills the scan state of each source through `repository.ScanStates`.
 - Test outcomes through the public API, as section 10 lists.
 - `CreateApplication` needs `application.edit` and writes the first graph. `ReplaceGraph` needs `rollout.edit` (D-921).

@@ -1,6 +1,6 @@
 # Application specification
 
-**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916, D-921, D-923, D-924, D-929 to D-932, D-936, D-939
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916, D-921, D-923, D-924, D-929 to D-932, D-936, D-939. Also D-1019
 **Implementation plan:** `docs/plans/11-application-wizard.md`
 
 The capability `application` owns the applications of a project with their sources and their rollout graph.
@@ -182,6 +182,7 @@ message Source {
   string repository_id = 3;                     // rep_…
   oneof ref { string branch = 4; string tag_pattern = 5; }
   repeated string paths = 6;
+  konfidence.repository.v1alpha1.ScanState scan_state = 7; // output only, GetApplication only (D-1019)
 }
 
 message Graph { repeated Ring rings = 1; repeated Edge edges = 2; }
@@ -192,7 +193,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 | Method | Access rule | Extra rule |
 | --- | --- | --- |
 | `ListApplications` | `Permission{application.read, project_id}` | |
-| `GetApplication` | `Permission{application.read, application_id}` | |
+| `GetApplication` | `Permission{application.read, application_id}` | fills `scan_state` through `repository.ScanStates` |
 | `CreateApplication` | `Permission{application.edit, project_id}` | `request_id` (D-541) |
 | `UpdateApplication` | `Permission{application.edit, application.id}` | etag and mask `name` or `description` |
 | `ReplaceSources` | `Permission{application.edit, application_id}` | etag |
@@ -263,6 +264,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 
 | Outcome | Test |
 | --- | --- |
+| each source shows the scan state of its repository | read an application after a scan, expect `SCANNED` and the scan time on every source |
 | a Developer creates an application from the wizard | save a draft, create, expect the application with its sources and graph, and no draft |
 | a Developer sets up an application over REST | save a draft, then create a credential, a repository, and an application with two rings on landscapes of two groups. Retry with the same `request_id`. Expect the same application and no draft |
 | a retried create makes one application | create twice with one `request_id`, expect the same application |
@@ -292,7 +294,7 @@ message Edge { string from_ring = 1; string to_ring = 2; }    // ring names
 | Change the draft body of the UI | yes | The core does not read it. The UI reads old drafts or offers to discard them. |
 | Tighten a rule of a name or a path | no | Accept old values on read, refuse them on write, and announce the change first. |
 
-## 12. Version 0.3.1 does not cover these cases
+## 12. Version 0.4.0 does not cover these cases
 
 - Deleting an application, and what happens to its slots and releases.
 - Dependencies between applications (D-418, D-426).

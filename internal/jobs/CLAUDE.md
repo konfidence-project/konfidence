@@ -6,6 +6,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The full name of its Protobuf argument message names a kind. Arguments carry only IDs.
 - The core enqueues with `broker.Enqueue` inside the transaction that causes the job.
 - A draft for one application sets its scope down to that application. Seeing and retrying a job needs the right of its kind on that scope.
+- The catalog holds `scan-sweeps`, `scans`, and `builds` with their kinds. `builds` waits for a subscriber until M2c.
+- `broker.Raise` moves a waiting job to an earlier priority, such as "Scan now" on a waiting scan.
 - Periodic work goes into `catalog.Schedules()` with `jobs.Every`. Every core replica enqueues it, and a unique index admits one job per period.
 - A subscriber builds its service with `jobs.Subscribe(env).Queue(q, capacity).Handle(kind.With(fn)).Build()`.
 - A handler stores its result through the finishing method of its component service, then returns nil. That method completes the job. `jobs.GiveUp(err)` skips the retries.

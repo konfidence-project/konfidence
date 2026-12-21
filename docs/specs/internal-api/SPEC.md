@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.9.1 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-773, D-730, D-734, D-768, D-770, D-771, D-805. Also D-753, D-759, D-793, D-795. Also D-328, D-959, D-735, D-998, D-999
+**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-773, D-730, D-734, D-768, D-770, D-771, D-805. Also D-753, D-759, D-793, D-795. Also D-328, D-959, D-735, D-998, D-999, D-1018, D-1026
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -136,8 +136,9 @@ message SignResponse { bytes signature = 1; string key_id = 2; }
 | `Unlock`, `CreateKey` | every key | the core itself, at its start and for a scope without a key (D-765, D-766) |
 | `HmacWithSecret`, `VerifyWithSecret` | webhook secret of an endpoint or a project | the core itself (notifier spec §12, scanner spec §8, D-734) |
 | `SealForWorker` | Git and registry credentials | the core itself, sealed to the job key of the builder or the scanner (D-735) |
+| `SealGitHubAppToken` | Git credential of a GitHub App | the core itself, sealed to the job key of the builder or the scanner (D-1018) |
 
-- The keyring MUST serve these nine calls and nothing else (D-556, D-673, D-734, D-768, D-735).
+- The keyring MUST serve these ten calls and nothing else (D-556, D-673, D-734, D-768, D-735, D-1018).
 - Version 0.5.0 of the keyring spec leaves out the callers of `HmacWithSecret` and `VerifyWithSecret`.
 - The keyring spec, [`controlplane/keyring/SPEC.md`](../../../controlplane/keyring/SPEC.md), fixes the messages, the keys, and the KEK file.
 - The core MUST store every key wrapped, and pass the wrapped key with each call (D-730, D-771).
@@ -506,7 +507,7 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. Before the first released version, remove it at once (D-773). |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
-## 11. Version 0.9.1 does not cover these cases
+## 11. Version 0.10.0 does not cover these cases
 
 - The methods of `PromoterService`, `SignerService`, and `NotifierService`. Their component specs add them.
 - How the keys of the keyring rotate.

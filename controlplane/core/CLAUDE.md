@@ -28,6 +28,6 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `broker` owns the schema `broker`, serves `JobService` on the internal port and `BackgroundJobService` on the public port. The jobs spec holds its rules.
 - The issuer and the keyring run in the process of the core. Reach them only through `CoreEnv.Dial`, never inside a transaction.
 - `internal/keyring` owns the table `keyring.key` and fills the wrapped key of every keyring call. Call the keyring only through it.
-- The core calls `SealForWorker` only for itself. It hands a Git or registry credential to one job.
+- The core calls `SealForWorker` and `SealGitHubAppToken` only for itself. Each hands a Git or registry credential to one job.
 - The core calls `Unlock` of the keyring before it turns ready, and refuses keyring calls until then.
 - Test outcomes through the binary and the public port, as section 10 lists.

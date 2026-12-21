@@ -1,6 +1,6 @@
 # Keyring specification
 
-**Version:** 0.5.1 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-669, D-673, D-675, D-684, D-711, D-730 to D-732, D-734, D-735, D-741, D-764 to D-771, D-773, D-913. Also D-998, D-999, D-1007
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-669, D-673, D-675, D-684, D-711, D-730 to D-732, D-734, D-735, D-741, D-764 to D-771, D-773, D-913. Also D-998, D-999, D-1007, D-1018, D-1022
 **Implementation plan:** `docs/plans/07-keyring-envelope.md`
 
 The keyring uses every secret key of an installation for the core, and holds only the key that wraps them.
@@ -183,7 +183,7 @@ keyring:
 - The keyring MUST check the key file before it creates a KEK. A failed check MUST create no KEK file.
 - The version after the next minor version drops the key `file` and this section.
 
-## 6. Nine calls use the keys
+## 6. Ten calls use the keys
 
 ```proto
 package konfidence.internal.keyring.v1;
@@ -199,6 +199,7 @@ service KeyringService {
   rpc HmacWithSecret(HmacWithSecretRequest) returns (HmacWithSecretResponse);
   rpc VerifyWithSecret(VerifyWithSecretRequest) returns (VerifyWithSecretResponse);
   rpc SealForWorker(SealForWorkerRequest) returns (SealForWorkerResponse);
+  rpc SealGitHubAppToken(SealGitHubAppTokenRequest) returns (SealGitHubAppTokenResponse);
 }
 
 enum KeyPurpose {
@@ -313,10 +314,32 @@ message SealForWorkerRequest {
   bytes info = 7;                  // 1 to 256 bytes, binds the seal to its job
 }
 message SealForWorkerResponse { bytes sealed = 1; }   // the encapsulated key, then the ciphertext
+
+message SealGitHubAppTokenRequest {
+  string organisation_id = 1;      // org_…
+  WrappedKey key = 2;              // the GIT_CREDENTIAL key of the organisation
+  string context = 3;              // the context of Encrypt: the ID of the credential
+  bytes ciphertext = 4;            // the PEM key of the App, as Encrypt returned it
+  int64 app_id = 5;                // at least 1
+  int64 installation_id = 6;       // at least 1
+  repeated string repositories = 7; // 1 to 500 repository names, without the owner
+  GitHubPermission permission = 8;
+  bytes recipient_key = 9;         // the public job key, section 6.5
+  bytes info = 10;                 // 1 to 256 bytes, binds the seal to its job
+}
+enum GitHubPermission {
+  GIT_HUB_PERMISSION_UNSPECIFIED = 0;
+  GIT_HUB_PERMISSION_CONTENTS_READ = 1;  // the scanner, and the builder for its sources
+  GIT_HUB_PERMISSION_PACKAGES_READ = 2;  // the ghcr.io fallback of registry
+}
+message SealGitHubAppTokenResponse {
+  bytes sealed = 1;                // the installation token, sealed as in section 6.5
+  google.protobuf.Timestamp expires_at = 2;  // as GitHub returned it
+}
 ```
 
-- `Sign`, `Hmac`, `Encrypt`, `Decrypt`, `HmacWithSecret`, `VerifyWithSecret`, and `SealForWorker` MUST require `key`.
-- These seven calls MUST use only that key, and MUST fail before the keyring holds a KEK.
+- `Sign`, `Hmac`, `Encrypt`, `Decrypt`, `HmacWithSecret`, `VerifyWithSecret`, `SealForWorker`, and `SealGitHubAppToken` MUST require `key`.
+- These eight calls MUST use only that key, and MUST fail before the keyring holds a KEK.
 - `Sign` MUST refuse a key whose `public_key` is not the public key of the unwrapped key.
   A public key that someone replaced in the table then shows at the next signature.
 - `Sign` MUST sign the pre-authentication encoding of DSSE over `payload_type` and `payload` (D-453).
@@ -388,6 +411,8 @@ message SealForWorkerResponse { bytes sealed = 1; }   // the encapsulated key, t
 | a call before the keyring holds a KEK | `failed_precondition` | none |
 | an `Unlock` that fails by section 6.1, or by a key file that breaks section 5.4 | `failed_precondition` | none |
 | the KEK file cannot be created | `internal` | none |
+| GitHub refuses the JWT or the installation, or a repository is outside it (`401`, `403`, `404`, `422`) | `failed_precondition` | `GITHUB_REFUSED` |
+| GitHub does not answer within 10 s, or answers `5xx` or `429` | `unavailable` | none |
 
 ### 6.5 SealForWorker hands a secret to one job, never to the core
 
@@ -405,6 +430,32 @@ message SealForWorkerResponse { bytes sealed = 1; }   // the encapsulated key, t
 | AEAD | AES-256-GCM | D-1007 |
 
 - The suite MUST be the same in the keyring and in every worker. A worker opens a seal only with this suite.
+
+### 6.6 SealGitHubAppToken gets an installation token and seals it for one job
+
+The keyring holds the key of a GitHub App. A worker receives only a token for one installation, its repositories, and one permission (D-1018).
+
+```text
+core ── SealGitHubAppToken(ciphertext, App ID, installation, repositories, permission, job key) ──► keyring
+keyring: decrypt the App key ── sign a JWT, RS256 ── POST api.github.com/app/installations/{id}/access_tokens
+keyring ◄── token, expires_at ── GitHub
+core ◄── sealed token, expires_at
+```
+
+- `SealGitHubAppToken` MUST decrypt `ciphertext` with the key and the context, as `Decrypt` does.
+- It MUST sign a JWT with RS256 and the App key. `iat` MUST lie 60 s in the past, `exp` 60 s in the future, and `iss` MUST hold the App ID.
+- It MUST call `POST https://api.github.com/app/installations/{installation_id}/access_tokens` with `Authorization: Bearer <JWT>`.
+- The call MUST send `Accept: application/vnd.github+json` and a fixed `X-GitHub-Api-Version` of the GitHub REST API.
+- The body MUST name `repositories` and exactly one permission: `{"contents": "read"}` or `{"packages": "read"}`.
+- The call MUST time out after 10 s, refuse a redirect, and verify TLS against the roots of the system.
+- The keyring MUST seal the token as `SealForWorker` does, and return the seal with `expires_at`.
+- It MUST NOT cache a token. Every call gets a new token, which GitHub limits to 1 h.
+- It MUST NOT return, log, or put into an error the App key, the JWT, or the token. A GitHub answer body MUST stay out of errors.
+- This call is the only one that leaves the process of the core. The keyring reaches no host but `api.github.com`.
+- Tests MAY point the call at another address and CA through a Go option of the runtime test environment (D-1022). No configuration key sets them.
+
+GitHub documents the call in "Create an installation access token for an app" (REST API, Apps).
+The JWT follows "Generating a JSON Web Token (JWT) for a GitHub App".
 
 ## 7. The core stores the wrapped keys and passes one with each call
 
@@ -469,7 +520,7 @@ The core MUST run these steps at each start, before it turns ready:
 ### 7.3 The core forwards four calls for the issuer
 
 - The core MUST serve `KeyringService` on the internal port and forward `Sign`, `Hmac`, `Encrypt`, and `Decrypt`, after the access table.
-- The table MUST allow these four calls to `issuer`. It allows `Unlock`, `CreateKey`, `HmacWithSecret`, `VerifyWithSecret`, and `SealForWorker` to nobody.
+- The table MUST allow these four calls to `issuer`. It allows `Unlock`, `CreateKey`, `HmacWithSecret`, `VerifyWithSecret`, `SealForWorker`, and `SealGitHubAppToken` to nobody.
 - The forwarder MUST answer `invalid_argument` to a request of a component that carries `key` (D-771).
 - The forwarder MUST fill `key` from the table: the key of the purpose and the scope, or the key of `key_id`.
 - `Hmac` or `Decrypt` with a `key_id` that the purpose does not have MUST answer `not_found`, before any call to the keyring.
@@ -511,6 +562,8 @@ A component test plays the core: it keeps the wrapped keys that `CreateKey` and 
 | a Git secret and a registry token never come back | encrypt with each purpose, call `Decrypt` with the ciphertext, expect `invalid_argument` |
 | a sealed token opens only for its job | seal a registry token. Open it with the job key and `info`, expect the token. Open it with another key or another `info`, expect a failure |
 | a token of one organisation seals nothing for another | call `SealForWorker` with the key of another organisation, expect `failed_precondition` |
+| a worker gets an App token only for its repositories | seal a token against a fake GitHub API. Expect one request with a valid RS256 JWT, the repositories, and one permission. Open the seal with the job key, expect the token |
+| a refused App shows its cause | let the fake GitHub API answer `401`, expect `failed_precondition` with `GITHUB_REFUSED` and no answer body in the error |
 | the log holds no key | start, unlock, create, sign, compute both MACs, and encrypt. Expect no KEK, no key, no wrapped key, no secret, and no plaintext in the log |
 
 The tests of the core run a test keyring that answers as section 6 states (layout spec).
@@ -522,7 +575,7 @@ The tests of the core run a test keyring that answers as section 6 states (layou
 | two first signatures of an organisation end with one key | call `Sign` as the issuer for a new organisation 8 times at once, expect one key ID in every answer |
 | a replica without the key file stops while accounts exist | finish the setup, stop, delete the stored keys, and start. Expect an exit that names the reason, and no stored key |
 | the issuer cannot bring a key of its own | call `Sign` as the issuer with a `key`, expect `invalid_argument` |
-| a component cannot create a key, call `Unlock`, or seal a secret | call `Unlock`, `CreateKey`, `HmacWithSecret`, `VerifyWithSecret`, and `SealForWorker` as the issuer, expect `permission_denied` |
+| a component cannot create a key, call `Unlock`, or seal a secret | call `Unlock`, `CreateKey`, `HmacWithSecret`, `VerifyWithSecret`, `SealForWorker`, and `SealGitHubAppToken` as the issuer, expect `permission_denied` |
 | an installation with many organisations starts | sign for 40 organisations, restart, expect a ready core |
 | the core signs nothing before its start passed | hold `Unlock` of the test keyring, call `Sign` as the issuer, expect `unavailable` and no stored key |
 | a missing pepper is never replaced while accounts exist | finish the setup, stop, delete the stored pepper, and start. Expect an exit, and no new pepper |
@@ -551,12 +604,12 @@ The tests of `cmd/konfidence` start `konfidence run all` as two processes on one
 | Go back to version 0.2.0 | no | The key file lacks every key that the database got later. Restore the backup from before the upgrade. |
 | Change the wrapping | no | Use a new first line of the additional data, and read the old one for one minor version. |
 
-## 10. Version 0.5.1 does not cover these cases
+## 10. Version 0.6.0 does not cover these cases
 
 - The caller of `WEBHOOK_SECRET`, `HmacWithSecret`, and `VerifyWithSecret` in the core, and their rows of the access table.
   The slice of webhook endpoints and the scanner add them (notifier spec §12, scanner spec §8).
-- The caller of `SealForWorker` for a Git credential of the scanner. The scanner slice adds it (scanner spec §9).
-- An installation token of a GitHub App for a worker. Plan 12 specifies the call (D-1009).
+- The caller of `SealGitHubAppToken` for the `ghcr.io` fallback. M2d adds it (registry entry spec §8).
+- GitHub Enterprise Server, whose API lives at another address.
 - A KEK in a KMS (D-736).
 - The rotation of a key and of the KEK (D-733). Each row already names its KEK, so a second KEK can follow.
 - Keys of a project (D-737), and ES256 for the purpose `OIDC` (D-738).

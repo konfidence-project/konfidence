@@ -1,7 +1,7 @@
 # Jobs specification
 
-**Version:** 0.7.1 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992, D-1010, D-1012
-**Implementation plan:** `docs/plans/09-jobs-broker.md`
+**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992, D-1010, D-1012, D-1027, D-1028, D-1030
+**Implementation plan:** `docs/plans/09-jobs-broker.md`. Plan 12 adds the first catalog entries and `Raise`.
 
 A job is work that the core hands to one component, such as building a release.
 Engineers and AI agents read this spec before they add a job kind, a queue, or a handler.
@@ -119,7 +119,17 @@ var BuildRelease = jobs.NewKind[*jobsv1alpha1.BuildRelease](Builds).
 - A panic fires at program start, so `task test` of the catalog catches every bad declaration.
 - Every kind MUST declare `Timeout`, `Attempts`, `Priority`, and `Right`. No library default exists (D-242, D-246, D-252).
 - `catalog.Queues()` MUST return every queue of the catalog. The broker reads it at start.
-- Version 0.7.1 of the catalog holds no queue, no kind, and no schedule (D-855).
+- Version 0.8.0 of the catalog holds the entries of this table, and nothing else (D-1030).
+
+| Queue | Owner | Kind | Timeout | Attempts | Priority | Right |
+| --- | --- | --- | --- | --- | --- | --- |
+| `scan-sweeps` | `scanner` | `SweepRepositories` | 30 s | 3 | Background | `installation.operate` |
+| `scans` | `scanner` | `ScanRepository` | 3 min | 3 | Normal | `application.edit` |
+| `builds` | `builder` | `BuildRelease` | 15 min | 10 | Normal | `release.create` |
+
+- `catalog.Schedules()` MUST hold one schedule: `jobs.Every(time.Minute, SweepRepositories)` (scanner spec §4).
+- `installation.operate` names no permission. It marks a kind whose jobs carry an empty scope (D-856, D-1030).
+- No component subscribes to `builds` before M2c. A `BuildRelease` waits there and uses no attempt (D-990).
 - An argument message MUST carry only IDs (D-241). Review checks this rule.
 - D-251 names the four priorities.
 
@@ -159,6 +169,7 @@ type Record struct {
 // package broker, in controlplane/core
 func (b *Broker) Enqueue(ctx context.Context, tx db.Tx, drafts ...jobs.Draft) ([]uuid.UUID, error)
 func (b *Broker) Get(ctx context.Context, r db.Reader, id uuid.UUID) (Job, error)
+func (b *Broker) Raise(ctx context.Context, tx db.Tx, id uuid.UUID, p jobs.Priority) (bool, error)
 ```
 
 - The core MUST call `Enqueue` inside the transaction that causes the job (D-041).
@@ -173,6 +184,9 @@ func (b *Broker) Get(ctx context.Context, r db.Reader, id uuid.UUID) (Job, error
 - A draft for the work of one application MUST set the scope down to that application (D-244, D-252).
 - `Enqueue` MUST reject a scope with a project but no organisation, or an application but no project.
 - `Enqueue` MUST accept a scope with an application (D-1010).
+- `Raise` MUST set the priority of an `available` job to `p` when `p` runs earlier than its priority, and return true.
+- `Raise` MUST leave a leased, finished, or dead job alone, and a job that already runs as early. It then returns false.
+- `Raise` to Interactive MUST call `pg_notify('jobs', <queue>)`, as `Enqueue` does (D-1028).
 
 ### 6.1 The core enqueues periodic jobs without a leader
 
@@ -589,6 +603,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | a build on a crashed builder runs again within about 40 s | lease a job, stop the heartbeats, expect a second attempt | both |
 | a builder never runs more builds than its capacity | capacity 2, enqueue 5, expect at most 2 leased | both |
 | a build that a person starts runs before queued background work | enqueue normal jobs, then an interactive one, expect it first | both |
+| a waiting scan that a person asks for runs before other waiting scans | enqueue normal jobs, raise the last to Interactive, expect it first | broker |
 | one organisation's backlog does not starve another organisation | enqueue 50 jobs for one, then 1 for another, claim 2 at once, expect it among them | both |
 | a worker deploy hands back its build without using an attempt | release a job, expect it first and attempt 0 | both |
 | a build that fails 10 times shows among dead jobs, and a retry runs it again | fail it 10 times, list dead jobs, retry, expect a lease of attempt 1 that keeps the 10 errors | both |
@@ -621,7 +636,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.7.1 does not cover these cases
+## 17. Version 0.8.0 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
@@ -674,6 +689,12 @@ var SweepRepositories = jobs.NewKind[*jobsv1alpha1.SweepRepositories](ScanSweeps
 	Attempts(3).
 	Priority(jobs.PriorityBackground).
 	Right("installation.operate")
+
+var ScanRepository = jobs.NewKind[*jobsv1alpha1.ScanRepository](Scans).
+	Timeout(3 * time.Minute).
+	Attempts(3).
+	Priority(jobs.PriorityNormal).
+	Right("application.edit")
 ```
 
 ```go
