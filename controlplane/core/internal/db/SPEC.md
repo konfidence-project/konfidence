@@ -1,6 +1,6 @@
 # Database specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611, D-619, D-875
+**Version:** 0.6.1 · **Status:** draft · **Decisions:** D-041, D-058, D-287–D-291, D-295–D-323, D-583, D-584, D-601, D-611, D-619, D-875, D-981
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The package `db` holds the pool, the transactions, and the migrations of the core.
@@ -39,7 +39,7 @@ release.Create(ctx, tx) ──── INSERT ──────► schema release
 broker.Enqueue(ctx, tx) ──── INSERT ──────► schema broker    (owner writes)
   │ fn returns nil ── COMMIT
   ▼
-landscape.Slots(ctx, pool) ─ SELECT JOIN ─► schema landscape
+slot.Slots(ctx, pool) ────── SELECT JOIN ─► schema slot
                                 └─────────► release.release, exported columns only
 ```
 
@@ -170,7 +170,7 @@ A lock on a row of another owner MUST go through the lock function of that owner
 
 ```sql
 -- controlplane/core/internal/release/exports.sql
-GRANT SELECT (id, organisation_id, application, created_at) ON release.release TO core_reader;
+GRANT SELECT (id, organisation_id, application_id, number, state, created_at) ON release.release TO core_reader;
 ```
 
 - An owner MUST list each column that others may read in `<capability>/exports.sql` (D-307).
@@ -269,7 +269,7 @@ Each row of the suite of `db` guards an outcome that a person or an operator wou
 | Make a column nullable | no | Release the migration and the readers first. Write NULL only in a later release. |
 | Move a table to another owner | no | Create it in the new schema, write both, move the readers, then drop the old table. |
 
-## 14. Version 0.6.0 does not cover these cases
+## 14. Version 0.6.1 does not cover these cases
 
 
 Version 0.4.0 leaves these cases to the operator:
@@ -282,36 +282,39 @@ Version 0.4.0 leaves these cases to the operator:
 
 ## Appendix A. Example: a slot list that joins releases
 
-The example shows the planned `release` and `landscape` capabilities. The real tables of `account` have no reader yet.
+The example follows the slot spec 0.1.0 and the release spec 0.1.1.
 
 ```sql
--- controlplane/core/migrations/00002_landscape_create_slot.sql
+-- controlplane/core/migrations/00002_slot_create_slot.sql
 -- +goose Up
-CREATE SCHEMA landscape;
-CREATE TABLE landscape.slot (
-  id         uuid PRIMARY KEY DEFAULT uuidv7(),
-  release_id uuid NOT NULL REFERENCES release.release (id) ON DELETE RESTRICT,
-  name       text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  version    bigint NOT NULL DEFAULT 1
+CREATE SCHEMA slot;
+CREATE TABLE slot.slot (
+  id              uuid PRIMARY KEY DEFAULT uuidv7(),
+  organisation_id uuid NOT NULL REFERENCES organisation.organisation (id) ON DELETE RESTRICT,
+  application_id  uuid NOT NULL REFERENCES application.application (id) ON DELETE RESTRICT,
+  landscape_id    uuid NOT NULL REFERENCES landscape.landscape (id) ON DELETE RESTRICT,
+  release_id      uuid NOT NULL REFERENCES release.release (id) ON DELETE RESTRICT,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  version         bigint NOT NULL DEFAULT 1,
+  UNIQUE (application_id, landscape_id)
 );
 -- +goose Down
-DROP SCHEMA landscape CASCADE;
+DROP SCHEMA slot CASCADE;
 ```
 
 ```sql
--- controlplane/core/internal/landscape/queries.sql
+-- controlplane/core/internal/slot/queries.sql
 -- name: SlotsOfOrganisation :many
-SELECT s.id, s.name, r.application
-FROM landscape.slot s
+SELECT s.id, s.landscape_id, r.application_id, r.number
+FROM slot.slot s
 JOIN release.release r ON r.id = s.release_id
-WHERE r.organisation_id = @organisation_id
+WHERE s.organisation_id = @organisation_id
 ORDER BY r.created_at DESC;
 ```
 
-A read of `r.internal_note` in the same query fails the ownership test:
+A read of `r.record` in the same query fails the ownership test:
 
 ```text
-landscape SlotsOfOrganisation: ERROR: permission denied for table release (SQLSTATE 42501)
+slot SlotsOfOrganisation: ERROR: permission denied for table release (SQLSTATE 42501)
 ```
