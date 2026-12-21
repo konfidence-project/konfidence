@@ -10891,3 +10891,12 @@ D-1103 answers FR-1 of the Figma round of M2 on 2026-12-21.
 - Replaces: none
 
 D-1104 answers FR-6 and FR-7 of the Figma round of M2 on 2026-12-21.
+## D-1032 shows the scan state on the overview and on Sources
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Figma frames A7a to A7e and A9a to A9c show the scan state of each source as a pill. A failing source gets its cause on a line below it. One "Scan now" per card scans every repository of the application. The status `SCANNING` comes from the job that the repository row names in `scan_job_id`. The page polls every 5 s while a source scans.
+- Rejected: "Scan now" per source row. The scan state on Sources only. A text from the API.
+- Replaces: none
+
+D-1032 answers SG-5 of the spec gate of plan 12 on 2026-12-21.
