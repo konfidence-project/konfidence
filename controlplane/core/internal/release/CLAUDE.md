@@ -21,5 +21,6 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `release.build_log` keeps one log per attempt. It holds at most the first and the last 512 KiB. `AppendLog` is idempotent by offset. `ApplyLifecycle` drops logs after 14 days.
 - `GetBuildLog` needs `release.create`. The worker redacts before it sends; the core never redacts.
 - `CreateRelease` takes no commit (D-1011).
+- A pin carries `size_bytes`, an image also `platforms`, from the build record. `bundle_bytes` comes from `blob` and is 0 without the bundle (D-1105).
 - `core.builder.keepFailed` keeps 20 failed rows per application by default, from 1 to 100.
 - Log IDs and numbers only. Never log a ref, an image reference, or a failure message.

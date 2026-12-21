@@ -1,6 +1,6 @@
 # Release specification
 
-**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001, D-1008, D-1011 to D-1016, D-1103
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001, D-1008, D-1011 to D-1016, D-1103, D-1105
 **Implementation plan:** plan 12 builds sections 4 and 5 in part (D-990). M2a builds the rest.
 
 The capability `release` owns every build and every release of an application, one row per release number.
@@ -296,6 +296,7 @@ message Release {
   google.protobuf.Timestamp release_time = 17;  // RELEASED only
   string build_job_id = 18;                     // job_…, the link to the job page
   string sign_job_id = 19;                      // job_…, from SIGNING on
+  uint64 bundle_bytes = 20;                     // RELEASED with its bundle, else 0 (D-1105)
 }
 
 message BuildLog {
@@ -313,8 +314,8 @@ message Commit {
   string signed_by = 5;                         // acc_…, SIGNED only
 }
 
-message ChartPin { string name = 1; string version = 2; string digest = 3; }
-message ImagePin { string reference = 1; string digest = 2; bool from_source = 3; }
+message ChartPin { string name = 1; string version = 2; string digest = 3; uint64 size_bytes = 4; }
+message ImagePin { string reference = 1; string digest = 2; bool from_source = 3; uint64 size_bytes = 4; uint32 platforms = 5; }
 ```
 
 | Method | Access rule | Extra rule |
@@ -329,6 +330,9 @@ message ImagePin { string reference = 1; string digest = 2; bool from_source = 3
 - The filter `number` MUST find a row in every state. A page resolves the URL of D-979 through it.
 - `ListReleases` MUST order by number, newest first.
 - `GetRelease` MUST take the ID. A release of another application than `application_id` MUST answer `not_found`.
+- `size_bytes` of a pin MUST come from the build record. An image counts the blobs of every platform (D-1105).
+- `bundle_bytes` MUST count the distinct blobs that the release names, envelope included, as `blob` counts `used_bytes`.
+- `release` MUST get `bundle_bytes` through the interface of `blob`. A release without its bundle answers 0.
 - `CreateRelease` MUST call `StartBuild` with the commits of the last recorded scan of each source (D-993).
 - `CreateRelease` MUST NOT take a commit (D-1011).
 - `CreateRelease` MUST answer `failed_precondition` with `NOT_SCANNED` while a source lacks a recorded scan.
@@ -437,7 +441,7 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | add a field to the build record | yes | Old rows lack it. The signer reads only fields of the manifest. |
 | add a filter field to `ListReleases` | yes | Old clients send none. |
 
-## 13. Version 0.2.1 does not cover these cases
+## 13. Version 0.3.0 does not cover these cases
 
 - Deleting an application, and what happens to its releases.
 - `CreateRelease` with a chosen commit per repository (D-1011).
