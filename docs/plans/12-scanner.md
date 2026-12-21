@@ -738,6 +738,10 @@ Step 4 passes this JSON to the workflow verbatim.
     {
       "for": "all",
       "text": "scanstate.go of K-8 holds startScan(ctx, tx, b, repository, priority): enqueue catalog.ScanRepository scoped to organisation and project, or Raise the waiting job of scan_job_id, then store scan_job_id. K-9 reuses it for StartDueScans."
+    },
+    {
+      "for": "K-5",
+      "text": "K-5 is done: the orchestrator fixed errorReason in seal_test.go, and the keyring suite passes 30 of 30. The GITHUB_REFUSED reason as a string constant is right. Report status done without changes."
     }
   ]
 }
