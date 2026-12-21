@@ -1,6 +1,6 @@
 # Job conformance suite specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-274, D-855, D-859, D-862, D-865, D-873
+**Version:** 0.2.1 · **Status:** draft · **Decisions:** D-274, D-855, D-859, D-862, D-865, D-873
 **Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 The package `konfidence.cloud/internal/jobs/jobstest` runs one outcome table against every implementation of the job queue.
@@ -67,7 +67,8 @@ func Run(newDriver func(Config) Driver)
 - The suite MUST declare its test kinds in this package. The catalog MUST NOT hold them (D-855).
 - `Run` MUST fill every field of `Config` before it calls `newDriver`. A driver passes each value on as it is.
 - The fake job queue MAY ignore `Sweep`. It expires each lease on its own.
-- `Queues()` MUST return the queue `builds` of the component `builder`, and `scans` of `scanner`.
+- `Queues()` MUST return the queue `builds` of the component `builder`, and `scans` and `scan-sweeps` of `scanner`.
+- A broker refuses a schedule that names an unknown queue. The schedule of the catalog names `scan-sweeps`.
 - A test kind MUST use a distinct wrapper message, such as `google.protobuf.StringValue`.
 - `Env` MUST return an environment whose `Core` reaches the `JobService` of the implementation as `component`.
 - Every row MUST call `JobService` through `Env.Core`, either raw or through `jobs.Subscribe`.
