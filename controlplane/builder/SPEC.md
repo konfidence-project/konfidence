@@ -1,6 +1,6 @@
 # Builder specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905, D-1000
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905. Also D-974, D-977, D-982 to D-991, D-994, D-997 to D-1000
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The builder turns the commits of one build into a bundle: one chart and its images, each pinned by digest.
@@ -18,7 +18,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 
 | Term | Meaning |
 | --- | --- |
-| Build | One attempt to make a release. It carries the release number from its start (D-495). |
+| Build | A release row in the state `building` (release spec §2). It carries its release number from its start (D-495). |
 | Worker | The process of the builder. It holds credentials and reaches the network. |
 | Renderer | The sandboxed child process of the worker. It runs Helm and reaches nothing (D-532). |
 | Source values | The values files of the sources, merged. They include no value that a user set in Konfidence. |
@@ -52,7 +52,8 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | `BuildRelease` | `builds` | 15 min | 10 | Normal | `release.create` |
 | `CheckValues` | `value-checks` | 2 min | 3 | Interactive | `values.edit` |
 
-- Both kinds MUST carry only the ID of their build or check. Their scope is the application.
+- `BuildRelease` MUST carry only the ID of its release row, and `CheckValues` only the ID of its check.
+- The scope of both kinds is the application.
 - A build that a person starts MUST have the priority Interactive (D-508).
 - Every attempt of a build MUST keep its release number. A failed build leaves a gap (D-495).
 
@@ -61,12 +62,15 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 // The caller holds the lease of its job (D-258).
 service BuilderService {
   rpc GetBuild(GetBuildRequest) returns (GetBuildResponse);       // commits, sources, values, credentials
+  rpc GetPullCredentials(GetPullCredentialsRequest) returns (GetPullCredentialsResponse); // references in, sealed tokens out
   rpc ResolveBuild(ResolveBuildRequest) returns (ResolveBuildResponse); // pins in, hash or known release out
   rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse); // blobs in, upload links out
   rpc ConfirmUpload(ConfirmUploadRequest) returns (ConfirmUploadResponse); // uploaded digests in, digests to redo out
   rpc FinishBuild(FinishBuildRequest) returns (FinishBuildResponse);    // digests in, job done, signing job out
 }
 ```
+
+- The registry entry spec §8 defines the messages of `GetPullCredentials` (D-999).
 
 ## 5. A chart comes from Git, OCI, or HTTP
 
@@ -83,6 +87,7 @@ service BuilderService {
 - A configured path that is a pointer to an LFS object MUST fail the build (D-531).
 - The worker MUST get each credential from the keyring through the core, for this job only (D-082, D-152).
 - It MUST send a credential only to the host that it names, and never across a redirect to another host.
+- An OCI pull follows the credential rules of the registries spec §7 (D-984, D-997).
 - It MUST refuse loopback and link-local addresses, after it resolved the name and on every redirect.
 - It MUST stop a download that exceeds its limit while it runs, not after it.
 
@@ -150,7 +155,7 @@ Two risks remain:
 - If an OCM component pins the same reference, the digest of the component MUST win (D-500).
 - The build MUST fail when it cannot read an image (D-123).
 - The worker MUST copy every platform of an image (D-510). Removing one would change the digest.
-- If the application uses its source registry directly, the worker MUST pin the image and MUST NOT copy it (D-154).
+- With the image mode `source` of the project, the worker MUST pin the image and MUST NOT copy it (D-154, D-988).
 
 ## 9. The release hash covers content, never commit IDs
 
@@ -164,10 +169,14 @@ The release hash is the SHA-256 over one canonical list:
 | settings | the Kubernetes version of the render |
 
 - The core MUST compute the hash from the report of the builder.
-- If a release of the application has that hash, the build MUST end and point to it (D-495).
+- The core MUST match the hash as release spec §6 states (D-991).
+- A released match with its bundle ends the build, and its commits join that release.
+- A match on a row in `building` or `signing` fails the attempt with `aborted`. The jobs backoff retries it.
+- A release without its bundle never matches. A revert to old content builds a new release.
 - The hash MUST NOT cover commit IDs. Two commits with the same content give one release (D-502).
 - The hash MUST NOT cover values that a user set in Konfidence. Only their effect on images counts (D-511).
-- The core MUST store the commits beside the release, so that the UI shows where it came from.
+- The core MUST store the commits as commit rows of the release (release spec §4, D-977).
+- The UI then shows where a release came from.
 
 ## 10. The signer ends the build
 
@@ -178,7 +187,8 @@ The release hash is the SHA-256 over one canonical list:
 - It MUST claim, upload, and confirm again each digest that `ConfirmUpload` returns in `retry`.
 - A later attempt of the build MUST NOT upload a blob that an earlier attempt confirmed. `PrepareUpload` answers `live` for it.
 - `FinishBuild` MUST link the confirmed blobs as blob spec §8.2 states. It checks no object in the bucket.
-- It MUST store the digests, complete the job `BuildRelease`, and enqueue the signing job in one transaction (D-555).
+- It MUST store the build record and move the release row to `signing` (release spec §6).
+- The same transaction MUST complete `BuildRelease` and enqueue the signing job (D-555).
 - The ack that the jobs library sends after `FinishBuild` MUST succeed without a change (jobs spec).
 - The signer MUST read the chart and the source values through download links, and recompute their digests (D-884).
 - It MUST recompute the release hash, and then compose and sign the release manifest (signer spec §9, D-905).
@@ -220,6 +230,7 @@ The release hash is the SHA-256 over one canonical list:
 | `sandbox.mode` | `enforce` | D-533 |
 
 - A proposal MUST be checked against real charts before the first release.
+- `registries.privateHosts` and `registries.mirrors` live in the section `builder` too (registries spec §5, D-983).
 
 ## 14. Conformance is tested through outcomes
 
@@ -254,10 +265,11 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 | accept one more OCM input type | yes | Add it to section 5 with a test. |
 | tighten the seccomp filter | yes | Run the sandbox tests on every supported kernel. |
 
-## 16. Version 0.3.0 does not cover these cases
+## 16. Version 0.4.0 does not cover these cases
 
 - The check of OCM component signatures (D-498).
 - References between OCM components (D-499).
 - Whether an older build that finishes last starts an automatic promotion. The promoter spec decides that.
 - A pod per build, or a limit of memory per build through cgroups.
 - The format of chart and image blobs in the bundle store.
+- How the worker checks commit signatures, and which keys it reads (D-756, D-761). `FinishBuild` writes the mark (D-990).

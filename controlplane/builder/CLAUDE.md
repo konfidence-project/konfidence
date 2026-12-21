@@ -10,4 +10,5 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The release hash covers the chart, the source values, the image digests, and the Kubernetes version. It never covers commit IDs or values of Konfidence.
 - Confirm the blobs after each image, the chart, and the source values. A retry skips every confirmed blob.
 - Give up at once on an error that cannot pass, with a public message that names the cause.
-- Send a credential only to its own host. Refuse loopback and link-local addresses.
+- Send a credential only to the hosts its pattern matches, never across a redirect (registries spec §7). Refuse loopback and link-local addresses.
+- Ask `GetPullCredentials` only for the references of the build. The image mode `source` pins an image and never copies it.
