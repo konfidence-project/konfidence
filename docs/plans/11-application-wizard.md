@@ -1,6 +1,6 @@
 # Plan 11: a Developer creates an application in the wizard and lands on its overview
 
-**Slice:** application-wizard · **Branch:** `feat/application-wizard` · **Status:** approved
+**Slice:** application-wizard · **Branch:** `feat/application-wizard` · **Status:** built
 **Specs:** the six specs of the next section · **Decisions:** D-822 to D-848, D-919 to D-941
 
 Status values: draft, approved, built, merged.
@@ -587,3 +587,10 @@ None. Gate A answered every question on 2026-12-20.
 - Public API §11 lists every check that stays in Go.
 - `features/session` is the one feature that others import (D-940).
 - The slice ends with a fast-forward of the local `v2` (D-941).
+
+## Gate B leaves four follow-ups
+
+- Every page notices an expired session through one interceptor of the transport. The build plan lists it after M1b.
+- A token typed key by key into the repository field can reach a draft save before its `@` arrives. A pasted URL loses its login at once.
+- Two rings can share a name while a person types. The step keeps their edges by position until the names differ again.
+- The overview draws its zoom controls above the graph, not in the header of the Rings card as in frame A7.
