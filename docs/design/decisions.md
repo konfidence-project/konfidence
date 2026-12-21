@@ -9941,3 +9941,23 @@ The operator chose this at gate A of plan 11.
 - Replaces: D-561 in part, and extends D-810 to every slice
 
 The operator chose this at gate A of plan 11.
+
+## D-942 bounds the cost of a request before its handler runs
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The authenticate step refuses a caller without a session before validation, unless the method is open to anonymous callers. The core reads at most 4 MiB per request message. The validation step refuses a message nested deeper than 32 levels. A CEL rule that compares the items of a list passes while the list exceeds its `max_items`.
+- Rejected: Rate limits, which stay out of scope (D-545). A validation that runs on any size and depth.
+- Replaces: none
+
+D-942 answers finding 4 of gate B of plan 11.
+
+## D-943 changes the credential of a repository once for every source
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A credential choice applies to every source of the wizard with the same repository. A resumed draft shows the stored credential of a known repository, not the choice of the draft.
+- Rejected: A choice per source, which lets the last source overwrite the others without a word.
+- Replaces: none
+
+D-943 refines D-938.
