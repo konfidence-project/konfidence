@@ -22,9 +22,11 @@ import (
 	"sync"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/gbytes"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	keyringv1 "konfidence.cloud/api/konfidence/internalapi/keyring/v1"
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
@@ -228,11 +230,11 @@ func errorReason(err error) string {
 		return ""
 	}
 	for _, d := range cerr.Details() {
-		v, derr := d.Value()
+		msg, derr := connectproto.UnmarshalErrorDetail(d)
 		if derr != nil {
 			continue
 		}
-		if info, ok := v.(interface{ GetReason() string }); ok {
+		if info, ok := msg.(*errdetails.ErrorInfo); ok {
 			return info.GetReason()
 		}
 	}
