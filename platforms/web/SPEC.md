@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.15.1 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032. Also D-979, D-991, D-1011, D-1105, D-1106. Also D-1107, D-1108, D-1262
+**Version:** 0.15.1 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032. Also D-979, D-991, D-1011, D-1105, D-1106. Also D-1107, D-1108, D-1201
 **Implementation plan:** `docs/plans/11-application-wizard.md`. Plan 12 adds the scan state of section 9p.
 
 The web UI is the browser client of the control plane.
@@ -603,7 +603,7 @@ It MUST follow Figma frame P13 `213:877`: one row per group, one column per role
 | Service accounts | `serviceaccount.edit` |
 | New projects | `project.create` |
 | Landscape groups and landscapes | `landscapegroup.edit`, `landscape.manage` |
-| Signing keys | `key.edit` |
+| Signing keys | `key.read`, `key.edit` |
 | Override a failed gate | `gate.override` |
 | Webhooks | `webhook.edit` |
 | Project settings | `project.edit` |
@@ -937,13 +937,10 @@ Sources follows A9a `262:1778`, A9b `262:1852`, and A9c `265:1751` on a narrow s
 - A source in `FAILING` or `SLOWED` MUST show one line below it, in the tone of its pill:
   "`<cause>` · `<failures>` failures in a row · next scan `<HH:MM of next_scan_at>`".
 - The cause MUST be the text of scanner spec §10 for the `ScanError`, with its parameter. The UI writes it, never the API.
-- The line MUST start with a capital letter, as Figma shows (D-1262).
 - Times MUST show in the time zone of the browser.
 - The card "Sources" of the overview MUST show "Scan now" in its header, only with `application.edit` on the project.
 - On Sources, the card "Chart source" MUST show a row above "Kind".
   The row holds the pill, the cause or the progress, and "Scan now".
-  On that row the line of a failing source sits beside the pill, once (A9a, A9c).
-- On Sources, every values source MUST show its pill, and its line when it fails.
 - "Scan now" MUST call `ScanRepository` once for each distinct repository of the sources (D-1027).
 - "Scan now" MUST stay disabled while a source shows `SCANNING`, and while its calls run.
 - After `Save changes` with a new credential, the chart row MUST say "Scanning with the new credential" (repository spec §6).
@@ -1251,7 +1248,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.15.0 does not cover these cases
+## 13. Version 0.15.1 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
 - A check of a new password against common passwords (D-683).
