@@ -3,13 +3,21 @@ import { useLingui } from "@lingui/react/macro";
 import { SourceRole } from "kden-api/konfidence/application/v1alpha1/application_service_pb";
 import { Link as AriaLink } from "react-aria-components";
 import { Alert } from "../../ui/Alert";
+import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Page } from "../../ui/Page";
 import { Progress } from "../../ui/Progress";
 import { RingGraph } from "../../ui/RingGraph";
 import { useApplicationsCrumbs } from "../session/project";
 import { useProjectPermissions } from "../session/session";
-import { useAllLandscapeGroups, useAllLandscapes, useAllRepositories } from "./api";
+import {
+  useAllLandscapeGroups,
+  useAllLandscapes,
+  useAllRepositories,
+  useScanNow,
+  useScanPolling,
+} from "./api";
+import { ScanCauseLine, ScanPill } from "./scanState";
 import { ApplicationLoader, useApplication } from "./settingsShell";
 import { countLandscapes } from "./targets";
 
@@ -47,10 +55,23 @@ function Tabs() {
 
 function SourcesCard() {
   const { t } = useLingui();
-  const { application } = useApplication();
+  const { application, refetch } = useApplication();
+  const canEdit = useProjectPermissions().includes("application.edit");
   const repositories = useAllRepositories();
+  const { scan, failed, disabled } = useScanNow(application, refetch);
+  useScanPolling(application, refetch);
   return (
-    <Card title={t`Sources`}>
+    <Card
+      title={t`Sources`}
+      action={
+        canEdit ? (
+          <Button variant="secondary" isDisabled={disabled} onPress={() => void scan()}>
+            {t`Scan now`}
+          </Button>
+        ) : undefined
+      }
+    >
+      {failed ? <Alert>{t`The scan did not start. Try again.`}</Alert> : null}
       <ul className="flex flex-col gap-3">
         {application.sources.map((source, index) => {
           const isChart = source.role === SourceRole.CHART;
@@ -66,11 +87,19 @@ function SourcesCard() {
               ? t`tag pattern ${source.ref.value}`
               : t`branch ${source.ref.case === "branch" ? source.ref.value : ""}`;
           return (
-            <li key={index} className="flex gap-6">
-              <span className="w-24 shrink-0 text-compact-regular text-text-secondary">{role}</span>
-              <span className="min-w-0 break-words font-mono text-mono-meta text-text-primary">
-                {url.replace(/^https?:\/\//, "")} · {ref}
-              </span>
+            <li key={index} className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-6">
+                <span className="w-24 shrink-0 text-compact-regular text-text-secondary">
+                  {role}
+                </span>
+                <span className="min-w-0 break-words font-mono text-mono-meta text-text-primary">
+                  {url.replace(/^https?:\/\//, "")} · {ref}
+                </span>
+                <span className="sm:ml-auto">
+                  <ScanPill state={source.scanState} />
+                </span>
+              </div>
+              <ScanCauseLine state={source.scanState} />
             </li>
           );
         })}

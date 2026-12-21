@@ -8,27 +8,35 @@ import {
   SourceRole,
   type Application,
 } from "kden-api/konfidence/application/v1alpha1/application_service_pb";
-import type { Repository } from "kden-api/konfidence/repository/v1alpha1/repository_service_pb";
+import {
+  ScanStatus,
+  type ScanState,
+  type Repository,
+} from "kden-api/konfidence/repository/v1alpha1/repository_service_pb";
 import { RepositoryService } from "kden-api/konfidence/repository/v1alpha1/repository_service_pb";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "../../ui/Alert";
 import { isNotFound, isStaleEtag } from "../../ui/apiError";
 import { Button } from "../../ui/Button";
+import { Card } from "../../ui/Card";
 import { Progress } from "../../ui/Progress";
 import { StaleBanner } from "../../ui/StaleBanner";
-import { useCurrentProject } from "../session/session";
+import { useCurrentProject, useProjectPermissions } from "../session/session";
 import {
   invalidateApplications,
   invalidateCredentials,
   invalidateRepositories,
   useAllCredentials,
   useAllRepositories,
+  useScanNow,
+  useScanPolling,
 } from "./api";
 import { emptyDraft, type DraftSource } from "./draftBody";
 import { checkSources } from "./rules";
 import { saveRepositories, shareCredential } from "./saveRepositories";
 import { SettingsShell, useApplication } from "./settingsShell";
-import { ChartSourceCard, sourceErrors, ValuesSourcesCard } from "./sourceFields";
+import { ScanCauseLine, ScanPill, showsCause, useScanCause } from "./scanState";
+import { SourceFields, sourceErrors, ValuesSourcesCard } from "./sourceFields";
 
 function storedSources(application: Application, repositories: Repository[]): DraftSource[] {
   return application.sources.map((source) => {
@@ -60,6 +68,38 @@ function sourceMessage(source: DraftSource) {
   };
 }
 
+// The row above "Kind" in the card "Chart source" (web spec §9p).
+function ChartScanRow(props: { state: ScanState | undefined; newCredential: boolean }) {
+  const { t } = useLingui();
+  const { application, refetch } = useApplication();
+  const canEdit = useProjectPermissions().includes("application.edit");
+  const { scan, failed, disabled } = useScanNow(application, refetch);
+  const state = props.state;
+  const cause = useScanCause(state ?? ({ error: 0, errorParam: "" } as ScanState));
+  const scanning = state?.status === ScanStatus.SCANNING;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <ScanPill state={state} />
+        <span className="min-w-0 text-compact-regular text-text-secondary sm:flex-1">
+          {scanning && props.newCredential
+            ? t`Scanning with the new credential`
+            : showsCause(state)
+              ? cause
+              : ""}
+        </span>
+        {canEdit ? (
+          <Button variant="secondary" isDisabled={disabled} onPress={() => void scan()}>
+            {t`Scan now`}
+          </Button>
+        ) : null}
+      </div>
+      <ScanCauseLine state={state} />
+      {failed ? <Alert>{t`The scan did not start. Try again.`}</Alert> : null}
+    </div>
+  );
+}
+
 function SourcesForm() {
   const { t } = useLingui();
   const queryClient = useQueryClient();
@@ -79,6 +119,17 @@ function SourcesForm() {
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
   const [failure, setFailure] = useState<string>();
+  // Set after a save that moved the chart repository to another credential, until its scan ends.
+  const sawScan = useRef(false);
+  const [newCredential, setNewCredential] = useState(false);
+  useScanPolling(application, refetch);
+  const chartScanning =
+    application.sources.find((source) => source.role === SourceRole.CHART)?.scanState?.status ===
+    ScanStatus.SCANNING;
+  useEffect(() => {
+    if (!chartScanning) setNewCredential((flag) => (flag && sawScan.current ? false : flag));
+    sawScan.current = chartScanning;
+  }, [chartScanning]);
 
   if (repositories.isError || credentials.isError) {
     return <Alert>{t`Something went wrong. Try again.`}</Alert>;
@@ -117,6 +168,11 @@ function SourcesForm() {
         setEdited(saved.sources);
         return;
       }
+      const chartAt = saved.sources.findIndex((source) => source.role === "CHART");
+      const chartBefore = known.find(({ id }) => id === saved.sources[chartAt]?.repositoryId);
+      const moved =
+        chartBefore !== undefined &&
+        chartBefore.credentialId !== saved.sources[chartAt]?.credentialId;
       await client.replaceSources({
         organisationId: project.organisationId,
         projectId: project.id,
@@ -127,6 +183,7 @@ function SourcesForm() {
       await Promise.all([invalidateApplications(queryClient), invalidateCredentials(queryClient)]);
       setEdited(undefined);
       setAttempted(false);
+      if (moved) setNewCredential(true);
     } catch (err) {
       if (isStaleEtag(err)) setStale(true);
       else if (isNotFound(err)) {
@@ -159,14 +216,22 @@ function SourcesForm() {
       {stale ? <StaleBanner onReload={() => void reload()} /> : null}
       {failure === undefined ? null : <Alert>{failure}</Alert>}
       {chart < 0 ? null : (
-        <ChartSourceCard
-          source={sources[chart]!}
-          onChange={(next) => change(sources.map((source, i) => (i === chart ? next : source)))}
-          credentials={credentials.data}
-          repositories={known}
-          errors={sourceErrors(errors, chart)}
-          onCreatingChange={setCreatingChart}
-        />
+        <Card title={t`Chart source`}>
+          <ChartScanRow
+            state={
+              application.sources.find((source) => source.role === SourceRole.CHART)?.scanState
+            }
+            newCredential={newCredential}
+          />
+          <SourceFields
+            source={sources[chart]!}
+            onChange={(next) => change(sources.map((source, i) => (i === chart ? next : source)))}
+            credentials={credentials.data}
+            repositories={known}
+            errors={sourceErrors(errors, chart)}
+            onCreatingChange={setCreatingChart}
+          />
+        </Card>
       )}
       <ValuesSourcesCard
         sources={sources}

@@ -12,6 +12,11 @@ msgstr ""
 msgid "{0, plural, one {# edge} other {# edges}}"
 msgstr "{0, plural, one {# edge} other {# edges}}"
 
+#. placeholder {0}: state.failures
+#: src/features/applications/scanState.tsx:114
+msgid "{0, plural, one {# failure in a row} other {# failures in a row}}"
+msgstr "{0, plural, one {# failure in a row} other {# failures in a row}}"
+
 #. placeholder {0}: source.paths.length
 #: src/features/applications/stepReview.tsx:86
 msgid "{0, plural, one {# file} other {# files}}"
@@ -22,9 +27,9 @@ msgstr "{0, plural, one {# file} other {# files}}"
 #. placeholder {0}: counts.get(p.name) ?? 0
 #: src/features/applications/stepGraph.tsx:85
 #: src/features/applications/stepGraph.tsx:174
-#: src/ui/RingGraph.tsx:73
-#: src/ui/RingGraph.tsx:104
-#: src/ui/RingGraph.tsx:304
+#: src/ui/RingGraph.tsx:75
+#: src/ui/RingGraph.tsx:106
+#: src/ui/RingGraph.tsx:306
 msgid "{0, plural, one {# landscape} other {# landscapes}}"
 msgstr "{0, plural, one {# landscape} other {# landscapes}}"
 
@@ -65,7 +70,7 @@ msgid "{0} rings start at the same time: {1}"
 msgstr "{0} rings start at the same time: {1}"
 
 #. placeholder {0}: ring.name
-#: src/ui/RingGraph.tsx:79
+#: src/ui/RingGraph.tsx:81
 msgid "{0}, {count}, never used, {order}"
 msgstr "{0}, {count}, never used, {order}"
 
@@ -83,6 +88,10 @@ msgstr "{0}, invite expired"
 #: src/features/organisations/organisation.tsx:123
 msgid "{0}, invited"
 msgstr "{0}, invited"
+
+#: src/features/applications/scanState.tsx:122
+msgid "{cause} · {failures} · next scan {next}"
+msgstr "{cause} · {failures} · next scan {next}"
 
 #: src/features/applications/stepLandscapes.tsx:78
 msgid "{count, plural, one {# landscape} other {# landscapes}}"
@@ -225,7 +234,7 @@ msgstr "Add landscape"
 msgid "Add one chart source."
 msgstr "Add one chart source."
 
-#: src/features/applications/stepGraph.tsx:120
+#: src/features/applications/stepGraph.tsx:121
 msgid "Add ring"
 msgstr "Add ring"
 
@@ -348,7 +357,7 @@ msgstr "Back to {0}"
 msgid "Back to {name}"
 msgstr "Back to {name}"
 
-#: src/features/applications/sourceFields.tsx:368
+#: src/features/applications/sourceFields.tsx:372
 msgid "branch"
 msgstr "branch"
 
@@ -551,7 +560,7 @@ msgstr "Create your superadmin account with a passkey."
 msgid "Created"
 msgstr "Created"
 
-#: src/features/applications/overview.tsx:145
+#: src/features/applications/overview.tsx:144
 msgid "created {created}"
 msgstr "created {created}"
 
@@ -586,20 +595,20 @@ msgid "Deploys after"
 msgstr "Deploys after"
 
 #. placeholder {0}: new Intl.ListFormat("en", { type: "conjunction" }).format(after)
-#: src/ui/RingGraph.tsx:78
+#: src/ui/RingGraph.tsx:80
 msgid "deploys after {0}"
 msgstr "deploys after {0}"
 
 #. placeholder {0}: after.join(", ")
-#: src/ui/RingGraph.tsx:109
+#: src/ui/RingGraph.tsx:111
 msgid "Deploys after {0}"
 msgstr "Deploys after {0}"
 
-#: src/ui/RingGraph.tsx:77
+#: src/ui/RingGraph.tsx:79
 msgid "deploys first"
 msgstr "deploys first"
 
-#: src/ui/RingGraph.tsx:109
+#: src/ui/RingGraph.tsx:111
 msgid "Deploys first"
 msgstr "Deploys first"
 
@@ -636,7 +645,7 @@ msgstr "Discard draft"
 msgid "Discard draft?"
 msgstr "Discard draft?"
 
-#: src/features/applications/sourceFields.tsx:350
+#: src/features/applications/sourceFields.tsx:354
 msgid "Done"
 msgstr "Done"
 
@@ -672,7 +681,7 @@ msgstr "Each code logs you in once if you lose your authenticator app. You see t
 #~ msgid "Each code works once if you lose your authenticator app. You see them only now."
 #~ msgstr "Each code works once if you lose your authenticator app. You see them only now."
 
-#: src/features/applications/sourceFields.tsx:374
+#: src/features/applications/sourceFields.tsx:380
 #: src/features/applications/stepReview.tsx:62
 msgid "Edit"
 msgstr "Edit"
@@ -789,7 +798,7 @@ msgstr "Filter"
 msgid "First administrator"
 msgstr "First administrator"
 
-#: src/ui/RingGraph.tsx:218
+#: src/ui/RingGraph.tsx:220
 msgid "Fit"
 msgstr "Fit"
 
@@ -1127,8 +1136,8 @@ msgstr "Navigation"
 msgid "Never"
 msgstr "Never"
 
-#: src/ui/RingGraph.tsx:90
-#: src/ui/RingGraph.tsx:310
+#: src/ui/RingGraph.tsx:92
+#: src/ui/RingGraph.tsx:312
 msgid "never used"
 msgstr "never used"
 
@@ -1183,6 +1192,10 @@ msgstr "Next"
 msgid "No applications"
 msgstr "No applications"
 
+#: src/features/applications/scanState.tsx:97
+msgid "no branch or tag matches {param}"
+msgstr "no branch or tag matches {param}"
+
 #: src/features/applications/stepLandscapes.tsx:58
 msgid "No landscapes yet"
 msgstr "No landscapes yet"
@@ -1220,7 +1233,7 @@ msgstr "No project found"
 #~ msgid "No projects yet"
 #~ msgstr "No projects yet"
 
-#: src/features/applications/overview.tsx:155
+#: src/features/applications/overview.tsx:154
 msgid "No releases yet"
 msgstr "No releases yet"
 
@@ -1234,7 +1247,7 @@ msgstr "No role"
 msgid "No roles"
 msgstr "No roles"
 
-#: src/features/applications/overview.tsx:115
+#: src/features/applications/overview.tsx:114
 msgid "No rollout has reached a ring yet"
 msgstr "No rollout has reached a ring yet"
 
@@ -1466,7 +1479,7 @@ msgid "Registries"
 msgstr "Registries"
 
 #: src/features/applications/overview.tsx:42
-#: src/features/applications/overview.tsx:154
+#: src/features/applications/overview.tsx:153
 msgid "Releases"
 msgstr "Releases"
 
@@ -1474,7 +1487,7 @@ msgstr "Releases"
 msgid "Reload"
 msgstr "Reload"
 
-#: src/features/applications/sourceFields.tsx:377
+#: src/features/applications/sourceFields.tsx:383
 #: src/features/applications/stepLandscapes.tsx:142
 #: src/features/members/member.tsx:384
 #: src/features/members/member.tsx:429
@@ -1561,7 +1574,7 @@ msgstr "Roles of {0}"
 #: src/features/applications/stepReview.tsx:151
 #: src/features/applications/stepReview.tsx:151
 #: src/features/applications/wizard.tsx:523
-#: src/ui/RingGraph.tsx:227
+#: src/ui/RingGraph.tsx:229
 msgid "Rollout graph"
 msgstr "Rollout graph"
 
@@ -1593,6 +1606,10 @@ msgstr "Save changes"
 msgid "Save your recovery codes"
 msgstr "Save your recovery codes"
 
+#: src/features/applications/scanState.tsx:67
+msgid "scan failed"
+msgstr "scan failed"
+
 #: src/features/invite/passwordSteps.tsx:310
 msgid "Scan the code with the app, then enter the 6 digits it shows."
 msgstr "Scan the code with the app, then enter the 6 digits it shows."
@@ -1604,6 +1621,18 @@ msgstr "Scan the QR code with your authenticator app, or type the key. Then ente
 #: src/features/invite/passwordSteps.tsx:304
 #~ msgid "Scan the QR code with your authenticator app. Then enter the code that the app shows."
 #~ msgstr "Scan the QR code with your authenticator app. Then enter the code that the app shows."
+
+#: src/features/applications/scanState.tsx:62
+msgid "scanned {time}"
+msgstr "scanned {time}"
+
+#: src/features/applications/scanState.tsx:57
+msgid "scanning"
+msgstr "scanning"
+
+#: src/features/applications/scanState.tsx:71
+msgid "scans slowed"
+msgstr "scans slowed"
 
 #: src/features/members/invites.tsx:223
 #: src/features/members/member.tsx:293
@@ -1635,7 +1664,7 @@ msgstr "Security"
 #~ msgid "Select project"
 #~ msgstr "Select project"
 
-#: src/ui/RingGraph.tsx:134
+#: src/ui/RingGraph.tsx:136
 msgid "Select ring"
 msgstr "Select ring"
 
@@ -1673,7 +1702,7 @@ msgstr "Sessions"
 msgid "Set up Konfidence"
 msgstr "Set up Konfidence"
 
-#: src/features/applications/overview.tsx:138
+#: src/features/applications/overview.tsx:137
 #: src/features/applications/settingsShell.tsx:93
 #: src/features/members/member.tsx:136
 #: src/features/members/members.tsx:196
@@ -1800,7 +1829,7 @@ msgstr "System"
 msgid "tag {0}"
 msgstr "tag {0}"
 
-#: src/features/applications/sourceFields.tsx:368
+#: src/features/applications/sourceFields.tsx:372
 msgid "tag pattern"
 msgstr "tag pattern"
 
@@ -1833,6 +1862,10 @@ msgstr "The application was not created. Try again."
 #: src/features/applications/settingsGeneral.tsx:90
 msgid "The application was not saved. Try again."
 msgstr "The application was not saved. Try again."
+
+#: src/features/applications/scanState.tsx:93
+msgid "the credential cannot read the repository"
+msgstr "the credential cannot read the repository"
 
 #: src/features/applications/credentialForm.tsx:161
 msgid "The credential was not created. Try again."
@@ -1898,6 +1931,10 @@ msgstr "The organisation needs at least one Administrator."
 msgid "The passkey was not created. Try again."
 msgstr "The passkey was not created. Try again."
 
+#: src/features/applications/scanState.tsx:101
+msgid "the path {param} needs a feature that Konfidence does not support"
+msgstr "the path {param} needs a feature that Konfidence does not support"
+
 #: src/features/applications/rules.ts:79
 msgid "The path must not hold .."
 msgstr "The path must not hold .."
@@ -1918,6 +1955,18 @@ msgstr "The repositories could not be loaded. Reload the page to try again."
 #: src/features/applications/stepSources.tsx:141
 msgid "The repositories were not saved. Try again."
 msgstr "The repositories were not saved. Try again."
+
+#: src/features/applications/scanState.tsx:95
+msgid "the repository does not exist, or the credential cannot see it"
+msgstr "the repository does not exist, or the credential cannot see it"
+
+#: src/features/applications/scanState.tsx:99
+msgid "the repository exceeds the limit {param}"
+msgstr "the repository exceeds the limit {param}"
+
+#: src/features/applications/scanState.tsx:103
+msgid "the scan failed, and the log of the scanner names the cause"
+msgstr "the scan failed, and the log of the scanner names the cause"
 
 #: src/features/invite/passwordSteps.tsx:211
 msgid "The setup took too long and ended. Choose a password again."
@@ -2127,7 +2176,7 @@ msgid "Values {rank}"
 msgstr "Values {rank}"
 
 #. placeholder {0}: rank + 1
-#: src/features/applications/sourceFields.tsx:328
+#: src/features/applications/sourceFields.tsx:329
 msgid "Values source {0}"
 msgstr "Values source {0}"
 
@@ -2138,6 +2187,10 @@ msgstr "Values sources"
 #: src/features/members/roles.tsx:61
 msgid "Viewer"
 msgstr "Viewer"
+
+#: src/features/applications/scanState.tsx:75
+msgid "waiting for first scan"
+msgstr "waiting for first scan"
 
 #: src/features/members/roles.tsx:232
 msgid "Webhooks"
@@ -2203,14 +2256,14 @@ msgstr "You join as {email}."
 msgid "You see this link only now. You can always create a new one."
 msgstr "You see this link only now. You can always create a new one."
 
-#: src/ui/RingGraph.tsx:197
+#: src/ui/RingGraph.tsx:199
 msgid "Zoom"
 msgstr "Zoom"
 
-#: src/ui/RingGraph.tsx:211
+#: src/ui/RingGraph.tsx:213
 msgid "Zoom in"
 msgstr "Zoom in"
 
-#: src/ui/RingGraph.tsx:202
+#: src/ui/RingGraph.tsx:204
 msgid "Zoom out"
 msgstr "Zoom out"

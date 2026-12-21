@@ -1,11 +1,12 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { createConnectQueryKey, useTransport } from "@connectrpc/connect-query";
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   ApplicationService,
   SourceKind,
   SourceRole,
+  type Application,
   type ApplicationSchema,
 } from "kden-api/konfidence/application/v1alpha1/application_service_pb";
 import {
@@ -17,7 +18,9 @@ import {
   RepositoryService,
   type Credential,
   type Repository,
+  ScanStatus,
 } from "kden-api/konfidence/repository/v1alpha1/repository_service_pb";
+import { useEffect, useMemo, useState } from "react";
 import { useCurrentProject } from "../session/session";
 import type { DraftBody } from "./draftBody";
 
@@ -178,5 +181,63 @@ export function applicationOf(draft: DraftBody): MessageInitShape<typeof Applica
       })),
       edges: draft.graph.edges.map((edge) => ({ fromRing: edge.from, toRing: edge.to })),
     },
+  };
+}
+
+// True while a source of the application shows SCANNING (web spec §9p).
+export function isScanning(application: Application): boolean {
+  return application.sources.some((source) => source.scanState?.status === ScanStatus.SCANNING);
+}
+
+const scanPollInterval = 5000;
+
+// Reads the application again every 5 s while a source scans, and stops afterwards (web spec §9p).
+export function useScanPolling(application: Application, refetch: () => Promise<unknown>): void {
+  const scanning = isScanning(application);
+  useEffect(() => {
+    if (!scanning) return;
+    const timer = setInterval(() => void refetch(), scanPollInterval);
+    return () => clearInterval(timer);
+  }, [scanning, refetch]);
+}
+
+// "Scan now": one ScanRepository per distinct repository of the sources (D-1027). The button stays
+// disabled while the calls run and while a source scans.
+export function useScanNow(application: Application, refetch: () => Promise<unknown>) {
+  const transport = useTransport();
+  const queryClient = useQueryClient();
+  const { project } = useCurrentProject();
+  const client = useMemo(() => createClient(RepositoryService, transport), [transport]);
+  const [running, setRunning] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const repositoryIds = [...new Set(application.sources.map((source) => source.repositoryId))];
+
+  async function scan() {
+    setRunning(true);
+    setFailed(false);
+    try {
+      await Promise.all(
+        repositoryIds.map((repositoryId) =>
+          client.scanRepository({
+            organisationId: project.organisationId,
+            projectId: project.id,
+            repositoryId,
+          }),
+        ),
+      );
+    } catch {
+      setFailed(true);
+    }
+    try {
+      await Promise.all([refetch(), invalidateRepositories(queryClient)]);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  return {
+    scan,
+    failed,
+    disabled: running || isScanning(application) || repositoryIds.length === 0,
   };
 }
