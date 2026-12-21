@@ -1,6 +1,6 @@
 # Bundle store specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911, D-955. Also D-974 to D-976, D-980, D-994, D-995, D-1000, D-1013, D-1014, D-1016, D-1105, D-1108
+**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911, D-955. Also D-974 to D-976, D-980, D-994, D-995, D-1000, D-1013, D-1014, D-1016, D-1105, D-1108, D-1207
 **Implementation plan:** none yet
 
 The bundle store keeps the charts, images, and source values of every release in one S3 bucket.
@@ -150,7 +150,7 @@ CREATE TABLE blob.lifecycle_override (
 - The envelope of a release is no reference row. The pointer `envelope_blob_id` of the release row counts as one (D-994).
 - `blob` MUST read that pointer through the export of `release`, and slots through the export of `slot`.
 - A staged envelope of a rotation counts as a reference too (D-1013). A table of `keyset` holds it.
-- `blob` MUST read staged envelopes through the export of `keyset`. The keyset spec of M2b defines that table.
+- `blob` MUST read staged envelopes through the export of `keyset.staged_envelope` (keyset spec §4).
 - `lifecycle_override` holds the override of a project (D-955). An empty override deletes its row.
 
 | State | Meaning | Next state |
@@ -173,6 +173,8 @@ func (s *Store) Check(ctx context.Context, org uuid.UUID, digests []Digest) (Che
 func (s *Store) Confirm(ctx context.Context, tx db.Tx, org uuid.UUID, checked Checked) ([]Digest, error)
 // LinkRelease clears the collection times and inserts the references of a release in tx (section 8.2).
 func (s *Store) LinkRelease(ctx context.Context, tx db.Tx, org, release uuid.UUID, digests []Digest) error
+// HintCollection sets the collection time on blobs that lost a reference, in tx (section 10).
+func (s *Store) HintCollection(ctx context.Context, tx db.Tx, blobs []int64) error
 ```
 
 - Each write function MUST run in the transaction of its caller (layout spec §6).
@@ -333,7 +335,10 @@ Each batch of `CollectBlobs` takes up to 1 000 blobs:
 - A crash between the steps MUST leave rows in `deleting`. The next run deletes their objects again, which does no harm.
 - `AuditBlobs` MUST find blobs without a reference, an envelope pointer, a staged envelope, and a collection time.
 - It MUST set `collect_after = now() + collection.grace` on each of them.
-- `PublishKeyset` MUST set that collection time on each envelope that a rotation replaced (D-976).
+- `PublishKeyset` MUST set that collection time on each envelope that a rotation replaced, through `HintCollection` (D-976).
+- It MUST do the same for each staged envelope that the publication dropped, and `StoreManifests` for each one it replaced (D-1207).
+- `HintCollection` MUST set `collect_after = now() + collection.grace` on each named blob that is not `deleting`.
+- It MUST keep a later `collect_after`. The collection still checks for references (section 10).
 - `AuditBlobs` MUST log the count it found. A count above zero points at a missed hint.
 - A failed `DeleteObjects` entry MUST keep its row in `deleting` for the next run.
 
@@ -462,11 +467,10 @@ The package `blobtest` MUST offer a store on MinIO for tests of other packages, 
 | add the web identity of Konfidence to `auth.mode` | yes | Add the value. Old files keep their mode. |
 | change the object key | no | Write a new key format beside the old one, and copy before the switch. |
 
-## 15. Version 0.4.0 does not cover these cases
+## 15. Version 0.5.0 does not cover these cases
 
 - Uploads in several parts, for a blob above 5 GiB.
 - The deletion of every blob of an organisation after its grace period (KR-10). The slice of organisation deletion adds it.
 - A rebuild of a release whose bundle the store removed.
-- The table of staged envelopes. The keyset spec of M2b defines it and its export (D-1013).
 - Quotas per organisation or per project (D-891).
 - Client-side encryption of value blobs. The bucket encrypts them at rest (D-890).
