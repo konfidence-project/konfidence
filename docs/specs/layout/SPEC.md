@@ -1,6 +1,6 @@
 # Repository layout specification
 
-**Version:** 0.12.0 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, D-472, D-583, D-774, and D-960.
+**Version:** 0.12.1 · **Status:** draft · **Decisions:** D-159, D-174, D-181, D-189, D-191, D-194, D-206, D-208, D-216, D-217, D-250. Also D-283, D-285–D-294, D-305–D-307, D-333, D-437, D-470, D-472, D-583, D-774, D-960, and D-981.
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes where code lives in the branch `v2` and which module may import which.
@@ -205,6 +205,7 @@ controlplane/core/
     db/               the pool, transactions, and the ownership test (D-295)
     broker/           owns the schema broker with the job table (jobs spec)
     release/          owns the schema release: handler, queries.sql, exports.sql
+    slot/             owns the schema slot: queries.sql, exports.sql
     landscape/        owns the schema landscape with the enrolment tables
     account/          owns the schema account: accounts, memberships, credentials, sessions (D-472)
     organisation/     owns the schema organisation (D-643)
