@@ -1,6 +1,6 @@
 # Bridge protocol specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 This spec fixes how the core and a bridge talk, and the signed formats that every carrier moves.
@@ -35,8 +35,9 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 
 ```text
 bridge                                   core (bridge port, behind the gateway)
-  │ Enrol(code, public key, mode) ─────────►  pending until an administrator approves
-  │ ◄──────────────────── landscape ID, state
+  │ Enrol(code, public key, mode) ─────────►  failed_precondition until the landscape enrols
+  │ Enrol again, same code and key ────────►
+  │ ◄──────────── landscape ID, keyset chain from keyset 1
   │ Challenge(landscape ID) ───────────────►
   │ ◄─────────────────────────────── nonce, valid 60 s
   │ Authenticate(envelope over nonce) ─────►  issuer signs the token
@@ -48,11 +49,12 @@ bridge                                   core (bridge port, behind the gateway)
   │ ◄───────────────────────── signed link of the store
   │ GET signed link ───────────────────────►  S3 store (D-148)
   │ Heartbeat(intent number, keyset number) every 60 s
+  │ ReportGrants(envelope over the decisions) ► after each change of the landscape policy
 ```
 
 An airgapped or offline landscape gets the same signed messages from an archive instead (section 13).
 
-## 4. The bridge API has six calls
+## 4. The bridge API has seven calls
 
 ```proto
 package konfidence.bridge.v1alpha1;
@@ -64,17 +66,19 @@ service BridgeService {
   rpc Sync(SyncRequest) returns (SyncResponse);
   rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
   rpc FetchFile(FetchFileRequest) returns (FetchFileResponse);
+  rpc ReportGrants(ReportGrantsRequest) returns (ReportGrantsResponse);
 }
 ```
 
 | Call | Authenticated by | Request | Response |
 | --- | --- | --- | --- |
-| Enrol | one-time code, or a rotation statement | `oneof` enrolment or renewal (D-351) | landscape ID, state, keysets |
+| Enrol | one-time code, or a rotation statement | `oneof` enrolment or renewal (D-351) | landscape ID, keysets |
 | Challenge | nothing | landscape ID | nonce, expiry |
 | Authenticate | the signature over the nonce | envelope over `AuthProof` | token, expiry |
 | Sync | token | attestation counter, attestation if it rose, statements | intent, slots, keysets, checkpoint, proof |
 | Heartbeat | token | last applied intent number, newest keyset number (D-459) | empty |
 | FetchFile | token | file digest | signed link, expiry, size |
+| ReportGrants | token | envelope over `GrantReport` (D-962) | empty |
 
 - The protobuf of the calls MUST live in `proto/konfidence/bridge/v1alpha1` (D-452).
 - The signed formats MUST live in `konfidence.signed.v1alpha1`, which the archive shares.
@@ -122,6 +126,7 @@ sig             = ML-DSA-65 over PAE(payload_type, payload), empty context
 | `application/vnd.konfidence.rotation.v1+protobuf` | `RotationStatement` | old and new bridge key (D-348) |
 | `application/vnd.konfidence.auth-proof.v1+protobuf` | `AuthProof` | bridge key |
 | `application/vnd.konfidence.token.v1+protobuf` | `BridgeToken` | issuer key (D-455) |
+| `application/vnd.konfidence.grant-report.v1+protobuf` | `GrantReport` | bridge key (D-962) |
 
 ## 6. A keyset carries every key that a bridge checks
 
@@ -146,6 +151,7 @@ message PublicKey {
 ```
 
 - Keyset N MUST carry signatures of at least `threshold` roots of keyset N−1 (D-347).
+- Keyset 1 MUST carry signatures of its own roots, up to its threshold. It anchors the chain (D-968).
 - A keyset that changes the roots MUST also carry signatures of its own roots, up to its threshold.
 - Each key MUST name its algorithm, so a later algorithm can follow (D-353).
 - A sync MUST return every keyset above the number that the bridge sent, in ascending order.
@@ -168,13 +174,24 @@ message Enrolment {
 
 message EnrolResponse {
   string landscape_id = 1;
-  EnrolState state = 2;            // PENDING or APPROVED (D-327)
-  repeated signed.v1alpha1.Envelope keysets = 3;
+  reserved 2;                      // the state, dropped by D-964
+  repeated signed.v1alpha1.Envelope keysets = 3;   // the chain of the organisation, from keyset 1 (D-968)
 }
 ```
 
-- The core MUST answer `failed_precondition` while an administrator has not approved the enrolment (D-457).
-- The core MUST accept a one-time code once. A second use MUST end in `permission_denied`.
+- A one-time code MUST hold at least 128 random bits. The core MUST store only its hash (D-964).
+- The first `Enrol` with a valid code MUST store the bridge key and bind the code to that key.
+- A code MUST reach its first use within its lifetime, 24 h by default (landscape spec §3).
+- The lifetime limits only the first use. A bound code keeps working for its key.
+- A bridge MAY repeat `Enrol` with the same code and the same key (D-964).
+- While the enrolment waits, the core MUST answer `failed_precondition` (D-457).
+- Once the landscape is enrolled, the core MUST answer with the landscape ID and the keyset chain.
+- The core MUST answer `permission_denied` to an unknown, expired, or replaced code.
+- It MUST also answer `permission_denied` to a code that is bound to another key.
+- A mode that differs from the landscape MUST end in `invalid_argument` with the reason `CONNECTION_MODE_MISMATCH` (D-965).
+- That error MUST carry both modes in its details. The code MUST stay unbound.
+- The response MUST carry every published keyset of the organisation, from keyset 1 upward (D-968, signer spec §8).
+- While the organisation has no published keyset, the core MUST answer `failed_precondition`, as for a waiting enrolment.
 - A renewal MUST carry a rotation statement signed by the enrolled key and the new key.
 - An airgapped bridge MAY renew its keysets through a renewal without a key change (D-347).
 
@@ -205,7 +222,9 @@ message BridgeToken {             // signed by the issuer
 
 - A nonce MUST hold 32 random bytes and MUST stay valid for 60 s (D-454).
 - The core MUST accept each nonce once.
-- The core MUST pass the proof to the issuer, which signs the token (D-328).
+- The core MUST issue a nonce and accept a proof only for an enrolled landscape.
+- The core MUST pass the proof and the enrolled bridge key to the issuer (D-328, D-959).
+- The issuer MUST verify the proof before it signs the token (issuer spec §10.1).
 - A token MUST stay valid for one hour. The bridge MUST renew it after 30 minutes (D-455).
 - The bridge MUST send the token on every authenticated call, as `Authorization: Bearer <base64url of the envelope>`.
 - The core MUST check the issuer signature, the expiry, and the landscape of every token.
@@ -244,6 +263,51 @@ message SyncResponse {
 - The core MUST answer an attestation at or below its stored counter with success and no effect (D-460).
 - Requests and responses MUST stay below 8 MiB before compression. Above that, the core answers `resource_exhausted` (D-467).
 - Both directions MUST use the gzip compression of Connect (D-456).
+
+## 9a. ReportGrants carries the decisions of the landscape operator
+
+```proto
+package konfidence.bridge.v1alpha1;
+
+message ReportGrantsRequest { signed.v1alpha1.Envelope report = 1; }
+message ReportGrantsResponse {}
+```
+
+```proto
+package konfidence.signed.v1alpha1;
+
+message GrantReport {              // signed by the bridge key
+  string landscape_id = 1;
+  uint64 number = 2;               // rises by one with each report of this landscape
+  bool every_project = 3;          // the entry that approves every project (D-961)
+  repeated GrantDecision decisions = 4;   // one per project, sorted by project ID
+  google.protobuf.Timestamp signed_at = 5;
+}
+
+message GrantDecision {
+  string project_id = 1;
+  Decision decision = 2;
+}
+
+enum Decision {
+  DECISION_UNSPECIFIED = 0;
+  DECISION_APPROVED = 1;
+  DECISION_REFUSED = 2;
+}
+```
+
+- The bridge MUST send the full set of decisions of its landscape policy after each change of the policy (D-962).
+- The bridge MUST also send the set once after it enrolled, so the core learns the default policy (D-961).
+- The bridge MUST repeat a failed report with the backoff of section 14 until the core answers success.
+- The core MUST verify the signature against the enrolled bridge key before it parses the report (section 5).
+- The landscape of the report MUST match the landscape of the token. Otherwise the core answers `invalid_argument`.
+- A decision `DECISION_UNSPECIFIED` MUST end in `invalid_argument`, and the report changes nothing.
+- The core MUST answer a report at or below its stored number with success and no effect (D-460).
+- For each project of the organisation of the landscape, the core MUST record the decision (grant spec §4).
+- The core MUST ignore a project of another organisation and an unknown project (D-962).
+- It logs the ID of each ignored project and answers success.
+- A project missing from a later report MUST keep its grant (D-962).
+- The grant spec fixes how `every_project` acts in the core.
 
 ## 10. An intent names slots, and the manifest names files
 
@@ -380,9 +444,11 @@ archive manifest          artifactType application/vnd.konfidence.archive.v1
 | Code | Meaning | The bridge |
 | --- | --- | --- |
 | `unauthenticated` | token missing, expired, or invalid | authenticates again, then repeats the call |
-| `failed_precondition` on Enrol | enrolment waits for an approval | retries from 5 s up to 5 min |
+| `failed_precondition` on Enrol | enrolment waits for its confirmation, its approval, or a keyset | repeats the call from 5 s up to 5 min |
+| `invalid_argument` with `CONNECTION_MODE_MISMATCH` on Enrol | the modes of landscape and bridge differ (D-965) | logs both modes and exits with a non-zero code |
+| `permission_denied` on Enrol | the code is unknown, expired, replaced, or bound to another key | logs it and exits with a non-zero code |
 | `failed_precondition` with a version | versions lie more than three minor versions apart (D-459) | logs both versions and retries every 5 min |
-| `permission_denied` | the landscape was removed (D-458) | stops syncing, keeps reconciling, retries every 5 min |
+| `permission_denied` on any other call | the landscape was removed (D-458) | stops syncing, keeps reconciling, retries every 5 min |
 | `resource_exhausted` | a message above 8 MiB, or load | backs off from 1 s up to 30 s |
 | `unavailable` | a drain or a lost connection | backs off from 1 s up to 30 s, with jitter |
 | any other code | unexpected | logs it and backs off from 1 s up to 30 s |
@@ -419,6 +485,14 @@ These tests guard outcomes that an operator or a person in the control plane not
 | An intent of 10 000 slots | it stays below 8 MiB and arrives in one sync |
 | An archive copied with a standard OCI tool | the bridge still imports it |
 | An exported attestation imported in the control plane | the control plane shows the same state as after a sync |
+| A bridge repeats Enrol until its landscape enrols | it then receives the landscape ID and a keyset chain that it verifies |
+| A bridge with another mode enrols | the core refuses it with both modes, and the code still enrols a bridge with the right mode |
+| A second bridge enrols with a bound code | the core refuses it, and the first bridge still enrols |
+| A bridge reports a decision on a grant | the control plane shows the decision in the grants of the project |
+| A report names a project of another organisation | that organisation gets no grant, and the other decisions count |
+
+- Tests of the core MUST drive the calls through the bridge fake of `bridge/bridgefake` (D-960).
+- Tests of the bridge keep the real bridge with the fake adapter (bridge spec §17).
 
 ## 16. The protocol changes safely in these steps
 
@@ -431,10 +505,12 @@ These tests guard outcomes that an operator or a person in the control plane not
 | Change the hold time | yes | Raise the idle timeout of every proxy on the path first. |
 | Add a signature algorithm | no | Add it to `PublicKey.algorithm`, ship verifiers, then sign with it. |
 
-## 17. Version 0.3.0 does not cover these cases
+## 17. Version 0.4.0 does not cover these cases
 
 - Inclusion proofs of an intent in the log. The bridge checks only consistency (D-132).
 - A list of revoked tokens. A token ends with its hour.
 - Compression other than gzip.
 - The RPC of the public API that imports an attestation file. The public API spec fixes it.
 - How the core computes the hold time per replica during a drain (D-211).
+- How an airgapped or offline landscape carries its grant report.
+- How `every_project` combines with a refusal of one project, and what its removal does. The grant spec §8 lists both.
