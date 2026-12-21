@@ -1,6 +1,6 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
@@ -13,6 +13,9 @@ import type { DraftRing } from "./draftBody";
 import {
   addRing,
   closesCycle,
+  edgesByIndex,
+  hasUniqueNames,
+  type IndexEdge,
   holdTargets,
   leftOver,
   pickedTargets,
@@ -42,7 +45,10 @@ export function StepGraph() {
   const wizard = useWizard();
   const groups = useAllLandscapeGroups();
   const landscapes = useAllLandscapes();
-  const [selected, setSelected] = useState<string>();
+  // A ring is selected by its position, because its name changes with every key.
+  const [selected, setSelected] = useState<number>();
+  // The edges by position while two rings share a name, when names alone cannot tell them apart.
+  const pendingEdges = useRef<IndexEdge[] | null>(null);
 
   if (groups.isError || landscapes.isError) {
     return (
@@ -86,8 +92,8 @@ export function StepGraph() {
       ? t`${ringsText} ${heldText}. None is left over.`
       : t`${ringsText} ${heldText}. ${leftText}`;
 
-  const ring = rings.find((candidate) => candidate.name === selected);
-  const ringIndex = ring ? rings.indexOf(ring) : -1;
+  const ring = selected === undefined ? undefined : rings[selected];
+  const ringIndex = ring ? (selected as number) : -1;
 
   // An error of a ring name shows at the field when the panel is open, and in the alert otherwise.
   const alerts = Object.entries(errors).filter(
@@ -108,7 +114,7 @@ export function StepGraph() {
               const added = addRing(draft);
               if (added.name === "") return;
               wizard.edit(added.draft);
-              setSelected(added.name);
+              setSelected(added.draft.graph.rings.length - 1);
             }}
           >
             {t`Add ring`}
@@ -116,7 +122,11 @@ export function StepGraph() {
         }
       >
         <p className="text-compact-regular text-text-secondary">{line}</p>
-        <RingGraph rings={graphRings} selected={selected} onSelect={setSelected} />
+        <RingGraph
+          rings={graphRings}
+          selected={ring?.name}
+          onSelect={(name) => setSelected(rings.findIndex((candidate) => candidate.name === name))}
+        />
       </Card>
       {ring === undefined ? null : (
         <Card>
@@ -139,8 +149,21 @@ export function StepGraph() {
                 value={ring.name}
                 error={errors[`rings.${ringIndex}.name`]}
                 onChange={(name) => {
-                  wizard.edit((current) => renameRing(current, ring.name, name));
-                  setSelected(name);
+                  wizard.edit((current) => {
+                    const known = pendingEdges.current;
+                    const stillValid =
+                      known !== null &&
+                      JSON.stringify(
+                        known.map((e) => ({
+                          from: current.graph.rings[e.from]?.name,
+                          to: current.graph.rings[e.to]?.name,
+                        })),
+                      ) === JSON.stringify(current.graph.edges);
+                    const edgesNow = stillValid ? known : edgesByIndex(current.graph);
+                    const next = renameRing(current, ringIndex, name, edgesNow);
+                    pendingEdges.current = hasUniqueNames(next.graph.rings) ? null : edgesNow;
+                    return next;
+                  });
                 }}
               />
               <MultiSelect

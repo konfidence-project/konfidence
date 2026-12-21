@@ -59,7 +59,6 @@ function uniqueName(wanted: string, taken: string[]): string {
     wanted
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
       .slice(0, maxNameLength) || "ring";
   if (!taken.includes(base)) return base;
   for (let n = 2; ; n++) {
@@ -193,16 +192,37 @@ export function setPredecessors(draft: DraftBody, ring: string, after: string[])
   return { ...draft, graph: { ...draft.graph, edges } };
 }
 
-// A new name keeps the edges and the targets. It does not check the name; the rules do.
-export function renameRing(draft: DraftBody, from: string, to: string): DraftBody {
+// An edge between two rings by their positions. Names can repeat while a person types, so an edge
+// by name can no longer say which ring it joins.
+export type IndexEdge = { from: number; to: number };
+
+// Valid only while the ring names are unique.
+export function edgesByIndex(graph: DraftBody["graph"]): IndexEdge[] {
+  const at = (name: string) => graph.rings.findIndex((ring) => ring.name === name);
+  return graph.edges
+    .map((edge) => ({ from: at(edge.from), to: at(edge.to) }))
+    .filter((edge) => edge.from >= 0 && edge.to >= 0);
+}
+
+export function hasUniqueNames(rings: DraftRing[]): boolean {
+  return new Set(rings.map((ring) => ring.name)).size === rings.length;
+}
+
+// A new name keeps the edges and the targets of the ring at `index`. It does not check the name;
+// the rules do, so two rings may share a name for a moment. `edges` says which rings the edges join
+// when the names are no longer unique.
+export function renameRing(
+  draft: DraftBody,
+  index: number,
+  to: string,
+  edges: IndexEdge[] = edgesByIndex(draft.graph),
+): DraftBody {
+  const rings = draft.graph.rings.map((ring, i) => (i === index ? { ...ring, name: to } : ring));
   return {
     ...draft,
     graph: {
-      rings: draft.graph.rings.map((ring) => (ring.name === from ? { ...ring, name: to } : ring)),
-      edges: draft.graph.edges.map((edge) => ({
-        from: edge.from === from ? to : edge.from,
-        to: edge.to === from ? to : edge.to,
-      })),
+      rings,
+      edges: edges.map((edge) => ({ from: rings[edge.from].name, to: rings[edge.to].name })),
     },
   };
 }
