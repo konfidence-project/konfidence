@@ -91,7 +91,7 @@ D-036 to D-040 say "running copy" for an application instance.
 | Slot | The desired release of one application instance. An empty slot means removal. | D-036 | D, Q |
 | Intent | The signed list of all slots of one landscape. | D-036 | D, R, Q |
 | Attestation | The signed report of a bridge about what runs on its landscape. It is a protobuf message, and the landscape key signs a digest of what runs. | D-037, D-112 | D, R, Q, F |
-| Merkle log | The append-only log of intents, approvals, and central gate results on the control plane. | D-116 | D, Q |
+| Transparency log | The append-only Merkle log of one organisation. It comes after the MVP. | D-909, D-1250 | D, Q, S |
 | Landscape key | The key pair of one landscape. Its private key signs each attestation. | D-079, D-112 | D |
 | Connection mode | How a landscape reaches the control plane: online, airgapped, or offline. | D-324 | D, Q |
 | Pairing screen | The page where a person with `landscape.manage` gets the one-time code and enters the key fingerprint of a new online bridge. | D-325, D-842, D-958 | D, S |
@@ -99,7 +99,7 @@ D-036 to D-040 say "running copy" for an application instance.
 | Enrolment | The way of a bridge from its first call to an enrolled landscape: key received, confirmed, and approved. | D-325, D-966, D-967 | D, S |
 | Bridge fake | A program that speaks the bridge protocol as one bridge, without a cluster. Tests of the control plane drive it. | D-960 | D, S |
 | Root key | The key of the signer that signs each keyset. A bridge pins it first. | D-347, D-352 | D, S |
-| Keyset | A numbered, signed list of the intent, manifest, bundle, and log keys, each with an expiry. | D-347, D-383, D-462 | D, S |
+| Keyset | A numbered, signed list of the intent, manifest, and log keys of one organisation, each with an expiry. | D-347, D-896, D-899 | D, S |
 | Rotation statement | A record of a new bridge key that carries signatures of both the old key and the new key. | D-348 | D, S |
 
 ## A promotion moves a release across landscapes
