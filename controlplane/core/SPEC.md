@@ -1,6 +1,6 @@
 # Core specification
 
-**Version:** 0.10.2 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799. Also D-856, D-868, D-872, D-879. Also D-959, D-964, D-989. Also D-735, D-911, D-1007
+**Version:** 0.10.3 · **Status:** draft · **Decisions:** D-179, D-195, D-234, D-288, D-468 to D-470, D-543, D-544. Also D-572 to D-592, D-596, D-598, D-600 to D-603, D-643 to D-655, D-661 to D-664, D-671, D-673, D-678. And D-765 to D-767, D-805, D-806. Also D-451, D-753, D-776, D-777, D-784, D-793, D-795, D-797 to D-799. Also D-856, D-868, D-872, D-879. Also D-959, D-964, D-989. Also D-735, D-911, D-1007, D-1016
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The core is the component that owns the public API, the database, and the job broker.
@@ -210,7 +210,17 @@ process: konfidence run all
 | `login` | forwards `AuthService`, serves `IssuerService` | no table | [spec](internal/login/SPEC.md) |
 | `broker` | `BackgroundJobService`, and `JobService` on the internal port | schema `broker` | [jobs spec](../../internal/jobs/SPEC.md) |
 
-- Each package of this table MUST implement the services of its row, by the rules of its spec.
+Workers reach these internal services on the internal port (D-1016):
+
+| Internal service | Served by | Calls that another owner answers |
+| --- | --- | --- |
+| `JobService` | `broker` | none |
+| `ScannerService` | `repository` | `RecordScan` starts each build through `StartBuild` of `release` |
+| `BuilderService` | `release` | `PrepareUpload` and `ConfirmUpload` by `blob`. `GetPullCredentials` by `registry` |
+| `SignerService` | `release` | `PrepareManifest` by `blob`. The keyset methods by `keyset`, whose spec comes with M2b |
+
+- Each package of these tables MUST implement the services of its row, by the rules of its spec.
+- A server MUST check the lease and its scope, then call the function of the owner of the data (D-1016).
 - `binding` and `project` MUST store request IDs only through `request` (D-797).
 - A list method that takes `filter` MUST parse it only through `listfilter`. No package builds SQL from the text.
 - An ID of the public API MUST be built and read only by `controlplane/core/internal/publicid` (public API spec §6).
@@ -279,7 +289,7 @@ The test of the handler call counts no calls. It reads a value that only the han
 | Add a migration | yes | Run `schema migrate` before the new replicas. Old replicas stay ready. |
 | Rename a key | no | Accept both for one release with a warning, then drop the old one. |
 
-## 12. Version 0.10.2 does not cover these cases
+## 12. Version 0.10.3 does not cover these cases
 
 - The bridge port. Its services come with the bridge spec.
 - The content of `/auth/`, of the OIDC metadata, and of Client ID Metadata Documents. The issuer spec adds them.

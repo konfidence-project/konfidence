@@ -18,6 +18,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `member` serves members, invites, resets, and removals. `binding` owns the role bindings and serves `BindingService`.
 - `access` serves `RoleService`. `project` owns the projects and the last project. `organisation` serves the settings of an organisation.
 - `application`, `repository`, `landscape`, `grant`, `release`, `slot`, `blob`, and `registry` each own one schema. Section 9 lists their services.
+- `release` serves `BuilderService` and `SignerService`, and `repository` serves `ScannerService`. Each calls the owner of foreign data through its functions.
 - `request` stores every request ID. `listfilter` parses every `filter`. No package builds SQL from the text of a filter.
 - `core.sudo.length` sets sudo mode for the installation, from `5m` to `12h`, `1h` by default.
 - The core stops at start without `core.bridge.publicAddress`, the address that bridges reach.
