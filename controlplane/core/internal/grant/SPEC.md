@@ -1,6 +1,6 @@
 # Grant specification
 
-**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-040, D-068, D-356, D-821, D-827, D-831, D-833, D-838, D-844. Also D-957, D-958, D-960 to D-963
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-040, D-068, D-356, D-821, D-827, D-831, D-833, D-838, D-844. Also D-957, D-958, D-960 to D-963, D-970, D-971, D-973
 **Implementation plan:** none
 
 The capability `grant` decides whether a project may deploy to a landscape, and keeps the grants of landscapes in grant mode.
@@ -43,6 +43,7 @@ bridge ────── ReportGrants, the full set ──► core ── Repor
 - A public method MUST NOT create a grant. Nobody requests one by hand (D-831, D-963).
 - Only a grant report of the bridge MUST decide a grant. The bridge-protocol spec §9a fixes the message.
 - One approval MUST cover every application of the project, now and later (D-833).
+- The bridge enforces its grants in every deploy mode (D-973). Open deploy changes only what the control plane counts as granted.
 
 ## 4. One table holds the grants of landscapes in grant mode
 
@@ -55,6 +56,7 @@ bridge ────── ReportGrants, the full set ──► core ── Repor
 | `state` | `grant.grant_state` | `NOT NULL`, `REQUESTED`, `APPROVED`, or `REFUSED` |
 | `requested_by_application_id` | `uuid` | the application whose deploy asked first. `NULL` for a decision without a request (D-962) |
 | `decided_at` | `timestamptz` | set with `APPROVED` or `REFUSED` |
+| `by_every_project` | `boolean` | `NOT NULL DEFAULT false`, true while only the every-project entry approves the grant (D-971) |
 
 - `(project_id, landscape_id)` MUST be unique. A project holds one grant per landscape (D-040, D-833).
 - `exports.sql` MUST grant `project_id`, `landscape_id`, and `state`, so the access chain can read them (access spec §9).
@@ -68,7 +70,7 @@ bridge ────── ReportGrants, the full set ──► core ── Repor
 | `every_project` | `boolean` | `NOT NULL`, whether that report held the every-project entry (D-961) |
 
 ```go
-// Granted reports whether the project may deploy to the landscape: open deploy, or an approved grant.
+// Granted reports whether the project may deploy: open deploy, an approved grant, or the every-project entry without a refusal.
 func Granted(ctx context.Context, q db.Reader, projectID, landscapeID uuid.UUID) (bool, error)
 
 // RequestIfMissing inserts a grant request unless a row exists. It does nothing for a landscape in open-deploy mode.
@@ -98,7 +100,15 @@ type GrantReport struct {
 - `Report` MUST call `Decide` for each project of the organisation of the landscape, in one transaction.
 - `Report` MUST skip a project of another organisation and an unknown project, and log its ID (D-962).
 - A project missing from a later report MUST keep its grant (D-962).
-- `Report` MUST store the number and `every_project`. Section 8 lists what `every_project` decides.
+- `Report` MUST store the number and `every_project`.
+- `Granted` MUST be true in grant mode while the newest report holds the every-project entry (D-961).
+- A `REFUSED` grant MUST win over that entry. `Granted` is then false for its project (D-970).
+- With the entry, `RequestIfMissing` MUST insert `APPROVED` with `by_every_project` set.
+- A report with the entry MUST approve each `REQUESTED` grant of the landscape and set `by_every_project`.
+- Such a report MUST NOT change a `REFUSED` grant (D-970).
+- A named decision of `Decide` MUST clear `by_every_project`.
+- A report without the entry, after one with it, MUST set each grant with `by_every_project` back to `REQUESTED` (D-971).
+- That report MUST clear the mark. A grant of a named entry MUST stay (D-962, D-971).
 - A switch of a landscape to grant mode MUST approve a grant for every project with a slot there (D-844).
 
 ## 5. GrantService shows grants to the project and to the organisation
@@ -126,6 +136,8 @@ message Grant {
 | `ListGrants` by landscape | `Permission{landscape.read, landscape_id}` | |
 
 - A list by project MUST show each landscape in open-deploy mode as `IMPLICIT`. No row backs it.
+- A `REFUSED` grant MUST show as `REFUSED`, also on a landscape in open-deploy mode. The bridge holds its slots there (D-973).
+- A list by project MUST show a grant-mode landscape as `IMPLICIT` while the every-project entry approves it without a row.
 - The UI MUST show a landscape with a `REQUESTED` grant as "needs approval" in the ring that holds it.
 - M3 builds the grant list of a project and of a landscape from a Figma frame (D-816, D-958).
 - The grant list MUST show each grant with its state, and a refused grant as refused.
@@ -143,6 +155,10 @@ M3 seeds requests through `RequestIfMissing` and reports through the bridge fake
 | an operator approves ahead | report an approval for a project without a request, expect `APPROVED` |
 | a report reaches no other organisation | report a project of another organisation, expect no grant there and the other decisions recorded |
 | a missing project keeps its grant | approve a project, report a set without it, expect `APPROVED` |
+| the every-project entry approves new projects | report the entry, seed a request of a new project, expect `APPROVED` |
+| a refusal wins over the every-project entry | report the entry and a refusal of project A, expect A `REFUSED` and project B granted |
+| the end of the entry ends its grants | seed a request of A, report the entry and B by name, then report B alone. Expect A `REQUESTED` and B `APPROVED` |
+| a refusal shows in open-deploy mode | report a refusal for a landscape in open-deploy mode, expect `REFUSED` in the list of the project |
 | two promotions at once make one request | call `RequestIfMissing` twice in parallel, expect one row |
 | an open landscape needs no grant | in M4: deploy to it, expect the slot and no grant row |
 | the first deploy asks once | in M4: deploy two applications of one project to a grant-mode landscape, expect one `REQUESTED` grant |
@@ -156,10 +172,8 @@ M3 seeds requests through `RequestIfMissing` and reports through the bridge fake
 | Add a state | yes | Old clients show an unknown state as "needs approval". |
 | Let a person request by hand | no | Record a decision first. D-831 and D-963 reject it. |
 
-## 8. Version 0.2.0 does not cover these cases
+## 8. Version 0.3.0 does not cover these cases
 
 - Revoking an approved grant, and what happens to its slots.
-- What the every-project entry decides in the core: `Granted`, a new request, and a refused project beside it.
-- What the removal of the every-project entry does to projects that only it approved.
 - How an airgapped or offline landscape reports its decisions.
 - Grants across organisations (Q-099).

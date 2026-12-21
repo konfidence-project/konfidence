@@ -11,6 +11,9 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Only a grant report of the bridge decides. `Report` ignores an older number and calls `Decide` per project of the organisation.
 - `Decide` inserts a grant without a request, with no requesting application (D-962). Skip and log a foreign or unknown project.
 - A project missing from a later report keeps its grant.
-- The effect of the every-project entry in the core is still open. Store it, and decide nothing from it yet.
+- The every-project entry grants every project without a refusal. A refusal wins over it (D-970).
+- With the entry, a new request lands `APPROVED`, and a report approves every `REQUESTED` grant. Mark both `by_every_project`.
+- When a report drops the entry, marked grants fall back to `REQUESTED`. Named grants stay (D-971).
+- The bridge enforces grants in every deploy mode (D-973). Show a `REFUSED` grant also in open-deploy mode.
 - `ListGrants` by project shows open-deploy landscapes as `IMPLICIT`. M3 builds the grant list page (D-958).
 - Log IDs only. M3 seeds requests and reports through the bridge fake. Deploy tests run in M4 (D-957).
