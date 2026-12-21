@@ -29,6 +29,7 @@
         deploying: { badge: "text-status-deploying-fg bg-status-deploying-bg", dot: "bg-status-deploying-solid" },
         error: { badge: "text-status-error-fg bg-status-error-bg", dot: "bg-status-error-solid" },
         healthy: { badge: "text-status-healthy-fg bg-status-healthy-bg", dot: "bg-status-healthy-solid" },
+        neutral: { badge: "text-content-secondary bg-surface-sunken", dot: "bg-content-tertiary" },
         promoting: { badge: "text-status-promoting-fg bg-status-promoting-bg", dot: "bg-status-promoting-solid" },
         queued: { badge: "text-status-queued-fg bg-status-queued-bg", dot: "bg-status-queued-solid" },
         warning: { badge: "text-status-warning-fg bg-status-warning-bg", dot: "bg-status-warning-solid" },

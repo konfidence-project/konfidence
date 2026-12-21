@@ -92,6 +92,7 @@ rules:
   - stageversionusages/status
   - taskexecutions/status
   - vectoractivations/status
+  - vectordata/status
   - vectordeployments/status
   - vectormigrations/status
   - vectorpromotionconfigs/status

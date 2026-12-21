@@ -59,7 +59,6 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			Scheme:   k8sManager.GetScheme(),
 			Recorder: k8sManager.GetEventRecorder(VectorDeploymentControllerName),
 		}
-
 		SetManifestPollIntervalForTest(reconciler, 20*time.Millisecond)
 		gomega.Expect(reconciler.SetupWithManager(k8sManager, controllerName, pkgctrl.NamespaceExclusions{})).To(gomega.Succeed())
 	})
@@ -338,22 +337,20 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			g.Expect(foundOwner).To(gomega.BeTrue(), "VectorData should be controller-owned by VectorDeployment")
 		}, timeout, interval).Should(gomega.Succeed())
 
-		By("Simulating the landscape orchestrator: flipping VectorData.Status.Ready=True")
-		// Without the orchestrator the VectorDeployment lifecycle stalls at "waiting for VectorData to be
-		// materialized" — which is itself the correct, desired behaviour. We unblock it by hand here so the rest
-		// of the assertions run.
+		By("Simulating deployer reporting readiness on VectorData")
 		gomega.Eventually(func(g gomega.Gomega) {
 			vectorData := &konfidence.VectorData{}
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: ocmName, Namespace: testNamespace}, vectorData)).To(gomega.Succeed())
-			meta.SetStatusCondition(&vectorData.Status.Conditions, metav1.Condition{
-				Type:               konfidence.VectorDataReadyCondition,
-				Status:             metav1.ConditionTrue,
-				Reason:             konfidence.VectorDataReasonMaterialized,
-				Message:            "simulated by envtest",
-				ObservedGeneration: vectorData.Generation,
-				LastTransitionTime: metav1.Now(),
-			})
-			g.Expect(k8sClient.Status().Update(ctx, vectorData)).To(gomega.Succeed())
+			base := vectorData.DeepCopy()
+			if vectorData.Status.DeployerReports == nil {
+				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessStatus{}
+			}
+			for _, dt := range vectorData.Spec.ArtifactTypes {
+				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessStatus{
+					Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now(),
+				}
+			}
+			g.Expect(k8sClient.Status().Patch(ctx, vectorData, client.MergeFrom(base))).To(gomega.Succeed())
 		}, timeout, interval).Should(gomega.Succeed())
 
 		By("Verifying VectorReady condition is set on VectorDeployment")
@@ -756,19 +753,21 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 		})
 		gomega.Expect(k8sClient.Status().Update(ctx, artifactDeployment)).To(gomega.Succeed())
 
-		By("Marking the VectorData as ready")
+		By("Simulating deployer reporting readiness on VectorData")
 		vectorData := &konfidence.VectorData{}
 		gomega.Eventually(func(g gomega.Gomega) {
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: stalledOcmName, Namespace: testNamespace}, vectorData)).To(gomega.Succeed())
+			base := vectorData.DeepCopy()
+			if vectorData.Status.DeployerReports == nil {
+				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessStatus{}
+			}
+			for _, dt := range vectorData.Spec.ArtifactTypes {
+				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessStatus{
+					Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now(),
+				}
+			}
+			g.Expect(k8sClient.Status().Patch(ctx, vectorData, client.MergeFrom(base))).To(gomega.Succeed())
 		}, timeout, interval).Should(gomega.Succeed())
-		meta.SetStatusCondition(&vectorData.Status.Conditions, metav1.Condition{
-			Type:               konfidence.VectorDataReadyCondition,
-			Status:             metav1.ConditionTrue,
-			Reason:             konfidence.VectorDataReasonMaterialized,
-			Message:            "simulated by envtest",
-			ObservedGeneration: vectorData.Generation,
-		})
-		gomega.Expect(k8sClient.Status().Update(ctx, vectorData)).To(gomega.Succeed())
 
 		By("Verifying the parent recovers and becomes ready once the ArtifactDeployment succeeds")
 		gomega.Eventually(func(g gomega.Gomega) {
@@ -877,19 +876,21 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			"Waiting for the VectorData to be materialized",
 		)
 
-		By("Marking the VectorData as ready")
+		By("Simulating deployer reporting readiness on VectorData")
 		vectorData := &konfidence.VectorData{}
 		gomega.Eventually(func(g gomega.Gomega) {
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: readyOcmName, Namespace: testNamespace}, vectorData)).To(gomega.Succeed())
+			base := vectorData.DeepCopy()
+			if vectorData.Status.DeployerReports == nil {
+				vectorData.Status.DeployerReports = map[string]konfidence.DeployerReadinessStatus{}
+			}
+			for _, dt := range vectorData.Spec.ArtifactTypes {
+				vectorData.Status.DeployerReports[string(dt)] = konfidence.DeployerReadinessStatus{
+					Ready: true, Reason: "Deployed", LastTransitionTime: metav1.Now(),
+				}
+			}
+			g.Expect(k8sClient.Status().Patch(ctx, vectorData, client.MergeFrom(base))).To(gomega.Succeed())
 		}, timeout, interval).Should(gomega.Succeed())
-		meta.SetStatusCondition(&vectorData.Status.Conditions, metav1.Condition{
-			Type:               konfidence.VectorDataReadyCondition,
-			Status:             metav1.ConditionTrue,
-			Reason:             konfidence.VectorDataReasonMaterialized,
-			Message:            "simulated by envtest",
-			ObservedGeneration: vectorData.Generation,
-		})
-		gomega.Expect(k8sClient.Status().Update(ctx, vectorData)).To(gomega.Succeed())
 
 		By("Verifying Ready=True once every step is done")
 		gomega.Eventually(func(g gomega.Gomega) {
@@ -938,6 +939,58 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 		}, 200*time.Millisecond, 20*time.Millisecond).Should(gomega.Succeed())
 	})
 
+	It("should record each artifact type once even before deployments report results", func() {
+		ctx := context.Background()
+		const deploymentName = "mixed-artifact-types"
+		const helmType konfidence.ArtifactType = "helm.konfidence.cloud"
+		const kustomizeType konfidence.ArtifactType = "kustomize.konfidence.cloud"
+
+		descriptor := VectorDescriptor{
+			References: []compref.Ref{
+				{Component: "github.com/example/app-a", Version: "1.0.0"},
+				{Component: "github.com/example/app-b", Version: "1.0.0"},
+				{Component: "github.com/example/app-c", Version: "1.0.0"},
+				{Component: "github.com/example/app-d", Version: "1.0.0"},
+			},
+			DescriptorJSON: []byte(`{
+				"meta":{"schemaVersion":"v2"},
+				"component":{
+					"name":"github.com/example/mixed-vector","version":"1.0.0","provider":"example",
+					"resources":[],"sources":[],
+					"componentReferences":[
+						{"name":"app-a","version":"1.0.0","componentName":"github.com/example/app-a"},
+						{"name":"app-b","version":"1.0.0","componentName":"github.com/example/app-b"},
+						{"name":"app-c","version":"1.0.0","componentName":"github.com/example/app-c"},
+						{"name":"app-d","version":"1.0.0","componentName":"github.com/example/app-d"}
+					]
+				}
+			}`),
+		}
+		ocmAdapterMock.EXPECT().GetVectorDescriptor(gomock.Any(), gomock.Any()).Return(descriptor, nil).MinTimes(1)
+		ocmAdapterMock.EXPECT().GetArtifactManifestByReference(gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, ref compref.Ref) (ArtifactManifest, error) {
+				if ref.Component == "github.com/example/app-a" || ref.Component == "github.com/example/app-c" {
+					return ArtifactManifest{Type: kustomizeType}, nil
+				}
+				return ArtifactManifest{Type: helmType}, nil
+			}).MinTimes(4)
+
+		deployment := &konfidence.VectorDeployment{
+			Kind: "VectorDeployment", APIVersion: "konfidence.cloud/v1alpha1",
+			Name: deploymentName, Namespace: testNamespace,
+			Spec: konfidence.VectorDeploymentSpec{Vector: vectorReference},
+		}
+		gomega.Expect(k8sClient.Create(ctx, deployment)).To(gomega.Succeed())
+
+		gomega.Eventually(func(g gomega.Gomega) {
+			actual := &konfidence.VectorDeployment{}
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(deployment), actual)).To(gomega.Succeed())
+			g.Expect(actual.Status.ResultingArtifactDeployments).To(gomega.HaveLen(4))
+			g.Expect(actual.Status.DeploymentResults).To(gomega.BeEmpty())
+			g.Expect(actual.Status.ArtifactTypes).To(gomega.Equal([]konfidence.ArtifactType{helmType, kustomizeType}))
+		}, timeout, interval).Should(gomega.Succeed())
+	})
+
 	It("should progress without a manifest job when the vector has no artifacts", func() {
 		ctx := context.Background()
 
@@ -961,6 +1014,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			actual := &konfidence.VectorDeployment{}
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: deploymentName, Namespace: testNamespace}, actual)).To(gomega.Succeed())
 			g.Expect(actual.Status.ResultingArtifactDeployments).To(gomega.BeEmpty())
+			g.Expect(actual.Status.ArtifactTypes).To(gomega.BeEmpty())
 			g.Expect(meta.IsStatusConditionTrue(actual.Status.Conditions, konfidence.ArtifactDeploymentsCreatedCondition)).To(gomega.BeTrue())
 
 			vectorData := &konfidence.VectorData{}

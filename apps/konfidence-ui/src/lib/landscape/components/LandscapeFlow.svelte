@@ -3,6 +3,7 @@
     import "@xyflow/svelte/dist/style.css";
     import {
         Controls,
+        MarkerType,
         PanOnScrollMode,
         Position,
         SvelteFlow,
@@ -14,6 +15,7 @@
     import LandscapeCanvasResize from "#lib/landscape/components/LandscapeCanvasResize.svelte";
     import LandscapeEmptyNode from "#lib/landscape/components/LandscapeEmptyNode.svelte";
     import StageNode from "#lib/landscape/components/StageNode.svelte";
+    import PromotionEdge from "#lib/landscape/components/PromotionEdge.svelte";
     import type { StageOverlayReference } from "#lib/landscape/stageOverlay.svelte.ts";
 
     interface Props {
@@ -29,6 +31,7 @@
         onPaneSelect?: () => void;
         onStageSelect?: (stage: Stage, trigger: HTMLElement) => void;
         suppressStageFocusReveal?: boolean;
+        focusElement?: HTMLDivElement;
     }
     let {
         landscapes,
@@ -43,12 +46,14 @@
         onPaneSelect,
         onStageSelect,
         suppressStageFocusReveal = false,
+        focusElement = $bindable(),
     }: Props = $props();
 
     const nodeTypes = {
         "landscape-empty": LandscapeEmptyNode,
         stage: StageNode,
     };
+    const edgeTypes = { promotion: PromotionEdge };
     // Cards have a fixed height with bounded vector previews; full references are on the details page.
     const CARD_WIDTH = 304;
     const CARD_HEIGHT = 256;
@@ -131,10 +136,20 @@
             },
             focusable: true,
             id: edge.id,
+            markerEnd: {
+                color: edge.id === selectedPromotionId
+                    ? "var(--border-strong, #b4851e)"
+                    : "var(--xy-edge-stroke, var(--xy-edge-stroke-default))",
+                height: 20,
+                markerUnits: "userSpaceOnUse",
+                type: MarkerType.ArrowClosed,
+                width: 20,
+            },
             selectable: false,
             selected: edge.id === selectedPromotionId,
             source: edge.sourceStageKey,
             target: edge.targetStageKey,
+            type: "promotion",
         })),
     );
 
@@ -153,6 +168,7 @@
 </script>
 
 <div
+    bind:this={focusElement}
     bind:clientWidth={canvasWidth}
     tabindex="-1"
     class="h-full min-h-0 min-w-0 bg-surface-canvas [&_.svelte-flow]:[--xy-background-color:var(--surface-canvas)] [&_.svelte-flow]:[--xy-controls-button-background-color:var(--surface-default)] [&_.svelte-flow]:[--xy-controls-button-color:var(--text-primary)] [&_.svelte-flow]:[--xy-controls-button-border-color:var(--border-subtle)]"
@@ -162,6 +178,7 @@
         <SvelteFlow
             {nodes}
             {nodeTypes}
+            {edgeTypes}
             initialViewport={{
                 x: GAP,
                 y: GAP,

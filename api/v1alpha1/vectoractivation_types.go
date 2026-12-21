@@ -1,6 +1,8 @@
 package v1alpha1
 
 import (
+	"time"
+
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -19,6 +21,15 @@ const (
 
 	// ActivationInProgress indicates that the vectorActivation is in progress.
 	ActivationInProgress = "InProgress"
+
+	// ActivationFailedReasonDeadlineExceeded indicates that the executions of the vectorActivation did not finish
+	// within the activation deadline. Executions still running are not cancelled.
+	ActivationFailedReasonDeadlineExceeded = "DeadlineExceeded"
+
+	// DefaultActivationDeadline is how long the executions of one vectorActivation may run before it fails with
+	// ActivationFailedReasonDeadlineExceeded and releases the stage lease. Activations are meant to be fast.
+	// Executions still running past it are not cancelled and may overlap with the next activation of the stage.
+	DefaultActivationDeadline = time.Minute
 )
 
 // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
@@ -34,6 +45,11 @@ type VectorActivationSpec struct {
 	Vector string `json:"vector"`
 
 	VectorDeployment string `json:"vectorDeployment"`
+
+	// ArtifactTypes lists the fully qualified artifact types of the vector deployment being activated.
+	// +optional
+	// +listType=set
+	ArtifactTypes []ArtifactType `json:"artifactTypes,omitempty"`
 }
 
 // VectorActivationStatus defines the observed state of VectorActivation.

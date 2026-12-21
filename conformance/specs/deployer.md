@@ -42,22 +42,22 @@ An artifact type consists of a descriptive type and a vendor-owned domain:
 
 For example, `helm.konfidence.cloud` identifies a Helm artifact contract maintained by `konfidence.cloud`.
 
-The `<domain>` MUST be a lowercase DNS name controlled by the deployer provider.
-Each domain label MUST satisfy the DNS length limit of 63 octets.
+The `<domain>` MUST [0001] be a lowercase DNS name controlled by the deployer provider.
+Each domain label MUST [0002] satisfy the DNS length limit of 63 octets.
 
-The `<type>` is a separate identifier and MUST NOT exceed 63 characters under this grammar.
-The `<type>` SHOULD describe the artifact's packaging format or deployment mechanism, such as `helm` or `kustomize`.
+The `<type>` is a separate identifier and MUST NOT [0003] exceed 63 characters under this grammar.
+The `<type>` SHOULD [0004] describe the artifact's packaging format or deployment mechanism, such as `helm` or `kustomize`.
 
-A provider MUST use a distinct artifact type whenever the payload contract changes in a way that a deployer supporting the original artifact type cannot safely interpret.
+A provider MUST [0005] use a distinct artifact type whenever the payload contract changes in a way that a deployer supporting the original artifact type cannot safely interpret.
 This also includes changes where the deployer can read the payload but cannot correctly interpret the described deployment, such as adding a field with semantics it does not support.
 
 ### 1.2 Artifact packaging
 
 An artifact is an OCM component version following the [OCM spec](https://github.com/open-component-model/ocm-spec).
 The OCM component version identifies the packaged artifact; it is separate from the artifact type.
-Its resources MUST contain exactly one resource with the OCM resource type `cloud.konfidence.artifact.manifest`, and that resource MUST be named `konfidence-manifest`.
+Its resources MUST [0006] contain exactly one resource with the OCM resource type `cloud.konfidence.artifact.manifest`, and that resource MUST [0007] be named `konfidence-manifest`.
 The content of this resource is the *artifact manifest*.
-The artifact manifest MUST be a JSON or YAML object with a `type` property whose value is the complete artifact type as defined in section 1.1.
+The artifact manifest MUST [0008] be a JSON or YAML object with a `type` property whose value is the complete artifact type as defined in section 1.1.
 
 In an OCM component constructor, the artifact manifest can be written inline with the [`UTF8/v1`](https://ocm.software/docs/reference/input-and-access-types/#utf8v1) input:
 
@@ -76,21 +76,21 @@ resources:
 The OCM input type only tells the OCM tooling how to read the content when the component version is built. It is not part of this contract.
 A `file/v1` input that reads the artifact manifest from a JSON file, such as `./manifest.json` containing `{"type": "kustomize.konfidence.cloud"}`, is equally valid.
 
-The component version MAY contain additional resources that a deployer uses to understand what needs to be deployed.
+The component version MAY [0009] contain additional resources that a deployer uses to understand what needs to be deployed.
 
-The provider of an artifact type SHOULD document its packaging and validation requirements.
-These requirements MUST identify required and optional OCM resources, their names or types, cardinality, accepted access methods, and expected payload formats.
-The provider MUST also document semantic constraints that cannot be checked from the component descriptor alone.
+The provider of an artifact type SHOULD [0010] document its packaging and validation requirements.
+These requirements MUST [0011] identify required and optional OCM resources, their names or types, cardinality, accepted access methods, and expected payload formats.
+The provider MUST [0012] also document semantic constraints that cannot be checked from the component descriptor alone.
 
-A deployer MUST validate the resources and payloads it relies on before deploying an artifact.
-It MUST report invalid artifacts through `ArtifactDeployment.status`, as specified in section 3.
+A deployer MUST [0013] validate the resources and payloads it relies on before deploying an artifact.
+It MUST [0014] report invalid artifacts through `ArtifactDeployment.status`, as specified in section 3.
 
-A provider MAY publish a machine-readable schema for structural validation on the resolved OCM component descriptor.
+A provider MAY [0015] publish a machine-readable schema for structural validation on the resolved OCM component descriptor.
 The schema format, how schemas are published and selected by artifact type, and which checks can be performed before payloads are fetched remain to be defined.
 Future versions of this specification may introduce requirements about how deployers provide that information to enable seamless integration into Konfidence tooling. 
 
-A provider MAY offer custom tools to create or validate artifacts for their supported types.
-Conformance MUST NOT depend on artifacts having been created with provider-specific tooling.
+A provider MAY [0016] offer custom tools to create or validate artifacts for their supported types.
+Conformance MUST NOT [0017] depend on artifacts having been created with provider-specific tooling.
 
 ## 2. DeploymentTarget
 
@@ -119,45 +119,45 @@ status:
 
 ### 2.1 Ownership and selection
 
-A deployer MUST reconcile only targets whose `spec.artifactType` matches an `<artifact-type>` it supports.
-It MUST NOT update the status of targets belonging to other providers or types.
+A deployer MUST [0018] reconcile only targets whose `spec.artifactType` matches an `<artifact-type>` it supports.
+It MUST NOT [0019] update the status of targets belonging to other providers or types.
 Within a landscape namespace, at most one target for a given `<artifact-type>` is allowed.
 If no target exists, an artifact of that type cannot be deployed into the landscape.
 
 ### 2.2 Parameters and validation
 
 The deployer defines the interpretation and validation of `spec.parameters`.
-Parameters MAY point to any resource a deployer needs to establish a connection to the target runtime for a deployment, including Secrets, ConfigMaps, or deployer-owned custom resources.
-It MAY use installation-wide defaults, which apply to every landscape served by that deployer.
-It MUST validate parameters before use, and it MUST NOT try to deploy to targets that have validation errors.
+Parameters MAY [0020] point to any resource a deployer needs to establish a connection to the target runtime for a deployment, including Secrets, ConfigMaps, or deployer-owned custom resources.
+It MAY [0021] use installation-wide defaults, which apply to every landscape served by that deployer.
+It MUST [0022] validate parameters before use, and it MUST NOT [0023] try to deploy to targets that have validation errors.
 
-It SHOULD document the parameters it accepts and their defaults, and which changes can be applied to an existing target.
+It SHOULD [0024] document the parameters it accepts and their defaults, and which changes can be applied to an existing target.
 Since the exact configuration for establishing a connection is left to the deployer, Konfidence cannot distinguish safe operations (like credential rotations) from harmful operations (like moving to a different cluster).
-The deployer SHOULD implement best-effort validation to prevent the user from changing parameters that may cause a service downtime for the deployed applications. 
+The deployer SHOULD [0025] implement best-effort validation to prevent the user from changing parameters that may cause a service downtime for the deployed applications. 
 
 Some changes require reconciliation even when the `DeploymentTarget.spec` does not change.
-The deployer MUST re-evaluate a target when a referenced resource that it relies on changes.
+The deployer MUST [0026] re-evaluate a target when a referenced resource that it relies on changes.
 
 ### 2.3 Status
 
-The deployer MUST set the target's `Ready` condition after validating the parameters it needs to accept the target.
+The deployer MUST [0027] set the target's `Ready` condition after validating the parameters it needs to accept the target.
 `Ready=True` means the deployer accepts the target for deployment.
 This does not guarantee that a future artifact deployment will succeed.
 
-The deployer MAY perform additional connectivity or credential checks and report their results in separate deployer-owned conditions.
-It MUST set `Ready=False` with a descriptive reason and message when required parameters are invalid.
+The deployer MAY [0028] perform additional connectivity or credential checks and report their results in separate deployer-owned conditions.
+It MUST [0029] set `Ready=False` with a descriptive reason and message when required parameters are invalid.
 
-Core MUST check that the target is ready and its artifact type matches the artifact before treating the target as suitable for deployment.
-The deployer SHOULD publish its name and release version in `status.controller`.
+Core MUST [0030] check that the target is ready and its artifact type matches the artifact before treating the target as suitable for deployment.
+The deployer SHOULD [0031] publish its name and release version in `status.controller`.
 
 The exact shape of `status.capabilities` remains open for now.
 
 ### 2.4 Deletion
 
-Deleting a `DeploymentTarget` MUST NOT by itself undeploy artifacts or remove resources at its destination.
+Deleting a `DeploymentTarget` MUST NOT [0032] by itself undeploy artifacts or remove resources at its destination.
 Runtime resources remain deployed, but the deployer may lose access to them and can no longer guarantee their continued reconciliation.
-If another target for the same artifact type is created, the deployer MUST NOT assume that it refers to the same destination or silently adopt the existing runtime resources.
-How core reports the state of affected `ArtifactDeployment` resources after target deletion remains to be specified; their previous readiness MUST NOT be taken as evidence that they are still being reconciled.
+If another target for the same artifact type is created, the deployer MUST NOT [0033] assume that it refers to the same destination or silently adopt the existing runtime resources.
+How core reports the state of affected `ArtifactDeployment` resources after target deletion remains to be specified; their previous readiness MUST NOT [0034] be taken as evidence that they are still being reconciled.
 
 ## 3. ArtifactDeployment
 
@@ -191,84 +191,84 @@ A deployer acts platform-wide and declares the artifact types it supports in its
 It is the cluster administrator's responsibility to ensure that at most one deployer reconciles a given artifact type in a control plane.
 A vendor-owned identifier prevents accidental naming conflicts, but it cannot prevent two controllers from being configured for the same type.
 
-The deployer MUST reconcile an `ArtifactDeployment` only when its artifact type matches a supported identifier exactly.
-It MUST do so regardless of whether they were created before the deployer was installed or while it was stopped.
-It MUST NOT reconcile resources whose `spec.artifactType` is not known to the deployer.
+The deployer MUST [0035] reconcile an `ArtifactDeployment` only when its artifact type matches a supported identifier exactly.
+It MUST [0036] do so regardless of whether they were created before the deployer was installed or while it was stopped.
+It MUST NOT [0037] reconcile resources whose `spec.artifactType` is not known to the deployer.
 
 ### 3.2 Input validation
 
-The deployer MUST validate the `ArtifactDeployment.spec.component` specification against the packaging contract for its artifact type.
+The deployer MUST [0038] validate the `ArtifactDeployment.spec.component` specification against the packaging contract for its artifact type.
 This includes the required OCM resources and the payloads it consumes.
-It MUST NOT solely rely on validation performed by an artifact authoring tool or by core.
+It MUST NOT [0039] solely rely on validation performed by an artifact authoring tool or by core.
 
-Validation MAY fetch external resources or payloads that are referenced in the specification.
+Validation MAY [0040] fetch external resources or payloads that are referenced in the specification.
 Validation is a best-effort determination to make sure that the inputs satisfy the packaging contract.
 Successful validation does not guarantee that deployment of the artifact will succeed.
 
 ### 3.3 Reconciliation
 
-The deployer MUST reconcile supported artifacts idempotently, including those created before it was installed or while it was stopped.
-For each `ArtifactDeployment`, the deployer MUST: 
+The deployer MUST [0041] reconcile supported artifacts idempotently, including those created before it was installed or while it was stopped.
+For each `ArtifactDeployment`, the deployer MUST [0042]: 
 
 1. Validate its component resources and payloads as described in section 3.2. 
 2. Find the `DeploymentTarget` for the artifact type in the deployment's landscape namespace as described in section 2. 
-The target MUST have a `Ready=True` condition and its `spec.artifactType` MUST match exactly. 
-If no such target exists, the deployer MUST write a `Stalled=True` condition with reason `NoReadyDeploymentTarget`. 
+The target MUST [0043] have a `Ready=True` condition and its `spec.artifactType` MUST [0044] match exactly. 
+If no such target exists, the deployer MUST [0045] write a `Stalled=True` condition with reason `NoReadyDeploymentTarget`. 
 3. Use the target's parameters to connect to the target runtime.
-The deployer MAY cache the credentials or reuse connections across different reconciliations, including across targets that refer to the same runtime infrastructure.  
-4. Apply the resources described by `ArtifactDeployment.spec.component` to the target runtime. 
-The deployer MAY create intermediate resources (including custom resources on the control plane) to track or identify the runtime resources managed by the `ArtifactDeployment`.
-If runtime resources corresponding to an `ArtifactDeployment` already exist, the deployer MAY adopt and manage them instead of creating duplicate resources.
-Before adoption, it MUST establish that the resources correspond to that exact `ArtifactDeployment` and are safe for it to manage.
+The deployer MAY [0046] cache the credentials or reuse connections across different reconciliations, including across targets in the same landscape that refer to the same runtime infrastructure.
+4. Apply the resources described by `ArtifactDeployment.spec.component` to the target runtime.
+The deployer MAY [0047] create intermediate resources (including custom resources on the control plane) to track or identify the runtime resources managed by the `ArtifactDeployment`.
+If runtime resources corresponding to an `ArtifactDeployment` already exist, the deployer MAY [0048] adopt and manage them instead of creating duplicate resources.
+Before adoption, it MUST [0049] establish that the resources correspond to that exact `ArtifactDeployment` and are safe for it to manage.
+5. [0078] Publish deployment results in `ArtifactDeployment.status.deploymentResults` as specified in section 4.
 
-[//]: # (TODO: 5. write DeploymentResult to ArtifactDeployment.status)
-
-The deployer MAY record events on an `ArtifactDeployment` to help users understand the deployment process. 
+The deployer MAY [0050] record events on an `ArtifactDeployment` to help users understand the deployment process. 
 Events are informational and do not replace the status conditions used to report deployment state.
 
 ### 3.4 Status
 
-The deployer MUST report reconciliation progress using the `Reconciling`, `Stalled`, and `Ready` conditions. 
+The deployer MUST [0051] report reconciliation progress using the `Reconciling`, `Stalled`, and `Ready` conditions. 
 These conditions are mutually exclusive.
 
-The deployer MUST maintain the following conditions:
+The deployer MUST [0052] maintain the following conditions:
 
-* It MUST ensure that no more than one of `Reconciling`, `Stalled`, and `Ready` is `True` simultaneously.
-* `Ready` MUST be present after the initial status update and MUST have a status of `True` or `False`.
-* `Reconciling` MUST be present with `status=True` while the deployment has not reached the desired state and the deployer expects automatic reconciliation to make further progress. 
-It SHOULD be removed once that is no longer the case (abnormal-true condition).
-* `Stalled` MUST be present with `status=True` when reconciliation is stalled and SHOULD be removed when reconciliation is no longer stalled (abnormal-true condition).
+* It MUST [0053] ensure that no more than one of `Reconciling`, `Stalled`, and `Ready` is `True` simultaneously.
+* `Ready` MUST [0054] be present after the initial status update and MUST [0055] have a status of `True` or `False`.
+* `Reconciling` MUST [0056] be present with `status=True` while the deployment has not reached the desired state and the deployer expects automatic reconciliation to make further progress. 
+It SHOULD [0057] be removed once that is no longer the case (abnormal-true condition).
+* `Stalled` MUST [0058] be present with `status=True` when reconciliation is stalled and SHOULD [0059] be removed when reconciliation is no longer stalled (abnormal-true condition).
 
-The deployer MAY report additional deployment-related information in separate deployer-owned conditions.
-These conditions MUST NOT change the meaning of `Reconciling`, `Stalled`, or `Ready`.
+The deployer MAY [0060] report additional deployment-related information in separate deployer-owned conditions.
+These conditions MUST NOT [0061] change the meaning of `Reconciling`, `Stalled`, or `Ready`.
 
-The deployer SHOULD NOT report `Reconciling=False` or `Stalled=False`. 
-Their absence MUST be interpreted as `False`.
+The deployer SHOULD NOT [0062] report `Reconciling=False` or `Stalled=False`. 
+Their absence MUST [0063] be interpreted as `False`.
 
 #### Condition semantics
 
 **`Reconciling=True`**
 
 Deployment of the artifact is in progress.
-It MUST be set while the deployer is actively applying changes or waiting for the target runtime to converge to the desired state.
+It MUST [0064] be set while the deployer is actively applying changes or waiting for the target runtime to converge to the desired state.
 This condition is independent of whether a controller is currently executing its `Reconcile` method.
-It MAY remain `True` across multiple reconcile calls, including while the deployer is waiting for a runtime resource to become ready.
-It MUST NOT be set when further automatic reconciliation cannot make progress.
-Its `reason` and `message` MAY be used to describe the current activity of the deployer.  
+It MAY [0065] remain `True` across multiple reconcile calls, including while the deployer is waiting for a runtime resource to become ready.
+It MUST NOT [0066] be set when further automatic reconciliation cannot make progress.
+Its `reason` and `message` MAY [0067] be used to describe the current activity of the deployer.  
 
 **`Stalled=True`** 
 
 Reconciliation cannot make further progress. 
 The deployer has exhausted its attempts, and reaching the desired state requires an external change or intervention.
-It MUST be set when the deployer determines that it cannot reach the desired state through further automatic reconciliation.
-It MUST NOT be used for transient failures that the deployer continues to retry automatically.
-Its `reason` SHOULD be used to identify the cause of the failure and provide an actionable `message` explaining the problems.
+It MUST [0068] be set when the deployer determines that it cannot reach the desired state through further automatic reconciliation.
+It MUST NOT [0069] be used for transient failures that the deployer continues to retry automatically.
+Its `reason` SHOULD [0070] be used to identify the cause of the failure and provide an actionable `message` explaining the problems.
 
 **`Ready=True`** 
 
 The desired state has been reached in the target runtime.
-It MUST be set when the deployer has successfully reconciled the resource and verified that the target runtime satisfies the desired state.
-It MUST NOT be set merely because deployment operations have been submitted successfully.
+It MUST [0071] be set when the deployer has successfully reconciled the resource and verified that the target runtime satisfies the desired state.
+It MUST NOT [0072] be set merely because deployment operations have been submitted successfully.
+Before setting `Ready=True` for the first time, the deployer MUST [0079] finish determining the complete set of deployment results required by the artifact's packaging contract, as specified in section 4.
 
 #### Examples
 
@@ -284,25 +284,145 @@ It MUST NOT be set merely because deployment operations have been submitted succ
 
 ### 3.5 Deletion and undeployment
 
-When an `ArtifactDeployment` is deleted, the deployer MUST remove the runtime resources it manages on its behalf, including resources on a remote runtime.
-The deployer MUST NOT consider deletion complete while any such resources are known or reasonably believed to remain deployed.
-The deployer SHOULD use a Kubernetes finalizer or an equivalent mechanism to keep the `ArtifactDeployment` available until cleanup succeeds.
+When an `ArtifactDeployment` is deleted, the deployer MUST [0073] remove the runtime resources it manages on its behalf, including resources on a remote runtime.
+The deployer MUST NOT [0074] consider deletion complete while any such resources are known or reasonably believed to remain deployed.
+The deployer SHOULD [0075] use a Kubernetes finalizer or an equivalent mechanism to keep the `ArtifactDeployment` available until cleanup succeeds.
 
-If cleanup fails, including because credentials are unavailable or access to the target runtime is lost, the deployer MUST continue with its cleanup procedure until it succeeds.
-While cleanup is blocked, the deployer SHOULD report cleanup progress with the `Reconciling=True` condition and an appropriate `reason` and `message`.
+If cleanup fails, including because credentials are unavailable or access to the target runtime is lost, the deployer MUST [0076] continue with its cleanup procedure until it succeeds.
+While cleanup is blocked, the deployer SHOULD [0077] report cleanup progress with the `Reconciling=True` condition and an appropriate `reason` and `message`.
 
 Deleting the `DeploymentTarget` before deleting associated `ArtifactDeployments` can leave those deployments pending deletion until access to the original destination is restored.
 
-## 4. Deployment results and deployed-instance visibility
+## 4. Deployment results
 
-* **Ownership and resource selection:** Deployer publishes results in `ArtifactDeployment.status.deploymentResult`; core aggregates them by component in `VectorDeployment` and `VectorData`.
-* **Interpretation of inputs / generic fields:** Results contain `name`, `type`, and opaque `spec`. `(name, type)` MUST be unique per artifact; producer documents each type's payload and intended consumers. KLO's `http-k8s-service` is an example, not a universal type.
-* **Processing and guarantees, failure/retry handling:** Define when results are available, whether they may change after readiness, and how duplicate or malformed results are reported. Distinguish results consumed by applications from an inventory of deployed runtime instances.
-* **Status reporting via conditions:** Define when `DeploymentResultCreated` is true, including zero-result artifacts. Decide which generic deployment identity and health information can be reported for UI/API display; there is no portable instance inventory field today.
-* **Resource deletion and undeployment:** Define when results become invalid or are removed after undeployment.
-* **Optional behavior:** Decide whether publishing results is optional for an artifact type and how an artifact with no results advances to readiness.
+A deployment result carries information that are discovered after or during the deployment of an artifact.
+It is intended to be used by a later deployment step or during service runtime.
+Deployment results are published in `ArtifactDeployment.status.deploymentResult`.
 
-## 5. Vector association and artifact reuse
+```yaml
+apiVersion: konfidence.cloud/v1alpha1
+kind: ArtifactDeployment
+# ...
+status: 
+  deploymentResults:
+    - name: http-api
+      type: http-k8s-service
+      spec:
+        K8sName: candidates-0-1-0-f486ecb-hd4d84jb4k
+        Namespace: kden-l-dev
+        ServicePorts:
+         - name: http
+           port: 80
+           protocol: TCP
+           targetPort: http
+```
+
+### 4.1 Format
+
+A deployment result consists of a `name`, a `type`, and an opaque `spec`:
+
+- `name` identifies the result within an artifact.
+- `type` identifies what the result contains and how `spec` is to be interpreted
+- `spec` holds the result’s structured data, its format is defined by the result's `type`.
+
+The pair `(name, type)` MUST [0080] be unique within an `ArtifactDeployment`.
+
+The deployer MUST [0081] document the payload and intended consumers of each result type it publishes.
+This includes whether its results are meaningful only within a particular runtime or if they can be used across runtimes.
+
+### 4.2 Publishing
+
+The deployer MUST [0082] specify which deployment result types it supports and under which conditions they are reported.
+For each deployment result type, a deployer MUST [0083] document how results are selected for publication:
+
+- it MAY [0084] publish a result automatically for every artifact it deploys
+- or publish a result only when the artifact’s payload requests or supplies it.
+ 
+The deployer MUST [0085] validate and publish the deployment result according to its documented contract of the result type.
+If its contract requires a result, the deployer MUST NOT [0086] report `ArtifactDeployment` as `Ready=True` until that result has been discovered and published.
+The deployer MUST [0087] determine the complete result set and report it to `ArtifactDeployment.status.deploymentResults` before setting the `Ready=True` status condition.
+Before reporting `Ready=True` for the first time, the deployer MAY [0088] publish and revise provisional results.
+
+An artifact MAY produce no deployment results at all.
+
+### 4.3 Immutability
+
+The complete deployment result set SHOULD NOT [0089] change after the first time the `ArtifactDeployment` reports `Ready=True`.
+Results are compared as a set identified by `(name, type)`.
+Changing a result's `spec`, adding or removing a result, or replacing an empty set with a nonempty one changes that set.
+Changing only the order of results does not change the set.
+
+If the deployer encounters a situation where it reported `Ready=True` and detects that a deployment result is no longer intact, it MUST [0090] try to re-establish the exact runtime resources that caused that deployment result.
+If that is not possible, the deployer MUST [0091] update `ArtifactDeployment.status.deploymentResults` with the new results.
+This causes the entire vector to be unhealthy, because Konfidence can no longer ensure consistent behavior within that vector. 
+
+## 5. VectorData
+
+`VectorData` is an immutable, vector-scoped snapshot of authored configuration, feature settings, and deployment results from the vector’s artifacts. 
+Deployers make it available in their runtimes so artifacts can use the data for that specific vector.
+
+```yaml
+apiVersion: konfidence.cloud/v1alpha1
+kind: VectorData
+metadata:
+  name: dev-stable-features-44d8v8p5s8ls7
+  namespace: kden-l-dev
+spec:
+  artifactTypes:
+    - kustomize.konfidence.cloud
+  deploymentResults:
+    github.com/konfidence-project/example-app/candidates: [ ... ]
+  features:
+    allow-video-slots: false
+    enable-candidate-notes: false
+```
+
+### 5.1 Ownership and selection
+
+A deployer MUST [0092] reconcile a `VectorData` when `spec.artifactTypes` contains at least one artifact type it supports.
+For each such type, it MUST [0093] use the corresponding `DeploymentTarget` in the landscape namespace to determine the destination.
+Each deployer defines the runtime boundary for its destinations and determines whether its supported types use vector-scoped data there.
+
+A single `VectorData` resource can be reconciled by multiple deployers concurrently.
+Deployer MUST [0094] make sure to gracefully handle conflicting status updates.
+
+### 5.2 Input validation
+
+The deployer MUST [0095] validate `VectorData` before provisioning.
+Validation includes general checks if the deployer is able to provision the `VectorData` into the desired destination, as well as validating the set of `spec.deploymentResults` across the vector. 
+It is the deployer's responsibility to find conflicts in deployment results, that a single artifact cannot detect (e.g. if two different artifacts claim the same route in their deployment results). 
+For that, the deployer MUST [0096] only interpret deployment results it understands itself.
+
+If validation fails, the deployer MUST NOT [0097] begin provisioning and MUST NOT [0098] report readiness for the affected artifact type.
+
+### 5.3 Reconciliation 
+
+Provisioning of `VectorData` is OPTIONAL, depending on the needs and capabilities of the runtime. 
+Where the runtime can use vector-scoped data, the deployer MUST [0099] provision the complete `VectorData` for that runtime so artifacts can access it by the means defined for that runtime.
+Where the runtime cannot use vector-scoped data, the deployer MAY [0100] omit runtime provisioning, but MUST [0101] still perform validation and [0102] report readiness for each supported artifact type in the vector.
+
+The deployer SHOULD [0103] make the complete snapshot available in one operation where the runtime permits it.
+It MAY [0104] use multiple operations if the runtime does not provide a mechanisms to do it in a single operation.
+It MUST NOT [0105] report readiness until the entire snapshot is available and verified by the means defined for that runtime.
+Artifacts may cache the contents of `VectorData` indefinitely, so the deployer MUST [0106] make sure that the complete snapshot is available before reporting readiness.
+
+If the deployer discovers that provisioned data is unavailable, does not match the immutable `VectorData`, or cannot be verified, it MUST [0107] withdraw its readiness contribution and reconcile toward the immutable snapshot.
+
+### 5.4 Status
+
+The deployer MUST [0108] report a separate readiness contribution for each artifact type it supports in `VectorData.spec.artifactTypes`.
+For each supported artifact type, it MUST [0109] write only its own entry in `VectorData.status.deployerReports`, keyed by that artifact type.
+The deployer MUST [0110] patch only its own report entries so that concurrent deployers do not overwrite each other's status.
+Deployers MUST NOT [0111] write to status fields other than `VectorData.status.deployerReports`.
+
+### 5.5 Deletion
+
+When `VectorData` is deleted, the deployer MUST [0112] remove the data it manages on its behalf.
+It MUST NOT [0113] consider deletion complete while any such data is known or reasonably believed to remain.
+It SHOULD [0114] use a finalizer or equivalent mechanism to retain `VectorData` until cleanup succeeds.
+If target connection information is lost, deletion MUST [0115] remain pending until cleanup can succeed.
+
+## 6. Vector association and artifact reuse
 A vector MUST contain at most one artifact for each OCM component name. An artifact MUST NOT appear more than once in a vector, including references to different versions of the artifact. This constraint does not prevent the same artifact from being referenced by several different vectors.
 
 * **Ownership and resource selection:** Core records each vector/artifact association in `VectorDeployment.status.resultingArtifactDeployments` and uses `ArtifactManifest.allowReuse` when creating the `ArtifactDeployment`. One artifact may be referenced by several vectors; the deployer for the artifact type handles vector-specific work.
@@ -311,18 +431,6 @@ A vector MUST contain at most one artifact for each OCM component name. An artif
 * **Status reporting via conditions:** `ArtifactDeployment.status` is the source of artifact readiness and deployment results. `VectorDeployment` reflects the aggregate readiness of its referenced artifact deployments.
 * **Resource deletion and undeployment:** Removing one vector MUST NOT undeploy an artifact still in use by another; define cleanup of its vector-specific state.
 * **Optional behavior:** Decide whether reuse is an artifact-type capability.
-
-## 6. VectorData: vector-scoped data
-
-* VectorData MUST NOT change for given vector. Deleting/Re-creating ArtifactDeployments may lead to different deploymentresults. Core must detect on that and report VectorDeployment as broken.
-* Input validation for vector data: validate across multiple artifacts of a vector? e.g. colliding paths of CDN artifacts
-
-* **Ownership and resource selection:** Core creates immutable `VectorData` per `VectorDeployment` with authored data, features, and aggregated results. Decide which implementor owns its materialization and status when several deployers/classes serve one landscape.
-* **Interpretation of inputs / generic fields:** Define the mapping from vector identity to `VectorData` and how consumers select the right vector, including when an artifact is reused. Specify behavior for missing or unknown identities; storage and distribution are runtime-specific.
-* **Processing and guarantees, failure/retry handling:** Specify when vector data must be available before core proceeds and how invalid data, collisions, or loss of access are retried or rejected. KLO's immutable ConfigMap and service are examples, not requirements.
-* **Status reporting via conditions:** Define what `VectorData.Ready` proves, how freshness and identity are checked, and when readiness must be withdrawn. The presence of an unrelated object with the expected name is insufficient.
-* **Resource deletion and undeployment:** Define cleanup of materialized data, including remote runtimes where Kubernetes owner references cannot cross API servers.
-* **Optional behavior:** Decide whether materialization belongs to every class, one landscape-level implementor, or a separate capability; define how an unsupported capability affects vector readiness.
 
 ## 7. Cross-cutting status, reconciliation, and safety
 

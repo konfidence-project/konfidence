@@ -4,6 +4,7 @@
     import { useLandscapes, useStages, useVectorPromotionConfigs } from "#lib/queries.svelte.ts";
     import { isEmbedded } from "#lib/shell/embedded.ts";
     import type { PageProps } from "./$types";
+    import { providePromotionActions } from "#lib/promotions/promotion-actions.svelte.ts";
 
     let { data }: PageProps = $props();
 
@@ -14,6 +15,7 @@
     // it is excluded from the fatal error/status derivation and degrades to an
     // empty edge set instead.
     const promotionConfigsQuery = useVectorPromotionConfigs(() => ({ projectId: data.projectId }));
+    providePromotionActions(() => data.projectId, promotionConfigsQuery);
     const loading = $derived(landscapesQuery.loading || stagesQuery.loading);
     const error = $derived(landscapesQuery.error ?? stagesQuery.error);
     const status = $derived.by(() => {

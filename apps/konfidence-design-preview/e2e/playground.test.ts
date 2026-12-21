@@ -159,13 +159,21 @@ test("CodeMirror marks syntax and accessibility problems and clears recovered di
   await page.goto("/#component-Button");
   const example = exampleFor(page, "Button", "Variants");
   const editor = await openCode(example);
-  await editor.fill("<p>unclosed");
+  await expect(example.locator(".cm-gutter-lint")).toHaveCount(1);
+  const edit = async (source: string): Promise<void> => {
+    // Use CodeMirror's selection state, not fill()'s transient DOM selection.
+    await editor.press("ControlOrMeta+a");
+    await page.keyboard.insertText(source);
+    await expect(editor).toHaveText(source);
+  };
+  await edit("<p>unclosed");
   await expect(example.locator(".cm-diagnostic-error")).toBeVisible();
   await expect(example.locator(".cm-lintRange-error")).toHaveCount(1);
-  await editor.fill("<img />");
+  await edit("<img />");
   await expect(example.locator(".cm-diagnostic-warning").filter({ hasText: "alt" })).toBeVisible();
-  await editor.fill("<p>Valid</p>");
+  await edit("<p>Valid</p>");
   await expect(example.locator(".cm-diagnostic-error, .cm-diagnostic-warning")).toHaveCount(0);
+  await expect(example.locator(".cm-lintRange-error, .cm-lintRange-warning")).toHaveCount(0);
   await example.getByRole("tab", { exact: true, name: "Preview" }).click();
   await expect(example.frameLocator("iframe").getByText("Valid", { exact: true })).toBeVisible();
 });

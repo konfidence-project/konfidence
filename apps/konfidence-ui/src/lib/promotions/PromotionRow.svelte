@@ -1,15 +1,16 @@
 <script lang="ts">
     import { SelectableRow, StatusBadge } from "@konfidence/design-system/components";
     import type { Promotion } from "./promotions.ts";
-    import { approvalGate, isActionable, statusLabel, statusTone } from "./promotions.ts";
+    import { approvalGate, canChangePromotion, statusLabel, statusTone } from "./promotions.ts";
     import PromotionActions from "./PromotionActions.svelte";
     import GateProgress from "./GateProgress.svelte";
     import { vectorLabel } from "./vector-label.ts";
 
     interface Props {
         promotion: Promotion;
+        fallbackFocus?: () => HTMLElement | undefined;
     }
-    let { promotion }: Props = $props();
+    let { promotion, fallbackFocus }: Props = $props();
 </script>
 
 <div data-row-id={promotion.id}>
@@ -26,7 +27,7 @@
     </span>
     {#snippet actions()}
         {#if promotion.gates}<GateProgress gates={promotion.gates} />{/if}
-        {#if isActionable(promotion)}<PromotionActions />{/if}
+        {#if canChangePromotion(promotion)}<PromotionActions {promotion} {fallbackFocus} />{/if}
     {/snippet}
 </SelectableRow>
 </div>

@@ -2,14 +2,14 @@
 // credentials.Resolver that the OCM runtime can use to authenticate against
 // OCI registries and resolve signing key material.
 //
-// The single entry point is [ResolverFromCredentials]. It accepts a
-// *konfidence.Credentials value read from a CR spec, reads the referenced
-// Secrets and ConfigMaps from the Kubernetes API, and assembles an OCM
-// credential graph. The graph is returned as a [credentials.Resolver] that
-// both [pkg/ocm/repository] (OCI transport) and [pkg/ocm/crypto] (signature
+// The single entry point is [ResolverFromOCMCryptoConfig]. It accepts a
+// *konfidence.OCMCryptoConfig value read from a CR spec, reads the referenced
+// Secrets from the Kubernetes API, and assembles an OCM credential graph.
+// The graph is returned as a [credentials.Resolver] that both
+// [pkg/ocm/repository] (OCI transport) and [pkg/ocm/crypto] (signature
 // verification and signing) consume via their respective WithResolver methods.
 //
-// When creds is nil or creds.OCM is nil the function returns (nil, nil).
+// When cfg is nil or all secret refs are nil the function returns (nil, nil).
 // A nil resolver propagates to the builder layer where each builder decides
 // the correct behaviour: [VerifierBuilder] passes nil through to the internal
 // OCM verifier which substitutes the system trust store; [SignerBuilder] rejects nil when

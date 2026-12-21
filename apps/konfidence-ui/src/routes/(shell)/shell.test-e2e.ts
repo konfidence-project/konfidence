@@ -127,6 +127,7 @@ test.describe("application shell", () => {
 
     const signOut = page.getByTestId("sign-out");
     await expect(signOut).toBeVisible();
+    await expect(page.getByRole("menu")).toBeFocused();
     // Zag/Skeleton menu items use `[data-highlighted]` (roving tabindex) rather
     // than DOM focus. Pressing Enter on the highlighted item selects it.
     await expect(signOut).toHaveAttribute("data-highlighted", "");

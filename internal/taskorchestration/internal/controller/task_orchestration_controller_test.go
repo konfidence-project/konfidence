@@ -156,7 +156,8 @@ var _ = Describe("Task Orchestration Controller", func() {
 				},
 			}
 
-			CreateArtifactDeployment(ctx, k8sClient, ArtifactDeployment2, Namespace, artifactDeployment2Tasks)
+			secondArtifactType := konfidence.MustArtifactType("chart.example.com")
+			CreateArtifactDeployment(ctx, k8sClient, ArtifactDeployment2, Namespace, artifactDeployment2Tasks, secondArtifactType)
 
 			artifactDeployment2 := &konfidence.ArtifactDeployment{}
 			artifactDeployment2LookupKey := types.NamespacedName{Name: ArtifactDeployment2, Namespace: Namespace}
@@ -230,6 +231,8 @@ var _ = Describe("Task Orchestration Controller", func() {
 			taskExecution1 := GetTaskExecutionWithTaskName(Task1, taskExecutions.Items)
 			Expect(taskExecution0).ToNot(BeNil())
 			Expect(taskExecution1).ToNot(BeNil())
+			Expect(taskExecution0.Spec.ArtifactType).To(Equal(artifactDeployment1.Spec.ArtifactType))
+			Expect(taskExecution1.Spec.ArtifactType).To(Equal(secondArtifactType))
 
 			// mark task0 as successful
 			SetTaskExecutionStatus(ctx, k8sClient, taskExecution0, konfidence.TaskSucceeded)
@@ -254,6 +257,8 @@ var _ = Describe("Task Orchestration Controller", func() {
 			// now taskExecution2 should have been created
 			taskExecution2 = GetTaskExecutionWithTaskName(Task2, taskExecutions.Items)
 			Expect(taskExecution2).ToNot(BeNil())
+			Expect(taskExecution2.Spec.ArtifactType).To(Equal(secondArtifactType))
+			Expect(taskExecution2.Spec.DependsOn).To(ConsistOf(Task0, Task1))
 
 			// mark task2 as successful
 			SetTaskExecutionStatus(ctx, k8sClient, taskExecution2, konfidence.TaskSucceeded)
@@ -268,6 +273,8 @@ var _ = Describe("Task Orchestration Controller", func() {
 			taskExecution4 := GetTaskExecutionWithTaskName(Task4, taskExecutions.Items)
 			Expect(taskExecution3).ToNot(BeNil())
 			Expect(taskExecution4).ToNot(BeNil())
+			Expect(taskExecution3.Spec.ArtifactType).To(Equal(artifactDeployment1.Spec.ArtifactType))
+			Expect(taskExecution4.Spec.ArtifactType).To(Equal(secondArtifactType))
 
 			// mark task4 as successful
 			SetTaskExecutionStatus(ctx, k8sClient, taskExecution4, konfidence.TaskSucceeded)

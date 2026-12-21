@@ -97,18 +97,42 @@ test("modified search-result clicks preserve the current page and open a default
   const newTab = await opened;
   await expect(search).toHaveValue("Dialog");
   await expect(page.locator("#component-KpiTile")).toBeVisible();
-  await expect(
-    newTab.locator("#component-Dialog").getByRole("heading", { exact: true, name: "Dialog" }),
-  ).toBeInViewport();
-  const legend = newTab.getByRole("group", { exact: true, name: "Component status legend" });
-  await expect(legend.getByRole("button", { exact: true, name: "Implemented" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(legend.getByRole("button", { exact: true, name: "Planned" })).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
+  // Playwright can retain a pending-navigation marker for this Chromium popup
+  // after it has rendered. Read the actual DOM without disabling navigation checks globally.
+  await expect
+    .poll(() =>
+      newTab.evaluate(() => {
+        const heading = document.querySelector("#component-Dialog h2");
+        const bounds = heading?.getBoundingClientRect();
+        const buttons = [
+          ...document.querySelectorAll('[aria-label="Component status legend"] button'),
+        ];
+        const pressed = (name: string) =>
+          buttons
+            .find((button) => button.textContent?.trim() === name)
+            ?.getAttribute("aria-pressed");
+        return {
+          hash: location.hash,
+          implemented: pressed("Implemented"),
+          planned: pressed("Planned"),
+          targetInViewport:
+            heading?.textContent?.trim() === "Dialog" &&
+            bounds !== undefined &&
+            bounds.width > 0 &&
+            bounds.height > 0 &&
+            bounds.right > 0 &&
+            bounds.left < innerWidth &&
+            bounds.bottom > 0 &&
+            bounds.top < innerHeight,
+        };
+      }),
+    )
+    .toEqual({
+      hash: "#component-Dialog",
+      implemented: "true",
+      planned: "false",
+      targetInViewport: true,
+    });
   await newTab.close();
 });
 

@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
-	"github.com/go-logr/logr"
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	"github.com/konfidence-project/konfidence/internal/vectoractivation/internal/activation"
 	leaselock "github.com/konfidence-project/konfidence/internal/vectoractivation/internal/lock"
@@ -33,6 +33,26 @@ type VectorActivationReconciler struct {
 	Config       *rest.Config
 	ControllerID string
 	Recorder     events.EventRecorder
+	// Deadline overrides konfidence.DefaultActivationDeadline when set.
+	Deadline time.Duration
+}
+
+func (r *VectorActivationReconciler) deadline() time.Duration {
+	if r.Deadline > 0 {
+		return r.Deadline
+	}
+	return konfidence.DefaultActivationDeadline
+}
+
+// oldestCreation is when the activation started its executions, zero without any.
+func oldestCreation(executions *konfidence.ActivationTaskExecutionList) time.Time {
+	var oldest time.Time
+	for _, e := range executions.Items {
+		if created := e.CreationTimestamp.Time; oldest.IsZero() || created.Before(oldest) {
+			oldest = created
+		}
+	}
+	return oldest
 }
 
 const (
@@ -80,6 +100,10 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return r.cleanupVectorActivation(ctx, req, vectorActivation, stage)
 	}
 
+	// Renewals rerun this reconcile every few seconds. Events and the InProgress
+	// status are only written on the first run, so renewals only touch the lease.
+	firstRun := !meta.IsStatusConditionTrue(vectorActivation.Status.Conditions, konfidence.ActivationInProgress)
+
 	acquired, err := leaselock.AcquireResourceLease(
 		ctx, r.Client, string(vectorActivation.UID), req.Namespace, r.ControllerID, konfidence.VectorActivationKind, stage,
 	)
@@ -88,11 +112,14 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 	if !acquired {
 		log.Info("Lease not acquired, requeuing")
-		return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL}, nil
+		// Nothing signals a release, so poll as often as the holder renews.
+		return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL / 3}, nil
 	}
 	log.Info("Lease acquired")
-	r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "LeaseAcquired", "LeaseAcquired",
-		fmt.Sprintf("Lease acquired by controller %s for VectorActivation %s", r.ControllerID, vectorActivation.Name))
+	if firstRun {
+		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "LeaseAcquired", "LeaseAcquired",
+			fmt.Sprintf("Lease acquired by controller %s for VectorActivation %s", r.ControllerID, vectorActivation.Name))
+	}
 
 	activeStageVersionUsage, err := usage.GetCurrentActiveUsage(ctx, r.Client, stage)
 	if err != nil {
@@ -134,32 +161,32 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, err
 	}
 
-	if err := activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
-		Type:               konfidence.ActivationInProgress,
-		Status:             metav1.ConditionTrue,
-		Reason:             konfidence.ActivationInProgress,
-		Message:            "read in registrations, activation is in progress",
-		ObservedGeneration: vectorActivation.Generation,
-		LastTransitionTime: metav1.Now(),
-	}); err != nil {
-		return ctrl.Result{}, err
+	if firstRun {
+		if err := activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
+			Type:               konfidence.ActivationInProgress,
+			Status:             metav1.ConditionTrue,
+			Reason:             konfidence.ActivationInProgress,
+			Message:            "read in registrations, activation is in progress",
+			ObservedGeneration: vectorActivation.Generation,
+			LastTransitionTime: metav1.Now(),
+		}); err != nil {
+			return ctrl.Result{}, err
+		}
+		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ActivationInProgress", "ActivationInProgress",
+			fmt.Sprintf("VectorActivation %s is in progress", vectorActivation.Name))
 	}
-	r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ActivationInProgress", "ActivationInProgress",
-		fmt.Sprintf("VectorActivation %s is in progress", vectorActivation.Name))
 
 	executionsInActivation, err := activation.EnsureExecutionsForRegistrations(ctx, r.Client, req.Namespace, registrationList, vectorActivation)
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("could not create executions: %w", err)
 	}
-	r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ExecutionsEnsured", "ExecutionsEnsured",
-		fmt.Sprintf("Ensured %d executions for %d registrations", len(executionsInActivation.Items), len(registrationList.Items)))
-
-	allExecutionsSucceeded, err := r.checkExecutionsStatusAndPatchOnFailure(ctx, vectorActivation, executionsInActivation, log)
-	if err != nil {
-		return ctrl.Result{}, err
+	if firstRun {
+		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ExecutionsEnsured", "ExecutionsEnsured",
+			fmt.Sprintf("Ensured %d executions for %d registrations", len(executionsInActivation.Items), len(registrationList.Items)))
 	}
 
-	if allExecutionsSucceeded {
+	allSucceeded, allDone, failed := executionOutcome(executionsInActivation)
+	if allSucceeded {
 		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ExecutionsSucceeded", "ExecutionsSucceeded",
 			fmt.Sprintf("All executions in VectorActivation %s succeeded", vectorActivation.Name))
 		log.Info("all executions in activation succeeded")
@@ -188,43 +215,60 @@ func (r *VectorActivationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 
 		r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ActivationSucceeded", "ActivationSucceeded", successMessage)
 		log.Info(successMessage)
+		return ctrl.Result{}, nil
 	}
 
-	return ctrl.Result{}, nil
+	started := oldestCreation(executionsInActivation)
+	pastDeadline := !started.IsZero() && time.Since(started) > r.deadline()
+	// A failed execution fails the activation only once the others are done or
+	// the deadline passed, so the lease is not released next to running ones.
+	// The failure then wins over the deadline as the reason.
+	if failed != "" && (allDone || pastDeadline) {
+		return ctrl.Result{}, r.fail(ctx, vectorActivation, konfidence.ActivationTaskExecutionFailed,
+			fmt.Sprintf("ActivationTaskExecution failed: %s", failed))
+	}
+	if pastDeadline {
+		// The executions are left running; the final status releases the lease.
+		return ctrl.Result{}, r.fail(ctx, vectorActivation, konfidence.ActivationFailedReasonDeadlineExceeded,
+			fmt.Sprintf("executions did not finish within %s", r.deadline()))
+	}
+
+	// Nothing else reliably reconciles this activation while its executions run.
+	// Requeue every third of the TTL to renew the lease, so it lasts until the
+	// deadline even past one late reconcile, and to notice the deadline at all.
+	return ctrl.Result{RequeueAfter: leaselock.DefaultLeaseTTL / 3}, nil
 }
 
-func (r *VectorActivationReconciler) checkExecutionsStatusAndPatchOnFailure(
-	ctx context.Context,
-	vectorActivation *konfidence.VectorActivation,
-	executionsInActivation *konfidence.ActivationTaskExecutionList,
-	log logr.Logger,
-) (bool, error) {
-	allExecutionsSucceeded := true
-
-	for _, exec := range executionsInActivation.Items {
-		if meta.IsStatusConditionTrue(exec.Status.Conditions, konfidence.ActivationTaskExecutionFailed) {
-			msg := fmt.Sprintf("ActivationTaskExecution failed: %s", exec.Name)
-			log.Info(msg)
-			if err := activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
-				Type:               konfidence.ActivationFailed,
-				Status:             metav1.ConditionTrue,
-				Reason:             konfidence.ActivationTaskExecutionFailed,
-				Message:            msg,
-				ObservedGeneration: vectorActivation.Generation,
-				LastTransitionTime: metav1.Now(),
-			}); err != nil {
-				return false, err
+// executionOutcome reports whether all executions succeeded, whether all are
+// done, and the name of the first failed one, empty if none failed.
+func executionOutcome(executions *konfidence.ActivationTaskExecutionList) (allSucceeded, allDone bool, failed string) {
+	allSucceeded, allDone = true, true
+	for _, exec := range executions.Items {
+		switch {
+		case meta.IsStatusConditionTrue(exec.Status.Conditions, konfidence.ActivationTaskExecutionSucceeded):
+		case meta.IsStatusConditionTrue(exec.Status.Conditions, konfidence.ActivationTaskExecutionFailed):
+			allSucceeded = false
+			if failed == "" {
+				failed = exec.Name
 			}
-			r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeNormal, "ActivationFailed", "ActivationFailed",
-				fmt.Sprintf("VectorActivation %s failed because execution %s failed", vectorActivation.Name, exec.Name))
-			allExecutionsSucceeded = false
-		}
-		if !meta.IsStatusConditionTrue(exec.Status.Conditions, konfidence.ActivationTaskExecutionSucceeded) {
-			allExecutionsSucceeded = false
-			break
+		default:
+			allSucceeded, allDone = false, false
 		}
 	}
-	return allExecutionsSucceeded, nil
+	return allSucceeded, allDone, failed
+}
+
+// fail sets the final Failed status; the next reconcile releases the lease.
+func (r *VectorActivationReconciler) fail(ctx context.Context, vectorActivation *konfidence.VectorActivation, reason, msg string) error {
+	logf.FromContext(ctx).Info(msg)
+	r.Recorder.Eventf(vectorActivation, nil, corev1.EventTypeWarning, reason, "ActivationFailed", msg)
+	return activation.UpdateVectorActivationStatus(ctx, r.Client, vectorActivation, metav1.Condition{
+		Type:               konfidence.ActivationFailed,
+		Status:             metav1.ConditionTrue,
+		Reason:             reason,
+		Message:            msg,
+		ObservedGeneration: vectorActivation.Generation,
+	})
 }
 
 func (r *VectorActivationReconciler) LoadActivationContextData(

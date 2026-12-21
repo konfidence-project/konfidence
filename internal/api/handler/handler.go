@@ -25,11 +25,8 @@ import (
 	stagedomain "github.com/konfidence-project/konfidence/internal/stage"
 	vectordeploymentdomain "github.com/konfidence-project/konfidence/internal/vectordeployment"
 	vectorpromotiondomain "github.com/konfidence-project/konfidence/internal/vectorpromotion"
-	"github.com/konfidence-project/konfidence/pkg/ocm/content"
-	pkgcredentials "github.com/konfidence-project/konfidence/pkg/ocm/credentials"
+	pkgcontent "github.com/konfidence-project/konfidence/pkg/ocm/content"
 	"github.com/konfidence-project/konfidence/pkg/ocm/crypto"
-	pkgocm "github.com/konfidence-project/konfidence/pkg/ocm/repository"
-	ocmcredentials "ocm.software/open-component-model/bindings/go/credentials"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -74,13 +71,22 @@ func NewAPIHandler(ctx context.Context, logger *slog.Logger, k8sClient client.Cl
 		}
 	}
 
-	ocmReader, err := buildOCMReader(ctx, logger, k8sClient)
+	log := logr.FromSlogHandler(logger.Handler())
+	verifier, err := crypto.NewVerifierBuilder().WithLogger(log).Build()
 	if err != nil {
-		return nil, fmt.Errorf("build OCM reader: %w", err)
+		return nil, fmt.Errorf("build OCM verifier: %w", err)
+	}
+
+	cacheSize := envIntOr("KONFIDENCE_API_OCM_CACHE_SIZE", 500)
+	tagTTL := envDurationOr("KONFIDENCE_API_OCM_CACHE_TAG_TTL", 5*time.Minute)
+	maxTTL := envDurationOr("KONFIDENCE_API_OCM_CACHE_MAX_TTL", time.Hour)
+	ocmCache, err := pkgcontent.NewContentCache(cacheSize, tagTTL, maxTTL)
+	if err != nil {
+		return nil, fmt.Errorf("build OCM content cache: %w", err)
 	}
 
 	project := newProjectHandler(projectRepo, landscapeRepo, stageRepo, artifactDeploymentRepo,
-		vectorDeploymentRepo, vectorPromotionRepo, vectorPromotionConfigRepo, ocmReader)
+		vectorDeploymentRepo, vectorPromotionRepo, vectorPromotionConfigRepo, k8sClient, log, verifier, ocmCache)
 	api := &apiHandler{
 		authFlowHandler: authFlow,
 		projectHandler:  *project,
@@ -88,74 +94,6 @@ func NewAPIHandler(ctx context.Context, logger *slog.Logger, k8sClient client.Cl
 	}
 
 	return middleware.Authenticator(logger, sessionStore, authRepo, cfg, api.handler())
-}
-
-// buildOCMReader builds a content.Reader for the API server. It reuses the
-// same credential secret conventions as the vectordeployment controller, but
-// reads its own env vars so the API and controller can be tuned independently.
-// Verification is disabled when no signature env vars are set.
-func buildOCMReader(ctx context.Context, logger *slog.Logger, k8sClient client.Client) (content.Reader, error) {
-	resolver, err := buildOCMResolver(ctx, k8sClient)
-	if err != nil {
-		return nil, fmt.Errorf("build OCM credentials resolver: %w", err)
-	}
-
-	log := logr.FromSlogHandler(logger.Handler())
-	ocmClient, err := pkgocm.NewOciClientBuilder().
-		WithLogger(log).
-		WithResolver(resolver).
-		Build(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("build OCI client: %w", err)
-	}
-
-	verifier, err := crypto.NewVerifierBuilder().WithLogger(log).Build()
-	if err != nil {
-		return nil, fmt.Errorf("build OCM verifier: %w", err)
-	}
-
-	vectorSpecs := loadSignatureSpecs("KONFIDENCE_API_VECTOR_SIGNATURES")
-	artifactSpecs := loadSignatureSpecs("KONFIDENCE_API_ARTIFACT_SIGNATURES")
-
-	reader := content.NewReader(ocmClient, verifier, resolver, vectorSpecs, artifactSpecs)
-
-	cacheSize := envIntOr("KONFIDENCE_API_OCM_CACHE_SIZE", 500)
-	tagTTL := envDurationOr("KONFIDENCE_API_OCM_CACHE_TAG_TTL", 5*time.Minute)
-	return content.NewCachingReader(reader, cacheSize, tagTTL)
-}
-
-// buildOCMResolver loads the optional registry-credentials secret.
-// Secret location is controlled by KONFIDENCE_API_CREDENTIALS_SECRET_NAME and
-// KONFIDENCE_API_CREDENTIALS_SECRET_NAMESPACE. Returns (nil, nil) when unset.
-func buildOCMResolver(ctx context.Context, k8sClient client.Client) (ocmcredentials.Resolver, error) {
-	secretName := os.Getenv("KONFIDENCE_API_CREDENTIALS_SECRET_NAME")
-	secretNs := os.Getenv("KONFIDENCE_API_CREDENTIALS_SECRET_NAMESPACE")
-
-	switch {
-	case secretName != "" && secretNs == "":
-		return nil, fmt.Errorf("KONFIDENCE_API_CREDENTIALS_SECRET_NAME is set but KONFIDENCE_API_CREDENTIALS_SECRET_NAMESPACE is missing")
-	case secretName == "" && secretNs != "":
-		return nil, fmt.Errorf("KONFIDENCE_API_CREDENTIALS_SECRET_NAMESPACE is set but KONFIDENCE_API_CREDENTIALS_SECRET_NAME is missing")
-	case secretName == "":
-		return nil, nil
-	}
-
-	return pkgcredentials.ResolverFromRefs(ctx, k8sClient, secretNs, []pkgcredentials.Ref{{Name: secretName}})
-}
-
-func loadSignatureSpecs(envVar string) []crypto.SignatureSpec {
-	val := strings.TrimSpace(os.Getenv(envVar))
-	if val == "" {
-		return nil
-	}
-	parts := strings.Split(val, ",")
-	specs := make([]crypto.SignatureSpec, 0, len(parts))
-	for _, p := range parts {
-		if n := strings.TrimSpace(p); n != "" {
-			specs = append(specs, crypto.DefaultSignatureSpec(n, nil))
-		}
-	}
-	return specs
 }
 
 func envIntOr(key string, fallback int) int {

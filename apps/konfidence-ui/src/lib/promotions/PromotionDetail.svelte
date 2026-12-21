@@ -11,7 +11,10 @@
     let { projectId, promotion, landscapes }: Props = $props();
     const approval = $derived(approvalGate(promotion));
     const approvalLabels: Record<string, string> = { Error: "Approval gate error", Pending: "Awaiting approval", Satisfied: "Approved" };
-    const approvalLabel = $derived(approval ? approvalLabels[approval.state] ?? approval.state ?? "Unknown" : "No explicit-approval gate recorded");
+    const approvalLabel = $derived.by(() => {
+        if (promotion.override) { return "See the recorded gate state below; an operator decision overrides the normal gate flow."; }
+        return approval ? approvalLabels[approval.state] ?? approval.state ?? "Unknown" : "No explicit-approval gate recorded";
+    });
     const fieldClass = "min-w-0 text-compact text-content-primary [overflow-wrap:anywhere]";
 </script>
 
@@ -41,7 +44,15 @@
         {#if approval?.message}<dt class="text-content-tertiary">Approval message</dt><dd class={fieldClass}>{approval.message}</dd>{/if}
     </dl>
     </section>
-    <PromotionGates gates={promotion.gates} />
+    {#if promotion.override}
+        <section aria-label="Operator decision" class="flex flex-col gap-3 rounded-[var(--card-radius)] border border-outline-subtle bg-surface-subtle p-4">
+            <h3 class="m-0 text-compact font-semibold">{promotion.override.type === "Reject" ? "Rejection recorded" : "Gates bypassed"}</h3>
+            <p class="m-0 whitespace-pre-wrap text-compact [overflow-wrap:anywhere]">{promotion.override.reason}</p>
+            <p class="m-0 text-meta text-content-secondary [overflow-wrap:anywhere]">Recorded by {promotion.override.setBy} · {formatTimestamp(promotion.override.setAt)}</p>
+            <p class="m-0 text-meta text-content-secondary">Gate states below are the recorded checks, not the operator decision.</p>
+        </section>
+    {/if}
+    <PromotionGates gates={promotion.gates} approvalRequired={!promotion.override && promotion.status === "Waiting"} />
     {#key JSON.stringify([projectId, promotion.id, promotion.target, promotion.vector])}
         <PromotionChanges {projectId} {promotion} />
     {/key}

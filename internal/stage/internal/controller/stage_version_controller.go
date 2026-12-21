@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
@@ -312,6 +313,7 @@ func (r *StageVersionReconciler) constructVectorActivation(
 			StageVersion:     stageVersion.Name,
 			Vector:           stageVersion.Spec.Vector,
 			VectorDeployment: vectorDeployment.Name,
+			ArtifactTypes:    slices.Clone(vectorDeployment.Status.ArtifactTypes),
 		},
 	}
 

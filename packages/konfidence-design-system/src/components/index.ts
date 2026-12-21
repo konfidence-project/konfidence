@@ -36,5 +36,6 @@ export { default as Table } from "./Table/Table.svelte";
 export { default as TableCell } from "./Table/TableCell.svelte";
 export { default as TableHeaderCell } from "./Table/TableHeaderCell.svelte";
 export { default as TableRow } from "./Table/TableRow.svelte";
+export { default as Textarea } from "./Textarea/Textarea.svelte";
 export { default as TopBar } from "./TopBar/TopBar.svelte";
 export { default as TogglePill } from "./TogglePill/TogglePill.svelte";
