@@ -12,6 +12,7 @@ import (
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	"github.com/konfidence-project/konfidence/pkg/observability"
 	"github.com/konfidence-project/konfidence/pkg/ocm/crypto"
+	ocmdescriptor "github.com/konfidence-project/konfidence/pkg/ocm/descriptor"
 	pkgocm "github.com/konfidence-project/konfidence/pkg/ocm/repository"
 	"github.com/konfidence-project/konfidence/pkg/ocm/util"
 	"ocm.software/open-component-model/bindings/go/credentials"
@@ -194,9 +195,16 @@ func (a Adapter) GetArtifactManifestByReference(ctx context.Context, ref compref
 			fmt.Errorf("unable to verify ocm descriptor for reference (%s): %w", ref.String(), verifyErr))
 	}
 
+	// Deployers receive the descriptor exactly as it was just verified. Dropping or rewriting anything here, the
+	// Konfidence manifests included, would leave them with a descriptor its signatures no longer cover.
+	descriptorJSON, err := ocmdescriptor.Encode(&descriptor)
+	if err != nil {
+		return controller.ArtifactManifest{}, permanent(konfidence.VectorDeploymentStalledReasonManifestInvalid,
+			fmt.Errorf("failed to encode descriptor of component %s: %w", ref.String(), err))
+	}
+
 	var konfidenceArtifactManifest *controller.ArtifactManifest
 	var taskManifests []controller.TaskManifest
-	artifactResources := make([]controller.OCMResource, 0, len(descriptor.Component.Resources))
 
 	var repositoryJSON []byte
 	if ref.Repository != nil {
@@ -258,43 +266,6 @@ func (a Adapter) GetArtifactManifestByReference(ctx context.Context, ref compref
 				DependsOn: konfidenceTaskManifestDto.DependsOn,
 				Spec:      string(konfidenceTaskManifestDto.Spec),
 			})
-
-		default:
-			if resource.Access == nil {
-				return controller.ArtifactManifest{}, permanent(konfidence.VectorDeploymentStalledReasonManifestInvalid,
-					fmt.Errorf("missing access spec for resource %s in component %s", resource.Name, ref.String()))
-			}
-			data, err := json.Marshal(resource.Access)
-			if err != nil {
-				return controller.ArtifactManifest{}, permanent(konfidence.VectorDeploymentStalledReasonManifestInvalid,
-					fmt.Errorf("failed to marshal access spec for resource %s in component %s: %w", resource.Name, ref.String(), err))
-			}
-
-			labels := make([]controller.OCMLabel, len(resource.Labels))
-			for j, l := range resource.Labels {
-				labels[j] = controller.OCMLabel{
-					Name:    l.Name,
-					Value:   l.Value,
-					Signing: l.Signing,
-					Version: l.Version,
-				}
-			}
-			var digest *controller.OCMDigest
-			if resource.Digest != nil {
-				digest = &controller.OCMDigest{
-					HashAlgorithm:          resource.Digest.HashAlgorithm,
-					NormalisationAlgorithm: resource.Digest.NormalisationAlgorithm,
-					Value:                  resource.Digest.Value,
-				}
-			}
-
-			artifactResources = append(artifactResources, controller.OCMResource{
-				Name:    resource.Name,
-				Type:    resource.Type,
-				Content: data,
-				Labels:  labels,
-				Digest:  digest,
-			})
 		}
 	}
 
@@ -304,7 +275,7 @@ func (a Adapter) GetArtifactManifestByReference(ctx context.Context, ref compref
 	}
 
 	konfidenceArtifactManifest.Tasks = taskManifests
-	konfidenceArtifactManifest.Resources = artifactResources
+	konfidenceArtifactManifest.DescriptorJSON = descriptorJSON
 	konfidenceArtifactManifest.Repository = repositoryJSON
 
 	return *konfidenceArtifactManifest, nil

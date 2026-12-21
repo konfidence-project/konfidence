@@ -2,6 +2,7 @@ package controller_test
 
 import (
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
+	testocm "github.com/konfidence-project/konfidence/pkg/testutil/ocm"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
@@ -29,7 +30,11 @@ var _ = Describe("ArtifactDeployment deployment-result uniqueness", func() {
 			Spec: konfidence.ArtifactDeploymentSpec{
 				ArtifactType:  konfidence.MustArtifactType("helm.konfidence.cloud"),
 				TaskManifests: []konfidence.TaskManifest{},
-				Component:     konfidence.OCMComponent{Name: "github.com/acme/svc", Version: "1.0.0"},
+				Component: konfidence.OCMComponent{
+					Name:       "github.com/acme/svc",
+					Version:    "1.0.0",
+					Descriptor: runtime.RawExtension{Raw: testocm.EncodedDescriptor("github.com/acme/svc", "1.0.0")},
+				},
 			},
 		}
 	}

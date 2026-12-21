@@ -173,16 +173,47 @@ metadata:
   namespace: default
 spec:
   artifactType: helm.konfidence.cloud
-  component: # TODO: will be refined with https://github.com/konfidence-project/konfidence/issues/397
+  taskManifests: []
+  component:
     name: konfidence.cloud/podinfo-example
-    resources:
-      - content:
-          imageReference: https://stefanprodan.github.io/podinfo:6.9.1
-          type: ociArtifact
-        name: sample-service-1-helm-chart
-        type: helmChart
     version: 1.0.0
+    descriptor:
+      meta:
+        schemaVersion: v2
+      component:
+        name: konfidence.cloud/podinfo-example
+        version: 1.0.0
+        provider: konfidence.cloud
+        repositoryContexts: []
+        resources:
+          - name: konfidence-manifest
+            version: 1.0.0
+            type: cloud.konfidence.artifact.manifest
+            relation: local
+            access:
+              type: localBlob/v1
+              localReference: sha256:1f0e1f6c7b6d1b7a3f2a3d5d1d3c5c8e0a4b7b2f6c9d0e1f2a3b4c5d6e7f8091
+              mediaType: application/yaml
+          - name: sample-service-1-helm-chart
+            version: 1.0.0
+            type: helmChart
+            relation: external
+            access:
+              type: helm
+              helmChart: podinfo:6.9.1
+              helmRepository: https://stefanprodan.github.io/podinfo
+        sources: []
+        componentReferences: []
 ```
+
+`spec.component.descriptor` is the OCM component descriptor of the artifact in schema version `v2`, as a JSON object.
+It is always present.
+Core writes it unchanged after it has verified the signatures it is configured to check, so a deployer can verify the signatures again.
+The Kubernetes API server may reorder keys and reformat numbers. This does not affect the signatures, because OCM signs a canonical form of the descriptor.
+
+The descriptor contains every resource of the component version, including the artifact manifest and other resources that belong to Konfidence or to tooling the deployer does not know.
+A deployer MUST [0116] select the resources of its packaging contract by name or type and ignore all others.
+It reads access specifications, labels and digests of a resource from the descriptor.
 
 ### 3.1 Ownership and selection
 

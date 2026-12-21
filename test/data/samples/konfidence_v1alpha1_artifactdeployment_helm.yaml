@@ -4,15 +4,35 @@ metadata:
   name: e9cea9b3764b9adda065f85acd63a42f04b69de2d42e9b7e4f9556913bb37abb
   namespace: default
 spec:
-  component:
-    name: konfidence.cloud/podinfo-example
-    resources:
-      - content:
-          helmChart: podinfo:6.9.1
-          helmRepository: https://stefanprodan.github.io/podinfo
-          type: helm
-        name: sample-service-1-helm-chart
-        type: helmChart
-    version: 1.0.0
   artifactType: helm.konfidence.cloud
   taskManifests: [ ]
+  component:
+    name: konfidence.cloud/podinfo-example
+    version: 1.0.0
+    descriptor:
+      meta:
+        schemaVersion: v2
+      component:
+        name: konfidence.cloud/podinfo-example
+        version: 1.0.0
+        provider: konfidence.cloud
+        repositoryContexts: [ ]
+        resources:
+          - name: konfidence-manifest
+            version: 1.0.0
+            type: cloud.konfidence.artifact.manifest
+            relation: local
+            access:
+              type: localBlob/v1
+              localReference: sha256:1f0e1f6c7b6d1b7a3f2a3d5d1d3c5c8e0a4b7b2f6c9d0e1f2a3b4c5d6e7f8091
+              mediaType: application/yaml
+          - name: sample-service-1-helm-chart
+            version: 1.0.0
+            type: helmChart
+            relation: external
+            access:
+              type: helm
+              helmChart: podinfo:6.9.1
+              helmRepository: https://stefanprodan.github.io/podinfo
+        sources: [ ]
+        componentReferences: [ ]
