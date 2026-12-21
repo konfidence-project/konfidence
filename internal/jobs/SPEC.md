@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992, D-1010, D-1012, D-1027, D-1028, D-1030, D-1103, D-1200, D-1204, D-1206
+**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992, D-1010, D-1012, D-1027, D-1028, D-1030, D-1103, D-1200, D-1204, D-1206, D-1209
 **Implementation plan:** `docs/plans/09-jobs-broker.md`. Plan 12 adds the first catalog entries and `Raise`.
 
 A job is work that the core hands to one component, such as building a release.
@@ -128,6 +128,7 @@ var BuildRelease = jobs.NewKind[*jobsv1alpha1.BuildRelease](Builds).
 | `builds` | `builder` | `BuildRelease` | 15 min | 10 | Normal | `release.create` |
 | `keysets` | `signer` | `CheckKeysets` | 5 min | 3 | Background | `installation.operate` |
 | `keysets` | `signer` | `RotateKeyset` | 30 min | 10 | Background | `key.edit` |
+| `sign-release` | `signer` | `SignRelease` | 5 min | 10 | Normal | `release.create` |
 
 - `catalog.Schedules()` MUST hold two schedules.
   They are `jobs.Every(time.Minute, SweepRepositories)` (scanner spec §4) and `jobs.Every(24*time.Hour, CheckKeysets)`.
@@ -135,6 +136,8 @@ var BuildRelease = jobs.NewKind[*jobsv1alpha1.BuildRelease](Builds).
 - The keyset kinds come from signer spec §8. The signer subscribes to `keysets` from M2b on (D-1200).
 - `installation.operate` names no permission. It marks a kind whose jobs carry an empty scope (D-856, D-1030).
 - No component subscribes to `builds` before M2c. A `BuildRelease` waits there and uses no attempt (D-990).
+- M2a adds `SignRelease` with the values of signer spec §9. `FinishBuild` sets the priority of its build on the draft (D-910).
+- No component subscribes to `sign-release` before M2f. A `SignRelease` waits there and uses no attempt (D-1209).
 - An argument message MUST carry only IDs (D-241). Review checks this rule.
 - D-251 names the four priorities.
 
@@ -650,7 +653,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.10.0 does not cover these cases
+## 17. Version 0.11.0 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
