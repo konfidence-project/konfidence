@@ -16,5 +16,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `ReportGrants` carries the full set of operator decisions, signed by the bridge key. The bridge sends it after each change and once after enrolment.
 - The core ignores an older report, and a project of another organisation or an unknown one. A missing project keeps its grant.
 - A refusal wins over `every_project` (D-970). Dropping `every_project` ends the grants that only it gave (D-971).
+- The MVP has no transparency log. A sync carries no checkpoint and no proof, and their field numbers stay reserved (D-1250).
+- Every keyset still carries its log key, so its format stays stable.
 - Each error code has one reaction of the bridge, as section 14 lists.
 - Tests of the core drive the calls through `bridge/bridgefake`. Tests of the bridge use the real bridge with the fake adapter.

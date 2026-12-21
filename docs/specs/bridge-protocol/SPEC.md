@@ -1,6 +1,6 @@
 # Bridge protocol specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968, D-970, D-971, D-973. Also D-1002, D-1003
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968, D-970, D-971, D-973. Also D-1002, D-1003, D-1250 to D-1255
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 This spec fixes how the core and a bridge talk, and the signed formats that every carrier moves.
@@ -25,7 +25,6 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Slot | One copy of an application on one landscape. In an intent, it names a release manifest (D-466). |
 | Release manifest | The signed list of charts and images of one release (D-383). |
 | Attestation | The signed head and the leaves that report every slot (D-365, D-371). |
-| Checkpoint | The signed size and root of the Merkle log of one organisation (D-116, D-462, D-909). |
 | Token | The signed envelope that authenticates a bridge for one hour (D-455). |
 | Hold time | How long the core keeps a sync call open while nothing changes (D-465). |
 | Archive | One tar file in the OCI image layout for an airgapped or offline landscape (D-382). |
@@ -44,7 +43,7 @@ bridge                                   core (bridge port, behind the gateway)
   │ ◄──────────────────────────── token, valid 1 h
   │
   │ Sync(attestation counter, …) ──────────►  held up to the hold time
-  │ ◄──── intent, slots, keysets, checkpoint, consistency proof
+  │ ◄──── intent, slots, keysets
   │ FetchFile(digest) ─────────────────────►
   │ ◄───────────────────────── signed link of the store
   │ GET signed link ───────────────────────►  S3 store (D-148)
@@ -75,7 +74,7 @@ service BridgeService {
 | Enrol | one-time code, or a rotation statement | `oneof` enrolment or renewal (D-351) | landscape ID, keysets |
 | Challenge | nothing | landscape ID | nonce, expiry |
 | Authenticate | the signature over the nonce | envelope over `AuthProof` | token, expiry |
-| Sync | token | attestation counter, attestation if it rose, statements | intent, slots, keysets, checkpoint, proof |
+| Sync | token | attestation counter, attestation if it rose, statements | intent, slots, keysets |
 | Heartbeat | token | last applied intent number, newest keyset number (D-459) | empty |
 | FetchFile | token | file digest | signed link, expiry, size |
 | ReportGrants | token | envelope over `GrantReport` (D-962) | empty |
@@ -121,12 +120,14 @@ sig             = ML-DSA-65 over PAE(payload_type, payload), empty context
 | `application/vnd.konfidence.keyset.v1+protobuf` | `Keyset` | root keys, up to the threshold (D-352) |
 | `application/vnd.konfidence.intent.v1+protobuf` | `IntentHeader` | intent key |
 | `application/vnd.konfidence.manifest.v1+protobuf` | `ReleaseManifest` | manifest key (D-383) |
-| `application/vnd.konfidence.checkpoint.v1+protobuf` | `Checkpoint` | log key (D-462) |
 | `application/vnd.konfidence.attestation.v1+protobuf` | `AttestationHead` | bridge key |
 | `application/vnd.konfidence.rotation.v1+protobuf` | `RotationStatement` | old and new bridge key (D-348) |
 | `application/vnd.konfidence.auth-proof.v1+protobuf` | `AuthProof` | bridge key |
 | `application/vnd.konfidence.token.v1+protobuf` | `BridgeToken` | issuer key (D-455) |
 | `application/vnd.konfidence.grant-report.v1+protobuf` | `GrantReport` | bridge key (D-962) |
+
+- The payload type `application/vnd.konfidence.checkpoint.v1+protobuf` stays reserved for the transparency log (D-1250).
+- A message of the MVP MUST NOT use it. The log spec defines it after the MVP (D-1253).
 
 ## 6. A keyset carries every key that a bridge checks
 
@@ -139,7 +140,7 @@ message Keyset {
   PublicKey intent_key = 5;
   reserved 6;                        // the bundle key, dropped by D-899
   PublicKey manifest_key = 7;        // D-383
-  PublicKey log_key = 8;             // D-462
+  PublicKey log_key = 8;             // D-462. No checkpoint uses it in the MVP (D-1250)
   google.protobuf.Timestamp signed_at = 9;
 }
 
@@ -155,6 +156,7 @@ message PublicKey {
 - A keyset that changes the roots MUST also carry signatures of its own roots, up to its threshold.
 - Each key MUST name its algorithm, so a later algorithm can follow (D-353).
 - A sync MUST return every keyset above the number that the bridge sent, in ascending order.
+- Every keyset MUST carry its log key, although the MVP signs no checkpoint. The format then stays stable (D-1250).
 
 ## 7. Enrol and renewal share one call
 
@@ -241,15 +243,16 @@ message SyncRequest {
   repeated signed.v1alpha1.Annotation annotations = 5;  // unsigned (D-366)
   uint64 intent_number = 6;      // the newest intent the bridge holds
   uint64 keyset_number = 7;
-  uint64 checkpoint_size = 8;    // the size of the stored checkpoint
+  reserved 8;                    // checkpoint_size, until the transparency log (D-1250)
+  reserved "checkpoint_size";
 }
 
 message SyncResponse {
   signed.v1alpha1.Envelope intent = 1;        // absent: no change
   repeated bytes slots = 2;                   // serialized SlotIntent, sorted by slot ID
   repeated signed.v1alpha1.Envelope keysets = 3;
-  signed.v1alpha1.Envelope checkpoint = 4;
-  repeated bytes consistency_proof = 5;       // from checkpoint_size to the new size
+  reserved 4, 5;                              // checkpoint and consistency proof, until the transparency log (D-1250)
+  reserved "checkpoint", "consistency_proof";
 }
 ```
 
@@ -259,7 +262,6 @@ message SyncResponse {
 - The bridge MUST set its deadline 30 s above the hold time.
 - A bridge with a new attestation MUST cancel its held call and sync at once.
 - Each response with an intent MUST hold the whole intent (D-369).
-- Each response MUST carry the newest checkpoint and its consistency proof (D-132).
 - The core MUST answer an attestation at or below its stored counter with success and no effect (D-460).
 - Requests and responses MUST stay below 8 MiB before compression. Above that, the core answers `resource_exhausted` (D-467).
 - Both directions MUST use the gzip compression of Connect (D-456).
@@ -333,7 +335,7 @@ message SlotIntent {
   string values_digest = 7;
   string release_name = 8;         // D-368
   string namespace = 9;
-  string promotion_id = 10;        // points at the proof in the log
+  string promotion_id = 10;        // the promotion behind the slot. After the MVP, its log entry (D-1251)
   reserved 11;                     // the fast lane, dropped by D-494
 }
 ```
@@ -395,22 +397,10 @@ field hash = SHA-256(salt ‖ field bytes), with a salt of 16 random bytes per f
 | 5 | a serialized `LandscapeGates` message: name, outcome, and payload digest per gate |
 
 - Both trees MUST follow RFC 6962, section 2.1, with leaves sorted by slot ID (D-371, D-461).
-- A consistency proof MUST follow RFC 9162, section 2.1.4 (D-462).
 - The bridge MUST hash the slot bytes it received and MUST NOT re-encode them.
 - A disclosed field MUST carry its salt and its bytes. A redacted field MUST carry only its field hash (D-371).
 - The attestation head MUST carry the landscape ID, both counters, the root, and the leaf count.
 - The head MUST also carry the policy digest, the capabilities of the bridge, and a signed time (D-035, D-375).
-
-The checkpoint carries the body fields of C2SP `tlog-checkpoint` as protobuf (D-462):
-
-```proto
-message Checkpoint {          // signed by the log key
-  string origin = 1;           // names the log of one organisation (D-909)
-  uint64 size = 2;
-  bytes root_hash = 3;         // RFC 6962 root at this size
-  google.protobuf.Timestamp signed_at = 4;
-}
-```
 
 ## 12. Heartbeat and FetchFile stay small
 
@@ -524,9 +514,11 @@ These tests guard outcomes that an operator or a person in the control plane not
 | Change the hold time | yes | Raise the idle timeout of every proxy on the path first. |
 | Add a signature algorithm | no | Add it to `PublicKey.algorithm`, ship verifiers, then sign with it. |
 
-## 17. Version 0.6.0 does not cover these cases
+## 17. Version 0.7.0 does not cover these cases
 
-- Inclusion proofs of an intent in the log. The bridge checks only consistency (D-132).
+- The transparency log, its checkpoints, and its consistency and inclusion proofs. They come after the MVP (D-1250).
+- D-1251 to D-1255 hold the design of the log. D-116 and D-132 hold after the MVP.
+- The `Checkpoint` message. The log spec adds it with a keyset number (D-1253).
 - A list of revoked tokens. A token ends with its hour.
 - Compression other than gzip.
 - The RPC of the public API that imports an attestation file. The public API spec fixes it.
