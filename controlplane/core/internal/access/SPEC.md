@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846, D-915, D-916, D-919 to D-921, D-963, D-966
+**Version:** 0.10.1 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846, D-915, D-916, D-919 to D-921, D-963, D-966, D-999
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -178,7 +178,7 @@ func RequireSudo(ctx context.Context) error
 | `serviceaccount.edit` | service accounts and claim rules |
 | `project.create` | new projects |
 | `project.read` | a project and its settings |
-| `project.edit` | settings, repositories, credentials, and integrations |
+| `project.edit` | settings, repositories, credentials, registry entries, and integrations |
 | `application.read` | applications, releases, and promotions |
 | `application.edit` | applications, settings, and dependencies |
 | `rollout.edit` | the rollout graph after the create, and "feedback required" (D-416, D-921) |
@@ -455,7 +455,7 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.10.0 does not cover these cases
+## 18. Version 0.10.1 does not cover these cases
 
 - The events of the audit log (Q-398). P4b writes none, also not for "log out everywhere" (D-794).
 - Custom roles, group bindings, and service accounts (D-779). The caller `service account` does not exist yet.
