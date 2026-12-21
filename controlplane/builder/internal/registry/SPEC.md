@@ -1,6 +1,6 @@
 # Registries specification
 
-**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-123, D-154, D-363, D-364, D-497, D-510, D-526, D-735. Also D-982 to D-989, D-997 to D-1000
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-123, D-154, D-363, D-364, D-497, D-510, D-526, D-735. Also D-982 to D-989, D-997 to D-1000, D-1005, D-1006
 **Implementation plan:** none yet
 
 The worker pulls images and charts from source registries. This spec decides where each pull goes, and with which credential.
@@ -23,7 +23,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Pull | Every request of the worker for one reference: the digest, the manifests, and the blobs. |
 | Host | The registry part of a reference, read by the grammar of D-985. |
 | Docker Hub host set | `docker.io`, `index.docker.io`, `registry-1.docker.io`, and `auth.docker.io`, which count as one host (D-997). |
-| Login host | The host of the `realm` that a registry names in its `WWW-Authenticate` answer. |
+| Login host | The host of the `realm` that a registry names in its `WWW-Authenticate` answer. An entry MAY name it (D-1006). |
 | Mirror | A host that serves the pulls of another host, without a credential (D-983). |
 | Private host | A host on a private address that the configuration file lets the worker reach (D-983). |
 | Pull credential | A username and a sealed token from `GetPullCredentials` (entry spec §8). |
@@ -104,7 +104,7 @@ builder:
 
 - The worker MUST send a credential only to a host that its pattern matches (entry spec §6, D-984).
 - A credential of `docker.io` MAY reach every host of the Docker Hub host set, `auth.docker.io` included (D-997).
-- The worker MUST send it to a login host only when the pattern matches that host too.
+- A credential MUST reach a login host only when its pattern matches it, or its entry names it (D-1006).
 - Otherwise the pull MUST end with a message that names the login host and the pattern.
 - The worker MUST follow a redirect, such as a blob link to a CDN, without the credential.
 - A redirect to the host of the credential MUST also go without it.
@@ -138,7 +138,7 @@ A denial MUST name both causes: "does not exist or needs a credential" (D-987). 
 | --- | --- |
 | none | Add a registry entry for the host on Project settings › Registries. |
 | a registry entry | Check the token of the entry with its pattern. |
-| the GitHub fallback | Give the chart repository a classic token with `read:packages`, or add an entry for `ghcr.io`. |
+| the GitHub fallback | Give the classic token of the chart repository the scope `read:packages`, or add an entry for `ghcr.io`. |
 
 - A message MUST name the reference and the host. It MUST NOT name the token or the username.
 - A 429 MUST fail the attempt with a message that names the host and the reset time (D-986).
@@ -161,6 +161,8 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 | an image on a private address without a private host | the build ends, and the message names the host |
 | an image whose blob redirects to another host | the redirect carries no credential, and the build succeeds |
 | an `oci://` dependency on `ghcr.io`, the chart repository with a classic token | the build succeeds with the GitHub fallback |
+| a public image on `ghcr.io`, the chart repository with a classic token without `read:packages` | the build ends, and the message names `read:packages` (D-1005) |
+| a private image on `registry.gitlab.com`, an entry with the login host `gitlab.com` | the build succeeds, and the credential reaches only these two hosts |
 
 ## 11. The pulls change safely in these steps
 
@@ -170,10 +172,9 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 | Add a host to the Docker Hub host set | yes | Change sections 2 and 7 and the entry spec in one commit. |
 | Accept another manifest media type | yes | Add a test with a real image of that type. |
 
-## 12. Version 0.1.1 does not cover these cases
+## 12. Version 0.2.0 does not cover these cases
 
 - Cloud workload identity, so Amazon's registry stays unusable (D-998).
-- A registry whose login host differs from its host, other than Docker Hub, such as GitLab.
 - Plain HTTP to a registry.
 - A pull through a pull-through cache of the core.
 - The rewrite of image references on a landscape (D-376). Until then, a landscape pulls copied images from their source too.
