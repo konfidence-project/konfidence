@@ -1,6 +1,6 @@
 # Repository specification
 
-**Version:** 0.5.2 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938. Also D-984, D-998, D-1005, D-1016, D-1018, D-1019, D-1021, D-1025 to D-1028, D-1035, D-1036
+**Version:** 0.5.3 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938. Also D-984, D-998, D-1005, D-1016, D-1018, D-1019, D-1021, D-1025 to D-1028, D-1035, D-1036
 **Implementation plan:** `docs/plans/10-applications-api.md`. Plan 12 adds the scan state, the scan tables, `ScanRepository`, and `ScannerService`.
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.
@@ -221,7 +221,8 @@ message CreateCredentialRequest {
 
 ```go
 // ScanStates returns the scan state of each repository, for the sources of GetApplication.
-func ScanStates(ctx context.Context, q db.Reader, repositoryIDs []uuid.UUID) (map[uuid.UUID]ScanState, error)
+// The broker reads the job of scan_job_id, for SCANNING.
+func ScanStates(ctx context.Context, q db.Reader, b *broker.Broker, repositoryIDs []uuid.UUID) (map[uuid.UUID]ScanState, error)
 ```
 
 - `ScanRepository` MUST start a scan with the priority Interactive, whatever `next_scan_at` holds (scanner spec §10).
