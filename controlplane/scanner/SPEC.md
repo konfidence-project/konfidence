@@ -1,6 +1,6 @@
 # Scanner specification
 
-**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The scanner finds out which applications changed in Git and reports them to the core.
@@ -24,7 +24,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Path state | The Git object ID of each configured path at one commit. A missing path has the state "missing". |
 | Sweep | The periodic job that starts the due scans (D-519). |
 | Scan | One job that reads one repository for one project (D-520). |
-| Build | One attempt to make a release. It carries the release number from its start (D-495). |
+| Build | A release row in the state `building` (release spec §2). It carries its release number from its start (D-495). |
 
 ## 3. A scan lists refs first and fetches only on a change
 
@@ -106,13 +106,18 @@ service ScannerService {
 
 - `RecordScan` MUST compare the path states of each application with the recorded ones, and store the new ones.
 - A difference MUST create one build with the newest known commit of every source of the application (D-502).
-- The core MUST create the build, its release number, and the job `BuildRelease` in the transaction of `RecordScan`.
+- `RecordScan` MUST create the build through `StartBuild` of `release`, in its own transaction (release spec §5, D-990).
+- `StartBuild` takes the release number, writes one commit row per source, and enqueues `BuildRelease`.
+- A commit row MUST name the repository, the branch or the matching tag, and the tip (D-977).
+- The scanner checks no signature. The signed-commit mark of the row stays unchecked until M2c (D-761, D-990).
+- Until M2c runs a builder, `BuildRelease` waits in the queue `builds` and uses no attempt (D-990).
 - `RecordScan` MUST complete the job `ScanRepository` in the same transaction (D-555). The ack of the jobs library afterwards changes nothing.
 - An application whose path states stay the same MUST get no build, even if its repository has a new commit.
 - An application without a recorded state counts as changed. It MUST wait until each of its repositories has one scan.
 - The core MUST refuse the result of a scan that started before the last recorded scan of the same repository.
 - `RecordScan` MUST accept the same result twice.
 - Path states only decide whether a build starts. They are no part of the release hash, which the builder spec defines.
+- A build with the content of an earlier release joins that release at its hash (release spec §6, D-991).
 
 ## 8. A webhook only asks for a scan
 
@@ -174,7 +179,7 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 
 | Test | Outcome |
 | --- | --- |
-| a commit changes the chart of an application | one build starts, with that commit |
+| a commit changes the chart of an application | one build starts, with that commit, and the next release number |
 | a commit changes only a file outside the configured paths | no build starts |
 | one commit changes one of five applications in a repository | only that application gets a build |
 | three commits arrive between two scans | one build starts, for the newest |
@@ -196,7 +201,7 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | change how a path state is computed | no | Version the state. Record the new version without a build, then compare. |
 | add another Git host | yes | Add its host keys, its credential form, and its webhook check. |
 
-## 14. Version 0.1.0 does not cover these cases
+## 14. Version 0.2.0 does not cover these cases
 
 - The rate limits of GitHub for listing and fetching. Check them before the first load test.
 - GitHub Enterprise Server, and every Git host other than `github.com`.
