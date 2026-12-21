@@ -1,6 +1,6 @@
 # Access specification
 
-**Version:** 0.9.1 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846, D-915, D-916, D-919 to D-921
+**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-040, D-047, D-076, D-104, D-277, D-341. Also D-390 to D-400, D-429 to D-451, D-508, D-523, D-538, D-541, D-571. Also D-579 to D-581, D-645, D-653 to D-655, D-670, D-673, D-677, D-678. Also D-710, D-757, D-759, D-779 to D-781, D-784, D-792 to D-794, D-799, D-856, D-872. Also D-842, D-845, D-846, D-915, D-916, D-919 to D-921, D-963, D-966
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The package `access` decides whether a caller may run an RPC of the core.
@@ -119,6 +119,10 @@ enum Open {
   It carries `Member{project_id}`, because the level of the values decides the scope.
   Its handler MUST check `values.edit` with `access.Allowed` before any write.
   It checks on the application, or on the project for the level `PROJECT`.
+- A fourth exception holds for `ApproveEnrolment` and `ConfirmEnrolment` of `LandscapeService` (D-966).
+  Both carry `Permission{landscape.manage, landscape_id}`. Only an Administrator approves an enrolment.
+  The handler of `ApproveEnrolment` MUST check a binding of Administrator on the organisation before any write.
+  The handler of `ConfirmEnrolment` MUST approve as well when the caller holds that binding.
 - `scope_field` MAY name a nested field with a dot, such as `project.id`.
 - A handler MAY call `access.Allowed` for a second object that the request touches.
 The protocol spec of D-284 fixes the protobuf package of the option.
@@ -175,7 +179,6 @@ func RequireSudo(ctx context.Context) error
 | `project.create` | new projects |
 | `project.read` | a project and its settings |
 | `project.edit` | settings, repositories, credentials, and integrations |
-| `grant.request` | grants between a project and a landscape (D-443) |
 | `application.read` | applications, releases, and promotions |
 | `application.edit` | applications, settings, and dependencies |
 | `rollout.edit` | the rollout graph after the create, and "feedback required" (D-416, D-921) |
@@ -208,7 +211,7 @@ func RequireSudo(ctx context.Context) error
 | `gate.override` | org | no | no | no | no |
 | `role.bind` | org | own | no | no | no |
 | `project.read`, `application.read`, `landscape.read` | org | own | own | own | own |
-| `project.edit`, `grant.request` | org | own | no | no | no |
+| `project.edit` | org | own | no | no | no |
 | `application.edit`, `values.edit`, `release.create`, `promotion.start`, `promotion.pause`, `promotion.cancel` | org | own | own | own | no |
 | `rollout.edit` | org | own | own | no | no |
 
@@ -260,7 +263,7 @@ func RequireSudo(ctx context.Context) error
 - Any other field of a landscape MUST need `landscape.read` on the landscape or on a project it is granted to.
 - `landscape.read` on a project MUST reach every landscape granted to that project.
 - A landscape in open-deploy mode MUST count as granted to every project of its organisation (D-838).
-  Until grants exist, every landscape runs in open-deploy mode (D-919).
+- A landscape in grant mode MUST count as granted to a project only with an approved grant (grant spec §4).
 - An administrator MUST see every project and every landscape of the organisation.
 - Any principal MUST read the name and the slug of its organisations, and its own bindings.
 - A member without any binding MUST see an empty organisation. The UI shows a designed empty page for it.
@@ -452,7 +455,7 @@ Each states an outcome that a person or an operator notices.
 | Add an RPC | yes | Add its access rule in the same change. |
 | Change the scope field of an RPC | no | Add the new field, move the access rule, then drop the old field. |
 
-## 18. Version 0.9.1 does not cover these cases
+## 18. Version 0.10.0 does not cover these cases
 
 - The events of the audit log (Q-398). P4b writes none, also not for "log out everywhere" (D-794).
 - Custom roles, group bindings, and service accounts (D-779). The caller `service account` does not exist yet.
