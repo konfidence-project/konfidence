@@ -5,22 +5,25 @@ import (
 	"fmt"
 	"time"
 
+	jobsv1alpha1 "konfidence.cloud/api/konfidence/jobs/v1alpha1"
 	"konfidence.cloud/internal/jobs"
 )
 
 // minSchedulePeriod is the floor of the catalog. jobs.Every allows shorter periods only so the broker suite stays fast (D-864).
 const minSchedulePeriod = time.Minute
 
-// Queues returns every queue of the catalog. Version 0.6.0 declares none (D-855).
+// Queues returns every queue of the catalog.
 func Queues() []jobs.Queue {
-	return nil
+	return []jobs.Queue{ScanSweeps, Scans, Builds}
 }
 
-// Schedules returns every schedule of the catalog. Version 0.6.0 declares none (D-855).
+// Schedules returns every schedule of the catalog: the sweep of due repositories (scanner spec §4).
 // It panics when two schedules share a kind (D-269) and on a period below 1 min (D-864),
 // so a bad declaration fails at program start.
 func Schedules() []jobs.Schedule {
-	var all []jobs.Schedule
+	all := []jobs.Schedule{
+		jobs.Every(time.Minute, SweepRepositories.Job(&jobsv1alpha1.SweepRepositories{})),
+	}
 	return checkSchedules(all)
 }
 

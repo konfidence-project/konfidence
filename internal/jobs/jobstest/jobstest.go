@@ -44,6 +44,8 @@ type Driver interface {
 var (
 	builds = jobs.Queue{Name: "builds", Owner: "builder"}
 	scans  = jobs.Queue{Name: "scans", Owner: "scanner"}
+	// scanSweeps carries the catalog schedule, which a broker validates against its queues (D-862).
+	scanSweeps = jobs.Queue{Name: "scan-sweeps", Owner: "scanner"}
 
 	// buildRelease is the build of a release, as the builder runs it.
 	buildRelease = jobs.NewKind[*wrapperspb.StringValue](builds).
@@ -76,7 +78,7 @@ var (
 
 // Queues returns the queue builds of the builder and scans of the scanner.
 func Queues() []jobs.Queue {
-	return []jobs.Queue{builds, scans}
+	return []jobs.Queue{builds, scans, scanSweeps}
 }
 
 func defaultConfig() Config {
