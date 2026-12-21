@@ -2058,7 +2058,7 @@ const file_konfidence_application_v1alpha1_application_service_proto_rawDesc = "
 	"\x05graph\x18\x06 \x01(\v2&.konfidence.application.v1alpha1.GraphR\x05graph\x12;\n" +
 	"\vcreate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x12\n" +
-	"\x04etag\x18\b \x01(\tR\x04etag\"\xdc\x05\n" +
+	"\x04etag\x18\b \x01(\tR\x04etag\"\xf5\x05\n" +
 	"\x06Source\x12K\n" +
 	"\x04role\x18\x01 \x01(\x0e2+.konfidence.application.v1alpha1.SourceRoleB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04role\x12K\n" +
@@ -2071,17 +2071,17 @@ const file_konfidence_application_v1alpha1_application_service_proto_rawDesc = "
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01H\x00R\n" +
 	"tagPattern\x12y\n" +
 	"\x05paths\x18\x06 \x03(\tBc\xbaH`\x92\x01]\b\x01\x10\x14\"W\xba\x01F\n" +
-	"\x15source.path_no_parent\x12\x17a path must not hold ..\x1a\x14!this.contains('..')r\f\x10\x01\x18\x80\b2\x05^[^/]R\x05paths:\x8f\x02\xbaH\x8b\x02\x1ag\n" +
-	"\x15source.chart_one_path\x12%a chart source holds exactly one path\x1a'this.role != 1 || size(this.paths) == 1\x1a\x9f\x01\n" +
-	"\x18source.values_yaml_paths\x123every path of a values source ends in .yaml or .yml\x1aNthis.role != 2 || this.paths.all(p, p.endsWith('.yaml') || p.endsWith('.yml'))B\f\n" +
-	"\x03ref\x12\x05\xbaH\x02\b\x01\"\x92\x04\n" +
+	"\x15source.path_no_parent\x12\x17a path must not hold ..\x1a\x14!this.contains('..')r\f\x10\x01\x18\x80\b2\x05^[^/]R\x05paths:\xa8\x02\xbaH\xa4\x02\x1ag\n" +
+	"\x15source.chart_one_path\x12%a chart source holds exactly one path\x1a'this.role != 1 || size(this.paths) == 1\x1a\xb8\x01\n" +
+	"\x18source.values_yaml_paths\x123every path of a values source ends in .yaml or .yml\x1agthis.role != 2 || size(this.paths) > 20 || this.paths.all(p, p.endsWith('.yaml') || p.endsWith('.yml'))B\f\n" +
+	"\x03ref\x12\x05\xbaH\x02\b\x01\"\xb1\x05\n" +
 	"\x05Graph\x12G\n" +
 	"\x05rings\x18\x01 \x03(\v2%.konfidence.application.v1alpha1.RingB\n" +
 	"\xbaH\a\x92\x01\x04\b\x01\x102R\x05rings\x12F\n" +
-	"\x05edges\x18\x02 \x03(\v2%.konfidence.application.v1alpha1.EdgeB\t\xbaH\x06\x92\x01\x03\x10\xc9\tR\x05edges:\xf7\x02\xbaH\xf3\x02\x1aX\n" +
-	"\x17graph.ring_names_unique\x12\x19ring names must be unique\x1a\"this.rings.map(r, r.name).unique()\x1a\xac\x01\n" +
-	"\x16graph.edges_name_rings\x12+every edge must name two rings of the graph\x1aethis.edges.all(e, e.from_ring in this.rings.map(r, r.name) && e.to_ring in this.rings.map(r, r.name))\x1ah\n" +
-	"\x12graph.edges_unique\x12\x17an edge must not repeat\x1a9this.edges.map(e, e.from_ring + '>' + e.to_ring).unique()\"\xe5\x02\n" +
+	"\x05edges\x18\x02 \x03(\v2%.konfidence.application.v1alpha1.EdgeB\t\xbaH\x06\x92\x01\x03\x10\xc9\tR\x05edges:\x96\x04\xbaH\x92\x04\x1a\x8c\x01\n" +
+	"\x17graph.ring_names_unique\x12\x19ring names must be unique\x1aVsize(this.rings) > 50 || size(this.edges) > 1225 || this.rings.map(r, r.name).unique()\x1a\xe1\x01\n" +
+	"\x16graph.edges_name_rings\x12+every edge must name two rings of the graph\x1a\x99\x01size(this.rings) > 50 || size(this.edges) > 1225 || this.edges.all(e, e.from_ring in this.rings.map(r, r.name) && e.to_ring in this.rings.map(r, r.name))\x1a\x9c\x01\n" +
+	"\x12graph.edges_unique\x12\x17an edge must not repeat\x1amsize(this.rings) > 50 || size(this.edges) > 1225 || this.edges.map(e, e.from_ring + '>' + e.to_ring).unique()\"\xe5\x02\n" +
 	"\x04Ring\x12,\n" +
 	"\x04name\x18\x01 \x01(\tB\x18\xbaH\x15r\x132\x11^[a-z0-9-]{1,63}$R\x04name\x12X\n" +
 	"\x13landscape_group_ids\x18\x02 \x03(\tB(\xbaH%\x92\x01\"\" r\x1e2\x1c^lsg_[0-9a-hjkmnp-tv-z]{26}$R\x11landscapeGroupIds\x12M\n" +
@@ -2127,15 +2127,15 @@ const file_konfidence_application_v1alpha1_application_service_proto_rawDesc = "
 	"project_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^prj_[0-9a-hjkmnp-tv-z]{26}$R\tprojectId\x12J\n" +
 	"\x0eapplication_id\x18\x03 \x01(\tB#\xbaH r\x1e2\x1c^app_[0-9a-hjkmnp-tv-z]{26}$R\rapplicationId\"h\n" +
 	"\x16GetApplicationResponse\x12N\n" +
-	"\vapplication\x18\x01 \x01(\v2,.konfidence.application.v1alpha1.ApplicationR\vapplication\"\xae\x05\n" +
+	"\vapplication\x18\x01 \x01(\v2,.konfidence.application.v1alpha1.ApplicationR\vapplication\"\xca\x05\n" +
 	"\x18CreateApplicationRequest\x12L\n" +
 	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
 	"\n" +
-	"project_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^prj_[0-9a-hjkmnp-tv-z]{26}$R\tprojectId\x12\xd6\x03\n" +
-	"\vapplication\x18\x03 \x01(\v2,.konfidence.application.v1alpha1.ApplicationB\x85\x03\xbaH\x81\x03\xba\x01I\n" +
+	"project_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^prj_[0-9a-hjkmnp-tv-z]{26}$R\tprojectId\x12\xf2\x03\n" +
+	"\vapplication\x18\x03 \x01(\v2,.konfidence.application.v1alpha1.ApplicationB\xa1\x03\xbaH\x9d\x03\xba\x01I\n" +
 	"\x19application.name_required\x12\x1ban application needs a name\x1a\x0fthis.name != ''\xba\x01`\n" +
-	"\x1capplication.sources_required\x12(an application needs at least one source\x1a\x16size(this.sources) > 0\xba\x01~\n" +
-	"\x1capplication.one_chart_source\x12-an application needs exactly one chart source\x1a/this.sources.filter(s, s.role == 1).size() == 1\xba\x01K\n" +
+	"\x1capplication.sources_required\x12(an application needs at least one source\x1a\x16size(this.sources) > 0\xba\x01\x99\x01\n" +
+	"\x1capplication.one_chart_source\x12-an application needs exactly one chart source\x1aJsize(this.sources) > 21 || this.sources.filter(s, s.role == 1).size() == 1\xba\x01K\n" +
 	"\x1aapplication.graph_required\x12\x1can application needs a graph\x1a\x0fhas(this.graph)\xc8\x01\x01R\vapplication\x12'\n" +
 	"\n" +
 	"request_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\trequestId\"k\n" +
@@ -2152,14 +2152,14 @@ const file_konfidence_application_v1alpha1_application_service_proto_rawDesc = "
 	"updateMask:\x8f\x01\xbaH\x8b\x01\x1a\x88\x01\n" +
 	"!application.masked_name_not_empty\x12\x1fa masked name must not be empty\x1aB!('name' in this.update_mask.paths) || this.application.name != ''\"k\n" +
 	"\x19UpdateApplicationResponse\x12N\n" +
-	"\vapplication\x18\x01 \x01(\v2,.konfidence.application.v1alpha1.ApplicationR\vapplication\"\xd4\x03\n" +
+	"\vapplication\x18\x01 \x01(\v2,.konfidence.application.v1alpha1.ApplicationR\vapplication\"\xea\x03\n" +
 	"\x15ReplaceSourcesRequest\x12L\n" +
 	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12B\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^prj_[0-9a-hjkmnp-tv-z]{26}$R\tprojectId\x12J\n" +
-	"\x0eapplication_id\x18\x03 \x01(\tB#\xbaH r\x1e2\x1c^app_[0-9a-hjkmnp-tv-z]{26}$R\rapplicationId\x12\xbe\x01\n" +
-	"\asources\x18\x04 \x03(\v2'.konfidence.application.v1alpha1.SourceB{\xbaHx\xba\x01n\n" +
-	"\x18sources.one_chart_source\x12)the sources need exactly one chart source\x1a'this.filter(s, s.role == 1).size() == 1\x92\x01\x04\b\x01\x10\x15R\asources\x12\x1c\n" +
+	"\x0eapplication_id\x18\x03 \x01(\tB#\xbaH r\x1e2\x1c^app_[0-9a-hjkmnp-tv-z]{26}$R\rapplicationId\x12\xd4\x01\n" +
+	"\asources\x18\x04 \x03(\v2'.konfidence.application.v1alpha1.SourceB\x90\x01\xbaH\x8c\x01\xba\x01\x81\x01\n" +
+	"\x18sources.one_chart_source\x12)the sources need exactly one chart source\x1a:size(this) > 21 || this.filter(s, s.role == 1).size() == 1\x92\x01\x04\b\x01\x10\x15R\asources\x12\x1c\n" +
 	"\x04etag\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\x04etag\"h\n" +
 	"\x16ReplaceSourcesResponse\x12N\n" +
 	"\vapplication\x18\x01 \x01(\v2,.konfidence.application.v1alpha1.ApplicationR\vapplication\"\xd7\x02\n" +

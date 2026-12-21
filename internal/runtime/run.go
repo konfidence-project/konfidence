@@ -258,7 +258,7 @@ func (p *process) start(ctx context.Context, selected []Component) error {
 	}
 
 	// Step 6, after the constructor registered its methods (D-593).
-	connecthttp.Mount(publicMux, servers.Public)
+	connecthttp.Mount(publicMux, servers.Public, connecthttp.WithReadMaxBytes(publicReadMaxBytes))
 	if err := p.openCoreListeners(p.cfg.process.Core, coreEnv); err != nil {
 		return err
 	}
@@ -287,3 +287,6 @@ func (p *process) runService(s *runningService) {
 	p.log.Error("component failed", "component", s.name, "error", err)
 	p.report(s.name, err)
 }
+
+// publicReadMaxBytes bounds one request message on the public port (D-942).
+const publicReadMaxBytes = 4 << 20

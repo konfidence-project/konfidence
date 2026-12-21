@@ -150,7 +150,7 @@ message Source {
   option (buf.validate.message).cel = {
     id: "source.values_yaml_paths"
     message: "every path of a values source ends in .yaml or .yml"
-    expression: "this.role != 2 || this.paths.all(p, p.endsWith('.yaml') || p.endsWith('.yml'))"
+    expression: "this.role != 2 || size(this.paths) > 20 || this.paths.all(p, p.endsWith('.yaml') || p.endsWith('.yml'))"
   };
 
   SourceRole role = 1 [(buf.validate.field).enum = {
@@ -197,17 +197,17 @@ message Graph {
   option (buf.validate.message).cel = {
     id: "graph.ring_names_unique"
     message: "ring names must be unique"
-    expression: "this.rings.map(r, r.name).unique()"
+    expression: "size(this.rings) > 50 || size(this.edges) > 1225 || this.rings.map(r, r.name).unique()"
   };
   option (buf.validate.message).cel = {
     id: "graph.edges_name_rings"
     message: "every edge must name two rings of the graph"
-    expression: "this.edges.all(e, e.from_ring in this.rings.map(r, r.name) && e.to_ring in this.rings.map(r, r.name))"
+    expression: "size(this.rings) > 50 || size(this.edges) > 1225 || this.edges.all(e, e.from_ring in this.rings.map(r, r.name) && e.to_ring in this.rings.map(r, r.name))"
   };
   option (buf.validate.message).cel = {
     id: "graph.edges_unique"
     message: "an edge must not repeat"
-    expression: "this.edges.map(e, e.from_ring + '>' + e.to_ring).unique()"
+    expression: "size(this.rings) > 50 || size(this.edges) > 1225 || this.edges.map(e, e.from_ring + '>' + e.to_ring).unique()"
   };
 
   // 1 to 50 rings.
@@ -337,7 +337,7 @@ message CreateApplicationRequest {
     (buf.validate.field).cel = {
       id: "application.one_chart_source"
       message: "an application needs exactly one chart source"
-      expression: "this.sources.filter(s, s.role == 1).size() == 1"
+      expression: "size(this.sources) > 21 || this.sources.filter(s, s.role == 1).size() == 1"
     },
     (buf.validate.field).cel = {
       id: "application.graph_required"
@@ -394,7 +394,7 @@ message ReplaceSourcesRequest {
     (buf.validate.field).cel = {
       id: "sources.one_chart_source"
       message: "the sources need exactly one chart source"
-      expression: "this.filter(s, s.role == 1).size() == 1"
+      expression: "size(this) > 21 || this.filter(s, s.role == 1).size() == 1"
     }
   ];
   string etag = 5 [(buf.validate.field).string.max_len = 256];

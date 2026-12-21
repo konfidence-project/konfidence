@@ -80,9 +80,19 @@ func (c *checked) Receive(msg any) error {
 }
 
 func validate(msg proto.Message) error {
-	if bad := findNUL(msg.ProtoReflect(), ""); bad != nil {
+	w := &walker{}
+	w.message(msg.ProtoReflect())
+	if w.tooDeep {
 		return apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "request is invalid", &errdetails.BadRequest{
-			FieldViolations: []*errdetails.BadRequest_FieldViolation{bad},
+			FieldViolations: []*errdetails.BadRequest_FieldViolation{{
+				Description: "must not nest messages deeper than " + strconv.Itoa(maxDepth) + " levels",
+				Reason:      depthRule,
+			}},
+		})
+	}
+	if w.found != nil {
+		return apierror.New(connect.CodeInvalidArgument, apiv1alpha1.ApiErrorReason_INVALID_REQUEST, "request is invalid", &errdetails.BadRequest{
+			FieldViolations: []*errdetails.BadRequest_FieldViolation{w.found},
 		})
 	}
 	err := protovalidate.Validate(msg)
@@ -106,65 +116,90 @@ func validate(msg proto.Message) error {
 
 const nulRule = "string.no_nul"
 
-// findNUL returns the first violation of "no string holds U+0000" (D-931). It
-// walks every field, so map keys and the strings of a google.protobuf.Struct
-// are covered too. The path names the field and never carries a key or a
-// value, because either may be what the caller must not see echoed.
-func findNUL(m protoreflect.Message, path string) *errdetails.BadRequest_FieldViolation {
-	var found *errdetails.BadRequest_FieldViolation
-	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
-		found = findNULField(fd, v, join(path, string(fd.Name())))
-		return found == nil
-	})
-	return found
+// maxDepth is the deepest nesting of messages that a request may have, counting
+// the request itself, and the Struct, Value, and ListValue levels of a
+// google.protobuf.Struct (D-942).
+const maxDepth = 32
+
+const depthRule = "message.max_depth"
+
+// walker looks for a NUL character and for nesting beyond maxDepth in one pass.
+// It keeps the path as a stack of segments and joins them only for a hit, so the
+// cost of a walk stays linear in the size of the message.
+type walker struct {
+	segments []string
+	depth    int
+	found    *errdetails.BadRequest_FieldViolation
+	tooDeep  bool
 }
 
-func findNULField(fd protoreflect.FieldDescriptor, v protoreflect.Value, path string) *errdetails.BadRequest_FieldViolation {
+func (w *walker) done() bool { return w.found != nil || w.tooDeep }
+
+// message walks every field, so map keys and the strings of a
+// google.protobuf.Struct are covered too. The path names the field and never
+// carries a key or a value, because either may be what the caller must not see
+// echoed (D-931).
+func (w *walker) message(m protoreflect.Message) {
+	w.depth++
+	defer func() { w.depth-- }()
+	if w.depth > maxDepth {
+		w.tooDeep = true
+		return
+	}
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		w.segments = append(w.segments, string(fd.Name()))
+		w.field(fd, v)
+		w.segments = w.segments[:len(w.segments)-1]
+		return !w.done()
+	})
+}
+
+// hit records a NUL violation, with the path of the segments plus suffix.
+func (w *walker) hit(suffix string) {
+	w.found = nulViolation(strings.Join(w.segments, ".") + suffix)
+}
+
+func (w *walker) field(fd protoreflect.FieldDescriptor, v protoreflect.Value) {
 	switch {
 	case fd.IsMap():
-		var found *errdetails.BadRequest_FieldViolation
 		v.Map().Range(func(k protoreflect.MapKey, mv protoreflect.Value) bool {
 			if fd.MapKey().Kind() == protoreflect.StringKind && hasNUL(k.String()) {
-				found = nulViolation(path + "[key]")
+				w.hit("[key]")
 				return false
 			}
-			found = findNULValue(fd.MapValue(), mv, path+"[]")
-			return found == nil
+			w.value(fd.MapValue(), mv, "[]")
+			return !w.done()
 		})
-		return found
 	case fd.IsList():
 		l := v.List()
-		for i := 0; i < l.Len(); i++ {
-			if f := findNULValue(fd, l.Get(i), path+"["+strconv.Itoa(i)+"]"); f != nil {
-				return f
-			}
+		for i := 0; i < l.Len() && !w.done(); i++ {
+			w.value(fd, l.Get(i), "["+strconv.Itoa(i)+"]")
 		}
-		return nil
 	default:
-		return findNULValue(fd, v, path)
+		w.value(fd, v, "")
 	}
 }
 
-func findNULValue(fd protoreflect.FieldDescriptor, v protoreflect.Value, path string) *errdetails.BadRequest_FieldViolation {
+// value checks one value. The index suffix is built per element, which is
+// constant work, and only a hit puts it into a path.
+func (w *walker) value(fd protoreflect.FieldDescriptor, v protoreflect.Value, suffix string) {
 	switch fd.Kind() {
 	case protoreflect.StringKind:
 		if hasNUL(v.String()) {
-			return nulViolation(path)
+			w.hit(suffix)
 		}
 	case protoreflect.MessageKind, protoreflect.GroupKind:
-		return findNUL(v.Message(), path)
+		if suffix != "" {
+			last := len(w.segments) - 1
+			orig := w.segments[last]
+			w.segments[last] = orig + suffix
+			defer func() { w.segments[last] = orig }()
+		}
+		w.message(v.Message())
 	}
-	return nil
 }
 
 func hasNUL(s string) bool { return strings.IndexByte(s, 0) >= 0 }
-
-func join(path, name string) string {
-	if path == "" {
-		return name
-	}
-	return path + "." + name
-}
 
 func nulViolation(path string) *errdetails.BadRequest_FieldViolation {
 	return &errdetails.BadRequest_FieldViolation{
