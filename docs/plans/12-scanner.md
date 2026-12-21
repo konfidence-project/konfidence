@@ -3,7 +3,7 @@
 **Slice:** scanner · **Branch:** `feat/scanner` · **Status:** approved
 **Specs:** the table "The slice implements these spec sections" names each spec and its version.
 **Decisions:** D-018, D-490 to D-533, D-552 to D-555, D-557, D-735, D-832, D-879, D-913.
-Also D-974, D-977, D-990, D-991, D-1007, D-1009 to D-1011, D-1016, and D-1018 to D-1034.
+Also D-974, D-977, D-990, D-991, D-1007, D-1009 to D-1011, D-1016, and D-1018 to D-1036.
 
 Status values: draft, approved, built, merged.
 
@@ -27,8 +27,8 @@ T-E runs the core, the keyring, and the scanner in one process against a local G
 
 | Spec | Version | Sections |
 | --- | --- | --- |
-| `controlplane/scanner/SPEC.md` | 0.3.2 | §3 to §7, §9 to §12. Not §8 (D-1020) |
-| `controlplane/core/internal/repository/SPEC.md` | 0.5.1 | §2, §4, §5 (`ScanRepository`, `ScanState`), §6, §6a, §8 new rows |
+| `controlplane/scanner/SPEC.md` | 0.3.3 | §3 to §7, §9 to §12. Not §8 (D-1020) |
+| `controlplane/core/internal/repository/SPEC.md` | 0.5.2 | §2, §4, §5 (`ScanRepository`, `ScanState`), §6, §6a, §8 new rows |
 | `controlplane/core/internal/release/SPEC.md` | 0.3.0 | §4 (counter, plan 12 columns of the row, commit), §5 |
 | `controlplane/keyring/SPEC.md` | 0.6.1 | §6 (`SealForWorker`, `SealGitHubAppToken`), §6.4, §6.5, §6.6, §7.3, §8 new rows |
 | `internal/jobs/SPEC.md` | 0.9.0 | §5 catalog table, §6 `Raise` and application scope (D-1010), §12 scope chain, §15 new row |
@@ -109,6 +109,7 @@ K-3 runs only `sqlc generate -f controlplane/core/sqlc.yaml`, so it rewrites no 
 | ID | Files | Depends on | Spec rules |
 | --- | --- | --- | --- |
 | K-1 | `buf.gen.yaml`, `proto/konfidence/internal/scanner/v1/scanner_service.proto`, `proto/konfidence/internal/keyring/v1/keyring_service.proto`, `proto/konfidence/repository/v1alpha1/repository_service.proto`, `proto/konfidence/application/v1alpha1/application_service.proto`, `proto/konfidence/jobs/v1alpha1/arguments.proto`, generated code under `api/` and `platforms/kden-api/src/` | none | scanner §7, keyring §6, repository §5, application §5, jobs §5 |
+| K-19 | `internal/runtime/component.go`, `internal/runtime/run.go` | none | runtime §4 `Define`, §5 `Env` for a worker |
 | K-12 | `internal/gittest/gittest.go`, `internal/gittest/http.go`, `internal/gittest/ssh.go`, `internal/go.mod`, `internal/go.sum` | none | D-1022 |
 | K-13 | `controlplane/scanner/internal/git/git.go`, `controlplane/scanner/internal/git/refs.go`, `controlplane/scanner/internal/git/limit.go` | K-1, K-14 | scanner §5, §6, §11 |
 | K-14 | `controlplane/scanner/internal/credential/credential.go`, `controlplane/scanner/internal/credential/helper.go`, `controlplane/scanner/internal/credential/ssh.go`, `controlplane/scanner/go.mod`, `controlplane/scanner/go.sum` | none | scanner §9, keyring §6.5 |
@@ -119,10 +120,10 @@ K-3 runs only `sqlc generate -f controlplane/core/sqlc.yaml`, so it rewrites no 
 | K-17 | `platforms/web/src/features/applications/scanState.tsx`, `platforms/web/src/locales/en/messages.po` | K-1 | web §9p, scanner §10 |
 | K-4 | `controlplane/core/internal/broker/raise.go`, `controlplane/core/internal/broker/background.go` | K-3 | jobs §6 (`Raise`), §12 (D-1010) |
 | K-7 | `controlplane/core/internal/release/release.go` | K-2, K-3 | release §4, §5 |
-| K-15 | `controlplane/scanner/scanner.go`, `controlplane/scanner/config.go`, `controlplane/scanner/scan.go`, `controlplane/scanner/sweep.go` | K-1, K-2, K-13, K-14 | scanner §4 to §6, §9 to §11 |
+| K-15 | `controlplane/scanner/scanner.go`, `controlplane/scanner/config.go`, `controlplane/scanner/scan.go`, `controlplane/scanner/sweep.go` | K-1, K-2, K-13, K-14, K-19 | scanner §4 to §6, §9 to §11 |
 | K-18 | `platforms/web/src/features/applications/overview.tsx`, `platforms/web/src/features/applications/settingsSources.tsx`, `platforms/web/src/features/applications/api.ts` | K-17 | web §9m, §9p |
 | K-8 | `controlplane/core/internal/repository/service.go`, `controlplane/core/internal/repository/scanstate.go`, `controlplane/core/internal/repository/repository.go` | K-1, K-2, K-3, K-4 | repository §5, §6, §6a |
-| K-16 | `cmd/konfidence/cmd/registry.go`, `cmd/konfidence/go.mod`, `cmd/konfidence/go.sum` | K-5, K-15 | layout spec, D-1022 |
+| K-16 | `cmd/konfidence/cmd/registry.go`, `cmd/konfidence/go.mod`, `cmd/konfidence/go.sum` | K-5, K-12, K-15 | layout spec, D-1022 |
 | K-9 | `controlplane/core/internal/repository/scanner_service.go`, `controlplane/core/internal/repository/record.go` | K-6, K-7, K-8 | scanner §4, §5, §7, §9, §10 |
 | K-10 | `controlplane/core/internal/application/service.go` | K-8 | application §5 |
 | K-11 | `controlplane/core/core.go`, `controlplane/core/internal/access/internal.go` | K-9, K-10 | core §9, internal API §5 |
@@ -132,6 +133,8 @@ K-3 runs only `sqlc generate -f controlplane/core/sqlc.yaml`, so it rewrites no 
   `ScanRepository` carries `(konfidence.access.v1alpha1.access).permission` with `application.edit` on `project_id`.
   `arguments.proto` holds `SweepRepositories {}`, `ScanRepository { string repository_id }`, and `BuildRelease { string release_id }`, in package `konfidence.jobs.v1alpha1`.
   The keyring proto gets `SealForWorker`, `SealGitHubAppToken`, their messages, and `GitHubPermission`.
+- K-19 builds `runtime.Define` of runtime §4. A worker runs in the process of the core with `Env` of §5.
+  Its `Env.Core` is the in-process client that a request-path component gets. The test build of the plan found it missing.
 - K-12 builds the test Git server. It offers this API:
   `New(tb) *Server`, `(s) Repo(owner, name) *Repo`, `(r) Commit(files map[string]string, msg) string`, `(r) Tag(name, sha)`, `(r) ForcePush(sha)`.
   It also offers `(s) RequireToken(token)`, `(s) RequireSSHKey(pub)`, `(s) HTTPSAddr()`, `(s) SSHAddr()`, `(s) CA()`, and `(s) HostKey()`.
@@ -332,6 +335,18 @@ Step 4 passes this JSON to the workflow verbatim.
   ],
   "tasks": [
     {
+      "id": "K-19",
+      "files": [
+        "internal/runtime/component.go",
+        "internal/runtime/run.go"
+      ],
+      "dependsOn": [],
+      "specs": [
+        "internal/runtime/SPEC.md"
+      ],
+      "rules": "Runtime §4 and §5: build Define[C](name, defaults, fn func(ctx, Env, C) (Service, error)) Component, as DefineRequestPath is built. run.go builds a worker in the process of the core with Env: Name, Core as the in-process client with CallAs(name) and SendLease that a request-path component gets, PublicURL, Logger, Meter. A worker needs no request-path check."
+    },
+    {
       "id": "K-1",
       "files": [
         "buf.gen.yaml",
@@ -347,9 +362,10 @@ Step 4 passes this JSON to the workflow verbatim.
         "controlplane/keyring/SPEC.md",
         "controlplane/core/internal/repository/SPEC.md",
         "controlplane/core/internal/application/SPEC.md",
-        "internal/jobs/SPEC.md"
+        "internal/jobs/SPEC.md",
+        "controlplane/keyring/SPEC.md"
       ],
-      "rules": "Write the protobuf of scanner §7, keyring §6, repository §5, and application §5, and the argument messages of jobs §5 in arguments.proto. Add the scanner path to buf.gen.yaml. Run task generate with every go/bin folder of the home directory removed from PATH, and keep the generated code."
+      "rules": "Write the protobuf of scanner §7, keyring §6, repository §5, and application §5, and the argument messages of jobs §5 in arguments.proto. Add the scanner path to buf.gen.yaml. Run task generate with every go/bin folder of the home directory removed from PATH, and keep the generated code. The keyring proto also gets KEY_PURPOSE_REGISTRY_CREDENTIAL = 9 of keyring §4. The Go package of the scanner service is konfidence.cloud/api/konfidence/internalapi/scanner/v1;scannerv1, beside issuer, keyring and jobs in buf.gen.yaml."
     },
     {
       "id": "K-12",
@@ -460,7 +476,7 @@ Step 4 passes this JSON to the workflow verbatim.
       "specs": [
         "controlplane/keyring/SPEC.md"
       ],
-      "rules": "Keyring §6, §6.4, §6.5, §6.6: SealForWorker and SealGitHubAppToken, the 60 s RS256 JWT with iss the App ID, the call with one permission and the repositories, 4 s timeout (D-1034), no redirect, no cache, GITHUB_REFUSED and unavailable. ComponentWith(WithGitHubAPI(url, ca)) for tests; Component() passes none."
+      "rules": "Keyring §6, §6.4, §6.5, §6.6: SealForWorker and SealGitHubAppToken, the 60 s RS256 JWT with iss the App ID, the call with one permission and the repositories, 4 s timeout (D-1034), no redirect, no cache, GITHUB_REFUSED and unavailable. ComponentWith(WithGitHubAPI(url, ca)) for tests; Component() passes none. Encrypt, Decrypt and SealForWorker serve KEY_PURPOSE_REGISTRY_CREDENTIAL like GIT_CREDENTIAL (keyring §4)."
     },
     {
       "id": "K-6",
@@ -531,7 +547,8 @@ Step 4 passes this JSON to the workflow verbatim.
         "K-1",
         "K-2",
         "K-13",
-        "K-14"
+        "K-14",
+        "K-19"
       ],
       "specs": [
         "controlplane/scanner/SPEC.md",
@@ -581,12 +598,13 @@ Step 4 passes this JSON to the workflow verbatim.
       ],
       "dependsOn": [
         "K-5",
-        "K-15"
+        "K-15",
+        "K-12"
       ],
       "specs": [
         "controlplane/scanner/SPEC.md"
       ],
-      "rules": "Add scanner.Component() to the registry. Pass no test option."
+      "rules": "Add scanner.Component() to the registry. Pass no test option. Add golang.org/x/crypto and konfidence.cloud/internal to go.mod for the tests of cmd/konfidence."
     },
     {
       "id": "K-9",
@@ -635,9 +653,72 @@ Step 4 passes this JSON to the workflow verbatim.
       ],
       "rules": "Core §9: build release, serve ScannerService on the internal port behind the lease interceptor of the broker. Internal API §5: add StartDueScans, GetScan, and RecordScan for scanner to the access table. Add jobSchedules to options in core.go; nil means the catalog. NewTestComponentWithScans in export_test.go sets it."
     }
+  ],
+  "answers": [
+    {
+      "for": "all",
+      "text": "Repository IDs in the job argument ScanRepository, in GetScan and in RecordScan are UUIDs as text (D-1036)."
+    },
+    {
+      "for": "all",
+      "text": "The Go names of the catalog are binding: catalog.ScanSweeps, catalog.Scans, catalog.Builds, catalog.SweepRepositories, catalog.ScanRepository, catalog.BuildRelease."
+    },
+    {
+      "for": "all",
+      "text": "The generated Go package of scanner_service.proto is konfidence.cloud/api/konfidence/internalapi/scanner/v1 (scannerv1, scannerv1connect)."
+    },
+    {
+      "for": "all",
+      "text": "Constructors: scanner.New(ctx context.Context, env runtime.Env, cfg scanner.Config, opts ...scanner.Option) (runtime.Service, error); scanner.Component() and scanner.ComponentWith(opts ...scanner.Option) runtime.Component wrap it with runtime.Define. scanner.WithGitHub(httpsAddr, sshAddr string, ca *x509.CertPool, hostKeys []ssh.PublicKey) scanner.Option. keyring.New(ctx, env runtime.RequestPathEnv, cfg keyring.Config, opts ...keyring.Option); keyring.ComponentWith(opts ...keyring.Option); keyring.WithGitHubAPI(baseURL string, ca *x509.CertPool) keyring.Option, where the keyring appends /app/installations/{id}/access_tokens to baseURL."
+    },
+    {
+      "for": "K-12",
+      "text": "gittest API: New(tb testing.TB) *Server (tests pass GinkgoTB()); (s) Repo(owner, name string) *Repo; (r) Commit(files map[string]string, msg string) string replaces the whole tree and commits to the branch main, the default branch; (r) Tag(name, sha string); (r) ForcePush(sha string); (s) RequireToken(token string); (s) RequireSSHKey(key ssh.PublicKey); (s) HTTPSAddr() string as host:port; (s) SSHAddr() string; (s) CA() *x509.CertPool; (s) HostKey() ssh.PublicKey."
+    },
+    {
+      "for": "all",
+      "text": "scanner.Config: Concurrency int, WorkDir string, Limits{ListTimeout, FetchTimeout time.Duration; RepositorySize int64 bytes, default 500*10^6}. ScanFailure.param of a limit names its setting, such as limits.repositorySize (D-1036)."
+    },
+    {
+      "for": "all",
+      "text": "GetScanResponse.credential_kind is konfidence.repository.v1alpha1.CredentialKind; UNSPECIFIED marks a public repository (D-1036)."
+    },
+    {
+      "for": "all",
+      "text": "An unknown SSH host key fails the scan with INTERNAL (scanner §10, anything else)."
+    },
+    {
+      "for": "all",
+      "text": "The scanner runs the git binary it finds on PATH."
+    },
+    {
+      "for": "all",
+      "text": "A repository is also due when a source names a path of it without a recorded path state (D-1035). StartDueScans selects it in the same SQL."
+    },
+    {
+      "for": "all",
+      "text": "A result of a scan that started before the last recorded scan answers OK, changes nothing, and finishes the job (D-1036). The end of a scan is the time the core records RecordScan."
+    },
+    {
+      "for": "all",
+      "text": "StartDueScans does not finish the sweep job: the scanner handler returns nil and the worker library completes it. Only RecordScan finishes a scan job (D-555)."
+    },
+    {
+      "for": "all",
+      "text": "UpdateRepository with a new credential_id starts the scan in its own transaction, as ScanRepository does (repository §6a). Any change of credential_id counts."
+    },
+    {
+      "for": "K-17",
+      "text": "The cause line reads '1 failure in a row' for one failure and 'N failures in a row' otherwise. The cause text keeps the lowercase start of scanner §10 as written."
+    }
   ]
 }
 ```
+
+## Answers of the build
+
+The test agents asked 47 questions on 2026-12-21. D-1035 and D-1036 answer six of them in the specs.
+The workflow input carries every answer in `answers`. The orchestrator corrected the tests to match them.
 
 ## Open questions
 
