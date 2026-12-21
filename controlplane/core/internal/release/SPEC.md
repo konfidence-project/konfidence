@@ -1,6 +1,6 @@
 # Release specification
 
-**Version:** 0.1.2 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001
+**Version:** 0.1.3 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001, D-1008
 **Implementation plan:** plan 12 builds sections 4 and 5 in part (D-990). M2a builds the rest.
 
 The capability `release` owns every build and every release of an application, one row per release number.
@@ -26,7 +26,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Counter | The row that hands out the next release number of one application (D-990). |
 | Commit row | One commit that gave a release: repository, ref, commit SHA, and the signed-commit mark (D-977). |
 | Signed-commit mark | `unchecked`, `unsigned`, or `signed` with the account of the key (D-761, D-990). |
-| Build record | The chart, images, source values, Kubernetes version, and release hash of a build, as one protobuf value (D-994). |
+| Build record | The chart, images, source values, Kubernetes version, image mode, and release hash of a build, as one protobuf value (D-994). |
 | Envelope | The signed DSSE envelope of the release manifest. It lives as a blob in the bundle store (D-976). |
 | Trigger | What started a build: a scan, or a person through `CreateRelease` (D-994). |
 | Removed bundle | A release whose bundle the lifecycle job removed. The row stays (blob spec §9). |
@@ -167,7 +167,7 @@ type Build struct {
 `ResolveBuild` (builder spec §4) receives the pins of a build:
 
 1. It MUST lock the counter row of the application with `FOR UPDATE`, so two builds of one hash meet in order.
-2. It MUST compute the release hash of builder spec §9 from the pins.
+2. It MUST compute the hash of builder spec §9 from the pins and the image mode of the build (D-1008).
 3. It MUST compare the hash with every other row of the application.
 
 | Match | Result |
@@ -182,6 +182,7 @@ type Build struct {
   The scan compares paths, and the hash compares content. `CreateRelease` during a scan build of the same commits gives two builds of one content.
   A row also stays in `signing` after its build job completed.
 - A removed bundle never matches. A revert to old content therefore builds a new release (D-991).
+- A switch of the image mode of the project changes the hash. The next build then gives a new release for unchanged content.
 
 `FinishBuild` (blob spec §8) MUST, in one transaction:
 
@@ -321,6 +322,7 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | a build matches the content of release 4 | its own number answers `not_found`, and release 4 lists its commit | M2c |
 | `CreateRelease` runs while a scan build of the same commits runs | one release exists | M2c |
 | a revert to the content of a release without its bundle | a new release exists with a new number | M2c |
+| a project switches from `copy` to `source`, then a build of unchanged content runs | a new release exists, and it pins its images | M2c |
 | the release page opens from a URL with a number | `ListReleases` with that number finds the row in any state | M2a |
 | the list of releases shows no running or failed build | until the client asks for them by `state` | M2a |
 | `CreateRelease` before the first scan | `failed_precondition` with `NOT_SCANNED`, and no number goes | M2a |
@@ -338,7 +340,7 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | add a field to the build record | yes | Old rows lack it. The signer reads only fields of the manifest. |
 | add a filter field to `ListReleases` | yes | Old clients send none. |
 
-## 13. Version 0.1.2 does not cover these cases
+## 13. Version 0.1.3 does not cover these cases
 
 - Deleting an application, and what happens to its releases.
 - `CreateRelease` with a chosen commit per repository.
