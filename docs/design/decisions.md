@@ -10841,3 +10841,53 @@ D-1030 answers SG-14 and SG-15 of the spec gate of plan 12 on 2026-12-21.
 - Replaces: none
 
 D-1031 answers SG-16 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1100 lists background jobs per scope, and the project list comes first
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: One list of background jobs exists per scope. Project › Insights › Background jobs lists the jobs of the project and its applications. The organisation settings list the jobs of the organisation, and the admin shell lists the jobs with an empty scope. M2 builds the project list first. Frame J4 `260:264` shows it.
+- Rejected: One list in the organisation settings. One list for superadmins only.
+- Replaces: none
+
+D-1100 answers FR-2 of the Figma round of M2 on 2026-12-21. It settles the placement that D-243 left open.
+
+## D-1101 opens a job on its own page in the project layout
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A job page reads `/<slug>/projects/<p>/jobs/<job>`. It uses the project layout. Opened from a release, its breadcrumbs run through that release.
+- Rejected: A drawer on the release page, as in draft `108:2422`. A path below the application.
+- Replaces: none
+
+D-1101 answers FR-3 of the Figma round of M2 on 2026-12-21.
+
+## D-1102 shows a build log like GitHub Actions
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The job page shows the log of one attempt in a dark panel. It has line numbers, search, and a download as text. A menu in the title row picks the attempt, grouped by run, with the public message of each. The line "<n> bytes dropped" sits between head and tail. While an attempt runs, the page polls `GetBuildLog` every 2 s, and "Follow" keeps the last line in view. The panel keeps its dark colours in both themes. Frames J1 to J3 show it.
+- Rejected: Steps parsed from the log, as in draft `108:2422`. The builder writes no step markers. A stream from the core.
+- Replaces: none
+
+D-1102 answers FR-4 and FR-5 of the Figma round of M2 on 2026-12-21.
+
+## D-1103 counts the attempts of a job on across a retry
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `RetryJob` keeps `attempt` and adds the attempts of the kind to `max_attempts`. Attempt numbers never repeat within one job, so each attempt keeps its own build log. The attempt menu groups attempts by run. The jobs spec and the release spec change before M2a builds the page.
+- Rejected: An attempt that starts at 0 again. With it, `release.build_log` would find the old row of attempt 1, and `AppendLog` would drop the new bytes as stored.
+- Replaces: none
+
+D-1103 answers FR-1 of the Figma round of M2 on 2026-12-21.
+
+## D-1104 retries a dead job without a dialog and shows jobs without a log
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: "Retry" shows only on a dead job, for holders of its `required_right`, and asks no confirmation. A refused retry of a build whose row is gone says "The build no longer exists". A job without a log, such as `SignRelease`, shows a table of its attempts with their messages. Frame J5 `260:452` shows it.
+- Rejected: A confirmation dialog. A separate page per kind.
+- Replaces: none
+
+D-1104 answers FR-6 and FR-7 of the Figma round of M2 on 2026-12-21.
