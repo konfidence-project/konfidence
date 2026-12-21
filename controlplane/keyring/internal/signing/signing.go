@@ -21,6 +21,7 @@ import (
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 	keyringv1 "konfidence.cloud/api/konfidence/internalapi/keyring/v1"
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
+	"konfidence.cloud/controlplane/keyring/internal/github"
 	"konfidence.cloud/controlplane/keyring/internal/kek"
 	"konfidence.cloud/controlplane/keyring/internal/keyfile"
 )
@@ -46,11 +47,15 @@ var purposeOf = map[keyringv1.KeyPurpose]string{
 	keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR:  keyfile.PurposeAuthenticator,
 	keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET: purposeWebhookSecret,
 	keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL: purposeGitCredential,
+
+	keyringv1.KeyPurpose_KEY_PURPOSE_REGISTRY_CREDENTIAL: purposeRegistryCredential,
 }
 
 const (
 	purposeWebhookSecret = "webhook-secret"
 	purposeGitCredential = "git-credential"
+
+	purposeRegistryCredential = "registry-credential"
 )
 
 // algorithmOf is the algorithm of each purpose (keyring spec §4).
@@ -63,6 +68,8 @@ var algorithmOf = map[keyringv1.KeyPurpose]string{
 	keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR:  keyfile.AlgorithmAESGCM,
 	keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET: keyfile.AlgorithmAESGCM,
 	keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL: keyfile.AlgorithmAESGCM,
+
+	keyringv1.KeyPurpose_KEY_PURPOSE_REGISTRY_CREDENTIAL: keyfile.AlgorithmAESGCM,
 }
 
 // payloadTypeOf is the payload type that each signing purpose accepts.
@@ -82,6 +89,7 @@ type Service struct {
 	kekPath     string
 	keyFilePath string
 	log         *slog.Logger
+	github      *github.Client
 
 	// loadMu serialises the look for the KEK file. kek is set once, and never
 	// replaced.
@@ -93,8 +101,8 @@ var _ keyringv1connect.KeyringServiceHandler = (*Service)(nil)
 
 // New reads the KEK file at kekPath when it exists. A missing file leaves the
 // service without a KEK. A file that breaks keyring spec §5.2 is an error.
-func New(kekPath, keyFilePath string, log *slog.Logger) (*Service, error) {
-	s := &Service{kekPath: kekPath, keyFilePath: keyFilePath, log: log}
+func New(kekPath, keyFilePath string, log *slog.Logger, gh *github.Client) (*Service, error) {
+	s := &Service{kekPath: kekPath, keyFilePath: keyFilePath, log: log, github: gh}
 	if err := kek.RemoveLeftovers(kekPath); err != nil {
 		return nil, err
 	}
@@ -193,7 +201,11 @@ func failedPrecondition(msg string) error {
 }
 
 func withReason(err *connect.Error, reason apiv1alpha1.ApiErrorReason) error {
-	detail, packErr := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Domain: errorDomain, Reason: reason.String()})
+	return withReasonText(err, reason.String())
+}
+
+func withReasonText(err *connect.Error, reason string) error {
+	detail, packErr := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Domain: errorDomain, Reason: reason})
 	if packErr != nil {
 		return err
 	}

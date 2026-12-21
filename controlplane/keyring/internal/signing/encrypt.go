@@ -38,17 +38,18 @@ func validEncryptScope(purpose keyringv1.KeyPurpose, organisationID string) bool
 	switch purpose {
 	case keyringv1.KeyPurpose_KEY_PURPOSE_AUTHENTICATOR:
 		return organisationID == ""
-	case keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET, keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL:
+	case keyringv1.KeyPurpose_KEY_PURPOSE_WEBHOOK_SECRET, keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL,
+		keyringv1.KeyPurpose_KEY_PURPOSE_REGISTRY_CREDENTIAL:
 		return organisationID != "" && validScope(organisationID)
 	default:
 		return false
 	}
 }
 
-// plaintextLimit is 8 KiB for a Git credential, which can hold a GitHub App
+// plaintextLimit is 8 KiB for a Git credential or a registry credential, which can hold a GitHub App
 // key, and 1 KiB for every other purpose.
 func plaintextLimit(purpose keyringv1.KeyPurpose) int {
-	if purpose == keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL {
+	if purpose == keyringv1.KeyPurpose_KEY_PURPOSE_GIT_CREDENTIAL || purpose == keyringv1.KeyPurpose_KEY_PURPOSE_REGISTRY_CREDENTIAL {
 		return maxGitSecret
 	}
 	return maxPlaintext
@@ -86,7 +87,7 @@ func (s *Service) Decrypt(_ context.Context, req *keyringv1.DecryptRequest) (*ke
 		(req.GetKeyId() != "" && req.GetKeyId() != req.GetKey().GetKeyId()) {
 		return nil, invalidRequest()
 	}
-	if err := checkSealed(req.GetContext(), req.GetCiphertext()); err != nil {
+	if err := checkSealed(req.GetContext(), req.GetCiphertext(), maxCiphertext); err != nil {
 		return nil, err
 	}
 	secret, err := s.unwrap(req.GetPurpose(), "", req.GetKey())
@@ -131,7 +132,7 @@ func (s *Service) openSecret(purpose keyringv1.KeyPurpose, organisationID string
 		len(data) < 1 || len(data) > maxHmacSecret {
 		return nil, invalidRequest()
 	}
-	if err := checkSealed(context, ciphertext); err != nil {
+	if err := checkSealed(context, ciphertext, maxCiphertext); err != nil {
 		return nil, err
 	}
 	key, err := s.unwrap(purpose, organisationID, wrapped)
@@ -141,9 +142,9 @@ func (s *Service) openSecret(purpose keyringv1.KeyPurpose, organisationID string
 	return open(key, context, ciphertext)
 }
 
-func checkSealed(context string, ciphertext []byte) error {
+func checkSealed(context string, ciphertext []byte, maxLen int) error {
 	if len(context) < 1 || len(context) > maxContext ||
-		len(ciphertext) < minCiphertext || len(ciphertext) > maxCiphertext {
+		len(ciphertext) < minCiphertext || len(ciphertext) > maxLen {
 		return invalidRequest()
 	}
 	return nil
