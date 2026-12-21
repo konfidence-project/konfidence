@@ -1,6 +1,6 @@
 # Repository specification
 
-**Version:** 0.2.3 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938
+**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938. Also D-984, D-998
 **Implementation plan:** `docs/plans/10-applications-api.md`
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.
@@ -22,6 +22,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Credential | A GitHub App, a Personal Access Token, or an SSH key that reads repositories of one project (D-504, D-832). |
 | Secret | The private part of a credential: the App key, the token, or the SSH key. Only the keyring reads it (D-079). |
 | Canonical URL | `github.com/<owner>/<name>` in lowercase, without a scheme, a user, or `.git`. |
+| Token type | `classic`, `fine-grained`, or `unknown` for a Personal Access Token, read from its prefix (D-998). |
 
 ## 3. A secret goes to the keyring before any row names it
 
@@ -62,10 +63,24 @@ scan job ── credential for one job ──► core ── Decrypt to the work
 | `kind` | `repository.credential_kind` | `NOT NULL`, `GITHUB_APP`, `PERSONAL_ACCESS_TOKEN`, or `SSH_KEY` |
 | `github_app_id` | `bigint` | `NOT NULL` for `GITHUB_APP` only |
 | `github_installation_id` | `bigint` | `NOT NULL` for `GITHUB_APP` only |
+| `token_type` | `repository.token_type` | `NOT NULL` for `PERSONAL_ACCESS_TOKEN` only: `CLASSIC`, `FINE_GRAINED`, or `UNKNOWN` |
 | `ciphertext` | `bytea` | `NOT NULL`, the secret as the keyring encrypted it |
 
 - `exports.sql` MUST grant `id`, `project_id`, and `url` of `repository.repository`.
-- `repository.credential` MUST NOT be exported. The scan handler gets a credential through a function of `repository`.
+- `repository.credential` MUST NOT be exported. The scan handler and `registry` get a credential through a function of `repository`.
+
+```go
+// PullSecret returns the credential of the repository for the GitHub fallback of registry entry spec §8.
+// A repository without a credential returns ok == false.
+func PullSecret(ctx context.Context, q db.Reader, repositoryID uuid.UUID) (s Secret, ok bool, err error)
+
+type Secret struct {
+	CredentialID uuid.UUID
+	Kind         CredentialKind
+	TokenType    TokenType // set for a Personal Access Token only
+	Ciphertext   []byte    // as the keyring encrypted it under GIT_CREDENTIAL
+}
+```
 
 ## 5. RepositoryService serves the members of a project
 
@@ -90,6 +105,14 @@ message Credential {
   int64 github_app_id = 5;
   int64 github_installation_id = 6;
   string etag = 7;
+  TokenType token_type = 8;         // output only, for a Personal Access Token
+}
+
+enum TokenType {
+  TOKEN_TYPE_UNSPECIFIED = 0;
+  TOKEN_TYPE_CLASSIC = 1;           // ghp_…
+  TOKEN_TYPE_FINE_GRAINED = 2;      // github_pat_…
+  TOKEN_TYPE_UNKNOWN = 3;           // another prefix
 }
 message CreateCredentialRequest {
   string project_id = 1;
@@ -127,6 +150,9 @@ message CreateCredentialRequest {
 - A GitHub App MUST carry a PEM private key, an App ID, and an installation ID.
 - An SSH key MUST be an OpenSSH or PEM private key without a passphrase.
 - A Personal Access Token MUST be 1 to 255 printable characters.
+- A Personal Access Token MUST get its token type at create (D-998). `ghp_` means classic, and `github_pat_` means fine-grained.
+  Another prefix MUST mean unknown. GitHub documents both prefixes in "About authentication to GitHub".
+- Only a classic token serves the GitHub fallback of a pull from `ghcr.io` (registry entry spec §8, D-984).
 - A secret MUST hold at most 8 KiB, the limit of the keyring (D-913).
 - A retry with the same `request_id` MUST return the first credential and call the keyring no second time.
   The handler calls `request.Find` before the keyring (request spec §5.1, D-917).
@@ -153,6 +179,7 @@ message CreateCredentialRequest {
 | a stored secret opens for its credential | create a credential, open the stored ciphertext in the test keyring with the ID of the credential, expect the secret |
 | a repository keeps its credential | create a repository with a credential, list repositories, expect the ID of the credential |
 | a GitHub App keeps its two IDs | create an App credential, list credentials, expect both IDs |
+| a token shows whether it is classic | create a `ghp_…` and a `github_pat_…` token, list credentials, expect `CLASSIC` and `FINE_GRAINED` |
 | a credential of another project stays hidden | create and update a repository with its ID, expect `not_found` and no change |
 | a retried create calls the keyring once | create twice with one `request_id`, expect one credential and one keyring call |
 | a Viewer cannot add a credential | create one as a Viewer, expect `permission_denied` |
@@ -167,7 +194,7 @@ message CreateCredentialRequest {
 | Add a credential kind | yes | Add its secret shape to section 7 and its hand-over to scanner spec §9. |
 | Rotate the secret of a credential in place | no | Specify the rotation with the keyring first (D-733). |
 
-## 10. Version 0.2.3 does not cover these cases
+## 10. Version 0.3.0 does not cover these cases
 
 - Deleting a repository or a credential while a source names it.
 - Rotating the secret of a credential.
