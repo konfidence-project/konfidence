@@ -1,6 +1,6 @@
 # Signer specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-079 to D-081, D-114, D-177, D-198, D-347, D-349, D-352, D-353, D-359, D-383. Also D-422, D-462, D-464, D-466, D-555, D-884, D-893 to D-910, D-912
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-079 to D-081, D-114, D-177, D-198, D-347, D-349, D-352, D-353, D-359, D-383. Also D-422, D-462, D-464, D-466, D-555, D-884, D-893 to D-910, D-912. Also D-974, D-976, D-994, D-1001
 **Implementation plan:** none yet
 
 The signer holds the root key of an installation and the keysets of every organisation, and signs releases with them.
@@ -25,7 +25,8 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Keyset key | The intent, manifest, or log key of a keyset. |
 | Staged keyset | A keyset that the core stores but no bridge receives yet (section 8). |
 | Published keyset | A keyset that the core hands to bridges. The newest one is current. |
-| Build record | What the core knows about a finished build: IDs, digests, images, settings, and the release hash. |
+| Build record | What the core knows about a finished build: IDs, digests, images, settings, and the release hash. The release row holds it (release spec §4). |
+| Kept release | A release in the state `released` that keeps its bundle (blob spec §9, D-994). |
 | Release manifest | The signed list of the chart and the images of a release (protocol spec §10). |
 | Manifest digest | The SHA-256 of the payload of a release manifest, not of its envelope (D-906). |
 
@@ -176,6 +177,7 @@ An organisation is due when one of these holds:
 2. Without a staged keyset, the signer creates an intent, a manifest, and a log key with `crypto/rand` (D-907).
 3. It builds the next keyset, signs it with the roots of section 6 and 7, and calls `StageKeyset`.
 4. `ListManifests` returns download links for each kept release whose envelope the staged manifest key has not signed.
+   A removed bundle keeps its old envelope and gets no new one (D-994).
 5. For each one, the signer verifies the old envelope with the manifest key of a keyset that it verified itself.
 6. It signs the same payload bytes with the staged manifest key, uploads the envelope, and calls `StoreManifests`.
 7. It repeats steps 4 to 6 until the list is empty, then calls `PublishKeyset`.
@@ -186,6 +188,7 @@ An organisation is due when one of these holds:
 - `PublishKeyset` MUST refuse with `failed_precondition` while a kept release lacks an envelope of the staged key.
 - On that refusal, the signer MUST return to step 4. A release that someone signed meanwhile then gets its new envelope.
 - `PublishKeyset` MUST publish the keyset and switch every release to its new envelope in one transaction (D-906).
+- It switches each envelope through `SwitchEnvelope` of `release`. Each replaced envelope gets a collection time (D-976).
 - It is the finishing method of `RotateKeyset` (D-555).
 - A keyset number MUST rise by one per publication. No number repeats, and none is skipped.
 - Keyset 1 of a new organisation has no manifests, so steps 4 to 6 do nothing.
@@ -202,8 +205,8 @@ An organisation is due when one of these holds:
 | --- | --- | --- | --- | --- | --- |
 | `SignRelease` | `sign-release` | 5 min | 10 | the priority of its build (D-910) | `release.create` |
 
-- `FinishBuild` MUST enqueue `SignRelease` with the ID of the build (builder spec §10).
-- `GetRelease` MUST return the build record, download links for the chart and the source values, and the current keyset.
+- `FinishBuild` MUST enqueue `SignRelease` with the ID of the release row in `signing` (release spec §6).
+- `GetRelease` MUST return the build record of that row, links for the chart and the source values, and the current keyset.
 - It MUST also return the wrapped manifest key of that keyset and its key ID.
 
 The signer then runs these checks, in this order:
@@ -220,10 +223,14 @@ The signer then runs these checks, in this order:
 - After the checks, the signer MUST compose a `ReleaseManifest` from the record (protocol spec §10, D-905).
 - It MUST encode the manifest with deterministic protobuf encoding.
 - `capabilities` and `engines` MUST hold the constants of the newest bridge version (D-912).
-- `created_at` MUST be the creation of the release, so that every signing of one release gives the same payload.
+- `created_at` MUST be the `created_at` of the release row, the build start (D-994). Every signing then gives the same payload.
 - The signer MUST sign the payload in a DSSE envelope with the type `application/vnd.konfidence.manifest.v1+protobuf`.
 - It MUST call `PrepareManifest` for an upload link, and upload the envelope through it (blob spec §7).
-- `FinishRelease` MUST confirm the upload, store the manifest digest and the envelope, and complete the job in one transaction.
+- `FinishRelease` MUST confirm the upload with HEAD before its transaction.
+- `FinishRelease` MUST answer `aborted` when the keyset of the signature is no longer the current published keyset (D-1001).
+- On `aborted`, the signer MUST call `GetRelease` again and sign with the keyset that it returns.
+- One transaction MUST move the row to `released`, and store the manifest digest, the envelope, and the keyset (release spec §6).
+- The same transaction MUST complete the job `SignRelease`.
 - The release exists once `FinishRelease` committed. Only then MUST the core send "bundle done" (D-528).
 
 ## 10. Intent and checkpoint signing follow the log spec
@@ -233,7 +240,7 @@ The signer then runs these checks, in this order:
 | `SignIntent` | `sign-intent` | the queue, and the proof check before each signature (D-114, D-422, D-423) |
 | `SignCheckpoint` | `sign-checkpoint` | the queue, and the log key of the organisation (D-462, D-909) |
 
-- Version 0.1.0 MUST NOT declare these kinds in the catalog. The spec of the transparency log defines them (D-901).
+- Version 0.2.0 MUST NOT declare these kinds in the catalog. The spec of the transparency log defines them (D-901).
 - Every keyset MUST already hold the intent key and the log key. A later version then needs no new keyset format.
 
 ## 11. SignerService serves the signer only
@@ -292,6 +299,7 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | the core reports a release hash that its record does not give | the release never exists, and the message names the release |
 | a rotation runs while one release runs on a landscape | after the rotation, a bridge with only the new keyset still deploys that release |
 | a person starts a build during a rotation | after the publication, a bridge verifies that release with the new key |
+| a keyset gets published while the signer signs a release | the release carries an envelope of the new keyset |
 | the signer crashes in the middle of a rotation | the next attempt continues, and the keyset numbers have no gap |
 | a stored manifest envelope carries a forged signature | the rotation stops and names the release, and no new key signs the payload |
 | a key passes its lifetime | its private key is gone, and older keysets still verify |
@@ -313,11 +321,13 @@ The package `signertest` MUST offer a signer with test keys, for tests of the co
 | add a field to `ReleaseManifest` | no | Add a payload type version. Bridges accept both for three minor versions (D-128). |
 | move the signer into its own pod | yes | Mount the KEK and the root files only there, and remove them from the core. |
 
-## 14. Version 0.1.0 does not cover these cases
+## 14. Version 0.2.0 does not cover these cases
 
 - Intent and checkpoint signing. The spec of the transparency log adds them (D-901).
 - A root or a KEK in a KMS. They follow the order of D-736 (D-894).
 - A scheduled job that rotates the root without an operator (D-908).
 - The replacement of the signer KEK.
-- A source of capabilities and engines per release. Version 0.1.0 uses constants (D-912).
+- A source of capabilities and engines per release. Version 0.2.0 uses constants (D-912).
 - Keysets of an organisation after its deletion (KR-10).
+- The death and retry of `SignRelease`, and the state of its release row.
+- Where the staged envelopes of a rotation live until `PublishKeyset`.
