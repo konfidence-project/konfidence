@@ -99,7 +99,7 @@ var _ = Describe("Scanning a repository", func() {
 	It("reads a repository with the installation token of a GitHub App", func(ctx SpecContext) {
 		git.RequireToken(string(installationToken))
 		tip := git.Repo("northwind", "checkout-api").Commit(map[string]string{checkoutAPIChart + "/Chart.yaml": chartYAML("1.4.2")}, "release checkout-api 1.4.2")
-		scans.serve(checkoutAPIRepo, privateRepository(scannerv1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP, installationToken))
+		scans.serve(checkoutAPIRepo, privateRepository(repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP, installationToken))
 		startScanner(ctx, core, scannerConfig(workDir), git, git.HostKey())
 
 		enqueueScan(core, checkoutAPIRepo)
@@ -117,7 +117,7 @@ var _ = Describe("Scanning a repository", func() {
 
 		It("reads the repository over SSH", func(ctx SpecContext) {
 			tip := git.Repo("northwind", "checkout-api").Commit(map[string]string{checkoutAPIChart + "/Chart.yaml": chartYAML("1.4.2")}, "release checkout-api 1.4.2")
-			scans.serve(checkoutAPIRepo, privateRepository(scannerv1.CredentialKind_CREDENTIAL_KIND_SSH_KEY, deployKey.private))
+			scans.serve(checkoutAPIRepo, privateRepository(repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_SSH_KEY, deployKey.private))
 			startScanner(ctx, core, scannerConfig(workDir), git, git.HostKey())
 
 			enqueueScan(core, checkoutAPIRepo)
@@ -127,7 +127,7 @@ var _ = Describe("Scanning a repository", func() {
 
 		It("fails the scan when the server shows a host key that Konfidence does not ship", func(ctx SpecContext) {
 			git.Repo("northwind", "checkout-api").Commit(map[string]string{checkoutAPIChart + "/Chart.yaml": chartYAML("1.4.2")}, "release checkout-api 1.4.2")
-			scans.serve(checkoutAPIRepo, privateRepository(scannerv1.CredentialKind_CREDENTIAL_KIND_SSH_KEY, deployKey.private))
+			scans.serve(checkoutAPIRepo, privateRepository(repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_SSH_KEY, deployKey.private))
 			impostor := newSSHKey() // the only host key the scanner accepts; the server shows another
 			startScanner(ctx, core, scannerConfig(workDir), git, impostor.public)
 
@@ -140,7 +140,7 @@ var _ = Describe("Scanning a repository", func() {
 	})
 
 	DescribeTable("keeps the secret of the credential out of the log, the arguments of git, and the scan directory",
-		func(ctx SpecContext, kind scannerv1.CredentialKind) {
+		func(ctx SpecContext, kind repositoryv1alpha1.CredentialKind) {
 			credential, leak := secretFor(git, kind)
 			tip := git.Repo("northwind", "checkout-api").Commit(map[string]string{checkoutAPIChart + "/Chart.yaml": chartYAML("1.4.2")}, "release checkout-api 1.4.2")
 			scans.serve(checkoutAPIRepo, privateRepository(kind, credential))
@@ -155,22 +155,22 @@ var _ = Describe("Scanning a repository", func() {
 			Expect(spy.arguments()).NotTo(ContainSubstring(leak))
 			Expect(spy.files()).NotTo(ContainSubstring(leak))
 		},
-		Entry("a Personal Access Token", scannerv1.CredentialKind_CREDENTIAL_KIND_PERSONAL_ACCESS_TOKEN),
-		Entry("the installation token of a GitHub App", scannerv1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP),
-		Entry("an SSH key", scannerv1.CredentialKind_CREDENTIAL_KIND_SSH_KEY),
+		Entry("a Personal Access Token", repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_PERSONAL_ACCESS_TOKEN),
+		Entry("the installation token of a GitHub App", repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP),
+		Entry("an SSH key", repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_SSH_KEY),
 	)
 })
 
 // secretFor makes the Git server accept a credential of the kind. It returns
 // the secret that the core seals, and the text whose appearance is a leak.
-func secretFor(git *gittest.Server, kind scannerv1.CredentialKind) (credential []byte, leak string) {
+func secretFor(git *gittest.Server, kind repositoryv1alpha1.CredentialKind) (credential []byte, leak string) {
 	GinkgoHelper()
 	switch kind {
-	case scannerv1.CredentialKind_CREDENTIAL_KIND_SSH_KEY:
+	case repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_SSH_KEY:
 		key := newSSHKey()
 		git.RequireSSHKey(key.public)
 		return key.private, key.leak()
-	case scannerv1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP:
+	case repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_GITHUB_APP:
 		git.RequireToken(string(installationToken))
 		return installationToken, string(installationToken)
 	default:
@@ -191,7 +191,7 @@ type fakeScannerService struct {
 type watchedRepository struct {
 	url    string
 	paths  []string
-	kind   scannerv1.CredentialKind
+	kind   repositoryv1alpha1.CredentialKind
 	secret []byte
 }
 
@@ -203,10 +203,10 @@ func newFakeScannerService() *fakeScannerService {
 }
 
 func publicRepository(url string, paths ...string) watchedRepository {
-	return watchedRepository{url: url, paths: paths, kind: scannerv1.CredentialKind_CREDENTIAL_KIND_NONE}
+	return watchedRepository{url: url, paths: paths, kind: repositoryv1alpha1.CredentialKind_CREDENTIAL_KIND_UNSPECIFIED}
 }
 
-func privateRepository(kind scannerv1.CredentialKind, secret []byte) watchedRepository {
+func privateRepository(kind repositoryv1alpha1.CredentialKind, secret []byte) watchedRepository {
 	return watchedRepository{url: "github.com/northwind/checkout-api", paths: []string{checkoutAPIChart}, kind: kind, secret: secret}
 }
 

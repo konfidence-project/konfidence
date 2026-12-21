@@ -12,7 +12,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	accessv1alpha1 "konfidence.cloud/api/konfidence/access/v1alpha1"
-	applicationv1alpha1 "konfidence.cloud/api/konfidence/application/v1alpha1"
 	jobsv1 "konfidence.cloud/api/konfidence/internalapi/jobs/v1"
 	"konfidence.cloud/api/konfidence/internalapi/jobs/v1/jobsv1connect"
 	scannerv1 "konfidence.cloud/api/konfidence/internalapi/scanner/v1"
