@@ -1,6 +1,6 @@
 # Builder specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905. Also D-974, D-977, D-982 to D-991, D-994, D-997 to D-1000, D-1008, D-1014 to D-1016
+**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-032, D-082, D-109, D-122, D-123, D-143, D-148, D-154. Also D-383, D-490, D-491, D-493, D-495 to D-500, D-506 to D-510, D-516, D-524 to D-527, D-530 to D-533, D-553, D-555. Also D-880 to D-887, D-899, D-905. Also D-974, D-977, D-982 to D-991, D-994, D-997 to D-1000, D-1008, D-1014 to D-1016, D-1105
 **Implementation plan:** `docs/design/build-plan.md`: phase 6
 
 The builder turns the commits of one build into a bundle: one chart and its images, each pinned by digest.
@@ -195,6 +195,8 @@ The release hash is the SHA-256 over one canonical list:
 - A later attempt of the build MUST NOT upload a blob that an earlier attempt confirmed. `PrepareUpload` answers `live` for it.
 - `FinishBuild` MUST link the confirmed blobs as blob spec §8.2 states. It checks no object in the bucket.
 - It MUST store the build record and move the release row to `signing` (release spec §6).
+- The worker MUST report the bytes of the chart and of each image, and the platform count of each image.
+  The build record keeps them for the release page (D-1105). An image from its source counts its manifests too.
 - The same transaction MUST complete `BuildRelease` and enqueue the signing job (D-555).
 - The ack that the jobs library sends after `FinishBuild` MUST succeed without a change (jobs spec).
 - The signer MUST read the chart and the source values through download links, and recompute their digests (D-884).
@@ -289,7 +291,7 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 
 - The image mode joins the hash before the first builder of M2c (D-1008). No stored hash lacks it, so 0.5.0 needs no hash version.
 
-## 16. Version 0.6.0 does not cover these cases
+## 16. Version 0.7.0 does not cover these cases
 
 
 - The check of OCM component signatures (D-498).
