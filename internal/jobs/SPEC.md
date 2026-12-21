@@ -1,6 +1,6 @@
 # Jobs specification
 
-**Version:** 0.7.0 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992
+**Version:** 0.7.1 · **Status:** draft · **Decisions:** D-041, D-058, D-104, D-117, D-209, D-211, D-218, D-238–D-274, D-277, D-296. Also D-495, D-508, D-552, D-555, D-855 to D-879, D-992, D-1010, D-1012
 **Implementation plan:** `docs/plans/09-jobs-broker.md`
 
 A job is work that the core hands to one component, such as building a release.
@@ -119,7 +119,7 @@ var BuildRelease = jobs.NewKind[*jobsv1alpha1.BuildRelease](Builds).
 - A panic fires at program start, so `task test` of the catalog catches every bad declaration.
 - Every kind MUST declare `Timeout`, `Attempts`, `Priority`, and `Right`. No library default exists (D-242, D-246, D-252).
 - `catalog.Queues()` MUST return every queue of the catalog. The broker reads it at start.
-- Version 0.7.0 of the catalog holds no queue, no kind, and no schedule (D-855).
+- Version 0.7.1 of the catalog holds no queue, no kind, and no schedule (D-855).
 - An argument message MUST carry only IDs (D-241). Review checks this rule.
 - D-251 names the four priorities.
 
@@ -172,7 +172,7 @@ func (b *Broker) Get(ctx context.Context, r db.Reader, id uuid.UUID) (Job, error
 - No kind merges duplicate jobs (D-245). A handler reads the latest state, so a duplicate does no harm.
 - A draft for the work of one application MUST set the scope down to that application (D-244, D-252).
 - `Enqueue` MUST reject a scope with a project but no organisation, or an application but no project.
-- `Enqueue` MUST reject every scope with an application until the core stores applications (D-866).
+- `Enqueue` MUST accept a scope with an application (D-1010).
 
 ### 6.1 The core enqueues periodic jobs without a leader
 
@@ -489,9 +489,9 @@ func WithHook(kind string, h Hook) Option
 - The broker MUST call `Revived` in the transaction of `RetryJob`, after the job turned `available`.
 - An error of a hook MUST roll back its transaction. The job then keeps its earlier state.
 - After a rolled-back `Dead`, the sweep fails the job again at its next run.
-- After a rolled-back `Revived`, `RetryJob` answers the error of the hook.
+- After a failed `Revived`, `RetryJob` MUST answer `failed_precondition`, and the job stays dead (D-1012).
 - A hook MUST change only tables of its own capability, through the functions of that capability.
-- `BuildRelease` has a hook (release spec §7). Other kinds have none in version 0.7.0.
+- `BuildRelease` and `SignRelease` have hooks (release spec §7, D-1012). Other kinds have none in version 0.7.1.
 
 ## 11. The defaults hold until a load test changes them
 
@@ -535,7 +535,7 @@ service BackgroundJobService {
 - Every call MUST show only jobs whose `required_right` the caller holds on the scope of the job (D-252, D-272).
 - A job with an empty scope MUST need the right on the whole installation. Only a superadmin holds it (D-856).
 - A superadmin MUST see only jobs with an empty scope. A member MUST never see one.
-- A job with an application MUST stay hidden from everyone until the core stores applications (D-866, D-879).
+- A job with an application MUST count its scope chain: the application, its project, then the organisation (D-1010).
 - A call on a job that the caller may not see MUST answer `not_found`, so its existence stays hidden.
 - `GetJob` MUST return every field of section 9 except `args` and `lease_token`, plus the decoded arguments.
 - `RetryJob` MUST accept only a dead job, and MUST answer `failed_precondition` for any other.
@@ -604,6 +604,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | a developer of another project sees none of its jobs | list and read as that user, expect an empty list and `not_found` | broker |
 | a viewer cannot retry a dead build | retry as a Viewer of its project, expect `not_found` (D-859) | broker |
 | a build that dies shows as failed, and a retry shows it as running | kill a job with a hook through give-up, last fail, and sweep, then retry. Expect each hook call | broker |
+| a retry that its hook refuses changes nothing | let `Revived` fail, expect `failed_precondition` and a dead job | broker |
 | a failing hook loses no death | let `Dead` fail once, expect the job leased until the sweep, then dead with one hook call | broker |
 
 ## 16. Kinds and queues change safely in these steps
@@ -620,7 +621,7 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 | Move a kind to another queue | no | Add a new kind on the new queue, then remove the old one as above. |
 | Give a queue another owner | no | Add a new queue for the new owner, then move its kinds. |
 
-## 17. Version 0.7.0 does not cover these cases
+## 17. Version 0.7.1 does not cover these cases
 
 - The names of the rights, and which role holds which right. The rights model of D-104 decides them.
 - Which role holds rights on the whole installation.
@@ -632,7 +633,6 @@ Each row guards an outcome that a person or an operator would notice (TC-39).
 - Metrics of dead jobs and of the oldest available job. They come with M1 and its alert (D-857).
 - The test row "a builder cannot read a release of another organisation". The first component service adds it (D-858).
 - The code of the `permission_denied` check on data outside the scope of a job. The first component service adds it with that row.
-- Jobs of an application. The scope stops at the project until the core stores applications (D-866).
 - Screens for jobs. They come with M1 (D-870).
 
 ## Appendix A. Example: the builder and the scanner
