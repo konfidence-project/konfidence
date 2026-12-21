@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-773, D-730, D-734, D-768, D-770, D-771, D-805. Also D-753, D-759, D-793, D-795. Also D-328, D-959, D-735, D-998, D-999, D-1018, D-1026
+**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-773, D-730, D-734, D-768, D-770, D-771, D-805. Also D-753, D-759, D-793, D-795. Also D-328, D-959, D-735, D-998, D-999, D-1018, D-1026, D-1206, D-1208
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -97,8 +97,13 @@ package konfidence.internal.<component>.v1;
 | --- | --- | --- |
 | `BuilderService` | `FinishBuild` | `BuildRelease` (builder spec) |
 | `ScannerService` | `RecordScan` | `ScanRepository` (scanner spec) |
+| `SignerService` | `FinishRelease` | `SignRelease` (signer spec §9) |
+| `SignerService` | `EnqueueDueKeysets` | `CheckKeysets` (keyset spec §6.2) |
+| `SignerService` | `PublishKeyset` | `RotateKeyset` (keyset spec §8) |
 
-The specs of the promoter, the signer, and the notifier add their rows.
+- `CheckKeys` of `SignerService` serves no job and takes no lease. The signer calls it at its start (keyset spec §6.1).
+- The keyset spec defines the messages of the keyset methods of `SignerService` (D-1208).
+- The specs of the promoter and the notifier add their rows.
 
 ## 7. The keyring signs, computes MACs, encrypts, and decrypts
 
@@ -507,8 +512,8 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. Before the first released version, remove it at once (D-773). |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
-## 11. Version 0.10.0 does not cover these cases
+## 11. Version 0.11.0 does not cover these cases
 
-- The methods of `PromoterService`, `SignerService`, and `NotifierService`. Their component specs add them.
+- The methods of `PromoterService` and `NotifierService`. Their component specs add them.
 - How the keys of the keyring rotate.
 - The queues of each component. The jobs spec holds them in its catalog.
