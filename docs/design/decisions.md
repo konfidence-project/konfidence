@@ -11158,3 +11158,13 @@ D-1255 answers TL-15 to TL-20 of the planning round on 2026-12-21.
 - Replaces: D-444 in part: the audit entry of an override comes after the MVP
 
 D-1256 answers LOG-4 of the planning round on 2026-12-21.
+
+## D-1257 keeps the path states of an application with a restricting foreign key
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `repository.path_state.application_id` references `application.application (id)` with `ON DELETE RESTRICT`. A foreign key across owners never cascades (db spec §9). The slice that deletes applications deletes their path states first, through a function of `repository`.
+- Rejected: `ON DELETE CASCADE`, which repository spec 0.5.3 named and the ownership test refuses.
+- Replaces: the `ON DELETE CASCADE` of `path_state.application_id` in repository spec 0.5.3
+
+D-1257 answers a failure of the ownership test in plan 12 on 2026-12-21.

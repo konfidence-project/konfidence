@@ -1,6 +1,6 @@
 # Repository specification
 
-**Version:** 0.5.3 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938. Also D-984, D-998, D-1005, D-1016, D-1018, D-1019, D-1021, D-1025 to D-1028, D-1035, D-1036
+**Version:** 0.5.4 · **Status:** draft · **Decisions:** D-018, D-079, D-504, D-520, D-521, D-522, D-541, D-735. Also D-825, D-832, D-834, D-837, D-913, D-917, D-918, D-930, D-938. Also D-984, D-998, D-1005, D-1016, D-1018, D-1019, D-1021, D-1025 to D-1028, D-1035, D-1036, D-1257
 **Implementation plan:** `docs/plans/10-applications-api.md`. Plan 12 adds the scan state, the scan tables, `ScanRepository`, and `ScannerService`.
 
 The capability `repository` owns the Git repositories of a project and the credentials that read them.
@@ -82,7 +82,7 @@ scan job ── GetScan(job key) ──► core ── SealForWorker or SealGitH
 
 | Column | Type | Constraint |
 | --- | --- | --- |
-| `application_id` | `uuid` | `NOT NULL`, references `application.application (id)` `ON DELETE CASCADE` |
+| `application_id` | `uuid` | `NOT NULL`, references `application.application (id)` `ON DELETE RESTRICT` (db spec §9, D-1257) |
 | `repository_id` | `uuid` | `NOT NULL`, references `repository.repository (id)` `ON DELETE CASCADE` |
 | `ref` | `text` | `NOT NULL`, the branch or the tag pattern of the source |
 | `path` | `text` | `NOT NULL`, a configured path of the source |
@@ -90,6 +90,7 @@ scan job ── GetScan(job key) ──► core ── SealForWorker or SealGitH
 | `commit_sha` | `text` | `NOT NULL`, the tip at which the scan read it |
 
 - `(application_id, repository_id, ref, path)` MUST be unique.
+- Deleting an application MUST first delete its path states through a function of `repository` (D-1257).
 - The rows of an application MUST hold its own state. A new application has none, even on a path that another application reads (D-1025).
 
 `repository.credential`, with the common columns of db spec §7 and `version`:
