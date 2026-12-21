@@ -10959,3 +10959,13 @@ D-1035 answers a question of the test agents of plan 12 on 2026-12-21.
 - Replaces: none
 
 D-1036 answers questions of the test agents of plan 12 on 2026-12-21.
+
+## D-1107 lays out Registries as images, pull order, and entries
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Project settings › Registries shows three blocks in this order. The card Images picks copy or source through `UpdateProject`, with a hint that a change counts from the next build. A fixed note states the pull order: the longest matching entry, then the GitHub fallback for `ghcr.io`, then no credential. The table lists pattern, login host, username, and the time of the last change, with a row menu. One dialog adds and edits an entry. Its token field stays empty and write-only. Delete sits in that dialog and asks once in place. A `ghcr.io` pattern refuses a token without `ghp_` before the call. The header counts the entries against the limit of 50. Frames G1 to G4, GM1, and GM2 show it.
+- Rejected: A column for the person of the last change, which the API does not record. Mirrors in the note, which the installation configures. A list of the chart repositories that serve the GitHub fallback.
+- Replaces: none
+
+D-1107 answers the Registries round of the Figma round of M2 on 2026-12-21.
