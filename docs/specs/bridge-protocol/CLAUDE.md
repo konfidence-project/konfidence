@@ -10,6 +10,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Another key, or an unknown, expired, or replaced code, gets `permission_denied`. The bridge exits.
 - A mode mismatch gets `invalid_argument` with `CONNECTION_MODE_MISMATCH` and both modes. The code stays unbound, and the bridge exits.
 - `EnrolResponse` carries every published keyset of the organisation from keyset 1. Keyset 1 signs itself and anchors the chain.
+- Every archive carries the chain from keyset 1. An airgapped or offline bridge pins the chain of its first archive (D-1002).
+- Trust on first contact is an accepted risk. After the pin, every keyset must chain to it (D-1003).
 - `Authenticate` works only for an enrolled landscape. The issuer verifies the proof against the enrolled key and signs the token.
 - `ReportGrants` carries the full set of operator decisions, signed by the bridge key. The bridge sends it after each change and once after enrolment.
 - The core ignores an older report, and a project of another organisation or an unknown one. A missing project keeps its grant.

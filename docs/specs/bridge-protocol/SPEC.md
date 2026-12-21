@@ -1,6 +1,6 @@
 # Bridge protocol specification
 
-**Version:** 0.5.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968, D-970, D-971, D-973
+**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968, D-970, D-971, D-973. Also D-1002, D-1003
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 This spec fixes how the core and a bridge talk, and the signed formats that every carrier moves.
@@ -437,6 +437,8 @@ archive manifest          artifactType application/vnd.konfidence.archive.v1
 - The archive manifest MUST list each blob with the payload type of section 5 as its media type.
 - Each image MUST keep its own OCI manifest in `index.json`, so OCI tools copy the archive unchanged.
 - The bridge MUST verify an archive in this order: keyset chain, intent, release manifests, files.
+- Every archive MUST carry the keyset chain from keyset 1, so any archive can serve as the first import (D-1002).
+- A bridge without a pin MUST pin the chain of its first archive. An online bridge does so at enrolment (D-968, D-1002).
 - An exported attestation MUST hold the head envelope, the leaves, the rotation statements, and the annotations (D-463).
 - `kden` MUST write it as Protobuf binary and as JSON (D-367). Both forms MUST carry the same bytes in the envelopes.
 - The core MUST verify an imported attestation exactly as one that arrives through sync.
@@ -458,6 +460,18 @@ archive manifest          artifactType application/vnd.konfidence.archive.v1
 - Every call of the bridge MUST carry the header `Konfidence-Bridge-Version` with its semantic version (D-459).
 - The core MUST check that version on every call. Beyond three minor versions apart, it answers `failed_precondition`.
 - That error MUST carry the version of the core in its details.
+
+## 14a. Both ends accept trust on first contact
+
+| End | First contact | What it trusts |
+| --- | --- | --- |
+| Online bridge | `Enrol` over TLS with the one-time code | the keyset chain of the answer (D-968) |
+| Airgapped or offline bridge | the first import file | the keyset chain of the archive (D-1002) |
+| Core | the confirmation of the fingerprint, or the uploaded key or CA | the bridge key (D-325, D-326) |
+
+- Whoever controls the first channel of a bridge can plant a keyset chain. Konfidence accepts this risk (D-1003).
+- The landscape operator controls that channel. No fingerprint or root key of the control plane enters the bridge (D-972, D-1002).
+- After the pin, every keyset MUST chain to the pinned roots (section 6). A later channel cannot swap the chain.
 
 ## 15. Conformance is tested by golden vectors and outcomes
 
@@ -486,6 +500,8 @@ These tests guard outcomes that an operator or a person in the control plane not
 | A bridge four minor versions behind calls | the core refuses it, and both versions show in the log |
 | An intent of 10 000 slots | it stays below 8 MiB and arrives in one sync |
 | An archive copied with a standard OCI tool | the bridge still imports it |
+| The first archive of an offline bridge | the bridge pins its keyset chain and applies the intent |
+| A sync or an archive whose keyset does not chain to the pin | the bridge refuses it and keeps what it applied |
 | An exported attestation imported in the control plane | the control plane shows the same state as after a sync |
 | A bridge repeats Enrol until its landscape enrols | it then receives the landscape ID and a keyset chain that it verifies |
 | A bridge with another mode enrols | the core refuses it with both modes, and the code still enrols a bridge with the right mode |
@@ -508,7 +524,7 @@ These tests guard outcomes that an operator or a person in the control plane not
 | Change the hold time | yes | Raise the idle timeout of every proxy on the path first. |
 | Add a signature algorithm | no | Add it to `PublicKey.algorithm`, ship verifiers, then sign with it. |
 
-## 17. Version 0.5.0 does not cover these cases
+## 17. Version 0.6.0 does not cover these cases
 
 - Inclusion proofs of an intent in the log. The bridge checks only consistency (D-132).
 - A list of revoked tokens. A token ends with its hour.
