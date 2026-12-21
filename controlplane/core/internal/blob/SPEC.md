@@ -1,6 +1,6 @@
 # Bundle store specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911, D-955. Also D-974 to D-976, D-980, D-994, D-995, D-1000, D-1013, D-1014, D-1016
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911, D-955. Also D-974 to D-976, D-980, D-994, D-995, D-1000, D-1013, D-1014, D-1016, D-1105, D-1108
 **Implementation plan:** none yet
 
 The bundle store keeps the charts, images, and source values of every release in one S3 bucket.
@@ -95,7 +95,7 @@ core:
 | `linkLifetime` | lifetime of a download link, default 15 min (D-370) |
 | `uploadLinkLifetime` | lifetime of an upload link, default 1 h |
 | `lifecycle.keep` | releases per application that the store keeps, default 10, from 3 to 50 (D-887) |
-| `lifecycle.maxAge` | age after which a release loses its bundle. `0s` turns it off, the default. |
+| `lifecycle.maxAge` | age after which a release loses its bundle: a multiple of `24h` up to `87600h`. `0s` turns it off, the default (D-1108). |
 | `collection.grace` | time between the last reference and the deletion of a blob, default 7 days (D-886) |
 | `collection.uploadDeadline` | time after a claim until an unfinished upload expires, default 24 h |
 
@@ -365,7 +365,40 @@ service BundleStoreService {
   rpc PreviewCleanup(PreviewCleanupRequest) returns (PreviewCleanupResponse); // project.edit
   rpc CleanUp(CleanUpRequest) returns (CleanUpResponse);                      // project.edit, preview token
 }
+
+message ListStoredReleasesRequest {
+  string organisation_id = 1;
+  string project_id = 2;
+  string application_id = 3;          // optional filter
+  int32 page_size = 4;
+  string page_token = 5;
+}
+message ListStoredReleasesResponse { repeated StoredRelease stored_releases = 1; string next_page_token = 2; int32 total_size = 3; }
+message StoredRelease {
+  string release_id = 1;              // rel_…
+  string application_id = 2;          // app_…
+  uint64 number = 3;
+  google.protobuf.Timestamp released_at = 4;
+  uint64 bundle_bytes = 5;            // as release spec §8 counts it (D-1105)
+  repeated KeepReason reasons = 6;    // empty: the next ApplyLifecycle removes the bundle
+}
+enum KeepReason {
+  KEEP_REASON_UNSPECIFIED = 0;
+  KEEP_REASON_NEWEST = 1;             // the newest release of its application
+  KEEP_REASON_NEWEST_N = 2;           // among the newest `keep`
+  KEEP_REASON_SLOT = 3;               // a slot names it
+  KEEP_REASON_BY_HAND = 4;            // a person kept it
+}
+message PreviewCleanupResponse {
+  repeated StoredRelease releases = 1; // the releases that would lose their bundle
+  uint64 freed_bytes = 2;
+  google.protobuf.Duration grace = 3;  // collection.grace
+  string preview_token = 4;
+}
+message CleanUpResponse { string job_id = 1; } // job_…, the enqueued ApplyLifecycle
 ```
+
+The page follows web spec §9s (D-1108).
 
 | Field of `BundleStore` | Content |
 | --- | --- |
@@ -377,13 +410,18 @@ service BundleStoreService {
 
 - `used_bytes` MUST count a blob that two projects share in both. The page says so in its help text.
 - `UpdateLifecycleRules` MUST refuse `keep` outside 3 to 50 with `invalid_argument`.
+- It MUST refuse a `max_age` that is not a whole number of days, or above 3650 days. Zero turns the age off.
+- The core MUST refuse to start when `lifecycle.maxAge` breaks the same rule.
+- `ListStoredReleases` MUST list only released rows with their bundle, by application, then newest first.
+- `reasons` MUST hold every reason of section 9 that holds for the release.
 - An empty override MUST bring back the defaults of the configuration file.
 - `PreviewCleanup` MUST list each release that would lose its bundle, and the bytes that the collection would free.
 - The token MUST be the SHA-256 over the project ID, the rules version, and the sorted release IDs.
 - Nothing signs or stores the token (D-995). A forged token can only match the real list.
 - `CleanUp` MUST compute the token again, and refuse a mismatch with `aborted`. The page then shows the new preview.
 - `CleanUp` MUST enqueue `ApplyLifecycle` for the project with the priority Interactive, and return at once.
-- The freed bytes leave the bucket only after `collection.grace`. The preview MUST say that.
+- The freed bytes leave the bucket only after `collection.grace`. The preview MUST return it in `grace`.
+- `CleanUp` MUST return the ID of the job that it enqueued.
 - The MVP sets no quota (D-891).
 
 ## 13. Conformance is tested through outcomes
@@ -406,6 +444,7 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | a release runs on a landscape and falls out of `keep` | its bundle stays |
 | a person keeps a release by hand | no rule removes its bundle |
 | a cleanup after a new release arrived | the cleanup refuses the old preview and shows the new one |
+| a person keeps a release that is also the newest | the list names both reasons, and Stop keeping leaves the bundle |
 | a bridge fetches a digest of another organisation | the core answers `not_found` |
 | `auth.mode: static` with a rotated secret file | uploads keep working without a restart |
 
@@ -423,7 +462,7 @@ The package `blobtest` MUST offer a store on MinIO for tests of other packages, 
 | add the web identity of Konfidence to `auth.mode` | yes | Add the value. Old files keep their mode. |
 | change the object key | no | Write a new key format beside the old one, and copy before the switch. |
 
-## 15. Version 0.3.0 does not cover these cases
+## 15. Version 0.4.0 does not cover these cases
 
 - Uploads in several parts, for a blob above 5 GiB.
 - The deletion of every blob of an organisation after its grace period (KR-10). The slice of organisation deletion adds it.

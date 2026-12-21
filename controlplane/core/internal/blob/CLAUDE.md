@@ -20,3 +20,4 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Write release rows only through the functions of `release`. `release` never imports `blob`.
 - The cleanup preview token is an unsigned SHA-256 over project, rules version, and release IDs.
 - The bucket lives in the configuration file under `core.store`. A project may override `keep` and `maxAge` in `blob.lifecycle_override`.
+- `maxAge` counts whole days, at most 3650. `ListStoredReleases` names the reasons that keep each bundle. The preview returns `grace`, and `CleanUp` returns its job ID (D-1108).
