@@ -446,9 +446,9 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 			CollisionCount: prev.CollisionCount,
 		}
 
-		// The deployer owns its results and withdraws them itself (deployer spec section 4), so they are copied
-		// whatever the conditions say. Gating on Ready would drop them on every Ready flap. Consumers such as
-		// routing would then lose them while the workload still runs.
+		// The deployer may publish provisional results before readiness (deployer spec section 4).
+		// Copy the reported results independently of lifecycle conditions. VectorData creation is
+		// gated separately on all ArtifactDeployments being ready.
 		if len(artifactDeployment.Status.DeploymentResults) > 0 {
 			deploymentResults[artifactRef.Component] = artifactDeployment.Status.DeploymentResults
 		}
