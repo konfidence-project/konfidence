@@ -1,6 +1,6 @@
 # Organisation specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-302, D-306, D-393, D-402, D-477, D-538, D-568, D-637. Also D-641, D-643, D-648, D-652, D-656, D-657, D-659, D-677, D-678, D-679. Also D-687, D-784, D-799
+**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-302, D-306, D-393, D-402, D-477, D-538, D-568, D-637. Also D-641, D-643, D-648, D-652, D-656, D-657, D-659, D-677, D-678, D-679. Also D-687, D-784, D-799, D-903, D-1207
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The capability `organisation` owns the organisations of an installation.
@@ -35,11 +35,13 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 superadmin ── CreateOrganisation(name, slug, e-mail) ──► organisation
                                                            │ InTx
                                                            ├─► organisation.organisation   INSERT
-                                                           └─► account.CreateInvite        link row, token
+                                                           ├─► account.CreateInvite        link row, token
+                                                           └─► keyset.Begin                rotation row, job RotateKeyset
 superadmin ◄── organisation, link (shown once) ────────────┘
 ```
 
 - The organisation and its invite MUST commit in one transaction. Neither exists without the other.
+- The same transaction MUST call `Begin` of `keyset`, which enqueues the first `RotateKeyset` (keyset spec §7, D-903).
 - `organisation` MUST own the schema `organisation` with the table `organisation`, and no other table.
 - `organisation` MUST write links only through `account.CreateInvite`.
 - `organisation` MUST read links, addresses, and bindings only through the columns that `account/exports.sql` and `binding/exports.sql` grant.
@@ -253,7 +255,7 @@ message UpdateOrganisationSettingsResponse { OrganisationSettings settings = 1; 
 | Change a slug rule | no | Loosen it at any time. Never tighten it, because slugs stay forever. |
 | Add a setting | yes | Add the column with a default, the field, and the mask path in one change. |
 
-## 10. Version 0.3.0 does not cover these cases
+## 10. Version 0.4.0 does not cover these cases
 
 - Accepting an invite, invites from an Administrator, members, and resets. The [member spec](../member/SPEC.md) fixes them.
 - Projects and the last project of a person. The [project spec](../project/SPEC.md) fixes them (D-799).
