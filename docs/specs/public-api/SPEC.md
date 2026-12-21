@@ -1,6 +1,6 @@
 # Public API specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682. Also D-757, D-793, D-797, D-798, D-834, D-930 to D-932
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682. Also D-757, D-793, D-797, D-798, D-834, D-930 to D-932, D-942
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The public API is the one contract that the UI, `kden`, the Terraform provider, and CI systems call.
@@ -42,6 +42,9 @@ core, public port ── authenticate ── validate ── access ── handl
 - REST, Connect, and gRPC MUST reach the same handler with the same chain (D-171).
 - The chain MUST authenticate first, then validate the request, then check the access rule (D-437, D-540).
 - A handler MUST receive only requests that passed all three.
+- The authenticate step MUST refuse a caller without a session or token with `unauthenticated`, before validation (D-942).
+  A method open to anonymous callers is the exception.
+- The core MUST read at most 4 MiB per request message, and refuse a larger one with `INVALID_REQUEST` (D-942).
 
 ## 4. Each area has a package, and each resource a service
 
@@ -220,6 +223,9 @@ These rules live in Go, because the schema cannot express them at a bounded cost
 
 - The validation step MUST refuse a request with U+0000 in any string, with `INVALID_REQUEST`, before any handler runs (D-931).
   Map keys and the strings inside a `google.protobuf.Struct` count too.
+- The validation step MUST refuse a message nested deeper than 32 levels with `INVALID_REQUEST` (D-942).
+- A CEL rule that compares the items of a list MUST pass while the list exceeds its `max_items` (D-942).
+  The rule `max_items` reports the error, and the cost of the check stays bounded.
 - A check against stored rows is no input rule. It stays with the capability that owns the rows.
 - Another rule outside the schema MUST go into this table first.
 
@@ -264,6 +270,9 @@ These tests guard outcomes that a client notices (D-551, TC-39):
 | An update names an ID with the prefix of another type | `invalid_argument`, not `not_found` |
 | A client updates only the description of a resource | the update works without the name, and the name stays |
 | A request with a NUL character in a name, a description, or a draft | `invalid_argument` with `INVALID_REQUEST`, and nothing is stored |
+| A caller without a session sends a graph of 5,000 rings | `unauthenticated`, not `invalid_argument` |
+| A member sends a graph of 5,000 rings | `invalid_argument` names `rings` within a second |
+| A draft body nested 40 levels deep | `invalid_argument` with `INVALID_REQUEST`, and nothing is stored |
 | A list call with a filter on an unknown field | `invalid_argument` names `filter`, and no row returns |
 
 Each area tests its own features in its own spec.
@@ -279,7 +288,7 @@ Each area tests its own features in its own spec.
 | Turn a package stable | no | Copy it to `v1`, serve both, then deprecate `v1alpha1`. |
 | Tighten a validation rule | no | Accept old values on read, refuse them on write, and announce the change first. |
 
-## 16. Version 0.8.0 does not cover these cases
+## 16. Version 0.9.0 does not cover these cases
 
 - Orderings that a client chooses for lists.
 - Streaming methods for live changes (D-542).
