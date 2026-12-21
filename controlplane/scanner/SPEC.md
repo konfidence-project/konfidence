@@ -1,6 +1,6 @@
 # Scanner specification
 
-**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033
+**Version:** 0.3.2 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033
 **Implementation plan:** `docs/plans/12-scanner.md`
 
 The scanner finds out which applications changed in Git and reports them to the core.
@@ -256,6 +256,8 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | an expired credential | the UI names the cause, and scans slow down. P5c adds the one message (D-1021) |
 | a new application on a repository that another application already scans | its first build starts within one sweep |
 | a GitHub App credential | the scan reads the repository with an installation token |
+| an SSH key credential | the scan reads the repository. A server with an unknown host key fails the scan |
+| a scan with each kind of credential | no secret appears in the log, in an argument of `git`, or in the scan directory |
 | the credential works again, and someone presses "Scan now" | the scan runs at once, and the interval is back at 3 min |
 | a repository above the size limit | the scan fails with the name of the limit, and other repositories continue |
 
@@ -267,7 +269,7 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | change how a path state is computed | no | Version the state. Record the new version without a build, then compare. |
 | add another Git host | yes | Add its host keys, its credential form, and its webhook check. |
 
-## 14. Version 0.3.0 does not cover these cases
+## 14. Version 0.3.2 does not cover these cases
 
 - Webhooks (D-1020), and the notifier job at the third failure (D-1021).
 - The rate limits of GitHub for listing and fetching. Check them before the first load test.
