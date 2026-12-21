@@ -58,6 +58,10 @@ Stage 2 defines both.
 | Bundle | The signed set of OCI artifacts that Konfidence builds for one release: a release manifest, Helm charts, and container images. | D-109 | D, R, Q, F |
 | Release manifest | The signed list of every chart and image of one release, each with its digest. | D-109 | D, Q |
 | Store | The one place per project that holds its bundles. | D-007 | D, R, Q, F |
+| Source registry | An OCI registry that the builder pulls images and charts from. | D-154, D-982, D-989 | D, S |
+| Registry entry | A host pattern, a username, and a token of one project. The builder sends the token only to hosts the pattern matches. | D-984, D-997, D-998 | D, S |
+| Registry mirror | A host from the configuration file that serves the pulls of a source registry, without a credential. | D-983, D-999 | D, S |
+| Image mode | The setting of a project: `copy` brings images into the store, and `source` only pins them. | D-154, D-988 | D, S |
 
 ## Applications run on landscapes
 
@@ -128,7 +132,7 @@ Entries before D-099 say "wave" or "stage" for a ring.
 | Key-encryption key (KEK) | The one key of the keyring outside the database. It wraps every other key. | D-730 | D |
 | Single-binary mode | One process that runs every component, started with `run all`. | D-177, D-183 | D, S |
 | Split mode | A deployment where each process runs some components, and the core runs apart from them. | D-177, D-183 | S |
-| Registry | The list of components that `konfidence run` hands to the runtime. | D-182, D-224 | D, S |
+| Component registry | The list of components that `konfidence run` hands to the runtime. | D-182, D-224, D-989 | D, S |
 | Worker | A component that only calls the core, such as the builder. No generic worker exists. | D-218, D-226 | D, S |
 | Request-path component | A component that answers synchronous calls of the core, such as the issuer. | D-221, D-226 | D, S |
 | Environment | The value that the runtime hands to the constructor of a component. | D-226 | D, S |
