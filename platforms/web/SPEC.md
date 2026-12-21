@@ -1,7 +1,7 @@
 # Web UI specification
 
-**Version:** 0.11.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104
-**Implementation plan:** `docs/plans/11-application-wizard.md`
+**Version:** 0.12.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032
+**Implementation plan:** `docs/plans/11-application-wizard.md`. Plan 12 adds the scan state of section 9p.
 
 The web UI is the browser client of the control plane.
 This version covers the setup, login, invites, organisations, and the sign-in settings.
@@ -832,7 +832,7 @@ The overview follows Figma frame A7 `248:474`, and AT2 `251:983` with many rings
 
 - The page MUST show the name, the description, and "created <time>", read through `GetApplication`.
 - The tab "Releases" MUST be disabled. The card "Releases" MUST say "No releases yet" (D-934).
-- The card "Sources" MUST list each source with its role, its URL, and its ref.
+- The card "Sources" MUST list each source with its role, its URL, its ref, and its scan state (section 9p).
 - "Settings" MUST show only with `application.edit` on the project. "Edit rings" MUST NOT show (D-934).
 - The card "Rings" MUST draw every ring from the first moment (D-826). It MUST say "No rollout has reached a ring yet".
 
@@ -914,6 +914,36 @@ The log of a build follows these rules (D-1015, D-1102):
 - Below 640 px, long lines MUST wrap. The attempt menu MUST open as a sheet.
 
 A job without a log, such as `SignRelease`, shows a table of its attempts with the time and the message (D-1104).
+
+## 9p. Each source shows the scan state of its repository
+
+The overview follows Figma frames A7a `265:2426` to A7d `265:3015`, and A7e `265:3212` on a narrow screen.
+Sources follows A9a `262:1778`, A9b `262:1852`, and A9c `265:1751` on a narrow screen (D-1032).
+
+- Every source MUST show a pill for the `ScanState` of its repository, read through `GetApplication` (D-1019).
+- The pill MUST follow the status:
+
+| `ScanStatus` | Pill | Tone |
+| --- | --- | --- |
+| `NEVER_SCANNED` | waiting for first scan | queued |
+| `SCANNING` | scanning | deploying |
+| `SCANNED` | scanned `<HH:MM of scanned_at>` | healthy |
+| `FAILING` | scan failed | error |
+| `SLOWED` | scans slowed | warning |
+
+- A source in `FAILING` or `SLOWED` MUST show one line below it, in the tone of its pill:
+  "`<cause>` · `<failures>` failures in a row · next scan `<HH:MM of next_scan_at>`".
+- The cause MUST be the text of scanner spec §10 for the `ScanError`, with its parameter. The UI writes it, never the API.
+- Times MUST show in the time zone of the browser.
+- The card "Sources" of the overview MUST show "Scan now" in its header, only with `application.edit` on the project.
+- On Sources, the card "Chart source" MUST show a row above "Kind".
+  The row holds the pill, the cause or the progress, and "Scan now".
+- "Scan now" MUST call `ScanRepository` once for each distinct repository of the sources (D-1027).
+- "Scan now" MUST stay disabled while a source shows `SCANNING`, and while its calls run.
+- After `Save changes` with a new credential, the chart row MUST say "Scanning with the new credential" (repository spec §6).
+- The page MUST read `GetApplication` again every 5 s while a source shows `SCANNING`, and stop afterwards.
+- Below 640 px, each source MUST stack its role and URL, its pill, and its line. "Scan now" MUST stay in the header (D-933).
+- A failed `ScanRepository` MUST show "The scan did not start. Try again." in the card, and enable the button again.
 
 ## 10. The build runs the compiler, the linter, and the formatter
 
@@ -1028,6 +1058,12 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person opens an application on a phone | The rings show as a list in rollout order, and the page does not scroll sideways. |
 | A Developer renames an application | The address and the overview carry the new name. |
 | A Developer saves sources after someone else changed them | "Changed by someone else" shows, and the input stays. |
+| A Developer opens an application before its first scan | Each source shows "waiting for first scan". |
+| A credential stops working | The source shows "scan failed" and the cause, and the other sources stay "scanned". |
+| A repository fails three times in a row | The source shows "scans slowed", the failures, and the time of the next scan. |
+| A Developer presses "Scan now" | Each source shows "scanning", and the button stays disabled until the scans end. |
+| A Viewer opens the overview | The scan state shows, and "Scan now" does not. |
+| A Developer saves a new credential on Sources | The chart source shows "Scanning with the new credential". |
 
 - Component tests MUST run against an in-memory API, built with `createRouterTransport` of connect-es.
 - The setup flow MUST run in Playwright against the built binary, with a database of its own (D-612).
@@ -1059,7 +1095,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.11.0 does not cover these cases
+## 13. Version 0.12.0 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
 - A check of a new password against common passwords (D-683).
@@ -1079,6 +1115,6 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - Landscapes in grant mode, and frame AT1 `249:1259` (D-919).
 - Pages that create landscapes and landscape groups.
 - A warning when one person edits their draft in two tabs. The last save wins.
-- A check that a credential reads its repository. The scanner reports it.
+- A check of a credential before its first scan. The scan state reports a refused credential (section 9p).
 - The operator UI and the switch to it (D-085, D-086).
 - German and any other language than English (D-407).

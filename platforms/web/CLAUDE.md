@@ -33,7 +33,9 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A known repository shows its stored credential, also in a resumed draft. Another choice calls `UpdateRepository` after a warning, once for every source with that repository (D-943).
 - Picking a landscape group or a landscape creates its ring. Count distinct landscapes by label, also pending ones.
 - The rollout graph is our own SVG with a control for every edit. Below 640 px it is a list in rollout order.
-- The overview and the list show only what the API returns. No state, release, or scan time exists yet.
+- The overview and the list show only what the API returns. No state or release exists yet.
+- Each source shows the scan state of its repository as a pill, with the cause below a failing source. The UI writes the text from `ScanError`.
+- "Scan now" calls `ScanRepository` per distinct repository, needs `application.edit`, and stays disabled while a source scans.
 - The settings of an application hold General and Sources. The other sections are inactive pages.
 - A stale etag shows "Changed by someone else" and keeps the input.
 - Insights › Background jobs lists the jobs of the project, dead first. A job page lives at `…/projects/<p>/jobs/<job>`, with an attempt menu and Retry on a dead job.

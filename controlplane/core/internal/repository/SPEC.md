@@ -61,6 +61,7 @@ scan job ── GetScan(job key) ──► core ── SealForWorker or SealGitH
 | `last_error` | `repository.scan_error` | the code of the last failure. `NULL` after a success |
 | `last_error_param` | `text` | the ref, the limit, or the path of the last failure, at most 1 KiB |
 | `failure_notified` | `boolean` | `NOT NULL DEFAULT false`, set at the third failure in a row (D-1021) |
+| `scan_job_id` | `uuid` | the job `ScanRepository` that the core enqueued last. No foreign key, because the broker deletes old jobs |
 
 - `(project_id, url)` MUST be unique. Two applications of a project share one repository and one scan (D-520).
 - `repository.scan_error` MUST hold `CREDENTIAL_REFUSED`, `REPOSITORY_NOT_FOUND`, `NO_MATCHING_REF`, `LIMIT_EXCEEDED`, `UNSUPPORTED_PATH`, and `INTERNAL`.
@@ -154,6 +155,7 @@ enum ScanStatus {
   SCAN_STATUS_SCANNED = 2;                     // the last scan succeeded
   SCAN_STATUS_FAILING = 3;                     // the last scan failed, fewer than 3 in a row
   SCAN_STATUS_SLOWED = 4;                      // 3 or more failures in a row, the interval grows
+  SCAN_STATUS_SCANNING = 5;                    // the job of scan_job_id waits or runs (D-1032)
 }
 enum ScanError {
   SCAN_ERROR_UNSPECIFIED = 0;
@@ -229,7 +231,9 @@ func ScanStates(ctx context.Context, q db.Reader, repositoryIDs []uuid.UUID) (ma
 - A failure MUST set `next_scan_at` to its end plus 3 min × 2^max(0, `failures` − 2), at most 1 h (D-521).
   The third failure in a row waits 6 min, the fourth 12 min.
 - The third failure in a row MUST set `failure_notified`. Plan 12 enqueues no notifier job (D-1021).
-- `ScanStatus` MUST follow the columns: no `scan_started_at` is `NEVER_SCANNED`, no `last_error` is `SCANNED`.
+- Every enqueue of `ScanRepository` MUST store the ID of the job in `scan_job_id`. `broker.Raise` takes that ID (D-1028).
+- `ScanStatus` MUST be `SCANNING` while the job of `scan_job_id` is `available` or `leased`. `ScanStates` reads it through `broker.Get`.
+- Otherwise `ScanStatus` MUST follow the columns: no `scan_started_at` is `NEVER_SCANNED`, no `last_error` is `SCANNED`.
   A `last_error` with fewer than 3 failures is `FAILING`, otherwise `SLOWED`.
 - `ScanState` MUST NOT carry a text. The UI writes the text of each code (scanner spec §10).
 - `GetApplication` MUST fill the scan state of each source through `ScanStates` (application spec §5).
