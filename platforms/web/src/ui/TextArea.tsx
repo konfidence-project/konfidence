@@ -19,6 +19,8 @@ export function TextArea(props: {
   rows?: number;
   monospace?: boolean;
   placeholder?: string;
+  autoComplete?: string;
+  spellCheck?: boolean;
 }) {
   return (
     <TextField
@@ -26,6 +28,7 @@ export function TextArea(props: {
       onChange={props.onChange}
       onBlur={props.onBlur}
       isDisabled={props.isDisabled}
+      autoComplete={props.autoComplete}
       isInvalid={props.error !== undefined}
       validationBehavior="aria"
       className="flex flex-col gap-1"
@@ -34,6 +37,7 @@ export function TextArea(props: {
       <AriaTextArea
         rows={props.rows ?? 4}
         placeholder={props.placeholder}
+        spellCheck={props.spellCheck}
         className={`${inputClass} h-auto py-2 ${props.monospace ? "font-mono text-mono-meta" : "text-body-regular"}`}
       />
       <FieldError className="text-meta-regular text-status-error-fg">{props.error}</FieldError>

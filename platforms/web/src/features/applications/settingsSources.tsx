@@ -26,7 +26,7 @@ import {
 } from "./api";
 import { emptyDraft, type DraftSource } from "./draftBody";
 import { checkSources } from "./rules";
-import { saveRepositories } from "./saveRepositories";
+import { saveRepositories, shareCredential } from "./saveRepositories";
 import { SettingsShell, useApplication } from "./settingsShell";
 import { ChartSourceCard, sourceErrors, ValuesSourcesCard } from "./sourceFields";
 
@@ -73,7 +73,9 @@ function SourcesForm() {
   // The input stays while the banner shows (web spec §9j), so it lives apart from the read.
   const [edited, setEdited] = useState<DraftSource[]>();
   const [attempted, setAttempted] = useState(false);
-  const [creating, setCreating] = useState(false);
+  // Each card reports its own open form, so one closing never hides the other.
+  const [creatingChart, setCreatingChart] = useState(false);
+  const [creatingValues, setCreatingValues] = useState(false);
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -92,7 +94,7 @@ function SourcesForm() {
   const chart = sources.findIndex((source) => source.role === "CHART");
 
   function change(next: DraftSource[]) {
-    setEdited(next);
+    setEdited(shareCredential(sources, next));
     setFailure(undefined);
   }
 
@@ -163,7 +165,7 @@ function SourcesForm() {
           credentials={credentials.data}
           repositories={known}
           errors={sourceErrors(errors, chart)}
-          onCreatingChange={setCreating}
+          onCreatingChange={setCreatingChart}
         />
       )}
       <ValuesSourcesCard
@@ -172,10 +174,10 @@ function SourcesForm() {
         credentials={credentials.data}
         repositories={known}
         errors={errors}
-        onCreatingChange={setCreating}
+        onCreatingChange={setCreatingValues}
       />
       <div className="flex items-center gap-3">
-        <Button isDisabled={idle || creating} onPress={() => void onSave()}>
+        <Button isDisabled={idle || creatingChart || creatingValues} onPress={() => void onSave()}>
           {t`Save changes`}
         </Button>
         <Button variant="secondary" isDisabled={idle} onPress={discard}>

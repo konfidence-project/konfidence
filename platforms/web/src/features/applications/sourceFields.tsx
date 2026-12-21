@@ -4,7 +4,7 @@ import {
   type Credential,
   type Repository,
 } from "kden-api/konfidence/repository/v1alpha1/repository_service_pb";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
@@ -15,7 +15,7 @@ import { TextField } from "../../ui/TextField";
 import { CredentialForm } from "./credentialForm";
 import { emptyDraft, emptySource, type DraftSource } from "./draftBody";
 import { checkSources, type Errors } from "./rules";
-import { knownRepository } from "./saveRepositories";
+import { knownRepository, stripUserinfo } from "./saveRepositories";
 
 // The cards of step 2 and of the settings of the sources (web spec §9l.2, §9n). They take their
 // value and a change function, and know neither the wizard nor the settings.
@@ -43,6 +43,8 @@ type Shared = {
   repositories: Repository[];
   // Reports whether the form "New credential" is open. The parent keeps `Continue` disabled then.
   onCreatingChange?: (creating: boolean) => void;
+  // Called after a new credential is chosen, so the parent can save the draft at once.
+  onCredentialCreated?: () => void;
 };
 
 export type SourceFieldsProps = Shared & {
@@ -93,6 +95,9 @@ export function SourceFields(props: SourceFieldsProps) {
     onCreatingChange?.(creating);
     return () => onCreatingChange?.(false);
   }, [creating, onCreatingChange]);
+  // The credential the person chose themselves. A URL that names a known repository shows the stored
+  // credential instead, and the choice comes back once the URL names no known repository.
+  const own = useRef(source.credentialId);
 
   const known = knownRepository(repositories, source);
   const kindName = (kind: CredentialKind) => {
@@ -124,13 +129,14 @@ export function SourceFields(props: SourceFieldsProps) {
   const refLabel = source.ref.kind === "BRANCH" ? t`Branch` : t`Tag pattern`;
 
   // A URL that names a repository of the project shows its stored credential (D-938).
-  function changeUrl(url: string) {
+  function changeUrl(typed: string) {
+    const url = stripUserinfo(typed);
     const repository = knownRepository(repositories, { url, repositoryId: "" });
     onChange({
       ...source,
       url,
       repositoryId: repository?.id ?? "",
-      credentialId: repository ? repository.credentialId : source.credentialId,
+      credentialId: repository ? repository.credentialId : own.current,
     });
   }
 
@@ -148,7 +154,7 @@ export function SourceFields(props: SourceFieldsProps) {
           ]}
         />
       ) : null}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <TextField
           label={t`Repository`}
           value={source.url}
@@ -166,7 +172,8 @@ export function SourceFields(props: SourceFieldsProps) {
               return;
             }
             setCreating(false);
-            onChange({ ...source, credentialId: id === publicOption ? "" : id });
+            own.current = id === publicOption ? "" : id;
+            onChange({ ...source, credentialId: own.current });
           }}
         />
       </div>
@@ -174,7 +181,9 @@ export function SourceFields(props: SourceFieldsProps) {
         <CredentialForm
           onCreated={(credential) => {
             setCreating(false);
+            own.current = credential.id;
             onChange({ ...source, credentialId: credential.id });
+            props.onCredentialCreated?.();
           }}
           onCancel={() => setCreating(false)}
         />
@@ -195,7 +204,7 @@ export function SourceFields(props: SourceFieldsProps) {
           { id: "TAG_PATTERN", label: t`Tag pattern` },
         ]}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <TextField
           label={refLabel}
           value={source.ref.value}
@@ -326,6 +335,7 @@ export function ValuesSourcesCard(
                   repositories={props.repositories}
                   errors={own}
                   onCreatingChange={(flag) => reportCreating(index, flag)}
+                  onCredentialCreated={props.onCredentialCreated}
                 />
                 <div>
                   <Button

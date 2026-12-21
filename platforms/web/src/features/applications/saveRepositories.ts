@@ -17,6 +17,35 @@ export function canonicalUrl(url: string): string {
     .toLowerCase();
 }
 
+// A login or token in front of the host never reaches the state or the draft (D-837). The form
+// `git@github.com:` keeps its user, which names no secret.
+export function stripUserinfo(url: string): string {
+  return url
+    .replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, "$1")
+    .replace(/^(?!git@)[^/@\s:]+(?::[^/@\s]*)?@/i, "");
+}
+
+// One repository has one credential. A change at one source goes to every source with the same
+// canonical URL, and a source that gets a URL of another source takes its credential (D-938).
+export function shareCredential(previous: DraftSource[], next: DraftSource[]): DraftSource[] {
+  const result = [...next];
+  next.forEach((source, index) => {
+    const wanted = canonicalUrl(source.url);
+    if (wanted === "") return;
+    const before = previous[index];
+    const others = result.flatMap((other, at) =>
+      at !== index && canonicalUrl(other.url) === wanted ? [at] : [],
+    );
+    if (others.length === 0) return;
+    if (before === undefined || canonicalUrl(before.url) !== wanted) {
+      result[index] = { ...result[index]!, credentialId: result[others[0]!]!.credentialId };
+    } else if (before.credentialId !== source.credentialId) {
+      for (const at of others) result[at] = { ...result[at]!, credentialId: source.credentialId };
+    }
+  });
+  return result;
+}
+
 // The repository of the project that a source names, by its ID or by its URL.
 export function knownRepository(
   repositories: Repository[],
@@ -49,12 +78,17 @@ export async function saveRepositories(args: {
   // The read of the repositories of the project. Its etags are the ones of `UpdateRepository`.
   repositories: Repository[];
   sources: DraftSource[];
+  // Called as soon as a source has its repository, so a later failure loses none of them.
+  onSaved?: (index: number, source: DraftSource) => void;
 }): Promise<SavedRepositories> {
   const { client, organisationId, projectId } = args;
   // Two sources may read one repository, so each call works on the newest row it knows.
   const known = new Map(args.repositories.map((repository) => [repository.id, repository]));
   const sources: DraftSource[] = [];
   const mismatched: number[] = [];
+  // A repository that an earlier source already settled stays as it is, so two sources that read
+  // it never undo each other.
+  const settled = new Set<string>();
 
   for (const [index, source] of args.sources.entries()) {
     const existing = knownRepository([...known.values()], source);
@@ -68,7 +102,7 @@ export async function saveRepositories(args: {
       repository = created.repository;
       if (repository === undefined) throw new Error("the core created no repository");
       if (repository.credentialId !== source.credentialId) mismatched.push(index);
-    } else if (existing.credentialId !== source.credentialId) {
+    } else if (!settled.has(existing.id) && existing.credentialId !== source.credentialId) {
       const updated = await client.updateRepository({
         organisationId,
         projectId,
@@ -80,11 +114,10 @@ export async function saveRepositories(args: {
     }
     if (repository === undefined) throw new Error("no repository");
     known.set(repository.id, repository);
-    sources.push({
-      ...source,
-      repositoryId: repository.id,
-      credentialId: repository.credentialId,
-    });
+    settled.add(repository.id);
+    const saved = { ...source, repositoryId: repository.id, credentialId: repository.credentialId };
+    sources.push(saved);
+    args.onSaved?.(index, saved);
   }
   return { sources, mismatched };
 }

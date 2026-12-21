@@ -187,7 +187,7 @@ export function CredentialForm(props: {
       />
       <TextField label={t`Name`} value={name} onChange={setName} error={errors.name} />
       {isApp ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <TextField
             label={t`App ID`}
             value={appId}
@@ -211,6 +211,7 @@ export function CredentialForm(props: {
           onChange={setSecret}
           error={errors.secret}
           autoComplete="off"
+          spellCheck={false}
           monospace
         />
       ) : (
@@ -220,6 +221,8 @@ export function CredentialForm(props: {
           onChange={setSecret}
           error={errors.secret}
           rows={6}
+          autoComplete="off"
+          spellCheck={false}
           monospace
         />
       )}

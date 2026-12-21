@@ -11,6 +11,7 @@ export function TextField(props: {
   onBlur?: () => void;
   type?: "text" | "email";
   autoComplete?: string;
+  spellCheck?: boolean;
   hint?: ReactNode;
   error?: string;
   isDisabled?: boolean;
@@ -34,6 +35,7 @@ export function TextField(props: {
       <Label className="text-compact-strong text-text-primary">{props.label}</Label>
       <Input
         placeholder={props.placeholder}
+        spellCheck={props.spellCheck}
         className={`${inputClass} ${props.monospace ? "font-mono text-mono-meta" : "text-body-regular"}`}
       />
       <FieldError className="text-meta-regular text-status-error-fg">{props.error}</FieldError>
