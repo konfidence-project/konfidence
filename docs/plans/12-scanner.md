@@ -28,7 +28,7 @@ T-E runs the core, the keyring, and the scanner in one process against a local G
 | Spec | Version | Sections |
 | --- | --- | --- |
 | `controlplane/scanner/SPEC.md` | 0.3.4 | §3 to §7, §9 to §12. Not §8 (D-1020) |
-| `controlplane/core/internal/repository/SPEC.md` | 0.5.2 | §2, §4, §5 (`ScanRepository`, `ScanState`), §6, §6a, §8 new rows |
+| `controlplane/core/internal/repository/SPEC.md` | 0.5.3 | §2, §4, §5 (`ScanRepository`, `ScanState`), §6, §6a, §8 new rows |
 | `controlplane/core/internal/release/SPEC.md` | 0.3.0 | §4 (counter, plan 12 columns of the row, commit), §5 |
 | `controlplane/keyring/SPEC.md` | 0.6.1 | §6 (`SealForWorker`, `SealGitHubAppToken`), §6.4, §6.5, §6.6, §7.3, §8 new rows |
 | `internal/jobs/SPEC.md` | 0.9.0 | §5 catalog table, §6 `Raise` and application scope (D-1010), §12 scope chain, §15 new row |
@@ -187,7 +187,12 @@ K-3 runs only `sqlc generate -f controlplane/core/sqlc.yaml`, so it rewrites no 
 - K-11 builds `release`, serves `ScannerService` on the internal port, and adds its three methods for `scanner` to the access table.
   It adds `jobSchedules` to `options` in `core.go`, which `NewTestComponentWithScans` sets. Nil means the catalog.
 
-## Workf{
+## Workflow input
+
+Step 4 passes this JSON to the workflow verbatim.
+
+```json
+{
   "slice": "scanner",
   "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/job-broker-setup",
   "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/job-broker-setup/docs/plans/12-scanner.md",
@@ -717,9 +722,22 @@ K-3 runs only `sqlc generate -f controlplane/core/sqlc.yaml`, so it rewrites no 
     {
       "for": "K-17",
       "text": "The cause text of INTERNAL is 'the scan failed, and the log of the scanner names the cause' (scanner §10, D-1037)."
-    }
-  ]
-}text keeps the lowercase start of scanner §10 as written."
+    },
+    {
+      "for": "all",
+      "text": "ListScanStates now selects next_scan_at; the orchestrator regenerated queries.sql.go."
+    },
+    {
+      "for": "all",
+      "text": "repository.ScanStates(ctx, q db.Reader, b *broker.Broker, repositoryIDs []uuid.UUID) takes the broker (repository spec 0.5.3). application.NewService gets the broker so GetApplication can pass it; core.go passes it."
+    },
+    {
+      "for": "all",
+      "text": "repository.NewService(pool, kr, jobBroker *broker.Broker, log) is the constructor; core.go passes the broker of the core."
+    },
+    {
+      "for": "all",
+      "text": "scanstate.go of K-8 holds startScan(ctx, tx, b, repository, priority): enqueue catalog.ScanRepository scoped to organisation and project, or Raise the waiting job of scan_job_id, then store scan_job_id. K-9 reuses it for StartDueScans."
     }
   ]
 }
