@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939
+**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943
 **Implementation plan:** `docs/plans/11-application-wizard.md`
 
 The web UI is the browser client of the control plane.
@@ -755,6 +755,8 @@ These rules hold for every step:
 For a repository that the project already knows, these rules hold (D-938):
 
 - The credential field MUST show the stored credential as soon as the URL names that repository.
+  A resumed draft MUST show it too, not the choice of the draft (D-943).
+- A choice MUST apply to every source of the wizard with the same repository (D-943).
 - Another choice MUST show "This changes the credential for every application that reads this repository."
 - `Continue` MUST then call `UpdateRepository` with the etag of the read.
 - `STALE_ETAG` MUST show the banner of section 9j and keep the input.
@@ -951,6 +953,8 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A Developer creates a credential in the sources step and leaves | The new credential is chosen. The saved draft holds no secret. |
 | A Developer picks a taken name for a credential | The error shows at the name, and every input stays. |
 | A Developer types the URL of a known repository | Its stored credential shows. Another choice warns that it affects other applications. |
+| Two sources share a repository, and a Developer changes the credential of one | Both show the new choice, and `Continue` updates the repository once. |
+| A Developer resumes a draft whose repository got another credential since | The stored credential shows, and `Continue` changes nothing. |
 | A Developer gives a values source the file `README.md` | The error shows at the files, and the step stays open. |
 | An organisation without landscapes | The step says that an Administrator adds them, and the draft stays. |
 | A Developer picks two groups that share a landscape | The summary counts the shared landscape once. |
@@ -996,7 +1000,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.9.0 does not cover these cases
+## 13. Version 0.10.0 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
 - A check of a new password against common passwords (D-683).
