@@ -42,6 +42,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A build log looks like GitHub Actions: dark in both themes, line numbers, head, "<n> bytes dropped", tail. Poll every 2 s while the attempt runs. Render it as text only.
 - The Releases tab shows Now, Needs you, and Released. A chip names who started a build; a scan shows none. A release opens at `…/releases/<n>`. "Build now" sits in the application header.
 - Registries holds the image mode, a fixed note on the pull order, and the entries. The token field stays empty; an empty token keeps the stored one.
+- Bundle store shows space, rules, and releases with a bundle and their reasons. "Clean up now" always previews first and links the cleanup job.
 - Inactive pages and controls send no request beyond the shell.
 - A new link shows once in the link card and lives in memory only. It never reaches the history or storage.
 - The UI never holds a token. The identity service sets the session cookie.

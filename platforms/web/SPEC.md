@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.14.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032. Also D-979, D-991, D-1011, D-1105, D-1106. Also D-1107
+**Version:** 0.15.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032. Also D-979, D-991, D-1011, D-1105, D-1106. Also D-1107, D-1108
 **Implementation plan:** `docs/plans/11-application-wizard.md`. Plan 12 adds the scan state of section 9p.
 
 The web UI is the browser client of the control plane.
@@ -8,7 +8,7 @@ This version covers the setup, login, invites, organisations, and the sign-in se
 It also covers projects, members, roles, and sudo mode.
 It also covers the wizard, the list, the overview, and the first settings of an application.
 It also covers the background jobs of a project and the job page with its build log.
-It also covers the releases of an application and the registries of a project.
+It also covers the releases of an application, and the registries and the bundle store of a project.
 Engineers and AI agents read this spec before they add a route, a feature, a component, or a test.
 The folder `platforms/web` implements it.
 
@@ -261,6 +261,7 @@ Project settings                       (pinned to the bottom)
 | `/<slug>/projects/<p>/settings/general` | Name and description of the project | D-777, D-783 |
 | `/<slug>/projects/<p>/settings/people` | The people of the project, and the invite dialog | D-777, D-792 |
 | `/<slug>/projects/<p>/settings/registries` | The registry entries and the image mode of the project | D-984, D-999, D-1107 |
+| `/<slug>/projects/<p>/settings/bundle-store` | The space, the lifecycle rules, and the releases with a bundle | D-887, D-891, D-1108 |
 | `/<slug>/projects/<p>/settings/{repositories,values,bundle-store,workload-identity}` | Inactive pages | D-786 |
 | `/<slug>/settings/members` | Members, with the tabs Members and Invites | D-778, D-784 |
 | `/<slug>/settings/members/<m>` | One member | D-778, D-785 |
@@ -1038,6 +1039,53 @@ One dialog adds and edits an entry:
 - The question MUST say that builds that already got the token finish with it.
 - Below 640 px, the dialog MUST fill the screen. Each entry MUST show as a card with its row menu.
 
+## 9s. Bundle store shows the space, the lifecycle rules, and the releases with a bundle
+
+The page follows the Figma page "Project settings · 2026-12" `270:2016` (blob spec §12, D-1108).
+
+| Frame | Node | Shows |
+| --- | --- | --- |
+| B1 · Bundle store | `273:271` | a project override and six releases with a bundle |
+| B2 · Bundle store · installation defaults | `274:345` | the defaults, with the maximum age off |
+| B3 · Clean up now | `274:551` | the preview with the freed bytes and the grace period |
+| B4 · Clean up now · list changed | `274:706` | the new preview after `aborted` |
+| BM1 · Bundle store · 375 | `275:565` | the page below 640 px |
+| BM2 · Clean up now · 375 | `275:700` | the preview below 640 px |
+
+The card Space reads `GetBundleStore`:
+
+- The card MUST show `used_bytes` and the count of releases with a bundle.
+- The card MUST say that a blob that two projects share counts in each.
+
+The card Lifecycle rules sets `keep` and the maximum age:
+
+- The card MUST name its source: "Installation default" or "Project override".
+- "Keep the newest, per application" MUST take 3 to 50.
+- A switch MUST turn the maximum age on. The age MUST take whole days from 1 to 3650.
+- "Save changes" MUST call `UpdateLifecycleRules` with the etag of the read.
+- "Use the installation defaults" MUST show only for an override, and MUST send an empty override.
+- The card MUST say that a change applies at the next daily cleanup, or at once through "Clean up now".
+
+The card Releases with a bundle lists `ListStoredReleases`:
+
+- A row MUST show the application and the number as a link to the release, the release time, and `bundle_bytes`.
+- A row MUST show a chip for each reason: "newest", "among the newest <keep>", "on a landscape", "kept by hand".
+- A release without a reason MUST show "leaves at the next cleanup".
+- A row MUST offer Keep, or Stop keeping for a release that a person kept.
+- Stop keeping MUST leave a row in the list while another reason holds.
+- A filter MUST narrow the list to one application.
+
+"Clean up now" previews before it removes anything:
+
+- It MUST call `PreviewCleanup` and show each release that loses its bundle, with its size.
+- The preview MUST name the freed bytes and the grace period.
+  It reads, for example, "Frees 512.6 MB 7 days after the cleanup".
+- The confirm button MUST count the bundles, such as "Remove 3 bundles".
+- `aborted` MUST replace the list with the new preview and say "The list changed. Check it again."
+- After `CleanUp`, the page MUST say "Cleanup started" and link the job page of the returned job.
+- Without `project.edit`, the inputs MUST stay disabled, and Keep, Stop keeping, and "Clean up now" MUST NOT show.
+- Below 640 px, each release MUST show as a card, and the preview MUST fill the screen.
+
 ## 10. The build runs the compiler, the linter, and the formatter
 
 - `vite.config.ts` MUST run `babel-plugin-react-compiler` through `@rolldown/plugin-babel`, with the `reactCompilerPreset` of `@vitejs/plugin-react` (D-412).
@@ -1079,6 +1127,9 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person without `release.create` opens a build job | The attempts show, and the log does not. |
 | A build writes more than 1 MiB of log | The page shows the head, the count of dropped bytes, and the tail. |
 | A log line holds `<script>` | The page shows the text, and nothing runs. |
+| A Project owner cleans up after a new release arrived | The preview changes in place, and nothing goes before a second confirm. |
+| A Project owner stops keeping the newest release | The release stays in the list with the chip "newest". |
+| A Viewer opens Bundle store | The space, the rules, and the list show, and nothing changes. |
 | A Project owner adds an entry for `ghcr.io/acme` with a fine-grained token | The dialog refuses the token, and no call goes out. |
 | A Project owner edits an entry and leaves the token empty | The entry keeps its token, and builds still pull with it. |
 | A Viewer opens Registries | The entries and the mode show, and nothing changes. |
@@ -1197,7 +1248,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.14.0 does not cover these cases
+## 13. Version 0.15.0 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
 - A check of a new password against common passwords (D-683).
