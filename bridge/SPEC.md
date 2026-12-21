@@ -1,6 +1,6 @@
 # Bridge specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-337, D-339–D-341, D-343–D-383, D-385, D-445, D-454 to D-466, D-899. Also D-960 to D-962, D-964, D-965, D-968, D-970, D-972, D-973. Also D-1002, D-1003
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-001, D-020–D-040, D-061, D-068, D-073, D-112–D-116. Also D-128–D-132, D-144, D-154–D-156, D-196–D-200, D-211. Also D-324–D-337, D-339–D-341, D-343–D-383, D-385, D-445, D-454 to D-466, D-899. Also D-960 to D-962, D-964, D-965, D-968, D-970, D-972, D-973. Also D-1002, D-1003, D-1250 to D-1255
 **Implementation plan:** `docs/design/build-plan.md`, phase 6
 
 The bridge runs on a landscape. It verifies the signed intent of the control plane, hands each slot to an engine adapter, and signs attestations back.
@@ -37,13 +37,12 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Landscape policy | The custom resource `LandscapePolicy`, written by the landscape operator (D-375). |
 | Landscape gate | A named result about one slot, reported in the attestation (D-051, D-378). |
 | Offline archive | One tar file in the OCI image layout (D-382). |
-| Checkpoint | The signed head of the Merkle log of the organisation of the landscape (D-116, D-132, D-909). |
 
 ## 3. The intent flows down, and attestations flow up
 
 ```text
                     core (bridge port, behind the gateway)
-        Enrol/Renew ▲   Sync ▲│ intent, keyset, checkpoint   Heartbeat ▲   FetchFile ▲│ signed link
+        Enrol/Renew ▲   Sync ▲│ intent, keyset               Heartbeat ▲   FetchFile ▲│ signed link
                     │        │▼                                         │             │▼
 ┌─ landscape ───────┴────────┴────────────────────────────────────────┴─────────────┴──────────┐
 │  konfidence-bridge (leader)                                                                   │
@@ -177,7 +176,7 @@ signatures = [ old bridge key, new bridge key ]
 - Only the leader MUST sync, send heartbeats, apply, write attestations, and serve the local API.
 - Only the leader MUST write the Secret (D-329).
 - The Secret MUST hold the bridge key, the pins, the keyset number, and the newest signed time.
-- The Secret MUST also hold the checkpoint and both counters.
+- The Secret MUST also hold both counters. It holds no checkpoint in the MVP (D-1250).
 - The leader MUST start its adapters on taking the Lease and stop them on losing it (D-346).
 - A standby replica MUST answer the local API with `failed_precondition`. `kden` forwards to the holder of the Lease.
 - On SIGTERM the leader MUST finish its current apply step, write the attestation it owes, and release the Lease (D-332).
@@ -190,7 +189,7 @@ signatures = [ old bridge key, new bridge key ]
 | Enrol | Enrolment or renewal (`oneof`) | Landscape ID and the keyset chain, or `failed_precondition` while it waits |
 | Challenge | Landscape ID | Nonce, valid 60 s |
 | Authenticate | Envelope over the nonce | Token, valid 1 h |
-| Sync | Attestation counter, the attestation if it rose, rotation statements | Intent, keysets above the stored number, checkpoint, consistency proof |
+| Sync | Attestation counter, the attestation if it rose, rotation statements | Intent, keysets above the stored number |
 | Heartbeat | Last applied intent number, newest keyset number (D-380, D-459) | Empty |
 | FetchFile | File digest | Fresh signed link of the store (D-370) |
 | ReportGrants | The signed set of operator decisions (D-962) | Empty |
@@ -207,19 +206,18 @@ signatures = [ old bridge key, new bridge key ]
 
 ## 11. The bridge applies an intent only after it verifies it
 
-The bridge runs these checks in order. A failed check refuses the whole intent, except checks 6 to 9, which hold one slot.
+The bridge runs these checks in order. A failed check refuses the whole intent, except checks 5 to 8, which hold one slot.
 
 | Step | Check | On failure |
 | --- | --- | --- |
 | 1 | An intent key of the current keyset signed the intent (section 7). | Refuse the intent. |
 | 2 | The intent names this landscape. | Refuse the intent. |
 | 3 | The intent number lies above the last applied number (D-037). | Refuse the intent. |
-| 4 | The checkpoint extends the stored checkpoint, by its consistency proof (D-132). | Refuse the intent and report the rewrite. |
-| 5 | The manifest key of the keyset signed the release manifest of each changed slot (D-383, D-466). | Refuse the intent. |
-| 6 | The bridge offers every capability that the slot requires (D-035). | Hold the slot, gate `capabilities` failed. |
-| 7 | The slot tolerates the engine of this landscape (D-061). | Hold the slot, gate `engine` failed. |
-| 8 | The landscape policy approves the project of the slot (section 12, D-040, D-961). | Hold the slot until an approval. |
-| 9 | A downgrade or a removal carries an approval (D-115, D-131, D-377). | Hold the slot until an approval. |
+| 4 | The manifest key of the keyset signed the release manifest of each changed slot (D-383, D-466). | Refuse the intent. |
+| 5 | The bridge offers every capability that the slot requires (D-035). | Hold the slot, gate `capabilities` failed. |
+| 6 | The slot tolerates the engine of this landscape (D-061). | Hold the slot, gate `engine` failed. |
+| 7 | The landscape policy approves the project of the slot (section 12, D-040, D-961). | Hold the slot until an approval. |
+| 8 | A downgrade or a removal carries an approval (D-115, D-131, D-377). | Hold the slot until an approval. |
 
 - A slot that is missing from an intent MUST NOT delete anything (D-036).
 - A slot that points at nothing MUST count as a removal.
@@ -259,7 +257,7 @@ spec:
 - The bridge MUST enforce `spec.grants` in every deploy mode of the control plane. It never learns that mode (D-973).
 - The bridge MUST send the full set of entries through `ReportGrants` after each change of `spec.grants` (D-962).
 - The bridge MUST also send the set once after it enrolled.
-- The bridge MUST apply the policy after step 5 of section 11 and before it writes a `Slot`.
+- The bridge MUST apply the policy after step 4 of section 11 and before it writes a `Slot`.
 - Policy values MUST win over the values of the intent (D-077).
 - A remap MAY change the Helm release and the namespace of a slot (D-368).
 - The drift setting of the policy MUST win over the setting of the project (D-073).
@@ -384,7 +382,6 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | A keyset below the stored number | The bridge refuses the rollback. |
 | A landscape that missed three root changes | The bridge walks the chain and applies the next intent. |
 | An expired intent key | New intents fail, and applied slots keep reconciling. |
-| A checkpoint that does not extend the stored one | The bridge refuses the intent and reports the rewrite. |
 | A downgrade without an approval | The slot waits. With an approval for its release number, it proceeds. |
 | A slot missing from an intent | Nothing gets deleted. |
 | A redacted field | The control plane still verifies the signature. The status counts as skipped. |
@@ -418,7 +415,9 @@ Each row guards an outcome that a landscape operator or the control plane notice
 | Rotate the root key | Yes | Ship a keyset with signatures of both roots. |
 | Upgrade the bridge | Yes | The landscape operator upgrades it, within three minor versions (D-028, D-128). |
 
-## 19. Version 0.8.0 does not cover these cases
+## 19. Version 0.9.0 does not cover these cases
 
 - The rewrite of image references to the landscape registry (D-376).
 - An audit log of key events and operator decisions (Q-398).
+- The transparency log, its checkpoints, and its proofs. They come after the MVP (D-1250).
+- D-1251 to D-1255 hold the later design. A bridge then checks that its intent is in the log (D-1252).

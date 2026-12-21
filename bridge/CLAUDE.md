@@ -9,7 +9,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - An airgapped or offline bridge pins the chain of its first import file the same way (D-1002).
 - Trust on first contact is an accepted risk. Every later keyset must chain to the pin (D-1003).
 - A failed chain at enrolment stores no landscape ID, and the bridge exits.
-- Verify an intent in the order of section 11. A failed signature, landscape, number, checkpoint, or manifest refuses the whole intent.
+- Verify an intent in the order of section 11. A failed signature, landscape, number, or manifest refuses the whole intent. The MVP checks no checkpoint (D-1250).
 - Trust control-plane keys only through the keyset chain. Never accept a lower keyset number.
 - Each `spec.grants` entry names one project or every project, with `approved` or `refused`. The chart ships the every-project entry.
 - A refusal of one project wins over the every-project entry (D-970). Enforce `spec.grants` in every deploy mode (D-973).
