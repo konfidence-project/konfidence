@@ -1,6 +1,6 @@
 # Scanner specification
 
-**Version:** 0.3.5 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033, D-1035 to D-1037, D-1258 to D-1262
+**Version:** 0.3.6 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033, D-1035 to D-1037, D-1258 to D-1262
 **Implementation plan:** `docs/plans/12-scanner.md`
 
 The scanner finds out which applications changed in Git and reports them to the core.
@@ -66,7 +66,6 @@ scan ──1── credential ◄── core ◄── keyring
 - The scanner MUST list only the refs that the sources of the project follow, through protocol version 2.
 - For a branch, the tip MUST be the commit of that branch.
 - For a tag pattern, the tip MUST be the commit of the matching tag with the highest semantic version.
-- For a tag pattern, the scanner MUST ask only for the tags below the literal prefix of the pattern (D-1261).
 - The scanner MUST ignore a matching tag that is no semantic version.
 - If every tip equals the recorded one, the scanner MUST report that and stop without a fetch.
 - `GetScan` MUST name no recorded tip for a ref with a configured path that has no recorded state (D-1025).
@@ -152,8 +151,7 @@ message ScanFailure {
 message RecordScanResponse {}
 ```
 
-- `GetScan` MUST seal the credential for the job, as section 9 states. A refused App MUST answer `failed_precondition` with `GITHUB_REFUSED`.
-- The scanner MUST report `GITHUB_REFUSED` of `GetScan` through `RecordScan` as `CREDENTIAL_REFUSED`.
+- `GetScan` MUST seal the credential for the job, as section 9 states. A failed seal follows section 10 (D-1260).
 - `RecordScan` MUST refuse paths of a ref that `GetScan` did not name, with `invalid_argument`.
 - The access table MUST allow the three calls to `scanner` only (internal API spec §5).
 
@@ -288,7 +286,7 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | change how a path state is computed | no | Version the state. Record the new version without a build, then compare. |
 | add another Git host | yes | Add its host keys, its credential form, and its webhook check. |
 
-## 14. Version 0.3.5 does not cover these cases
+## 14. Version 0.3.6 does not cover these cases
 
 - Webhooks (D-1020), and the notifier job at the third failure (D-1021).
 - The rate limits of GitHub for listing and fetching. Check them before the first load test.

@@ -11203,8 +11203,8 @@ D-1260 answers findings 2 and 3 of gate B of plan 12 on 2026-12-21.
 
 - Date: 2026-12-21
 - Stage: 8
-- Decision: The scanner asks only for the tags below the literal prefix of a tag pattern. A listing above `limits.listSize`, 10 MB by default, fails the scan with `LIMIT_EXCEEDED` and that name.
-- Rejected: An unlimited listing, which a repository with a million tags turns into a memory exhaustion of the core process.
+- Decision: A listing above `limits.listSize`, 10 MB by default, fails the scan with `LIMIT_EXCEEDED` and that name. The scanner keeps the `git ls-remote` of a tag pattern. `git ls-remote` sends no ref prefix for a pattern, so the server lists every tag anyway, and only the limit protects the memory.
+- Rejected: An unlimited listing, which a repository with a million tags turns into a memory exhaustion of the core process. A listing through `git fetch` with a refspec, which sends a prefix but adds a second code path for one saving.
 - Replaces: none
 
 D-1261 answers finding 5 of gate B of plan 12 on 2026-12-21.

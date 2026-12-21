@@ -14,7 +14,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A failing repository keeps its interval, even when a new application names an unrecorded path (D-1258).
 - `GetScan` and `RecordScan` accept only the lease of the scan of that repository (D-1259).
 - When `GetScan` cannot seal the credential, the core records the failure and the scanner returns nil (D-1260).
-- List only the tags below the prefix of a pattern, and stop a listing above `limits.listSize` (D-1261).
+- Stop a listing above `limits.listSize` (D-1261).
 - "Scan now" is `RepositoryService.ScanRepository`. It raises a waiting scan to Interactive instead of adding one.
 - Report a failed scan through `RecordScan` with a `ScanError` code and return nil. The core slows the repository down; the UI writes the text.
 - Tests reach a local Git server from `internal/gittest` only through an option of `scanner.ComponentWith`, never a configuration key.
