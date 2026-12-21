@@ -1,6 +1,6 @@
 # Command tree specification
 
-**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333, D-430, D-446. Also D-486, D-602, D-603, D-605, D-666, D-960
+**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-176, D-183, D-192 to D-203, D-234 to D-236, D-333, D-430, D-446. Also D-486, D-602, D-603, D-605, D-666, D-960, D-895, D-908, D-1200
 **Implementation plan:** `docs/design/build-plan.md`, phase 2
 
 This spec fixes the commands, the grammar, and the code shape of every Konfidence binary.
@@ -56,7 +56,8 @@ verb       = 1*( LOWER / DIGIT )
 | `run <component>...` | Start the named components, or every component with `all`. | D-178, D-183 |
 | `schema migrate` | Change the database schema, as a job of its own. | D-195, D-234 |
 | `schema status` | Show the applied and the pending migrations. | D-195, D-234 |
-| `signer keys init` | Create the signing keys of an installation. | D-198 |
+| `signer keys init` | Create the signer KEK and the root files of an installation (signer spec §6.1). | D-198, D-895 |
+| `signer keys rotate-root` | Create the files of the next root. The operator adds them to `signer.root.nextFiles`. | D-908 |
 | `config validate` | Check the configuration file. | D-223, D-231 |
 | `config defaults` | Print every section of the configuration file with its defaults. | D-223 |
 | `superadmin invite` | Print a setup link for the first superadmin. | D-486, D-603 |
@@ -66,6 +67,8 @@ verb       = 1*( LOWER / DIGIT )
 - `run` MUST reject an unknown component name before it starts any component.
 - The core MUST NOT migrate the schema on start (D-195).
 - `run`, `schema migrate`, `schema status`, `config validate`, `superadmin invite`, and `superadmin reset` MUST read the configuration file named by `--config`.
+- `signer keys init` and `signer keys rotate-root` MUST read it too, for the paths of `signer.kek` and `signer.root`.
+- M2b builds both `signer keys` commands (D-1200).
 - `--config` MUST default to `/etc/konfidence/config.yaml`.
 
 `superadmin invite` creates a link row that every core replica accepts (D-603):
