@@ -1,6 +1,6 @@
 # Bundle store specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-148, D-149, D-154, D-360, D-370, D-518, D-527. Also D-880 to D-892, D-906, D-911, D-955. Also D-974 to D-976, D-980, D-994, D-995, D-1000
 **Implementation plan:** none yet
 
 The bundle store keeps the charts, images, and source values of every release in one S3 bucket.
@@ -19,14 +19,17 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Term | Meaning |
 | --- | --- |
 | Bundle store | The one S3 bucket of an installation (D-880). |
-| Blob | One file of a release in the store, named by its SHA-256 digest. A chart, an image layer, or source values. |
+| Blob | One file in the store, named by its SHA-256 digest (bridge protocol spec §10). |
+| Image blob | The index, a manifest, a config, or a layer of an image. |
+| Release blob | A chart archive, the source values, an image blob, or the envelope of a release manifest. |
 | Object key | The name of a blob in the bucket (section 4). |
 | Upload link | A presigned PUT link for one digest and one size. |
 | Download link | A presigned GET link for one blob, valid for the link lifetime. |
 | Claim | The promise of a build that it reuses or uploads a blob before its deadline. |
-| Kept release | A release whose bundle the store keeps (section 9). |
-| Removed bundle | The state of a release after the store deleted its references. The release stays in the history. |
-| Kept by hand | A release that a person marked on the page Bundle store, so that the rules never remove it. |
+| Confirmed blob | A blob whose bytes the core checked in the bucket. Its state is `live` (D-1000). |
+| Kept release | A release in the state `released` whose bundle the store keeps (section 9, release spec §2). |
+| Removed bundle | The state of a release after the store deleted its references. The release and its envelope stay (D-994). |
+| Kept by hand | A release that a person marked on the page Bundle store, so that the rules never remove it (D-975). |
 | Collection | The job that deletes blobs that no kept release names (section 10). |
 
 ## 3. The core hands out links, and nobody else holds credentials
@@ -34,9 +37,9 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 ```text
 builder ── PrepareUpload(digests, sizes) ──► core ── claim rows ──► PostgreSQL
    │   ◄──── upload links for missing blobs ───┘
-   └── PUT with signed checksum ──────────────────────────────────► bucket
-builder ── FinishBuild ──► core ── HEAD each new blob ──► bucket
-                             └── one transaction: release, blobs live, references, signing job
+   ├── PUT with signed checksum ──────────────────────────────────► bucket
+   └── ConfirmUpload(digests), after each image ──► core ── HEAD ──► bucket, then live
+builder ── FinishBuild ──► core ── one transaction: links, release row signing, signing job
 bridge  ── FetchFile(digest) ──► core ──► download link ──► bridge ── GET ──► bucket
 signer  ── SignerService ──► core ──► download links ──► signer ── GET ──► bucket
 daily   ── lifecycle job ──► drop references of removed bundles
@@ -122,11 +125,21 @@ CREATE TABLE blob.blob (
 CREATE INDEX blob_collect ON blob.blob (collect_after) WHERE collect_after IS NOT NULL;
 
 CREATE TABLE blob.release_blob (
-    release_id uuid NOT NULL,
+    release_id uuid NOT NULL REFERENCES release.release (id) ON DELETE RESTRICT,
     blob_id    bigint NOT NULL REFERENCES blob.blob (id) ON DELETE RESTRICT,
     PRIMARY KEY (release_id, blob_id)
 );
 CREATE INDEX release_blob_blob ON blob.release_blob (blob_id);
+
+CREATE TABLE blob.lifecycle_override (
+    id         uuid PRIMARY KEY DEFAULT uuidv7(),
+    project_id uuid NOT NULL UNIQUE REFERENCES project.project (id) ON DELETE CASCADE,
+    keep       integer CHECK (keep BETWEEN 3 AND 50),   -- NULL: the configuration file counts
+    max_age    interval CHECK (max_age >= interval '0'), -- NULL: the configuration file counts
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    version    bigint NOT NULL DEFAULT 1
+);
 ```
 
 - The capability `blob` MUST own the schema `blob` (D-306).
@@ -134,11 +147,14 @@ CREATE INDEX release_blob_blob ON blob.release_blob (blob_id);
 - A sizing run measured 2.9 GB for 31 M reference rows with numeric IDs. Digests took 5.3 GB.
 - The foreign key MUST stay. A bug then fails the deletion of a row instead of losing a named blob.
 - `exports.sql` MUST grant the digest, the size, and the state of a blob, and every column of `release_blob`.
+- The envelope of a release is no reference row. The pointer `envelope_blob_id` of the release row counts as one (D-994).
+- `blob` MUST read that pointer through the export of `release`, and slots through the export of `slot`.
+- `lifecycle_override` holds the override of a project (D-955). An empty override deletes its row.
 
 | State | Meaning | Next state |
 | --- | --- | --- |
-| `pending` | A claim created the row, and the upload has not been confirmed. | `live` through `FinishBuild`, or `deleting` through the collection |
-| `live` | A finished build confirmed the bytes. | `deleting` through the collection |
+| `pending` | A claim created the row. The core has not checked the bytes yet. | `live` through `ConfirmUpload`, or `deleting` through the collection |
+| `live` | The core confirmed the bytes in the bucket (D-1000). | `deleting` through the collection |
 | `deleting` | The collection deletes the object. No build may use it. | none: the collection deletes the row |
 
 ## 7. A build claims its blobs before it uploads
@@ -169,7 +185,7 @@ message UploadLink { string digest = 1; string url = 2; map<string, string> head
 
 | State after the claim | Answer |
 | --- | --- |
-| `live` | no link. The worker skips the blob (D-149). |
+| `live` | no link. The worker skips the blob (D-149). An earlier attempt may have confirmed it (D-1000). |
 | `pending` | an upload link. An equal upload by two builds does no harm. |
 | `deleting` | the digest in `retry`. The worker calls again after 5 s. |
 
@@ -182,20 +198,63 @@ message UploadLink { string digest = 1; string url = 2; map<string, string> head
 - The implementation MUST refuse a request of more than 10 000 blobs with `invalid_argument`.
 - A digest that does not read `sha256:` and 64 lowercase hex digits MUST fail with `invalid_argument`.
 
-## 8. FinishBuild confirms every new blob in one transaction
+## 8. The core confirms each upload, and FinishBuild links the blobs
 
-- Before its transaction, `FinishBuild` MUST call HEAD with the checksum mode on, for each `pending` blob of the release.
-- A blob whose checksum or size differs, or that does not exist, MUST fail the build with a retry.
-- The transaction MUST refuse the call after the deadline of the claim, with `failed_precondition`.
-- The transaction MUST set `state = 'live'` and `collect_after = NULL` on every blob of the release that is not `deleting`.
-- When that update touches fewer rows than the release names, the transaction MUST roll back, and the build retries.
-- The transaction MUST insert the reference rows, and then enqueue the signing job (builder spec §10, D-555).
+```proto
+// proto/konfidence/internal/builder/v1/builder_service.proto
+rpc ConfirmUpload(ConfirmUploadRequest) returns (ConfirmUploadResponse);
+
+message ConfirmUploadRequest {
+  string lease_token = 1;
+  repeated string digests = 2;       // blobs that the worker uploaded since its last confirm
+}
+message ConfirmUploadResponse {
+  repeated string retry = 1;         // digests that the worker claims and uploads again
+}
+```
+
+### 8.1 ConfirmUpload sets a checked blob live
+
+The worker calls `ConfirmUpload` after the blobs of each image (D-1000).
+It also calls it after the chart and after the source values.
+
+1. `ConfirmUpload` reads the row of each digest in the organisation of the job.
+2. It calls HEAD with the checksum mode on for each `pending` row whose claim still runs. No transaction stays open meanwhile.
+3. In one transaction, it sets `state = 'live'` on each row whose checksum and size match.
+
+| Row before the call | Answer |
+| --- | --- |
+| `live` | nothing to do, and no HEAD |
+| `pending`, the claim runs, and HEAD matches | `live`, with the collection time of the claim |
+| `pending`, and the object is missing or differs | the digest in `retry` |
+| `pending`, and `collect_after` lies in the past | the digest in `retry` |
+| `deleting`, or no row | the digest in `retry` |
+
+- The update MUST filter on `state = 'pending' AND collect_after >= now()`.
+- A row that the collection holds then fails the filter, and its digest goes to `retry`.
+- The update MUST keep `collect_after`. A confirmed blob without a reference stays a candidate of the collection.
+- For a digest in `retry`, the worker MUST call `PrepareUpload` again, upload the blob, and confirm it.
+- A second call with the same digests MUST answer like the first.
+- More than 10 000 digests, or a malformed digest, MUST fail with `invalid_argument`, as in `PrepareUpload`.
+- A retry of the build MUST NOT upload a confirmed blob again. `PrepareUpload` answers `live` for it (D-149).
+- A build that fails for good MUST leave its confirmed blobs to the collection. No reference names them.
+- `AuditBlobs` leaves a confirmed blob alone, because it still has a collection time.
+
+### 8.2 FinishBuild links the blobs in one transaction
+
+- `FinishBuild` MUST set `collect_after = NULL` on every blob of the release in the state `live`. It MUST NOT call HEAD.
+- When that update touches fewer rows than the release names, the transaction MUST roll back.
+- The attempt then fails with a retry. Its public message counts the blobs without a confirmation.
+- The transaction MUST insert the reference rows, move the release row to `signing`, and enqueue the signing job.
+- It MUST complete the job `BuildRelease` in the same transaction (release spec §6, builder spec §10, D-555).
 - The update MUST write each row. A concurrent collection then waits for the row lock and checks the row again.
+- A blob that the collection marked `deleting` fails the update. The retry claims and uploads it again.
 
 A plain `SELECT … FOR SHARE` is not enough: the collection then sees the old version of the row.
 
 ## 9. Lifecycle rules decide which releases keep their bundle
 
+Only rows in the state `released` count for these rules (D-974).
 A release keeps its bundle when one of these holds:
 
 | Reason | Source |
@@ -208,11 +267,19 @@ A release keeps its bundle when one of these holds:
 - Otherwise the lifecycle job MUST remove its bundle once it falls out of the newest `keep`.
 - With `maxAge` above zero, the job MUST also remove the bundle of a release older than `maxAge`.
 - `maxAge` MUST NOT remove a release that a reason of the table keeps, except the first reason.
-- A project MAY override `keep` and `maxAge` for all its applications. Without an override, the configuration file counts.
-- A removal MUST delete the reference rows of the release. It marks the bundle removed through the capability `release` (D-911).
+- A project MAY override `keep` and `maxAge` for all its applications in `lifecycle_override`. Without one, the configuration file counts.
+- A removal MUST delete the reference rows of the release, and call `MarkBundleRemoved` of `release` (D-911).
+- A removal MUST keep the envelope pointer. The envelope stays as the signature of the release (D-994).
+- `KeepRelease` and `StopKeepingRelease` MUST write the mark through `SetKeptByHand` of `release` (D-975).
 - In the same transaction, the job MUST set `collect_after = now() + collection.grace` on each blob that lost its last reference.
 - That time is only a hint. The collection checks for references again (section 10).
-- The release MUST stay in the history, with its commits and its signature. It MUST NOT be promoted again.
+- The release MUST stay in the history, with its commits and its envelope. It MUST NOT be promoted again.
+
+`ApplyLifecycle` also cleans up failed builds (D-980, D-995):
+
+- It MUST keep the newest failed rows of each application up to `core.builder.keepFailed` (release spec §9).
+- For each older failed row, it MUST delete the reference rows and call `DeleteFailedBuilds` of `release`.
+- It MUST set the collection time on each blob that lost its last reference, as for a removal.
 
 A promotion and a removal can meet on one release:
 
@@ -235,13 +302,15 @@ A promotion and a removal can meet on one release:
 Each batch of `CollectBlobs` takes up to 1 000 blobs:
 
 1. Transaction one selects blobs with `collect_after < now()` and not `deleting`, with `FOR UPDATE SKIP LOCKED`.
-2. It sets `deleting` on each candidate that no reference row names, and commits.
-3. It sets `collect_after = NULL` on each candidate that a reference row names.
+2. It sets `deleting` on each candidate that no reference row and no envelope pointer names, and commits.
+3. It sets `collect_after = NULL` on each candidate that a reference row or an envelope pointer names.
 4. A `DeleteObjects` call removes the objects of the `deleting` rows from the bucket.
 5. Transaction two deletes those rows, only where the state is still `deleting`.
 
 - A crash between the steps MUST leave rows in `deleting`. The next run deletes their objects again, which does no harm.
-- `AuditBlobs` MUST find blobs without a reference and without a collection time, and set `collect_after = now() + collection.grace`.
+- `AuditBlobs` MUST find blobs without a reference, an envelope pointer, and a collection time.
+- It MUST set `collect_after = now() + collection.grace` on each of them.
+- `PublishKeyset` MUST set that collection time on each envelope that a rotation replaced (D-976).
 - `AuditBlobs` MUST log the count it found. A count above zero points at a missed hint.
 - A failed `DeleteObjects` entry MUST keep its row in `deleting` for the next run.
 
@@ -277,7 +346,7 @@ service BundleStoreService {
 
 | Field of `BundleStore` | Content |
 | --- | --- |
-| `used_bytes` | the size of the distinct blobs that the kept releases of the project name |
+| `used_bytes` | the size of the distinct blobs that the kept releases of the project name, envelopes included |
 | `kept_releases` | the count of releases with a bundle |
 | `keep`, `max_age` | the rules of the project, or the defaults of the installation |
 | `rules_source` | `INSTALLATION` or `PROJECT` |
@@ -287,8 +356,9 @@ service BundleStoreService {
 - `UpdateLifecycleRules` MUST refuse `keep` outside 3 to 50 with `invalid_argument`.
 - An empty override MUST bring back the defaults of the configuration file.
 - `PreviewCleanup` MUST list each release that would lose its bundle, and the bytes that the collection would free.
-- The preview MUST return a token that names exactly that list. `CleanUp` MUST take the token.
-- `CleanUp` MUST refuse a token whose list no longer matches, with `aborted`. The page then shows the new preview.
+- The token MUST be the SHA-256 over the project ID, the rules version, and the sorted release IDs.
+- Nothing signs or stores the token (D-995). A forged token can only match the real list.
+- `CleanUp` MUST compute the token again, and refuse a mismatch with `aborted`. The page then shows the new preview.
 - `CleanUp` MUST enqueue `ApplyLifecycle` for the project with the priority Interactive, and return at once.
 - The freed bytes leave the bucket only after `collection.grace`. The preview MUST say that.
 - The MVP sets no quota (D-891).
@@ -300,6 +370,10 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | Test | Outcome |
 | --- | --- |
 | a build reuses a blob while the collection runs, in both orders, with two scripted connections | the release deploys, and its blob exists |
+| a build fails after half its images, then retries | the retry uploads only the other half |
+| a build fails for good after its uploads | its unlinked blobs leave the bucket at the first collection after the claim |
+| a release loses its bundle | it keeps its envelope, and the history shows its signature |
+| 21 failed builds of one application | the oldest one and its blob references go, and released rows stay |
 | a soak test of builds, lifecycle, and collection for 10 min | every reference names a `live` blob, and HEAD finds each one |
 | an upload with a wrong body, a wrong length, or a missing checksum header, on AWS S3 and on MinIO | the bucket refuses it, and no build uses the blob |
 | a rollback to a release while the lifecycle job removes it | either the rollback deploys the full bundle, or it fails and names the release |
@@ -311,6 +385,8 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | a cleanup after a new release arrived | the cleanup refuses the old preview and shows the new one |
 | a bridge fetches a digest of another organisation | the core answers `not_found` |
 | `auth.mode: static` with a rotated secret file | uploads keep working without a restart |
+
+Two tests need slots, which M4 writes: the rollback during a removal, and the release on a landscape (D-954).
 
 The package `blobtest` MUST offer a store on MinIO for tests of other packages, started once per test run.
 
@@ -324,11 +400,11 @@ The package `blobtest` MUST offer a store on MinIO for tests of other packages, 
 | add the web identity of Konfidence to `auth.mode` | yes | Add the value. Old files keep their mode. |
 | change the object key | no | Write a new key format beside the old one, and copy before the switch. |
 
-## 15. Version 0.1.0 does not cover these cases
+## 15. Version 0.2.0 does not cover these cases
 
 - Uploads in several parts, for a blob above 5 GiB.
 - The deletion of every blob of an organisation after its grace period (KR-10). The slice of organisation deletion adds it.
 - A rebuild of a release whose bundle the store removed.
-- The specs of the capabilities `release` and `slot`. They add the exports and the write function that this spec uses (D-911).
+- Where the staged envelopes of a rotation live until `PublishKeyset`, and what keeps them from the collection.
 - Quotas per organisation or per project (D-891).
 - Client-side encryption of value blobs. The bucket encrypts them at rest (D-890).
