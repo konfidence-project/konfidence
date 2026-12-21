@@ -10531,3 +10531,33 @@ D-999 answers RG-31 to RG-36 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-1000 answers RG-37 to RG-39 of the planning round on 2026-12-21.
+
+## D-1001 aborts a signature whose keyset went out of date
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `FinishRelease` answers `aborted` when the keyset of its signature is no longer current. The signer then retries with the current keyset.
+- Rejected: A release signed by a key that bridges no longer carry.
+- Replaces: none
+
+D-1001 answers RL-19 of the planning round on 2026-12-21.
+
+## D-1002 pins the root keys of an offline bridge from its first import file
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Airgapped and offline bridges take no root keys from their configuration. The first import file carries the keyset chain. The bridge verifies the chain and pins it, like an online bridge at enrolment (D-968, D-972). The control plane still trusts the bridge only through an uploaded key or CA (D-326).
+- Rejected: `controlPlane.roots` in the bridge configuration, which moves data from the control plane into the deployment of a landscape.
+- Replaces: D-342, D-384
+
+D-1002 answers LS-32 of the planning round on 2026-12-21.
+
+## D-1003 accepts trust on first contact for the bridge
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Online, a bridge trusts its first contact through TLS plus the one-time code. Offline, it trusts the first import file. Whoever controls that channel can plant a keyset chain. Konfidence accepts this risk. The landscape operator controls the channel, and every later keyset must chain to the pinned one.
+- Rejected: A fingerprint of the control plane in the landscape (D-972).
+- Replaces: none
+
+D-1003 answers the risk of D-972 in the planning round on 2026-12-21.
