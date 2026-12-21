@@ -1,6 +1,6 @@
 # Keyset specification
 
-**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-347, D-349, D-352, D-555, D-894 to D-898, D-903, D-906 to D-908, D-968. Also D-976, D-994, D-1001 to D-1004, D-1013, D-1016, D-1200 to D-1208, D-1250
+**Version:** 0.1.2 · **Status:** draft · **Decisions:** D-347, D-349, D-352, D-555, D-894 to D-898, D-903, D-906 to D-908, D-968. Also D-976, D-994, D-1001 to D-1004, D-1013, D-1016, D-1200 to D-1212, D-1250
 **Implementation plan:** M2b builds every section but the re-signing of kept releases. M2f builds that part (D-1200).
 
 The capability `keyset` stores the keysets of every organisation, and the wrapped keys that the signer made for them.
@@ -284,6 +284,7 @@ With a staged keyset, it MUST also return the wrapped manifest key of that keyse
 | `keys` holds one entry per purpose, each a valid `key_` ID, 60 bytes, and a KEK ID | `invalid_argument` |
 | the payload names one public key per purpose, with an `expires_at` | `invalid_argument` |
 
+- The signature check MUST call `internal/keysetverify`, which the bridge also calls (D-1211).
 - On success, `StageKeyset` MUST store the keyset and its three keys in one transaction.
 - Each key row MUST take its public key and `expires_at` from the payload, and its wrapped key from `keys`.
 - `root_ids` MUST hold the root IDs of signer spec §6, computed from the roots of the payload.
@@ -382,7 +383,7 @@ type Publication struct {
 - It MUST do so in the transaction of `Publish`, before the commit.
 - It MUST hand each old envelope and each dropped blob to `HintCollection` of `blob` (D-976).
 - `keyset` MUST NOT import `release` or `blob`. The handler of `release` joins the three in one transaction.
-- `FinishRelease` MUST call `LockCurrent` before it writes its row (release spec §6, D-1207).
+- `FinishRelease` MUST call `LockCurrent` before it writes its row (release spec §6, D-1207, D-1210).
 - A `FinishRelease` that commits first leaves a release without a staged envelope. Step 4 then refuses.
 - A `PublishKeyset` that commits first makes `FinishRelease` answer `aborted` (D-1001).
 - After `failed_precondition`, the signer MUST return to step 4 of signer spec §8.
@@ -577,7 +578,7 @@ Each test guards an outcome that a person, an operator, or a calling system noti
 | add a reason to due | yes | The next daily run applies it. |
 | change a column of `exports.sql` | no | db spec §11. |
 
-## 15. Version 0.1.1 does not cover these cases
+## 15. Version 0.1.2 does not cover these cases
 
 - The keysets of an organisation after its deletion (KR-10).
 - The audit of rotations. It waits for Q-398 (D-1208).
