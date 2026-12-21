@@ -3,7 +3,7 @@
 **Slice:** scanner · **Branch:** `feat/scanner` · **Status:** approved
 **Specs:** the table "The slice implements these spec sections" names each spec and its version.
 **Decisions:** D-018, D-490 to D-533, D-552 to D-555, D-557, D-735, D-832, D-879, D-913.
-Also D-974, D-977, D-990, D-991, D-1007, D-1009 to D-1011, D-1016, and D-1018 to D-1036.
+Also D-974, D-977, D-990, D-991, D-1007, D-1009 to D-1011, D-1016, and D-1018 to D-1037.
 
 Status values: draft, approved, built, merged.
 
@@ -27,7 +27,7 @@ T-E runs the core, the keyring, and the scanner in one process against a local G
 
 | Spec | Version | Sections |
 | --- | --- | --- |
-| `controlplane/scanner/SPEC.md` | 0.3.3 | §3 to §7, §9 to §12. Not §8 (D-1020) |
+| `controlplane/scanner/SPEC.md` | 0.3.4 | §3 to §7, §9 to §12. Not §8 (D-1020) |
 | `controlplane/core/internal/repository/SPEC.md` | 0.5.2 | §2, §4, §5 (`ScanRepository`, `ScanState`), §6, §6a, §8 new rows |
 | `controlplane/core/internal/release/SPEC.md` | 0.3.0 | §4 (counter, plan 12 columns of the row, commit), §5 |
 | `controlplane/keyring/SPEC.md` | 0.6.1 | §6 (`SealForWorker`, `SealGitHubAppToken`), §6.4, §6.5, §6.6, §7.3, §8 new rows |
@@ -115,7 +115,7 @@ K-3 runs only `sqlc generate -f controlplane/core/sqlc.yaml`, so it rewrites no 
 | K-14 | `controlplane/scanner/internal/credential/credential.go`, `controlplane/scanner/internal/credential/helper.go`, `controlplane/scanner/internal/credential/ssh.go`, `controlplane/scanner/go.mod`, `controlplane/scanner/go.sum` | none | scanner §9, keyring §6.5 |
 | K-2 | `internal/jobs/catalog/catalog.go`, `internal/jobs/catalog/scanner.go`, `internal/jobs/catalog/builder.go`, `internal/jobs/draft.go` | K-1 | jobs §5, §6 (D-1010, D-1030), scanner §4 |
 | K-3 | `controlplane/core/migrations/00022_repository_add_scans.sql`, `controlplane/core/migrations/00023_release_create_tables.sql`, `controlplane/core/sqlc.yaml`, `queries.sql` and its generated files in `controlplane/core/internal/repository/`, `controlplane/core/internal/release/`, and `controlplane/core/internal/broker/internal/broker/`, `controlplane/core/internal/release/exports.sql` | K-1 | repository §4, release §4, jobs §6 (`Raise`), §12 (D-1010), database spec §3, §7 |
-| K-5 | `controlplane/keyring/keyring.go`, `controlplane/keyring/internal/signing/seal.go`, `controlplane/keyring/internal/github/github.go` | K-1 | keyring §6, §6.4 to §6.6, D-1018, D-1022 |
+| K-5 | `controlplane/keyring/keyring.go`, `controlplane/keyring/internal/signing/seal.go`, `controlplane/keyring/internal/github/github.go`, and the four files of `signing` and `keyfile` that know each purpose | K-1 | keyring §6, §6.4 to §6.6, D-1018, D-1022 |
 | K-6 | `controlplane/core/internal/keyring/seal.go` | K-1 | keyring §7, core §9 |
 | K-17 | `platforms/web/src/features/applications/scanState.tsx`, `platforms/web/src/locales/en/messages.po` | K-1 | web §9p, scanner §10 |
 | K-4 | `controlplane/core/internal/broker/raise.go`, `controlplane/core/internal/broker/background.go` | K-3 | jobs §6 (`Raise`), §12 (D-1010) |
@@ -187,12 +187,7 @@ K-3 runs only `sqlc generate -f controlplane/core/sqlc.yaml`, so it rewrites no 
 - K-11 builds `release`, serves `ScannerService` on the internal port, and adds its three methods for `scanner` to the access table.
   It adds `jobSchedules` to `options` in `core.go`, which `NewTestComponentWithScans` sets. Nil means the catalog.
 
-## Workflow input
-
-Step 4 passes this JSON to the workflow verbatim.
-
-```json
-{
+## Workf{
   "slice": "scanner",
   "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/job-broker-setup",
   "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/job-broker-setup/docs/plans/12-scanner.md",
@@ -468,7 +463,11 @@ Step 4 passes this JSON to the workflow verbatim.
       "files": [
         "controlplane/keyring/keyring.go",
         "controlplane/keyring/internal/signing/seal.go",
-        "controlplane/keyring/internal/github/github.go"
+        "controlplane/keyring/internal/github/github.go",
+        "controlplane/keyring/internal/signing/signing.go",
+        "controlplane/keyring/internal/signing/encrypt.go",
+        "controlplane/keyring/internal/signing/unlock.go",
+        "controlplane/keyring/internal/keyfile/keyfile.go"
       ],
       "dependsOn": [
         "K-1"
@@ -710,6 +709,17 @@ Step 4 passes this JSON to the workflow verbatim.
     {
       "for": "K-17",
       "text": "The cause line reads '1 failure in a row' for one failure and 'N failures in a row' otherwise. The cause text keeps the lowercase start of scanner §10 as written."
+    },
+    {
+      "for": "K-5",
+      "text": "K-5 also owns signing/signing.go, signing/encrypt.go, signing/unlock.go and keyfile/keyfile.go: add REGISTRY_CREDENTIAL wherever GIT_CREDENTIAL appears (purpose text registry-credential, AES-256-GCM, organisation scope, 8 KiB limit)."
+    },
+    {
+      "for": "K-17",
+      "text": "The cause text of INTERNAL is 'the scan failed, and the log of the scanner names the cause' (scanner §10, D-1037)."
+    }
+  ]
+}text keeps the lowercase start of scanner §10 as written."
     }
   ]
 }
