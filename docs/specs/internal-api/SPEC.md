@@ -1,6 +1,6 @@
 # Internal API specification
 
-**Version:** 0.8.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-773, D-730, D-734, D-768, D-770, D-771, D-805. Also D-753, D-759, D-793, D-795
+**Version:** 0.9.0 · **Status:** draft · **Decisions:** D-070, D-117, D-170, D-218, D-221, D-277, D-472, D-488. Also D-539, D-549, D-550, D-552 to D-560, D-598, D-600, D-634, D-644, D-645, D-653, D-664, D-671, D-673, D-675, D-676, D-680, D-744. And D-773, D-730, D-734, D-768, D-770, D-771, D-805. Also D-753, D-759, D-793, D-795. Also D-328, D-959
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The internal API joins the core and the other components of the control plane on the internal port.
@@ -72,7 +72,7 @@ package konfidence.internal.<component>.v1;
 | `promoter` | `JobService` on its queues, `PromoterService` | none |
 | `signer` | `JobService` on its queues, `SignerService` | none |
 | `notifier` | `JobService` on its queues, `NotifierService` | none |
-| `issuer` | `IssuerService`, and `Sign`, `Hmac`, `Encrypt`, and `Decrypt` of `KeyringService` | `konfidence.auth.v1alpha1.AuthService`, `/auth/`, `PasskeyService`, `CredentialService` |
+| `issuer` | `IssuerService`, and `Sign`, `Hmac`, `Encrypt`, and `Decrypt` of `KeyringService` | `konfidence.auth.v1alpha1.AuthService`, `/auth/`, `PasskeyService`, `CredentialService`, `BridgeTokenService` |
 | `keyring` | none | `KeyringService` |
 
 - The code of `controlplane/core/internal/access` MUST mirror this table (D-559).
@@ -217,6 +217,41 @@ message RecoveryCodeHash { bytes hash = 1; string key_id = 2; }
 - The core MUST call `CredentialService` outside every transaction (D-300).
 - `ConfirmAuthenticator` MUST answer `invalid_argument` with the reason `INVALID_REQUEST` for a wrong code.
 - Neither side MUST log a password, a hash, a secret, a key, a URI, or a code.
+
+### 7a.2 The issuer signs bridge tokens for the core
+
+```proto
+package konfidence.internal.issuer.v1;
+
+// proto/konfidence/internal/issuer/v1/bridge_token_service.proto
+service BridgeTokenService {
+  rpc IssueBridgeToken(IssueBridgeTokenRequest) returns (IssueBridgeTokenResponse);
+}
+
+message IssueBridgeTokenRequest {
+  konfidence.signed.v1alpha1.Envelope proof = 1;        // over AuthProof (bridge-protocol spec §8)
+  konfidence.signed.v1alpha1.PublicKey bridge_key = 2;  // the enrolled key of the landscape
+  string landscape_id = 3;
+  string organisation_id = 4;
+  bytes nonce = 5;                                      // the nonce that the core issued and used up
+}
+
+message IssueBridgeTokenResponse {
+  konfidence.signed.v1alpha1.Envelope token = 1;        // over BridgeToken
+  google.protobuf.Timestamp expires_at = 2;
+}
+```
+
+| Method | The core calls it for |
+| --- | --- |
+| `IssueBridgeToken` | `Authenticate` of the bridge port, after the nonce and the enrolment passed (D-328, D-959) |
+
+- The issuer spec §10.1 fixes the checks of the proof and the content of the token.
+- `BridgeTokenService` MUST hold no state. The core stores the nonces and the bridge keys.
+- The issuer MUST sign the token through `Sign` of `KeyringService`, with the token key of the organisation.
+- A refused proof MUST end in `unauthenticated`. The core passes that code to the bridge.
+- The core MUST call `BridgeTokenService` outside every transaction (D-300).
+- Neither side MUST log a proof, a nonce, a key, or a token.
 
 ## 7b. The core keeps the logins of the issuer
 
@@ -469,7 +504,7 @@ These tests guard outcomes that an operator notices (D-560, TC-39b):
 | Remove a method or a field | no | Stop every call, ship that release, then remove it one minor version later. Before the first released version, remove it at once (D-773). |
 | Move a component between worker and request path | no | Change this spec and the runtime spec first. |
 
-## 11. Version 0.7.0 does not cover these cases
+## 11. Version 0.9.0 does not cover these cases
 
 - The methods of `PromoterService`, `SignerService`, and `NotifierService`. Their component specs add them.
 - How the keys of the keyring rotate.
