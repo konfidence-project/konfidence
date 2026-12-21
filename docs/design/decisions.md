@@ -10621,3 +10621,63 @@ D-1008 answers RG-46 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-1009 answers RG-47 of the planning round on 2026-12-21.
+
+## D-1010 lets a job name an application in its scope
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `Enqueue` accepts a draft whose scope names an application. The core stores applications now, so the condition of D-866 holds. The scope chain resolves the application, then its project.
+- Rejected: Builds scoped to the project.
+- Replaces: D-866
+
+D-1010 answers RL-35 of the planning round on 2026-12-21.
+
+## D-1011 builds on demand from the last scanned commits only
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `CreateRelease` takes no commit. It builds from the last scanned commit of each repository.
+- Rejected: A commit per repository, reachable from the tracked branch. The scanner fetches depth 1, so Git can't check reachability. An old commit would also take a new, higher number. A later slice MAY check reachability through the GitHub compare call.
+- Replaces: none
+
+D-1011 answers RL-22 of the planning round on 2026-12-21.
+
+## D-1012 marks a failed signature and refuses a retry without its row
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The hook of `SignRelease` sets the row to `failed` when the job dies. A retry sets it back to `signing`. A retry of a job whose failed row the cleanup removed fails in its hook. `RetryJob` then answers `failed_precondition`.
+- Rejected: A row in `signing` forever, which makes each build with the same content retry forever (D-991).
+- Replaces: none
+
+D-1012 answers RL-23 and RL-30 of the planning round on 2026-12-21.
+
+## D-1013 keeps staged envelopes in the keyset capability and locks releases through their owner
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A table in `keyset` holds the envelopes that a rotation stages before `PublishKeyset`. Each staged envelope counts as a reference for the collection. `release` exports the functions that lock its rows for the lifecycle job and a promotion.
+- Rejected: Staged columns on the release row. An exception in db spec §8.
+- Replaces: none
+
+D-1013 answers RL-31 and RL-32 of the planning round on 2026-12-21.
+
+## D-1014 confirms the release message and the scope of ConfirmUpload
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The public `Release` carries commits with their mark, chart, images, hash, manifest digest, kept and removed flags, and times. `ConfirmUpload` also confirms the chart and the source values. A digest without a claim goes to `retry`.
+- Rejected: A chart that no call checks in the bucket.
+- Replaces: none
+
+D-1014 answers RL-33 and RL-34 of the planning round on 2026-12-21.
+
+## D-1015 stores the log of each build attempt in PostgreSQL
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The table `release.build_log` holds one log per attempt and drops it after 14 days. A holder of `release.create` reads it on the job page, linked from the release page. The worker replaces every credential it holds, raw and encoded, before it sends. It never logs headers or URLs that carry a credential. An attempt keeps at most 1 MiB: its first and last 512 KiB. A line counts the dropped bytes. The worker sends batches through `AppendLog` every 2 s or 64 KiB, idempotent by offset.
+- Rejected: Bucket objects with a lifecycle rule. One log per build. Redaction in the core. One upload at the end.
+- Replaces: none
+
+D-1015 answers RL-24 to RL-29 of the planning round on 2026-12-21. It completes D-996.
