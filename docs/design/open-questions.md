@@ -157,9 +157,11 @@ D-127 to D-132 answered eight questions of this stage on 2026-12-15.
 The design owner answered Q-233 with "right now no one checks".
 That answer conflicts with D-114, so Q-233 now asks whether D-114 holds.
 D-422 and D-423 answered Q-233 and Q-240 on 2026-12-16: D-114 holds.
+D-1250 defers D-114 and D-422 past the MVP on 2026-12-21.
 The design owner doubts for Q-240 that the proof should carry ring membership.
 In the design so far, only the signer reads a proof, and no landscape receives it.
 D-353 answered Q-397 on 2026-12-16.
+D-1256 keeps Q-398 open on 2026-12-21. The audit log comes after the MVP.
 D-359 answered Q-399 on 2026-12-16.
 The design owner deferred Q-398 on 2026-12-16.
 
