@@ -1,6 +1,6 @@
 # Registries specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-123, D-154, D-363, D-364, D-497, D-510, D-526, D-735. Also D-982 to D-989, D-997 to D-1000
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-123, D-154, D-363, D-364, D-497, D-510, D-526, D-735. Also D-982 to D-989, D-997 to D-1000
 **Implementation plan:** none yet
 
 The worker pulls images and charts from source registries. This spec decides where each pull goes, and with which credential.
@@ -116,8 +116,9 @@ builder:
 - The worker MUST resolve each reference to the digest of its index or manifest on every build (D-497).
 - With the project setting `images: copy`, the worker MUST copy every platform of the image (D-510, D-988).
 - With `images: source`, the worker MUST pin the image and MUST NOT copy it (D-154, D-988).
-- Every attempt MUST read the index, the manifests, and the configs again from the registry (D-1000).
-- The worker MUST download only the blobs that the store lacks. It confirms them after each image (D-1000, builder spec §10).
+- Resume MUST cover whole blobs, and every attempt MUST read the index, the manifests, and the configs again (D-1000).
+- The worker MUST download only the blobs that the store lacks.
+  `ConfirmUpload` sets them live after each image (builder spec 0.3.0 §10, blob spec 0.2.0 §8).
 - The worker MUST stream a blob from the registry into its upload link, without a copy on disk.
 - The upload MUST carry the digest of the blob as its signed checksum. The bucket refuses a body that differs.
 - A resumed attempt MUST start a blob from its first byte. No attempt resumes inside a blob (D-1000).
@@ -169,7 +170,7 @@ Each test guards an outcome that a user or an operator notices (TC-39).
 | Add a host to the Docker Hub host set | yes | Change sections 2 and 7 and the entry spec in one commit. |
 | Accept another manifest media type | yes | Add a test with a real image of that type. |
 
-## 12. Version 0.1.0 does not cover these cases
+## 12. Version 0.1.1 does not cover these cases
 
 - Cloud workload identity, so Amazon's registry stays unusable (D-998).
 - A registry whose login host differs from its host, other than Docker Hub, such as GitLab.
