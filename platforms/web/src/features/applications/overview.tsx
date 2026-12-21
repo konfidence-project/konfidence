@@ -65,7 +65,7 @@ function SourcesCard() {
       title={t`Sources`}
       action={
         canEdit ? (
-          <Button variant="secondary" isDisabled={disabled} onPress={() => void scan()}>
+          <Button variant="plain" isDisabled={disabled} onPress={() => void scan()}>
             {t`Scan now`}
           </Button>
         ) : undefined
@@ -85,17 +85,17 @@ function SourcesCard() {
           const ref =
             source.ref.case === "tagPattern"
               ? t`tag pattern ${source.ref.value}`
-              : t`branch ${source.ref.case === "branch" ? source.ref.value : ""}`;
+              : source.ref.case === "branch"
+                ? source.ref.value
+                : "";
           return (
             <li key={index} className="flex flex-col gap-1">
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-6">
-                <span className="w-24 shrink-0 text-compact-regular text-text-secondary">
-                  {role}
-                </span>
-                <span className="min-w-0 break-words font-mono text-mono-meta text-text-primary">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                <span className="shrink-0 text-compact-regular text-text-secondary">{role}</span>
+                <span className="min-w-0 truncate font-mono text-mono-meta text-text-primary">
                   {url.replace(/^https?:\/\//, "")} · {ref}
                 </span>
-                <span className="sm:ml-auto">
+                <span className="shrink-0 sm:ml-auto">
                   <ScanPill state={source.scanState} />
                 </span>
               </div>

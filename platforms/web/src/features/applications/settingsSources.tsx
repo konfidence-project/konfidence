@@ -35,7 +35,7 @@ import { emptyDraft, type DraftSource } from "./draftBody";
 import { checkSources } from "./rules";
 import { saveRepositories, shareCredential } from "./saveRepositories";
 import { SettingsShell, useApplication } from "./settingsShell";
-import { ScanCauseLine, ScanPill, showsCause, useScanCause } from "./scanState";
+import { ScanCauseLine, ScanPill } from "./scanState";
 import { SourceFields, sourceErrors, ValuesSourcesCard } from "./sourceFields";
 
 function storedSources(application: Application, repositories: Repository[]): DraftSource[] {
@@ -75,26 +75,24 @@ function ChartScanRow(props: { state: ScanState | undefined; newCredential: bool
   const canEdit = useProjectPermissions().includes("application.edit");
   const { scan, failed, disabled } = useScanNow(application, refetch);
   const state = props.state;
-  const cause = useScanCause(state ?? ({ error: 0, errorParam: "" } as ScanState));
   const scanning = state?.status === ScanStatus.SCANNING;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
         <ScanPill state={state} />
-        <span className="min-w-0 text-compact-regular text-text-secondary sm:flex-1">
-          {scanning && props.newCredential
-            ? t`Scanning with the new credential`
-            : showsCause(state)
-              ? cause
-              : ""}
-        </span>
+        {scanning && props.newCredential ? (
+          <span className="min-w-0 text-compact-regular text-text-secondary sm:flex-1">
+            {t`Scanning with the new credential`}
+          </span>
+        ) : (
+          <ScanCauseLine state={state} className="min-w-0 sm:flex-1" />
+        )}
         {canEdit ? (
-          <Button variant="secondary" isDisabled={disabled} onPress={() => void scan()}>
+          <Button variant="plain" isDisabled={disabled} onPress={() => void scan()}>
             {t`Scan now`}
           </Button>
         ) : null}
       </div>
-      <ScanCauseLine state={state} />
       {failed ? <Alert>{t`The scan did not start. Try again.`}</Alert> : null}
     </div>
   );
@@ -240,6 +238,10 @@ function SourcesForm() {
         repositories={known}
         errors={errors}
         onCreatingChange={setCreatingValues}
+        scanStates={application.sources.map((source) => ({
+          repositoryId: source.repositoryId,
+          state: source.scanState,
+        }))}
       />
       <div className="flex items-center gap-3">
         <Button isDisabled={idle || creatingChart || creatingValues} onPress={() => void onSave()}>

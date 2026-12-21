@@ -3,6 +3,7 @@ import {
   CredentialKind,
   type Credential,
   type Repository,
+  type ScanState,
 } from "kden-api/konfidence/repository/v1alpha1/repository_service_pb";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "../../ui/Alert";
@@ -15,6 +16,7 @@ import { TextField } from "../../ui/TextField";
 import { CredentialForm } from "./credentialForm";
 import { emptyDraft, emptySource, type DraftSource } from "./draftBody";
 import { checkSources, type Errors } from "./rules";
+import { ScanCauseLine, ScanPill } from "./scanState";
 import { knownRepository, stripUserinfo } from "./saveRepositories";
 
 // The cards of step 2 and of the settings of the sources (web spec §9l.2, §9n). They take their
@@ -255,6 +257,8 @@ export function ValuesSourcesCard(
     onChange: (sources: DraftSource[]) => void;
     // The errors of the step, by field of `rules.ts`. A source that holds an error stays open.
     errors: Errors;
+    // The stored scan state per repository; the wizard has none and passes nothing.
+    scanStates?: { repositoryId: string; state: ScanState | undefined }[];
   },
 ) {
   const { t } = useLingui();
@@ -264,6 +268,10 @@ export function ValuesSourcesCard(
   const [checked, setChecked] = useState<number[]>([]);
   const [creating, setCreating] = useState<number[]>([]);
   const { onCreatingChange } = props;
+  const scanOf = (repositoryId: string) =>
+    repositoryId === ""
+      ? undefined
+      : props.scanStates?.find((entry) => entry.repositoryId === repositoryId)?.state;
 
   function reportCreating(index: number, flag: boolean) {
     setCreating((current) => {
@@ -375,6 +383,7 @@ export function ValuesSourcesCard(
                     </span>
                   </div>
                 </div>
+                <ScanPill state={scanOf(source.repositoryId)} />
                 <div className="flex">
                   <Button variant="plain" onPress={() => setOpen((current) => [...current, index])}>
                     {t`Edit`}
@@ -383,6 +392,7 @@ export function ValuesSourcesCard(
                     {t`Remove`}
                   </Button>
                 </div>
+                <ScanCauseLine state={scanOf(source.repositoryId)} className="basis-full" />
               </div>
             );
           })}

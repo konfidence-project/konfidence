@@ -105,7 +105,7 @@ export function useScanCause(state: ScanState): string {
 }
 
 // The line below a source in FAILING or SLOWED, in the tone of its pill.
-export function ScanCauseLine(props: { state: ScanState | undefined }) {
+export function ScanCauseLine(props: { state: ScanState | undefined; className?: string }) {
   const { t } = useLingui();
   const state = props.state;
   const cause = useScanCause(state ?? ({ error: ScanError.INTERNAL, errorParam: "" } as ScanState));
@@ -117,9 +117,11 @@ export function ScanCauseLine(props: { state: ScanState | undefined }) {
   });
   const next = clock(state, "nextScanAt");
   const tone = state.status === ScanStatus.FAILING ? "error" : "warning";
+  // The causes of scanner spec §10 start in lower case; the line starts with a capital (D-1262).
+  const line = t`${cause} · ${failures} · next scan ${next}`;
   return (
-    <p className={`text-compact-regular ${lineTones[tone]}`}>
-      {t`${cause} · ${failures} · next scan ${next}`}
+    <p className={`text-compact-regular ${lineTones[tone]} ${props.className ?? ""}`}>
+      {line.charAt(0).toUpperCase() + line.slice(1)}
     </p>
   );
 }
