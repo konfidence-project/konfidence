@@ -10978,3 +10978,13 @@ D-1107 answers the Registries round of the Figma round of M2 on 2026-12-21.
 - Replaces: none
 
 D-1037 answers a question of K-17 of plan 12 on 2026-12-21.
+
+## D-1108 lays out the Bundle store as space, rules, and releases with a bundle
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Project settings › Bundle store shows three cards. Space shows `used_bytes` and the count of releases with a bundle. Lifecycle rules sets `keep` and a maximum age in whole days, from 1 to 3650, behind a switch. It names its source and offers "Use the installation defaults" for an override. Releases with a bundle lists each release with its size and the reasons that keep it. Each row offers Keep or Stop keeping. "Clean up now" opens a preview that names each release, the freed bytes, and the grace period. A stale preview shows the new list in place. After the cleanup, the page links the `ApplyLifecycle` job. The API adds `StoredRelease` with its reasons, the grace period in the preview, and the job ID. Frames B1 to B4, BM1, and BM2 show it.
+- Rejected: A preview on every load of the page. A list of releases without a bundle, which the release page already marks. A maximum age as a free duration.
+- Replaces: none
+
+D-1108 answers the Bundle store round of the Figma round of M2 on 2026-12-21.
