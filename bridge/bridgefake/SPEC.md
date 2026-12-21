@@ -1,6 +1,6 @@
 # Bridge fake specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-001, D-160, D-336, D-338, D-457, D-773, D-959 to D-962, D-964, D-965, D-968
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-001, D-160, D-336, D-457, D-773, D-959 to D-962, D-964, D-965, D-968. Also D-970 to D-972
 **Implementation plan:** none yet
 
 The bridge fake speaks the bridge protocol as one bridge of one landscape, without a cluster.
@@ -122,7 +122,7 @@ type Call struct {
 - It MUST verify with the keyset packages of the bridge (bridge spec §7). The fake then fails where the bridge fails.
 - It MUST pin the roots of keyset 1, then keep the roots and the number of the newest keyset (D-001).
 - A chain that fails MUST fail the step. The fake then stores no landscape ID.
-- The fake takes no control-plane fingerprint in version 0.1.0 (D-338, bridge spec §19).
+- The fake takes no fingerprint of the control plane, as the bridge takes none (D-972).
 
 ## 8. The binary exposes every step as a command
 
@@ -158,6 +158,8 @@ $ konfidence-bridge-fake status --state ./lsc-a --output json
 | An enrolment that waits | `enrol` before the confirmation or the approval |
 | A project of another organisation | an entry with that project ID in the file of `grant report` |
 | A refusal | an entry with `decision: refused` in the file of `grant report` |
+| A refusal beside the every-project entry | both entries in one file of `grant report` (D-970) |
+| The end of the every-project entry | a second `grant report` whose file lacks that entry (D-971) |
 
 - D-336 rejected faults that a test injects through an API of the fake adapter.
 - That rejection does not reach the bridge fake. The fake has no API of its own, and a test only calls steps.
@@ -183,8 +185,7 @@ $ konfidence-bridge-fake status --state ./lsc-a --output json
 | Change the state file | yes | Nothing outside the fake reads it (D-773). |
 | Add a field to `Status` | yes | Add it to the JSON output too. Tests ignore unknown fields. |
 
-## 12. Version 0.1.0 does not cover these cases
+## 12. Version 0.2.0 does not cover these cases
 
 - `Sync`, `Heartbeat`, `FetchFile`, attestations, and renewals. Later slices add them (D-960).
-- A control-plane fingerprint in the configuration (D-338).
 - Whether a release ships the binary, or only the test runner builds it.
