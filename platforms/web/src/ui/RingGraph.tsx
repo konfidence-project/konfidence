@@ -18,6 +18,8 @@ type Props = {
   selected?: string;
   // Without it a ring is no button (the overview shows the graph read-only).
   onSelect?: (name: string) => void;
+  // Draws the graph on the card itself, without the filled canvas (the overview, frame AT2).
+  plain?: boolean;
 };
 
 const zooms = [50, 75, 100, 125, 150];
@@ -113,10 +115,10 @@ export function RingGraph(props: Props) {
 function Entry(props: Props & { name: string; label: string; children: ReactNode }) {
   const { t } = useLingui();
   const body = props.children;
-  const cls = `flex h-full w-full flex-col gap-0.5 rounded-md border border-dashed p-3 text-left ${
+  const cls = `flex h-full w-full flex-col gap-0.5 rounded-md border bg-surface-default p-3 text-left ${
     props.selected === props.name
-      ? "border-accent-primary bg-surface-sunken"
-      : "border-border-default"
+      ? "border-2 border-solid border-accent-primary"
+      : "border-dashed border-border-default"
   }`;
   if (!props.onSelect) {
     return (
@@ -219,83 +221,99 @@ function Drawing(
           </button>
         </div>
       )}
-      <div
-        ref={scroller}
-        tabIndex={overflows ? 0 : undefined}
-        role={overflows ? "region" : undefined}
-        aria-label={overflows ? t`Rollout graph` : undefined}
-        className="overflow-x-auto overflow-y-hidden focus-visible:outline-2 focus-visible:outline-border-focus"
-        onKeyDown={onKey}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-      >
+      <div className={props.plain ? "" : "rounded-md bg-surface-subtle p-4"}>
         <div
-          className="relative"
-          style={{ width: layout.width * scale, height: layout.height * scale }}
+          ref={scroller}
+          tabIndex={overflows ? 0 : undefined}
+          role={overflows ? "region" : undefined}
+          aria-label={overflows ? t`Rollout graph` : undefined}
+          className="overflow-x-auto overflow-y-hidden focus-visible:outline-2 focus-visible:outline-border-focus"
+          onKeyDown={onKey}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
         >
           <div
-            className="relative origin-top-left"
-            style={{ width: layout.width, height: layout.height, transform: `scale(${scale})` }}
+            className="relative"
+            style={{ width: layout.width * scale, height: layout.height * scale }}
           >
-            <svg
-              aria-hidden="true"
-              width={layout.width}
-              height={layout.height}
-              className="absolute inset-0 text-border-default"
+            <div
+              className="relative origin-top-left"
+              style={{ width: layout.width, height: layout.height, transform: `scale(${scale})` }}
             >
-              <defs>
-                <marker
-                  id="ring-arrow"
-                  viewBox="0 0 8 8"
-                  refX="7"
-                  refY="4"
-                  markerWidth="8"
-                  markerHeight="8"
-                  orient="auto"
-                >
-                  <path
-                    d="M1 1l6 3-6 3"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </marker>
-              </defs>
-              {layout.edges.map((e) => {
-                const from = placed.get(e.from);
-                const to = placed.get(e.to);
-                if (!from || !to) return null;
-                return (
-                  <path
-                    key={`${e.from}>${e.to}`}
-                    d={edgePath(from, to)}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.25}
-                    markerEnd="url(#ring-arrow)"
-                  />
-                );
-              })}
-            </svg>
-            {layout.rings.map((p) => (
-              <div
-                key={p.name}
-                className="absolute"
-                style={{ left: p.x, top: p.y, width: ringWidth, height: ringHeight }}
+              <svg
+                aria-hidden="true"
+                width={layout.width}
+                height={layout.height}
+                className="absolute inset-0 text-border-default"
               >
-                <Entry {...props} name={p.name} label={props.label(p.name)}>
-                  <span className="text-body-strong text-text-primary">{p.name}</span>
-                  <span className="text-body-regular text-text-secondary">
-                    {plural(counts.get(p.name) ?? 0, { one: "# landscape", other: "# landscapes" })}
-                  </span>
-                  <span className="h-1 rounded-pill bg-surface-sunken" />
-                  <span className="text-meta-regular text-text-secondary">{t`never used`}</span>
-                </Entry>
-              </div>
-            ))}
+                <defs>
+                  <marker
+                    id="ring-arrow"
+                    viewBox="0 0 8 8"
+                    refX="7"
+                    refY="4"
+                    markerWidth="8"
+                    markerHeight="8"
+                    orient="auto"
+                  >
+                    <path
+                      d="M1 1l6 3-6 3"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </marker>
+                </defs>
+                {layout.edges.map((e) => {
+                  const from = placed.get(e.from);
+                  const to = placed.get(e.to);
+                  if (!from || !to) return null;
+                  return (
+                    <path
+                      key={`${e.from}>${e.to}`}
+                      d={edgePath(from, to)}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.25}
+                      markerEnd="url(#ring-arrow)"
+                    />
+                  );
+                })}
+              </svg>
+              {layout.rings.map((p) => (
+                <div
+                  key={p.name}
+                  className="absolute"
+                  style={{ left: p.x, top: p.y, width: ringWidth, height: ringHeight }}
+                >
+                  <Entry {...props} name={p.name} label={props.label(p.name)}>
+                    <span className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="size-2 shrink-0 rounded-full bg-status-queued-solid"
+                      />
+                      <span className="min-w-0 flex-1 truncate text-body-strong text-text-primary">
+                        {p.name}
+                      </span>
+                      <span aria-hidden="true" className="text-meta-regular text-text-secondary">
+                        –
+                      </span>
+                    </span>
+                    <span className="text-body-regular text-text-secondary">
+                      {plural(counts.get(p.name) ?? 0, {
+                        one: "# landscape",
+                        other: "# landscapes",
+                      })}
+                    </span>
+                    <span className="h-1 rounded-pill bg-border-subtle" />
+                    <span className="text-meta-regular text-text-secondary">{t`never used`}</span>
+                  </Entry>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

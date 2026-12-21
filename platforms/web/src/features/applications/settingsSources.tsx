@@ -155,7 +155,7 @@ function SourcesForm() {
 
   const idle = unchanged || saving;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {stale ? <StaleBanner onReload={() => void reload()} /> : null}
       {failure === undefined ? null : <Alert>{failure}</Alert>}
       {chart < 0 ? null : (
@@ -180,7 +180,7 @@ function SourcesForm() {
         <Button isDisabled={idle || creatingChart || creatingValues} onPress={() => void onSave()}>
           {t`Save changes`}
         </Button>
-        <Button variant="secondary" isDisabled={idle} onPress={discard}>
+        <Button variant="plain" isDisabled={idle} onPress={discard}>
           {t`Discard`}
         </Button>
         {unchanged ? (

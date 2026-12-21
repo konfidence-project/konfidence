@@ -9,6 +9,7 @@ import { useState, type FormEvent } from "react";
 import { Alert } from "../../ui/Alert";
 import { isStaleEtag, reasonOf, violations } from "../../ui/apiError";
 import { Button } from "../../ui/Button";
+import { Card } from "../../ui/Card";
 import { StaleBanner } from "../../ui/StaleBanner";
 import { TextField } from "../../ui/TextField";
 import { useCurrentProject } from "../session/session";
@@ -21,7 +22,8 @@ function GeneralForm() {
   const { t } = useLingui();
   const queryClient = useQueryClient();
   const { project } = useCurrentProject();
-  const { application, refetch } = useApplication();
+  const { application, refetch, href } = useApplication();
+  const address = `${window.location.host}${href}`;
   const update = useMutation(ApplicationService.method.updateApplication);
   // The input stays while the banner shows (web spec §9j), so it lives apart from the read.
   const [edited, setEdited] = useState<{ name: string; description: string }>();
@@ -83,27 +85,33 @@ function GeneralForm() {
   }
 
   return (
-    <form onSubmit={(event) => void onSubmit(event)} className="flex max-w-[720px] flex-col gap-4">
+    <form onSubmit={(event) => void onSubmit(event)} className="flex min-w-0 flex-col gap-4">
       {stale ? <StaleBanner onReload={() => void reload()} /> : null}
       {failed ? <Alert>{t`The application was not saved. Try again.`}</Alert> : null}
-      <TextField
-        label={t`Name`}
-        value={name}
-        onChange={(value) => setEdited({ name: value, description })}
-        error={nameError}
-        autoComplete="off"
-      />
-      <TextField
-        label={t`Description`}
-        value={description}
-        onChange={(value) => setEdited({ name, description: value })}
-        error={descriptionError}
-      />
-      <div>
-        <Button type="submit" isDisabled={invalid || unchanged || update.isPending}>
-          {t`Save`}
-        </Button>
-      </div>
+      <Card title={t`Application`}>
+        <TextField
+          label={t`Name`}
+          value={name}
+          onChange={(value) => setEdited({ name: value, description })}
+          error={nameError}
+          autoComplete="off"
+        />
+        <TextField
+          label={t`Description`}
+          value={description}
+          onChange={(value) => setEdited({ name, description: value })}
+          error={descriptionError}
+        />
+        <div className="flex min-w-0 flex-col gap-0.5 text-meta-regular text-text-secondary">
+          <span className="text-meta-strong">{t`Address`}</span>
+          <span className="font-mono text-mono-meta max-sm:break-all">{address}</span>
+        </div>
+        <div>
+          <Button type="submit" isDisabled={invalid || unchanged || update.isPending}>
+            {t`Save`}
+          </Button>
+        </div>
+      </Card>
     </form>
   );
 }

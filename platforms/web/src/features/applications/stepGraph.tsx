@@ -104,9 +104,10 @@ export function StepGraph() {
   );
 
   return (
-    <WizardStep nameOf={nameOf}>
+    <WizardStep nameOf={nameOf} wide>
       <Card
         title={t`Rings`}
+        subtitle={line}
         action={
           <Button
             variant="secondary"
@@ -121,7 +122,6 @@ export function StepGraph() {
           </Button>
         }
       >
-        <p className="text-compact-regular text-text-secondary">{line}</p>
         <RingGraph
           rings={graphRings}
           selected={ring?.name}
@@ -132,7 +132,7 @@ export function StepGraph() {
         <Card>
           <div role="group" aria-label={t`Ring ${ring.name}`} className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-heading-h3 text-text-primary">{t`Ring ${ring.name}`}</h2>
+              <h2 className="text-body-strong text-text-primary">{t`Ring ${ring.name}`}</h2>
               <Button
                 variant="plain"
                 onPress={() => {
@@ -143,7 +143,7 @@ export function StepGraph() {
                 {t`Remove ring`}
               </Button>
             </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 *:min-w-0 lg:grid-cols-3">
               <TextField
                 label={t`Name`}
                 value={ring.name}

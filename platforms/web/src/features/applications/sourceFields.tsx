@@ -154,7 +154,7 @@ export function SourceFields(props: SourceFieldsProps) {
           ]}
         />
       ) : null}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 *:min-w-0 lg:grid-cols-2">
         <TextField
           label={t`Repository`}
           value={source.url}
@@ -204,7 +204,7 @@ export function SourceFields(props: SourceFieldsProps) {
           { id: "TAG_PATTERN", label: t`Tag pattern` },
         ]}
       />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 *:min-w-0 lg:grid-cols-2">
         <TextField
           label={refLabel}
           value={source.ref.value}
@@ -315,68 +315,79 @@ export function ValuesSourcesCard(
         </Button>
       }
     >
-      <div className="flex flex-col gap-3">
-        {values.map((index, rank) => {
-          const source = sources[index];
-          const own = errorsOf(index);
-          const isOpen = open.includes(index) || hasError(own);
-          if (isOpen) {
+      {values.length === 0 ? null : (
+        <div className="flex flex-col gap-3">
+          {values.map((index, rank) => {
+            const source = sources[index];
+            const own = errorsOf(index);
+            const isOpen = open.includes(index) || hasError(own);
+            if (isOpen) {
+              return (
+                <div
+                  key={index}
+                  role="group"
+                  aria-label={t`Values source ${rank + 1}`}
+                  className="flex flex-col gap-4 rounded-md border border-border-default p-4"
+                >
+                  <SourceFields
+                    source={source}
+                    onChange={(next) => replace(index, next)}
+                    credentials={props.credentials}
+                    repositories={props.repositories}
+                    errors={own}
+                    onCreatingChange={(flag) => reportCreating(index, flag)}
+                    onCredentialCreated={props.onCredentialCreated}
+                  />
+                  <div>
+                    <Button
+                      variant="secondary"
+                      onPress={() => {
+                        setChecked((current) => [...new Set([...current, index])]);
+                        const found = sourceErrors(
+                          checkSources({ ...emptyDraft(), sources }),
+                          index,
+                        );
+                        if (!hasError(found))
+                          setOpen((current) => current.filter((i) => i !== index));
+                      }}
+                    >
+                      {t`Done`}
+                    </Button>
+                  </div>
+                </div>
+              );
+            }
             return (
               <div
                 key={index}
-                role="group"
-                aria-label={t`Values source ${rank + 1}`}
-                className="flex flex-col gap-4 rounded-md border border-border-default p-4"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border-subtle p-3"
               >
-                <SourceFields
-                  source={source}
-                  onChange={(next) => replace(index, next)}
-                  credentials={props.credentials}
-                  repositories={props.repositories}
-                  errors={own}
-                  onCreatingChange={(flag) => reportCreating(index, flag)}
-                  onCredentialCreated={props.onCredentialCreated}
-                />
-                <div>
-                  <Button
-                    variant="secondary"
-                    onPress={() => {
-                      setChecked((current) => [...new Set([...current, index])]);
-                      const found = sourceErrors(checkSources({ ...emptyDraft(), sources }), index);
-                      if (!hasError(found))
-                        setOpen((current) => current.filter((i) => i !== index));
-                    }}
-                  >
-                    {t`Done`}
+                <div className="flex min-w-0 flex-1 basis-48 items-center gap-4">
+                  <span className="text-compact-regular text-text-secondary">{rank + 1}</span>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-mono text-mono-meta text-text-primary">
+                      {source.url}
+                    </span>
+                    <span className="truncate text-meta-regular text-text-secondary">
+                      {[describeRef(source, t`branch`, t`tag pattern`), ...source.paths].join(
+                        " · ",
+                      )}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex">
+                  <Button variant="plain" onPress={() => setOpen((current) => [...current, index])}>
+                    {t`Edit`}
+                  </Button>
+                  <Button variant="plain" onPress={() => remove(index)}>
+                    {t`Remove`}
                   </Button>
                 </div>
               </div>
             );
-          }
-          return (
-            <div
-              key={index}
-              className="flex items-center gap-4 rounded-md border border-border-subtle p-3"
-            >
-              <span className="text-compact-regular text-text-secondary">{rank + 1}</span>
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-mono text-mono-meta text-text-primary">
-                  {source.url}
-                </span>
-                <span className="truncate text-meta-regular text-text-secondary">
-                  {[describeRef(source, t`branch`, t`tag pattern`), ...source.paths].join(" · ")}
-                </span>
-              </div>
-              <Button variant="plain" onPress={() => setOpen((current) => [...current, index])}>
-                {t`Edit`}
-              </Button>
-              <Button variant="plain" onPress={() => remove(index)}>
-                {t`Remove`}
-              </Button>
-            </div>
-          );
-        })}
-      </div>
+          })}
+        </div>
+      )}
     </Card>
   );
 }

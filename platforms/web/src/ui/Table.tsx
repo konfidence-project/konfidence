@@ -138,7 +138,7 @@ export function Table<Row>(props: {
         {props.leadingRow === undefined ? null : (
           <tr
             role="row"
-            className="block border-t border-border-subtle bg-surface-selection p-4 lg:px-5"
+            className="block border-t border-border-subtle bg-surface-selection p-4 lg:flex lg:min-h-[69px] lg:items-center lg:px-5 lg:py-0"
           >
             <td
               role="cell"
@@ -182,7 +182,9 @@ export function Table<Row>(props: {
   return (
     <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface-default">
       {table}
-      {props.pager && <Pagination pager={props.pager} count={props.rows.length} />}
+      {props.pager && !(props.rows.length === 0 && props.pager.total === 0) && (
+        <Pagination pager={props.pager} count={props.rows.length} />
+      )}
     </div>
   );
 }

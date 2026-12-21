@@ -10,7 +10,7 @@ export function StepApplication() {
 
   return (
     <WizardStep>
-      <div className="flex max-w-2xl flex-col gap-4">
+      <div className="flex flex-col gap-5">
         <TextField
           label={t`Name`}
           value={application.name}

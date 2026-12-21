@@ -7,6 +7,7 @@ import { Card } from "../../ui/Card";
 import { CheckList } from "../../ui/CheckList";
 import { Dialog } from "../../ui/Dialog";
 import { EmptyState } from "../../ui/EmptyState";
+import { Icon } from "../../ui/Icon";
 import { useShell } from "../../ui/Page";
 import { Progress } from "../../ui/Progress";
 import { TextField } from "../../ui/TextField";
@@ -127,7 +128,7 @@ export function StepLandscapes() {
         }
       >
         {pickedLandscapes.length === 0 ? (
-          <p className="text-body-regular text-text-secondary">{t`None`}</p>
+          <p className="-mt-3 text-compact-regular text-text-secondary">{t`None`}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {pickedLandscapes.map((target) => (
@@ -147,8 +148,9 @@ export function StepLandscapes() {
       </Card>
       <p
         role="status"
-        className="rounded-md bg-status-success-bg p-3 text-body-regular text-status-success-fg"
+        className="flex items-center gap-2 rounded-md bg-status-healthy-bg px-4 py-3 text-compact-regular text-status-healthy-fg"
       >
+        <Icon name="check" className="size-4 shrink-0" />
         {summary}
       </p>
       {wizard.errors.landscapes === undefined ? null : <Alert>{wizard.errors.landscapes}</Alert>}

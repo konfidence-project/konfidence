@@ -12,7 +12,7 @@ import { useRef, useState } from "react";
 import { Alert } from "../../ui/Alert";
 import { reasonOf, violations } from "../../ui/apiError";
 import { Button } from "../../ui/Button";
-import { RadioCards } from "../../ui/RadioCards";
+import { RadioList } from "../../ui/RadioList";
 import { TextArea } from "../../ui/TextArea";
 import { TextField } from "../../ui/TextField";
 import { useCurrentProject } from "../session/session";
@@ -155,11 +155,11 @@ export function CredentialForm(props: {
     <div
       role="group"
       aria-label={t`New credential`}
-      className="flex flex-col gap-4 rounded-lg border border-border-subtle bg-surface-sunken p-5"
+      className="flex flex-col gap-4 rounded-lg border border-border-subtle bg-surface-subtle p-4"
     >
-      <h3 className="text-compact-strong text-text-primary">{t`New credential`}</h3>
+      <h3 className="text-body-strong text-text-primary">{t`New credential`}</h3>
       {failed ? <Alert>{t`The credential was not created. Try again.`}</Alert> : null}
-      <RadioCards
+      <RadioList
         label={t`Kind of credential`}
         value={kind}
         onChange={(id) => {
@@ -187,7 +187,7 @@ export function CredentialForm(props: {
       />
       <TextField label={t`Name`} value={name} onChange={setName} error={errors.name} />
       {isApp ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 *:min-w-0 lg:grid-cols-2">
           <TextField
             label={t`App ID`}
             value={appId}

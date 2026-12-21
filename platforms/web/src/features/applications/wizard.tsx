@@ -23,7 +23,7 @@ import { Page } from "../../ui/Page";
 import { Progress } from "../../ui/Progress";
 import { formatResourceSegment } from "../../ui/resourceSegment";
 import type { Step } from "../../ui/Steps";
-import { useProjectCrumbs } from "../session/project";
+import { useApplicationsCrumbs } from "../session/project";
 import { MissingRoute, useCurrentProject, useProjectPermissions } from "../session/session";
 import { applicationOf, invalidateApplications } from "./api";
 import { emptyDraft, readDraft, writeDraft, type DraftBody } from "./draftBody";
@@ -114,7 +114,7 @@ function LoadedWizard(props: { children: ReactNode }) {
   const { project } = useCurrentProject();
   const { organisationId, id: projectId } = project;
   const pathname = useLocation({ select: (location) => location.pathname });
-  const crumbs = useProjectCrumbs(t`New application`);
+  const crumbs = useApplicationsCrumbs({ label: t`New application` });
 
   const place = /^(.*)\/new(?:\/([^/]+))?\/?$/.exec(pathname);
   const base = place?.[1] ?? pathname;
@@ -452,7 +452,7 @@ function LoadedWizard(props: { children: ReactNode }) {
 }
 
 // The button and the dialog that discard the draft (web spec §9l).
-function DiscardDraft() {
+function DiscardDraft(props: { variant?: "secondary" | "plain" }) {
   const { t } = useLingui();
   const { discard } = useWizard();
   const [asking, setAsking] = useState(false);
@@ -470,7 +470,7 @@ function DiscardDraft() {
   return (
     <>
       {failed ? <Alert>{t`The draft was not discarded. Try again.`}</Alert> : null}
-      <Button variant="secondary" onPress={() => setAsking(true)}>
+      <Button variant={props.variant ?? "secondary"} onPress={() => setAsking(true)}>
         {t`Discard draft`}
       </Button>
       {asking ? (
@@ -501,10 +501,14 @@ export function WizardStep(props: {
   nameOf?: (target: Target) => string;
   // A step holds Continue back while a form is open.
   continueDisabled?: boolean;
+  // The rollout graph uses the full width. Every other step keeps 760 px (frames A1 to A6).
+  wide?: boolean;
+  // Takes the place of Continue on the last step, such as "Create application".
+  finish?: ReactNode;
 }) {
   const { t } = useLingui();
   const wizard = useWizard();
-  const crumbs = useProjectCrumbs(t`New application`);
+  const crumbs = useApplicationsCrumbs({ label: t`New application` });
   const [busy, setBusy] = useState(false);
   const { step, reached, draft } = wizard;
 
@@ -567,31 +571,37 @@ export function WizardStep(props: {
         steps,
       }}
     >
-      {wizard.saveFailed ? (
-        <div className="flex items-center gap-3">
-          <Alert tone="warning">{t`Draft not saved`}</Alert>
-          <Button variant="secondary" onPress={wizard.retrySave}>
-            {t`Try again`}
-          </Button>
-        </div>
-      ) : null}
-      {props.children}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <DiscardDraft />
-        <div className="flex gap-2">
-          {step > 1 ? (
-            <Button variant="secondary" onPress={() => wizard.goTo(step - 1)}>
-              {t`Back`}
+      <div
+        className={`flex min-w-0 flex-col gap-5 pt-2 ${props.wide === true ? "" : "max-w-[760px]"}`}
+      >
+        {wizard.saveFailed ? (
+          <div className="flex items-center gap-3">
+            <Alert tone="warning">{t`Draft not saved`}</Alert>
+            <Button variant="secondary" onPress={wizard.retrySave}>
+              {t`Try again`}
             </Button>
-          ) : null}
-          {step < lastStep ? (
-            <Button
-              isDisabled={busy || props.continueDisabled === true}
-              onPress={() => void onContinue()}
-            >
-              {t`Continue`}
-            </Button>
-          ) : null}
+          </div>
+        ) : null}
+        {props.children}
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-3">
+            {step > 1 ? (
+              <Button variant="secondary" onPress={() => wizard.goTo(step - 1)}>
+                {t`Back`}
+              </Button>
+            ) : null}
+            {step < lastStep ? (
+              <Button
+                isDisabled={busy || props.continueDisabled === true}
+                onPress={() => void onContinue()}
+              >
+                {t`Continue`}
+              </Button>
+            ) : (
+              props.finish
+            )}
+          </div>
+          <DiscardDraft variant="plain" />
         </div>
       </div>
     </Page>

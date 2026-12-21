@@ -25,7 +25,7 @@ function Marker(props: { state: Step["state"]; number: number }) {
     return (
       <span
         aria-hidden="true"
-        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-status-success-bg text-status-success-fg"
+        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-status-healthy-bg text-status-healthy-fg"
       >
         <Icon name="check" className="size-3" />
       </span>
@@ -75,7 +75,9 @@ export function Steps(props: { navigation: StepsNavigation }) {
           const row = `flex h-9 items-center gap-2.5 rounded-md px-3 ${
             step.state === "current"
               ? "bg-surface-selection text-compact-strong text-text-selection"
-              : "text-compact-regular text-text-secondary"
+              : step.state === "done"
+                ? "text-compact-regular font-normal! text-text-primary"
+                : "text-compact-regular font-normal! text-text-secondary"
           }`;
           const content = (
             <>

@@ -108,15 +108,21 @@ export function StepReview() {
     edges.length === 0 ? ringsText : t`${ringsText}, from ${list(starts)} to ${list(ends)}`;
 
   return (
-    <WizardStep>
+    <WizardStep
+      finish={
+        <Button isDisabled={wizard.creating} onPress={() => void wizard.create(nameOf)}>
+          {t`Create application`}
+        </Button>
+      }
+    >
       <Card title={t`Application`} action={edit(t`Application`, 1)}>
-        <dl className="flex flex-col gap-3">
+        <dl className="flex flex-col gap-[7px]">
           <Row label={t`Name`}>{draft.application.name}</Row>
           <Row label={t`Description`}>{draft.application.description}</Row>
         </dl>
       </Card>
       <Card title={t`Sources`} action={edit(t`Sources`, 2)}>
-        <dl className="flex flex-col gap-3">
+        <dl className="flex flex-col gap-[7px]">
           {draft.sources.map((source, index) => {
             const rank = draft.sources
               .slice(0, index + 1)
@@ -132,7 +138,7 @@ export function StepReview() {
         </dl>
       </Card>
       <Card title={t`Landscapes`} action={edit(t`Landscapes`, 3)}>
-        <dl className="flex flex-col gap-3">
+        <dl className="flex flex-col gap-[7px]">
           {pickedGroups.length === 0 ? null : (
             <Row label={t`Groups`}>{pickedGroups.map(nameOf).join(", ")}</Row>
           )}
@@ -143,7 +149,7 @@ export function StepReview() {
         </dl>
       </Card>
       <Card title={t`Rollout graph`} action={edit(t`Rollout graph`, 4)}>
-        <dl className="flex flex-col gap-3">
+        <dl className="flex flex-col gap-[7px]">
           <Row label={t`Rings`}>{ringsLine}</Row>
           <Row label={t`Order`}>
             <ol className="flex flex-wrap gap-x-2">
@@ -162,18 +168,13 @@ export function StepReview() {
           {t`${starts.length} rings start at the same time: ${list(starts)}`}
         </Alert>
       ) : null}
-      <section className="flex flex-col gap-1 rounded-md bg-surface-sunken p-4">
-        <h2 className="text-compact-strong text-text-primary">{t`What happens next`}</h2>
-        <p className="text-body-regular text-text-secondary">
+      <section className="flex flex-col gap-1 rounded-md bg-status-deploying-bg px-4 py-3 text-status-deploying-fg">
+        <h2 className="text-compact-strong">{t`What happens next`}</h2>
+        <p className="text-compact-regular">
           {t`Konfidence creates the application. Its rings stay unused until the first release.`}
         </p>
       </section>
       {wizard.createError === undefined ? null : <Alert>{wizard.createError}</Alert>}
-      <div>
-        <Button isDisabled={wizard.creating} onPress={() => void wizard.create(nameOf)}>
-          {t`Create application`}
-        </Button>
-      </div>
     </WizardStep>
   );
 }

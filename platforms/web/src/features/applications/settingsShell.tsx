@@ -14,7 +14,7 @@ import { Progress } from "../../ui/Progress";
 import { formatResourceSegment, parseResourceSegment } from "../../ui/resourceSegment";
 import { SettingsLayout } from "../../ui/SettingsLayout";
 import { isNotFound } from "../../ui/apiError";
-import { projectHref, useProjectCrumbs } from "../session/project";
+import { projectHref, useApplicationsCrumbs } from "../session/project";
 import { MissingRoute, useCurrentProject, useProjectPermissions } from "../session/session";
 
 type Loaded = {
@@ -88,7 +88,11 @@ function Frame(props: { title: string; children: ReactNode }) {
   const { t } = useLingui();
   const shell = useShell();
   const { application, href } = useApplication();
-  const projectCrumbs = useProjectCrumbs(t`Applications`);
+  const crumbs = useApplicationsCrumbs(
+    { label: application.name, href },
+    { label: t`Settings`, href: `${href}/settings/general` },
+    { label: props.title },
+  );
   const base = `${href}/settings`;
   const entry = (label: string, path: string, icon: Parameters<typeof Icon>[0]["name"]) => ({
     label,
@@ -104,15 +108,10 @@ function Frame(props: { title: string; children: ReactNode }) {
       accountHref={shell.accountHref}
       topBar={shell.topBar}
       currentHref={shell.currentHref}
-      breadcrumbs={[
-        ...projectCrumbs.slice(0, 2),
-        { label: t`Applications`, href: projectCrumbs[1]?.href },
-        { label: application.name },
-        { label: props.title },
-      ]}
+      breadcrumbs={crumbs}
       settings={{
         back: { label: application.name, href },
-        title: t`Settings`,
+        title: t`Application settings`,
         groups: [
           {
             title: t`Application`,
@@ -140,7 +139,7 @@ function Frame(props: { title: string; children: ReactNode }) {
         ],
       }}
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex min-w-0 max-w-[760px] flex-col gap-3">
         <h1 className="text-heading-h1 text-text-primary">{props.title}</h1>
         {props.children}
       </div>

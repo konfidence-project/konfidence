@@ -33,6 +33,9 @@ const stepSegments = ["application", "sources", "landscapes", "rollout-graph", "
 const primaryLink =
   "inline-flex items-center justify-center whitespace-nowrap rounded-md bg-linear-to-r from-accent-primary to-accent-primary-hover px-4 py-[9px] text-compact-strong text-text-on-accent shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus";
 
+const secondaryLink =
+  "inline-flex items-center justify-center whitespace-nowrap rounded-md border border-border-default bg-surface-default px-4 py-[9px] text-compact-strong text-text-primary shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus";
+
 // The Applications page (web spec §9k).
 export function ApplicationsPage() {
   const { t } = useLingui();
@@ -193,14 +196,14 @@ function DraftRow(props: { draft: Draft; applicationsHref: string; onDiscard: ()
           {t`Draft · step ${step} of 5 · only you see it`}
         </span>
       </div>
-      <div className="flex gap-2">
-        <Button variant="secondary" onPress={props.onDiscard}>
+      <div className="flex items-center gap-2">
+        <Button variant="plain" onPress={props.onDiscard}>
           {t`Discard`}
         </Button>
         {body === undefined ? null : (
           <AriaLink
             href={`${props.applicationsHref}/new/${stepSegments[step - 1]}`}
-            className={primaryLink}
+            className={secondaryLink}
           >
             {t`Continue`}
           </AriaLink>

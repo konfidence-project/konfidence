@@ -140,7 +140,7 @@ export function StepSources() {
       ) : null}
       {failed ? <Alert>{t`The repositories were not saved. Try again.`}</Alert> : null}
       {errors.sources === undefined ? null : <Alert>{errors.sources}</Alert>}
-      <div className="flex max-w-3xl flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-5">
         {chart ? (
           <ChartSourceCard
             source={chart}

@@ -7,7 +7,7 @@ import { Card } from "../../ui/Card";
 import { Page } from "../../ui/Page";
 import { Progress } from "../../ui/Progress";
 import { RingGraph } from "../../ui/RingGraph";
-import { useProjectCrumbs } from "../session/project";
+import { useApplicationsCrumbs } from "../session/project";
 import { useProjectPermissions } from "../session/session";
 import { useAllLandscapeGroups, useAllLandscapes, useAllRepositories } from "./api";
 import { ApplicationLoader, useApplication } from "./settingsShell";
@@ -111,9 +111,8 @@ function RingsCard() {
     };
   });
   return (
-    <Card title={t`Rings`}>
-      <p className="text-body-regular text-text-secondary">{t`No rollout has reached a ring yet`}</p>
-      <RingGraph rings={rings} />
+    <Card title={t`Rings`} subtitle={t`No rollout has reached a ring yet`} inlineSubtitle>
+      <RingGraph rings={rings} plain />
     </Card>
   );
 }
@@ -122,7 +121,7 @@ function Overview() {
   const { t } = useLingui();
   const { application, href } = useApplication();
   const canEdit = useProjectPermissions().includes("application.edit");
-  const crumbs = useProjectCrumbs(application.name);
+  const crumbs = useApplicationsCrumbs({ label: application.name });
   const created =
     application.createTime === undefined
       ? ""
@@ -140,20 +139,21 @@ function Overview() {
         ) : undefined
       }
     >
-      {application.description === "" ? null : (
-        <p className="text-body-regular text-text-primary">{application.description}</p>
-      )}
-      {created === "" ? null : (
-        <p className="text-compact-regular text-text-secondary">{t`created ${created}`}</p>
+      {application.description === "" && created === "" ? null : (
+        <p className="text-body-regular text-text-secondary">
+          {[application.description, created === "" ? "" : t`created ${created}`]
+            .filter((part) => part !== "")
+            .join(" · ")}
+        </p>
       )}
       <Tabs />
+      <RingsCard />
       <div className="grid gap-4 lg:grid-cols-2">
         <SourcesCard />
         <Card title={t`Releases`}>
           <p className="text-body-regular text-text-secondary">{t`No releases yet`}</p>
         </Card>
       </div>
-      <RingsCard />
     </Page>
   );
 }
