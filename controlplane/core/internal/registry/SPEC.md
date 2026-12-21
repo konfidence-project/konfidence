@@ -1,6 +1,6 @@
 # Registry entry specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-079, D-541, D-652, D-735, D-982, D-984, D-985, D-987. Also D-997, D-998, D-999
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-079, D-541, D-652, D-735, D-982, D-984, D-985, D-987. Also D-997, D-998, D-999, D-1005, D-1006, D-1009
 **Implementation plan:** none yet
 
 The capability `registry` owns the registry entries of a project and picks the pull credential of each image reference.
@@ -21,8 +21,9 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Term | Meaning |
 | --- | --- |
 | Source registry | An OCI registry that the builder pulls images and charts from (D-989). |
-| Registry entry | A host pattern, a username, and a token of one project (D-984, D-998). |
+| Registry entry | A host pattern, an optional login host, a username, and a token of one project (D-984, D-998, D-1006). |
 | Pattern | The hosts and paths that a registry entry serves, such as `ghcr.io/acme` (section 6). |
+| Login host | The host where a registry takes the login, when it differs from the registry, such as `gitlab.com` (D-1006). |
 | Docker Hub host set | `docker.io`, `index.docker.io`, `registry-1.docker.io`, and `auth.docker.io`. They count as one host (D-985, D-997). |
 | GitHub fallback | The credential of the chart repository for a pull from `ghcr.io` without a matching entry (D-984). |
 | Job key | The throwaway HPKE key pair that the worker creates for one job (D-735). |
@@ -57,6 +58,7 @@ worker ◄── sealed tokens for matched references only
 | --- | --- | --- |
 | `project_id` | `uuid` | `NOT NULL`, references `project.project (id)` `ON DELETE RESTRICT` |
 | `pattern` | `text` | `NOT NULL`, the normalised pattern of section 6 |
+| `login_host` | `text` | `NOT NULL DEFAULT ''`, a host and an optional port, or empty (section 6) |
 | `username` | `text` | `NOT NULL`, 1 to 255 characters |
 | `ciphertext` | `bytea` | `NOT NULL`, the token as the keyring encrypted it |
 
@@ -85,6 +87,7 @@ message RegistryEntry {
   string token = 5;                             // input only, never stored as plaintext, never returned
   google.protobuf.Timestamp update_time = 6;    // output only
   string etag = 7;                              // from version
+  string login_host = 8;                        // optional, such as gitlab.com (D-1006)
 }
 
 message ListRegistryEntriesRequest { string organisation_id = 1; string project_id = 2; int32 page_size = 3; string page_token = 4; }
@@ -101,7 +104,7 @@ message DeleteRegistryEntryResponse {}
 | --- | --- | --- |
 | `ListRegistryEntries` | `Permission{project.read, project_id}` | |
 | `CreateRegistryEntry` | `Permission{project.edit, project_id}` | `request_id`, `request.Find` before the keyring (D-541) |
-| `UpdateRegistryEntry` | `Permission{project.edit, registry_entry.project_id}` | etag, mask `pattern`, `username`, or `token` |
+| `UpdateRegistryEntry` | `Permission{project.edit, registry_entry.project_id}` | etag, mask `pattern`, `login_host`, `username`, or `token` |
 | `DeleteRegistryEntry` | `Permission{project.edit, project_id}` | etag optional (public API §8) |
 
 - Every request MUST carry `organisation_id` beside the project, because the REST path names both (D-543).
@@ -140,14 +143,22 @@ The longest match wins (D-997):
 - Two patterns of one project never tie, because a pattern is unique per project.
 - An entry with the host `docker.io` serves the whole Docker Hub host set, `auth.docker.io` included (D-997).
 - The single-label `*` and the explicit port follow the kubelet credential provider, which has the same rules.
+- These rules follow D-997 and D-1006.
+
+A login host follows the same grammar, with fewer parts (D-1006):
+
+- `login_host` MUST be empty, or a host and an optional port as in a pattern.
+- It MUST NOT hold `*`, a path, or `localhost`.
+- The implementation MUST store it in lowercase.
+- A credential MAY reach the hosts that its pattern matches, and its login host. It MUST reach nothing else.
 
 ## 7. An entry keeps its token write-only
 
 - `token` MUST hold 1 byte to 8 KiB, the limit of the keyring. A JSON key file of a cloud registry fits.
 - `username` MUST NOT hold a colon or a control character, because a Basic login joins both with a colon.
 - A create MUST carry `pattern`, `username`, and `token`.
-- An entry whose host is `ghcr.io` MUST refuse a token that starts with `github_pat_` (D-998).
-  GitHub documents only the classic token for its registry.
+- An entry whose host is `ghcr.io` MUST refuse a token that does not start with `ghp_` (D-998, D-1005).
+  GitHub documents only the classic token for its registry. An entry for another host takes any token.
 - An update that moves the pattern to the host `ghcr.io` MUST carry `token` in the same mask. The core cannot read the old token.
 - A project MUST hold at most 50 entries (D-999). A create beyond them MUST fail.
 - The create MUST take a transaction-scoped advisory lock on the project ID before it counts. Two creates at once then stay within 50.
@@ -156,7 +167,7 @@ The longest match wins (D-997):
 
 | Failure | Code | Reason |
 | --- | --- | --- |
-| a field breaks its rule, or a `ghcr.io` entry gets a `github_pat_` token | `invalid_argument` | `INVALID_REQUEST` |
+| a field breaks its rule, or a `ghcr.io` entry gets a token without `ghp_` | `invalid_argument` | `INVALID_REQUEST` |
 | the pattern exists in the project after normalisation | `already_exists` | `REGISTRY_PATTERN_TAKEN`, declared by `registry` |
 | the project already holds 50 entries | `failed_precondition` | `REGISTRY_ENTRY_LIMIT_REACHED`, declared by `registry` |
 | the project or the entry does not exist or is unreadable | `not_found` | `NOT_FOUND` |
@@ -181,6 +192,7 @@ message PullCredential {
   string pattern = 2;               // the hosts it may reach. ghcr.io for the GitHub fallback
   string username = 3;
   bytes sealed_token = 4;           // section 9
+  string login_host = 5;            // the one more host it may reach, or empty
 }
 ```
 
@@ -195,17 +207,18 @@ message PullCredential {
 - An entry of another project MUST NOT reach the build.
 - The method MUST NOT write. A failed call leaves the build as it was.
 
-The GitHub fallback uses the credential of the repository of the chart source (D-984, D-998):
+The kind of the credential of the chart repository picks one path to `ghcr.io` (D-984, D-1005):
 
 | Credential of the chart repository | Credential of the pull |
 | --- | --- |
 | Personal Access Token, `classic` | the token (repository spec §7) |
-| GitHub App | an installation token of the App. Section 11 leaves its call open. |
-| Personal Access Token, `fine-grained` or `unknown` | none |
+| GitHub App | an installation token of the App. Plan 12 specifies the call (D-1009). |
+| Personal Access Token, `fine-grained` | none |
 | SSH key, or no credential | none |
 
 - A denied pull with a credential MUST end the pull. It never tries again without one (D-984, D-987).
-- `username` of the fallback MUST be `TODO(operator): verify` which name `ghcr.io` accepts with a token.
+- A classic token without `read:packages` fails even a public pull (D-1005). The build names the scope (registries spec §9).
+- `TODO(operator): verify before M2d` whether `ghcr.io` takes App installation tokens, and which username goes with each token (D-1005).
 
 ## 9. The keyring seals each token to the job key
 
@@ -225,7 +238,8 @@ The GitHub fallback uses the credential of the repository of the chart source (D
 | a Developer cannot add an entry | create one as a Developer, expect `permission_denied` |
 | a pattern exists once per project | create `index.docker.io/acme`, then `docker.io/acme`, expect `REGISTRY_PATTERN_TAKEN` |
 | a project holds at most 50 entries | create 50, then 2 at once, expect one `REGISTRY_ENTRY_LIMIT_REACHED` and 51 never |
-| a fine-grained GitHub token is refused | create `ghcr.io/acme` with `github_pat_…`, expect `INVALID_REQUEST` |
+| only a classic GitHub token fits a `ghcr.io` entry | create `ghcr.io/acme` with `github_pat_…` and with a token without prefix, expect `INVALID_REQUEST` twice |
+| a login host never widens to other hosts | entry `registry.gitlab.com` with login host `gitlab.com`, expect both in the credential and no other host |
 | a build gets only what its references need | two entries, references of one host, expect one credential |
 | the longest pattern wins | entries `ghcr.io` and `ghcr.io/acme`, reference `ghcr.io/acme/api`, expect the token of `ghcr.io/acme` |
 | a wildcard stops at one label | entry `*.acme.io`, expect a credential for `a.acme.io/x` and none for `a.b.acme.io/x` |
@@ -244,10 +258,10 @@ The GitHub fallback uses the credential of the repository of the chart source (D
 | Add a credential kind, such as workload identity | yes | Add a column for the kind, and its hand-over to section 8. |
 | Change the match rules | no | Existing entries then serve other references. Announce it, and list the affected entries first. |
 
-## 12. Version 0.1.0 does not cover these cases
+## 12. Version 0.2.0 does not cover these cases
 
 - Cloud workload identity. Amazon's registry stays unusable until it exists (D-998).
-- The call that gets an installation token of a GitHub App for the GitHub fallback. The scanner slice adds it (scanner spec §9).
+- The call that gets an installation token of a GitHub App. Plan 12 specifies it (D-1009).
 - Vault as a store of registry credentials (D-005, D-054, D-989).
 - A login test of an entry at save (D-998).
 - The Registries page. It waits for its Figma frame (web spec §6, D-816, D-999).
