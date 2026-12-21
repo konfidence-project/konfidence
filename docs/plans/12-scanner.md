@@ -742,6 +742,14 @@ Step 4 passes this JSON to the workflow verbatim.
     {
       "for": "K-5",
       "text": "K-5 is done: the orchestrator fixed errorReason in seal_test.go, and the keyring suite passes 30 of 30. The GITHUB_REFUSED reason as a string constant is right. Report status done without changes."
+    },
+    {
+      "for": "all",
+      "text": "jobstest spec 0.2.1: Queues() returns builds, scans and scan-sweeps; the scan-sweeps queue in jobstest.go is right."
+    },
+    {
+      "for": "all",
+      "text": "The orchestrator fixed the tests: scanner_test.go uses repositoryv1alpha1.CredentialKind (UNSPECIFIED for public), and application_scan_test.go no longer imports applicationv1alpha1. K-9 is done, so the e2e test can now reach release 1 in building; fix what still fails in production code."
     }
   ]
 }
