@@ -1,9 +1,9 @@
 # Project specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-302, D-306, D-442, D-538, D-541, D-638. Also D-639, D-652, D-776, D-777, D-786, D-788, D-789, D-791, D-797, D-798, D-799
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-302, D-306, D-442, D-538, D-541, D-638. Also D-639, D-652, D-776, D-777, D-786, D-788, D-789, D-791, D-797, D-798, D-799. Also D-154, D-988, D-999
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
-The capability `project` owns the projects of an organisation and the last project of each person in it.
+The capability `project` owns the projects of an organisation, their image mode, and the last project of each person.
 Engineers and AI agents read this spec before they change a project or refer to one.
 The package `konfidence.cloud/controlplane/core/internal/project` implements it.
 
@@ -23,6 +23,7 @@ Key words in capitals follow RFC 2119 and RFC 8174. They are MUST, MUST NOT, SHO
 | Readable project | A project where the caller holds `project.read` (access spec §9). |
 | Last project | The project that a person opened last in one organisation (D-789). |
 | Landing project | The project where a login lands: the last project while it stays readable, else the first readable one by name. |
+| Image mode | `copy` brings the images of a release into the bundle store. `source` pins them, and landscapes pull them from their source (D-154, D-988). |
 
 ## 3. A create passes the access check, then the request record, then the insert
 
@@ -41,8 +42,8 @@ client ◄── project ──────────────────�
 - `CreateProject` MUST run its insert inside `request.Do`, in the transaction of the handler (request spec, D-797).
 - `project` MUST own the schema `project` with the tables `project` and `last_project`, and no other table.
 - `project` MUST read bindings only through `binding.ForCaller` and the role table of `access`.
-- `exports.sql` MUST grant the columns `id`, `organisation_id`, and `name` of `project.project`.
-  `member` and `binding` read them for invites and bindings.
+- `exports.sql` MUST grant the columns `id`, `organisation_id`, `name`, and `images` of `project.project`.
+  `member` and `binding` read them for invites and bindings. A build reads `images`.
 - `project.last_project` MUST NOT be exported.
 
 ## 4. Two tables hold the projects and the last project of each person
@@ -54,6 +55,7 @@ client ◄── project ──────────────────�
 | `organisation_id` | `uuid` | `NOT NULL`, references `organisation.organisation (id)` `ON DELETE RESTRICT`, with an index |
 | `name` | `text` | `NOT NULL`, 1 to 100 characters, not only spaces |
 | `description` | `text` | `NOT NULL DEFAULT ''`, 0 to 500 characters (D-776) |
+| `images` | `project.image_mode` | `NOT NULL DEFAULT 'COPY'`, `COPY` or `SOURCE` (D-988) |
 
 - Two projects of one organisation MAY share a name (D-638). No constraint makes names unique.
 
@@ -75,6 +77,7 @@ type Project struct {
 	OrganisationID uuid.UUID
 	Name           string
 	Description    string
+	Images         ImageMode // ImageModeCopy or ImageModeSource
 	CreatedAt      time.Time
 	Version        int64
 }
@@ -111,6 +114,13 @@ message Project {
   string description = 4;                       // 0 to 500 characters
   google.protobuf.Timestamp create_time = 5;    // output only
   string etag = 6;                              // from version
+  ImageMode images = 7;                         // COPY when a create leaves it out (D-988)
+}
+
+enum ImageMode {
+  IMAGE_MODE_UNSPECIFIED = 0;
+  IMAGE_MODE_COPY = 1;                          // images travel through the bundle store
+  IMAGE_MODE_SOURCE = 2;                        // images stay in their source registry
 }
 
 message ListProjectsRequest { string organisation_id = 1; int32 page_size = 2; string page_token = 3; string filter = 4; }
@@ -165,15 +175,18 @@ Each method carries one access rule (access spec §4, design sheet §1.1):
 - `CreateProject` MUST take a `request_id`. A retry with the same ID MUST return the first project (D-541).
 - A retry MUST NOT create a second project, also when two retries arrive at once (request spec).
 - `CreateProject` MUST ignore the output-only fields of `project`.
-- `UpdateProject` MUST accept only `name` and `description` in `update_mask`. Another path answers `INVALID_REQUEST`.
+- `UpdateProject` MUST accept only `name`, `description`, and `images` in `update_mask`. Another path answers `INVALID_REQUEST`.
 - An empty `update_mask` MUST answer `INVALID_REQUEST` (public API §8).
 - `UpdateProject` MUST filter its update on the version of the etag. A stale etag answers `aborted` with `STALE_ETAG`.
 - A field outside the mask MUST stay unchanged. The schema rules MUST NOT ask for a value in it.
+- A switch of `images` MUST count from the next build on. A release keeps the image mode of its build (D-988).
+- The page Project settings › Registries changes `images`, and General does not (D-999).
 
 | Field | Rule |
 | --- | --- |
 | `name` | 1 to 100 characters, not only spaces |
 | `description` | 0 to 500 characters |
+| `images` | `IMAGE_MODE_COPY` or `IMAGE_MODE_SOURCE`. A create without it stores `COPY` |
 | `request_id` | a UUID |
 | `page_size` | 0 to 1000 after the shrink of public API §7 |
 
@@ -222,6 +235,7 @@ GetLandingProject(organisation_id)
 | a Viewer cannot rename a project | update as a Viewer of the project, expect `permission_denied` |
 | two edits from one etag keep the first | update twice from the same etag, expect `STALE_ETAG` for the second and the first name |
 | a rename keeps old links working | rename, then get the project by its ID, expect the new name |
+| a new project copies its images until an owner switches it | create a project, expect `COPY`. Update `images` to `SOURCE` as a Project owner, expect `SOURCE` |
 | the switcher finds a project by part of its name | list with `text : "PAY"`, expect "Payments" and not "Billing" |
 | a person returns to their last project | mark B as visited, expect B as the landing project |
 | a person who lost their last project lands elsewhere | mark B, remove the binding on B, expect the first readable project by name |
@@ -238,9 +252,11 @@ GetLandingProject(organisation_id)
 | Tighten a rule of a field | no | Accept old values on read, refuse them on write, and announce the change first. |
 | Export another column | yes | Add it to `exports.sql`. |
 
-## 12. Version 0.1.0 does not cover these cases
+## 12. Version 0.2.0 does not cover these cases
 
 - Deleting a project, and what goes with it (D-777).
 - Applications and their pages. P4b shows "No applications" with a disabled button (D-786).
-- Repositories, credentials, values, registries, the bundle store, and workload identity of a project (D-777).
+- Repositories, credentials, values, the bundle store, and workload identity of a project (D-777).
+  The registry entry spec holds the registry entries.
+- Whether a switch of `images` gives a new release for unchanged content. The builder spec decides it.
 - Unique project names. Names stay free (D-638).
