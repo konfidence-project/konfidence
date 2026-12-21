@@ -38,9 +38,10 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - "Scan now" calls `ScanRepository` per distinct repository, needs `application.edit`, and stays disabled while a source scans.
 - The settings of an application hold General and Sources. The other sections are inactive pages.
 - A stale etag shows "Changed by someone else" and keeps the input.
-- Insights › Background jobs lists the jobs of the project, dead first. A job page lives at `…/projects/<p>/jobs/<job>`, with an attempt menu and Retry on a dead job.
+- Insights › Background jobs lists the jobs of the project, dead first. A job page lives at `…/projects/<p>/jobs/<job>`. A dead job shows Retry beside the attempt menu.
 - A build log looks like GitHub Actions: dark in both themes, line numbers, head, "<n> bytes dropped", tail. Poll every 2 s while the attempt runs. Render it as text only.
 - The Releases tab shows Now, Needs you, and Released. A chip names who started a build; a scan shows none. A release opens at `…/releases/<n>`. "Build now" sits in the application header.
+- Registries holds the image mode, a fixed note on the pull order, and the entries. The token field stays empty; an empty token keeps the stored one.
 - Inactive pages and controls send no request beyond the shell.
 - A new link shows once in the link card and lives in memory only. It never reaches the history or storage.
 - The UI never holds a token. The identity service sets the session cookie.

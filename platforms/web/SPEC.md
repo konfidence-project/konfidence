@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.13.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032. Also D-979, D-991, D-1011, D-1105, D-1106
+**Version:** 0.14.0 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032. Also D-979, D-991, D-1011, D-1105, D-1106. Also D-1107
 **Implementation plan:** `docs/plans/11-application-wizard.md`. Plan 12 adds the scan state of section 9p.
 
 The web UI is the browser client of the control plane.
@@ -8,7 +8,7 @@ This version covers the setup, login, invites, organisations, and the sign-in se
 It also covers projects, members, roles, and sudo mode.
 It also covers the wizard, the list, the overview, and the first settings of an application.
 It also covers the background jobs of a project and the job page with its build log.
-It also covers the releases of an application.
+It also covers the releases of an application and the registries of a project.
 Engineers and AI agents read this spec before they add a route, a feature, a component, or a test.
 The folder `platforms/web` implements it.
 
@@ -260,7 +260,7 @@ Project settings                       (pinned to the bottom)
 | `/<slug>/projects/<p>/jobs/<job>` | One job, its attempts, and the log of a build | D-1017, D-1101 |
 | `/<slug>/projects/<p>/settings/general` | Name and description of the project | D-777, D-783 |
 | `/<slug>/projects/<p>/settings/people` | The people of the project, and the invite dialog | D-777, D-792 |
-| `/<slug>/projects/<p>/settings/registries` | The registry entries and the image mode of the project. An inactive page until its Figma frame exists | D-816, D-984, D-999 |
+| `/<slug>/projects/<p>/settings/registries` | The registry entries and the image mode of the project | D-984, D-999, D-1107 |
 | `/<slug>/projects/<p>/settings/{repositories,values,bundle-store,workload-identity}` | Inactive pages | D-786 |
 | `/<slug>/settings/members` | Members, with the tabs Members and Invites | D-778, D-784 |
 | `/<slug>/settings/members/<m>` | One member | D-778, D-785 |
@@ -993,6 +993,51 @@ The page of one release follows these rules (D-979, D-1105):
 - A failed row MUST show its `failure_message` in a banner, and link the build job, where Retry lives (D-1104).
 - A row in `building` MUST say "The chart and the images show once the build finished."
 
+## 9r. Registries holds the image mode and the registry entries of a project
+
+The page follows the Figma page "Project settings · 2026-12" `270:2016` (D-1107).
+
+| Frame | Node | Shows |
+| --- | --- | --- |
+| G1 · Registries | `270:2017` | the image mode, the pull order, and four entries |
+| G2 · Registries · empty | `270:2995` | a project without entries |
+| G3 · Add an entry | `270:3145` | the dialog with a `ghcr.io` token that lacks `ghp_` |
+| G4 · Edit an entry | `270:3274` | the dialog with the confirmation of Delete |
+| GM1 · Registries · 375 | `270:3915` | the page below 640 px |
+| GM2 · Add an entry · 375 | `270:3965` | the dialog below 640 px |
+
+The card Images sets the image mode (project spec §7, D-988):
+
+- The card MUST offer "Copy into the bundle store" and "Pull from the source registry", read through `GetProject`.
+- "Save changes" MUST call `UpdateProject` with the mask `images` and the etag of the read.
+- The card MUST say that a change counts from the next build, and that a release keeps its mode.
+- The option "Pull from the source registry" MUST say that every landscape needs its own pull secret.
+
+A fixed note states the pull order of registry entry spec §8:
+
+- The note MUST name the longest matching entry, then the credential of the chart repository for `ghcr.io`, then no credential.
+- The note MUST NOT name mirrors. The installation configures them.
+
+The card Registry entries lists the entries of the project:
+
+- The card MUST list the entries through `ListRegistryEntries`, in the order of the API.
+- A row MUST show the pattern, the login host or "—", the username, and the time of `update_time`.
+- The header MUST show the count against the limit, such as "4 of 50".
+- "Add an entry" MUST show only with `project.edit`. At 50 entries it MUST stay disabled and say why.
+- Without entries, the card MUST say "Builds pull without a credential, except from ghcr.io."
+- A person without `project.edit` MUST see the list and the mode without actions, and the options disabled.
+
+One dialog adds and edits an entry:
+
+- The dialog MUST hold the pattern, the optional login host, the username, and the token.
+- The token field MUST start empty, also when the dialog edits an entry.
+- An edit with an empty token MUST leave `token` out of the mask, so the stored token stays.
+- The token MUST be required on a create, and on an edit that moves the pattern to `ghcr.io`.
+- A pattern on `ghcr.io` MUST refuse a token without `ghp_` before the call, with the text of registry entry spec §7.
+- Delete MUST sit in the edit dialog and ask once in place, with the pattern in the question.
+- The question MUST say that builds that already got the token finish with it.
+- Below 640 px, the dialog MUST fill the screen. Each entry MUST show as a card with its row menu.
+
 ## 10. The build runs the compiler, the linter, and the formatter
 
 - `vite.config.ts` MUST run `babel-plugin-react-compiler` through `@rolldown/plugin-babel`, with the `reactCompilerPreset` of `@vitejs/plugin-react` (D-412).
@@ -1034,6 +1079,10 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person without `release.create` opens a build job | The attempts show, and the log does not. |
 | A build writes more than 1 MiB of log | The page shows the head, the count of dropped bytes, and the tail. |
 | A log line holds `<script>` | The page shows the text, and nothing runs. |
+| A Project owner adds an entry for `ghcr.io/acme` with a fine-grained token | The dialog refuses the token, and no call goes out. |
+| A Project owner edits an entry and leaves the token empty | The entry keeps its token, and builds still pull with it. |
+| A Viewer opens Registries | The entries and the mode show, and nothing changes. |
+| A Project owner switches the mode to source | The next build pins its images, and older releases keep theirs. |
 | A person presses "Build now" | The page of the new release opens in "building". |
 | A person presses "Build now" before the first scan | The banner names the source without a scan, and no number goes. |
 | A build of a scan fails | It shows under Needs you with its message and its build job. |
@@ -1148,7 +1197,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.13.0 does not cover these cases
+## 13. Version 0.14.0 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
 - A check of a new password against common passwords (D-683).
@@ -1158,7 +1207,6 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - The removal of a project (D-777).
 - The content of Fleet, Metrics, Audit, and the project sections after People (D-786, D-790).
 - The lists of background jobs of an organisation and of the installation (D-1100).
-- The content of Registries, which waits for its Figma frame (D-816, D-999). Until then, the API changes entries and the image mode.
 - The SCIM mark, and the SCIM and single sign-on rules of the member page (D-795). They wait for SCIM (D-395).
 - Custom roles, group bindings, and service accounts (D-779).
 - The audit log, also the entry for "Log out everywhere" (D-794).
