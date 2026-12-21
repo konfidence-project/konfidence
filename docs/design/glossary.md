@@ -70,6 +70,10 @@ Stage 2 defines both.
 | Capability | A feature that a bridge reports and a bundle can require. | D-035 | D |
 | Landscape group | A named selector over landscapes, with settings such as maintenance windows. It belongs to the organisation. | D-016, D-050, D-078 | D, Q |
 | Grant | The link that makes one landscape available to one project. | D-040, D-048 | D, Q, F |
+| Deploy mode | Open deploy or grant mode of a landscape. Open deploy counts as a grant to every project. | D-827, D-838 | D, S |
+| Grant request | A grant that waits for the landscape operator. The first deploy of a project creates it. | D-831, D-963 | D, S |
+| Every-project entry | The default entry of a landscape policy. It approves every project of today and of tomorrow. | D-961 | D, S |
+| Grant report | The full set of decisions of a landscape operator, which the bridge signs and sends to the core. | D-962 | D, S |
 | Application instance | One running copy of an application on one landscape. The name is provisional. | D-017, D-049 | D |
 
 An environment such as dev or prod is a landscape group (D-016).
@@ -86,7 +90,10 @@ D-036 to D-040 say "running copy" for an application instance.
 | Merkle log | The append-only log of intents, approvals, and central gate results on the control plane. | D-116 | D, Q |
 | Landscape key | The key pair of one landscape. Its private key signs each attestation. | D-079, D-112 | D |
 | Connection mode | How a landscape reaches the control plane: online, airgapped, or offline. | D-324 | D, Q |
-| Pairing screen | The screen where a landscape operator enters the key fingerprint of a new online bridge. | D-325 | D |
+| Pairing screen | The page where a person with `landscape.manage` gets the one-time code and enters the key fingerprint of a new online bridge. | D-325, D-842, D-958 | D, S |
+| One-time code | The secret that lets one bridge enrol with one landscape. The core stores only its hash. | D-325, D-964 | D, S |
+| Enrolment | The way of a bridge from its first call to an enrolled landscape: key received, confirmed, and approved. | D-325, D-966, D-967 | D, S |
+| Bridge fake | A program that speaks the bridge protocol as one bridge, without a cluster. Tests of the control plane drive it. | D-960 | D, S |
 | Root key | The key of the signer that signs each keyset. A bridge pins it first. | D-347, D-352 | D, S |
 | Keyset | A numbered, signed list of the intent, manifest, bundle, and log keys, each with an expiry. | D-347, D-383, D-462 | D, S |
 | Rotation statement | A record of a new bridge key that carries signatures of both the old key and the new key. | D-348 | D, S |
