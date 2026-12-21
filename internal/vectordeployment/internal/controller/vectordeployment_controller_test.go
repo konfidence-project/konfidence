@@ -2,7 +2,6 @@ package controller_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"sync/atomic"
 	"time"
@@ -11,6 +10,9 @@ import (
 	. "github.com/konfidence-project/konfidence/internal/vectordeployment/internal/controller"
 	"github.com/konfidence-project/konfidence/internal/vectordeployment/internal/controller/mocks"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
+	ocmdescriptor "github.com/konfidence-project/konfidence/pkg/ocm/descriptor"
+	testocm "github.com/konfidence-project/konfidence/pkg/testutil/ocm"
+	"github.com/konfidence-project/konfidence/pkg/testutil/pki"
 	. "github.com/onsi/ginkgo/v2"
 	"github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
@@ -24,6 +26,15 @@ import (
 	ociv1 "ocm.software/open-component-model/bindings/go/oci/spec/repository/v1/oci"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
+
+// sampleArtifactManifest is what the OCM port mock resolves for the artifact that the sample vector references.
+func sampleArtifactManifest() ArtifactManifest {
+	return ArtifactManifest{
+		Type:           "cloud.konfidence.flux.helm",
+		AllowReuse:     true,
+		DescriptorJSON: testocm.EncodedDescriptor("github.com/konfidence-project/sample-service-1", "0.0.1"),
+	}
+}
 
 var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 
@@ -114,6 +125,48 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 		}
 		ocmAdapterMock.EXPECT().GetVectorDescriptor(gomock.Any(), gomock.Any()).Return(vectorDescriptor, nil).AnyTimes()
 
+		// The artifact descriptor is signed and carries label values that a JSON round trip reformats, so the spec
+		// can prove below that what a deployer reads back from the API server still verifies.
+		signer := testocm.Bind("release", pki.GenerateRSAKeyPair("release-signer"))
+		artifactDescriptor, decodeErr := ocmdescriptor.Decode([]byte(`{
+			"meta": {"schemaVersion": "v2"},
+			"component": {
+				"name": "github.com/konfidence-project/sample-service-1",
+				"version": "0.0.1",
+				"provider": "konfidence-project",
+				"resources": [
+					{
+						"name": "konfidence-manifest", "version": "0.0.1", "relation": "local",
+						"type": "cloud.konfidence.artifact.manifest",
+						"access": {"type": "localBlob/v1", "localReference": "sha256:aaaa", "mediaType": "application/yaml"},
+						"digest": {"hashAlgorithm": "SHA-256", "normalisationAlgorithm": "genericBlobDigest/v1", "value": "aaaa"}
+					},
+					{
+						"name": "sample-service-1-helm-chart", "version": "0.0.1", "relation": "external",
+						"type": "helmChart",
+						"access": {"type": "helm", "helmChart": "podinfo:6.9.1", "helmRepository": "https://stefanprodan.github.io/podinfo"},
+						"digest": {"hashAlgorithm": "SHA-256", "normalisationAlgorithm": "genericBlobDigest/v1", "value": "bbbb"},
+						"labels": [
+							{"name": "route", "value": "/widget", "signing": true, "version": "v1"},
+							{"name": "config", "value": {"zeta": true, "alpha": null, "weight": 1.50, "limit": 1e3, "nested": {"path": "/widget"}}, "signing": true}
+						]
+					},
+					{
+						"name": "sample-service-1-image", "version": "0.0.1", "relation": "external",
+						"type": "ociImage",
+						"access": {"type": "ociArtifact", "imageReference": "stefanprodan/podinfo:6.9.1"},
+						"digest": {"hashAlgorithm": "SHA-256", "normalisationAlgorithm": "genericBlobDigest/v1", "value": "cccc"}
+					}
+				],
+				"sources": [],
+				"componentReferences": []
+			}
+		}`))
+		gomega.Expect(decodeErr).NotTo(gomega.HaveOccurred())
+		testocm.SignDescriptor(ctx, artifactDescriptor, signer)
+		artifactDescriptorJSON, encodeErr := ocmdescriptor.Encode(artifactDescriptor)
+		gomega.Expect(encodeErr).NotTo(gomega.HaveOccurred())
+
 		// when: GetArtifactManifestByReference is called on the ocmAdapter mock
 		// then: mock should be called with a vector reference and an artifact reference, and return a ArtifactManifest
 		artifactManifest := ArtifactManifest{
@@ -139,32 +192,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 						"\"I am task 2 of service 1\"]}]}},\"backoffLimit\":4}",
 				},
 			},
-			Resources: []OCMResource{
-				{
-					Name:    "sample-service-1-helm-chart",
-					Type:    "helmChart",
-					Content: []byte("{\"type\": \"helm\", \"helmChart\": \"podinfo:6.9.1\", \"helmRepository\": \"https://stefanprodan.github.io/podinfo\"}"),
-					Labels: []OCMLabel{
-						{Name: "route", Value: json.RawMessage(`"/widget"`), Signing: true, Version: "v1"},
-						{Name: "config", Value: json.RawMessage(`{"enabled":true,"nested":{"path":"/widget"}}`)},
-					},
-				},
-				{
-					Name:    "sample-service-1-image",
-					Type:    "ociImage",
-					Content: []byte("{\"type\": \"ociArtifact\", \"imageReference\": \"stefanprodan/podinfo:6.9.1\"}"),
-				},
-				{
-					Name:    "sample-service-1-task-1",
-					Type:    "ociImage",
-					Content: []byte("{\"type\": \"ociArtifact\",\"imageReference\": \"alpine:3.22.1\"}"),
-				},
-				{
-					Name:    "sample-service-1-task-2",
-					Type:    "ociImage",
-					Content: []byte("{\"type\": \"ociArtifact\",\"imageReference\": \"alpine:3.22.1\"}"),
-				},
-			},
+			DescriptorJSON: artifactDescriptorJSON,
 		}
 
 		var manifestDownloads atomic.Int32
@@ -215,16 +243,29 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			g.Expect(artifactDeploymentList.Items).To(gomega.HaveLen(1))
 			g.Expect(artifactDeploymentList.Items[0].Name).To(gomega.HavePrefix(artifactPrefix))
 			artifactDeployment := &artifactDeploymentList.Items[0]
-			g.Expect(artifactDeployment.Spec.Component.Resources).To(gomega.HaveLen(4))
-			labels := artifactDeployment.Spec.Component.Resources[0].Labels
-			g.Expect(labels).To(gomega.HaveLen(2))
-			g.Expect(labels[0].Name).To(gomega.Equal("route"))
-			g.Expect(string(labels[0].Value.Raw)).To(gomega.MatchJSON(`"/widget"`))
-			g.Expect(labels[0].Signing).To(gomega.BeTrue())
-			g.Expect(labels[0].Version).To(gomega.Equal("v1"))
-			g.Expect(labels[1].Name).To(gomega.Equal("config"))
-			g.Expect(string(labels[1].Value.Raw)).To(gomega.MatchJSON(`{"enabled":true,"nested":{"path":"/widget"}}`))
+			g.Expect(artifactDeployment.Spec.Component.Name).To(gomega.Equal("github.com/konfidence-project/sample-service-1"))
+			g.Expect(artifactDeployment.Spec.Component.Version).To(gomega.Equal("0.0.1"))
 		}, timeout, interval).Should(gomega.Succeed())
+
+		By("Reading the complete component descriptor back the way a deployer does")
+		desc, err := ocmdescriptor.FromComponent(artifactDeploymentList.Items[0].Spec.Component)
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		gomega.Expect(desc.Component.Resources).To(gomega.HaveLen(3))
+		gomega.Expect(desc.Component.Resources[0].Type).To(gomega.Equal("cloud.konfidence.artifact.manifest"))
+		labels := desc.Component.Resources[1].Labels
+		gomega.Expect(labels).To(gomega.HaveLen(2))
+		gomega.Expect(labels[0].Name).To(gomega.Equal("route"))
+		gomega.Expect(string(labels[0].Value)).To(gomega.MatchJSON(`"/widget"`))
+		gomega.Expect(labels[0].Signing).To(gomega.BeTrue())
+		gomega.Expect(labels[0].Version).To(gomega.Equal("v1"))
+		gomega.Expect(labels[1].Name).To(gomega.Equal("config"))
+		gomega.Expect(string(labels[1].Value)).To(gomega.MatchJSON(
+			`{"zeta":true,"alpha":null,"weight":1.5,"limit":1000,"nested":{"path":"/widget"}}`))
+
+		By("Verifying its signature after the round trip through the API server")
+		gomega.Expect(artifactDeploymentList.Items[0].Spec.Component.Descriptor.Raw).NotTo(gomega.Equal(artifactDescriptorJSON),
+			"the API server is expected to re-serialize the descriptor")
+		gomega.Expect(testocm.VerifyDescriptor(ctx, desc, signer)).To(gomega.Succeed())
 
 		By("Updating ArtifactDeployment.status")
 		artifactDeployment := &konfidence.ArtifactDeployment{}
@@ -433,10 +474,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 		vectorDescriptor := sampleService1VectorDescriptor()
 		ocmAdapterMock.EXPECT().GetVectorDescriptor(gomock.Any(), gomock.Any()).Return(vectorDescriptor, nil).AnyTimes()
 
-		artifactManifest := ArtifactManifest{
-			Type:       "cloud.konfidence.flux.helm",
-			AllowReuse: true,
-		}
+		artifactManifest := sampleArtifactManifest()
 		ocmAdapterMock.EXPECT().GetArtifactManifestByReference(gomock.Any(), gomock.Any()).Return(artifactManifest, nil).MinTimes(1)
 
 		By("Pre-creating a FOREIGN ArtifactDeployment occupying the unsalted name (annotations of a different artifact)")
@@ -453,7 +491,11 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 			Spec: konfidence.ArtifactDeploymentSpec{
 				ArtifactType:  konfidence.MustArtifactType("helm.konfidence.cloud"),
 				TaskManifests: []konfidence.TaskManifest{},
-				Component:     konfidence.OCMComponent{Name: "github.com/konfidence-project/some-other-service", Version: "9.9.9"},
+				Component: konfidence.OCMComponent{
+					Name:       "github.com/konfidence-project/some-other-service",
+					Version:    "9.9.9",
+					Descriptor: runtime.RawExtension{Raw: testocm.EncodedDescriptor("github.com/konfidence-project/some-other-service", "9.9.9")},
+				},
 			},
 		}
 		gomega.Expect(k8sClient.Create(ctx, foreign)).To(gomega.Succeed())
@@ -514,7 +556,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 		vectorDescriptor := sampleService1VectorDescriptor()
 		ocmAdapterMock.EXPECT().GetVectorDescriptor(gomock.Any(), gomock.Any()).Return(vectorDescriptor, nil).AnyTimes()
 		ocmAdapterMock.EXPECT().GetArtifactManifestByReference(gomock.Any(), gomock.Any()).
-			Return(ArtifactManifest{Type: "cloud.konfidence.flux.helm", AllowReuse: true}, nil).MinTimes(1)
+			Return(sampleArtifactManifest(), nil).MinTimes(1)
 
 		By("Occupying every salted name with a foreign ArtifactDeployment")
 		for salt := int32(0); salt <= lastSalt; salt++ {
@@ -533,7 +575,11 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 				Spec: konfidence.ArtifactDeploymentSpec{
 					ArtifactType:  konfidence.MustArtifactType("helm.konfidence.cloud"),
 					TaskManifests: []konfidence.TaskManifest{},
-					Component:     konfidence.OCMComponent{Name: "github.com/konfidence-project/some-other-service", Version: "9.9.9"},
+					Component: konfidence.OCMComponent{
+						Name:       "github.com/konfidence-project/some-other-service",
+						Version:    "9.9.9",
+						Descriptor: runtime.RawExtension{Raw: testocm.EncodedDescriptor("github.com/konfidence-project/some-other-service", "9.9.9")},
+					},
 				},
 			})).To(gomega.Succeed())
 		}
@@ -679,7 +725,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 		vectorDescriptor := sampleService1VectorDescriptor()
 		ocmAdapterMock.EXPECT().GetVectorDescriptor(gomock.Any(), gomock.Any()).Return(vectorDescriptor, nil).AnyTimes()
 		ocmAdapterMock.EXPECT().GetArtifactManifestByReference(gomock.Any(), gomock.Any()).
-			Return(ArtifactManifest{Type: "cloud.konfidence.flux.helm", AllowReuse: true}, nil).MinTimes(1)
+			Return(sampleArtifactManifest(), nil).MinTimes(1)
 
 		vectorDeployment := &konfidence.VectorDeployment{
 			TypeMeta:   metav1.TypeMeta{Kind: "VectorDeployment", APIVersion: "konfidence.cloud/v1alpha1"},
@@ -831,7 +877,7 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 
 				select {
 				case <-releaseManifest:
-					return ArtifactManifest{Type: "cloud.konfidence.flux.helm", AllowReuse: true}, nil
+					return sampleArtifactManifest(), nil
 				case <-ctx.Done():
 					return ArtifactManifest{}, ctx.Err()
 				}
@@ -984,9 +1030,9 @@ var _ = Describe("VectorDeployment Controller", Ordered, Serial, func() {
 		ocmAdapterMock.EXPECT().GetArtifactManifestByReference(gomock.Any(), gomock.Any()).
 			DoAndReturn(func(_ context.Context, ref compref.Ref) (ArtifactManifest, error) {
 				if ref.Component == "github.com/example/app-a" || ref.Component == "github.com/example/app-c" {
-					return ArtifactManifest{Type: kustomizeType}, nil
+					return ArtifactManifest{Type: kustomizeType, DescriptorJSON: testocm.EncodedDescriptor(ref.Component, ref.Version)}, nil
 				}
-				return ArtifactManifest{Type: helmType}, nil
+				return ArtifactManifest{Type: helmType, DescriptorJSON: testocm.EncodedDescriptor(ref.Component, ref.Version)}, nil
 			}).MinTimes(4)
 
 		deployment := &konfidence.VectorDeployment{

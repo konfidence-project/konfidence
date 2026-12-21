@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	konfcompref "github.com/konfidence-project/konfidence/pkg/ocm/compref"
+	konfdescriptor "github.com/konfidence-project/konfidence/pkg/ocm/descriptor"
 	pkgocm "github.com/konfidence-project/konfidence/pkg/ocm/repository"
 	"github.com/onsi/gomega"
 	"github.com/opencontainers/go-digest"
@@ -66,6 +67,16 @@ func buildComponentDescriptor(ref compref.Ref) ocmdescriptor.Descriptor {
 	}
 }
 
+// EncodedDescriptor returns the wire form (see pkg/ocm/descriptor) of an otherwise empty descriptor for
+// component:version. Use it in tests that need a valid ArtifactDeployment.spec.component.descriptor but do not
+// care about its content.
+func EncodedDescriptor(component, version string) []byte {
+	desc := buildComponentDescriptor(compref.Ref{Component: component, Version: version})
+	data, err := konfdescriptor.Encode(&desc)
+	gomega.ExpectWithOffset(1, err).NotTo(gomega.HaveOccurred(), "encode descriptor for %s:%s", component, version)
+	return data
+}
+
 // SampleVectorConfig returns a representative vector config JSON payload for use in tests
 // that need a non-nil config but don't care about the specific content.
 func SampleVectorConfig() []byte {
@@ -74,23 +85,30 @@ func SampleVectorConfig() []byte {
 
 // addVectorConfigResource embeds vectorConfig as a local JSON resource in the descriptor.
 func addVectorConfigResource(ctx context.Context, client pkgocm.Client, vector compref.Ref, descriptor *ocmdescriptor.Descriptor, vectorConfig []byte) {
+	addLocalJSONResource(ctx, client, vector, descriptor, "cloud-konfidence-vector-config", "json", vectorConfig)
+}
+
+// addLocalJSONResource stores content as a local blob of ref and appends the resource to the descriptor.
+func addLocalJSONResource(
+	ctx context.Context, client pkgocm.Client, ref compref.Ref, descriptor *ocmdescriptor.Descriptor,
+	name, resourceType string, content []byte,
+) {
 	resource := &ocmdescriptor.Resource{
 		Relation: ocmdescriptor.LocalRelation,
 		ElementMeta: ocmdescriptor.ElementMeta{
 			ObjectMeta: ocmdescriptor.ObjectMeta{
-				Name:    "cloud-konfidence-vector-config",
+				Name:    name,
 				Version: "1.0.0",
 			},
 		},
-		Type: "json",
+		Type: resourceType,
 		Access: &v2.LocalBlob{
-			LocalReference: digest.FromBytes(vectorConfig).String(),
+			LocalReference: digest.FromBytes(content).String(),
 			MediaType:      "application/json",
 		},
 	}
-	content := inmemory.New(bytes.NewReader(vectorConfig))
-	updatedResource, err := client.AddLocalResource(ctx, vector.Repository, *descriptor, *resource, content)
-	gomega.ExpectWithOffset(2, err).NotTo(gomega.HaveOccurred(), "failed to add vector config resource to %s", vector)
+	updatedResource, err := client.AddLocalResource(ctx, ref.Repository, *descriptor, *resource, inmemory.New(bytes.NewReader(content)))
+	gomega.ExpectWithOffset(3, err).NotTo(gomega.HaveOccurred(), "failed to add resource %s to %s", name, ref)
 	descriptor.Component.Resources = append(descriptor.Component.Resources, *updatedResource)
 }
 
@@ -131,6 +149,18 @@ func PushSignedComponent(ctx context.Context, client pkgocm.Client, ref compref.
 			client.AddAlias(ctx, ref, *alias)).
 			NotTo(gomega.HaveOccurred(), "failed to add alias %s for signed component %s", *alias, ref)
 	}
+}
+
+// PushSignedArtifact pushes a component that carries manifest as its Konfidence artifact manifest, pre-signed
+// with the given bindings. Unlike PushSignedComponent the result is a deployable artifact, so core creates an
+// ArtifactDeployment for it.
+func PushSignedArtifact(ctx context.Context, client pkgocm.Client, ref compref.Ref, manifest []byte, bindings ...SignatureBinding) {
+	descriptor := buildComponentDescriptor(ref)
+	addLocalJSONResource(ctx, client, ref, &descriptor, "konfidence-manifest", "cloud.konfidence.artifact.manifest", manifest)
+	SignDescriptor(ctx, &descriptor, bindings...)
+	gomega.ExpectWithOffset(1,
+		client.Save(ctx, ref.Repository, descriptor)).
+		NotTo(gomega.HaveOccurred(), "failed to push signed artifact %s", ref)
 }
 
 // PushSignedVector pushes a vector descriptor (an OCM component with references to

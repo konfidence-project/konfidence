@@ -7,10 +7,12 @@ import (
 
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
+	testocm "github.com/konfidence-project/konfidence/pkg/testutil/ocm"
 	. "github.com/onsi/gomega"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -166,7 +168,9 @@ func CreateArtifactDeployment(
 			ArtifactType:  artifactType,
 			TaskManifests: taskManifest,
 			Component: konfidence.OCMComponent{
-				Name: "service",
+				Name:       "service",
+				Version:    "1.0.0",
+				Descriptor: runtime.RawExtension{Raw: testocm.EncodedDescriptor("service", "1.0.0")},
 			},
 		},
 	}

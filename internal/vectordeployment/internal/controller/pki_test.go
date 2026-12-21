@@ -14,6 +14,7 @@ import (
 	pkgctrl "github.com/konfidence-project/konfidence/pkg/controller"
 	"github.com/konfidence-project/konfidence/pkg/ocm/credentials"
 	cryptopkg "github.com/konfidence-project/konfidence/pkg/ocm/crypto"
+	ocmdescriptor "github.com/konfidence-project/konfidence/pkg/ocm/descriptor"
 	pkgocm "github.com/konfidence-project/konfidence/pkg/ocm/repository"
 	testocm "github.com/konfidence-project/konfidence/pkg/testutil/ocm"
 	"github.com/konfidence-project/konfidence/pkg/testutil/pki"
@@ -184,6 +185,39 @@ var _ = Describe("VectorDeployment pki enabled", Ordered, Serial, func() {
 			g.Expect(pkiK8sClient.Get(pkiCtx, types.NamespacedName{Name: vd.Name, Namespace: pkiTestNamespace}, actualVD)).To(gomega.Succeed())
 			g.Expect(meta.IsStatusConditionTrue(actualVD.Status.Conditions, konfidence.VectorDownloadedCondition)).To(gomega.BeTrue())
 		}, pkiTimeout, pkiInterval).Should(gomega.Succeed())
+	})
+
+	It("should hand the deployer a descriptor whose artifact signature still verifies", func() {
+		artifactRef := testocm.ParseRef(pkiRegistryEndpoint, "github.com/konfidence-project/pki-test/artifact-deployable:v1.0.0")
+		vectorRef := testocm.ParseRef(pkiRegistryEndpoint, "github.com/konfidence-project/pki-test/vector-deployable:v1.0.0")
+		artifactSigner := testocm.Bind(pkiArtifactSigName, pkiArtifactKey)
+
+		testocm.PushSignedArtifact(pkiCtx, pkiOCMClient, artifactRef,
+			[]byte(`{"type":"test.konfidence.cloud","allowReuse":true}`), artifactSigner)
+		testocm.PushSignedVector(pkiCtx, pkiOCMClient, vectorRef, []compref.Ref{artifactRef}, "latest",
+			testocm.SampleVectorConfig(),
+			testocm.Bind(pkiVectorSigName, pkiVectorKey),
+		)
+
+		vectorURL := fmt.Sprintf("http://%s//github.com/konfidence-project/pki-test/vector-deployable:v1.0.0", pkiRegistryEndpoint)
+		createVectorDeployment(pkiCtx, pkiK8sClient, "vd-pki-deployable", pkiTestNamespace, konfidence.VectorDeploymentSpec{
+			Vector: vectorURL,
+		})
+
+		artifactDeployments := &konfidence.ArtifactDeploymentList{}
+		gomega.Eventually(func(g gomega.Gomega) {
+			g.Expect(pkiK8sClient.List(pkiCtx, artifactDeployments, client.InNamespace(pkiTestNamespace))).To(gomega.Succeed())
+			g.Expect(artifactDeployments.Items).To(gomega.HaveLen(1))
+		}, pkiTimeout, pkiInterval).Should(gomega.Succeed())
+
+		By("decoding the descriptor the way a deployer does")
+		delivered, err := ocmdescriptor.FromComponent(artifactDeployments.Items[0].Spec.Component)
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		gomega.Expect(delivered.Component.Resources).To(gomega.HaveLen(1))
+		gomega.Expect(delivered.Component.Resources[0].Type).To(gomega.Equal("cloud.konfidence.artifact.manifest"))
+
+		By("verifying it with the key the artifact was signed with")
+		gomega.Expect(testocm.VerifyDescriptor(pkiCtx, delivered, artifactSigner)).To(gomega.Succeed())
 	})
 
 	It("should not set VectorDownloadedCondition when vector has no signature", func() {

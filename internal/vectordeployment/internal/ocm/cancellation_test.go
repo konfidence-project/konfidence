@@ -25,6 +25,7 @@ import (
 	ociblob "ocm.software/open-component-model/bindings/go/oci/blob"
 	"ocm.software/open-component-model/bindings/go/oci/compref"
 	ociv1 "ocm.software/open-component-model/bindings/go/oci/spec/repository/v1/oci"
+	ocmruntime "ocm.software/open-component-model/bindings/go/runtime"
 )
 
 type verifierFunc func(context.Context, credentials.Resolver, []crypto.SignatureSpec, []*descruntime.Descriptor) error
@@ -80,10 +81,12 @@ var _ = Describe("OCM adapter cancellation", func() {
 			ElementMeta: descruntime.ElementMeta{
 				ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"},
 			},
-			Type: konfidenceResourceTypeArtifactManifest,
+			Type:   konfidenceResourceTypeArtifactManifest,
+			Access: &ocmruntime.Raw{Data: []byte(`{"type":"localBlob/v1","localReference":"sha256:0000"}`)},
 		}
 
 		descriptor = descruntime.Descriptor{
+			Meta: descruntime.Meta{Version: "v2"},
 			Component: descruntime.Component{
 				ComponentMeta: descruntime.ComponentMeta{
 					ObjectMeta: descruntime.ObjectMeta{
@@ -91,6 +94,7 @@ var _ = Describe("OCM adapter cancellation", func() {
 						Version: artifactRef.Version,
 					},
 				},
+				Provider:  descruntime.Provider{Name: "example-org"},
 				Resources: []descruntime.Resource{resource},
 			},
 		}

@@ -80,3 +80,19 @@ func rsaCredTypeScheme() ocmcredentials.CredentialTypeSchemeProvider {
 type rsaCredTypeSchemeProvider struct{ scheme *ocmruntime.Scheme }
 
 func (r *rsaCredTypeSchemeProvider) GetCredentialTypeScheme() *ocmruntime.Scheme { return r.scheme }
+
+// VerifyDescriptor verifies desc against every (signatureName, pair) binding using
+// DefaultSignatureSpec defaults. It is the counterpart of SignDescriptor and returns the
+// verification error so tests can assert both valid and broken signatures.
+func VerifyDescriptor(ctx context.Context, desc *ocmdescriptor.Descriptor, bindings ...SignatureBinding) error {
+	ExpectWithOffset(1, bindings).NotTo(BeEmpty(), "VerifyDescriptor needs at least one binding")
+
+	specs := make([]crypto.SignatureSpec, len(bindings))
+	for i, b := range bindings {
+		specs[i] = crypto.DefaultSignatureSpec(b.SignatureName, nil)
+	}
+
+	verifier, err := crypto.NewVerifierBuilder().Build()
+	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "create verifier for VerifyDescriptor")
+	return verifier.Verify(ctx, resolverFromBindings(ctx, bindings), specs, []*ocmdescriptor.Descriptor{desc})
+}

@@ -10,6 +10,9 @@ import (
 	"github.com/konfidence-project/konfidence/internal/vectordeployment/internal/controller"
 	ocmadapter "github.com/konfidence-project/konfidence/internal/vectordeployment/internal/ocm"
 	"github.com/konfidence-project/konfidence/internal/vectordeployment/internal/ocm/mocks"
+	ocmdescriptor "github.com/konfidence-project/konfidence/pkg/ocm/descriptor"
+	testocm "github.com/konfidence-project/konfidence/pkg/testutil/ocm"
+	"github.com/konfidence-project/konfidence/pkg/testutil/pki"
 	. "github.com/onsi/ginkgo/v2"
 	"github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
@@ -25,6 +28,11 @@ import (
 func newTestAdapter(ctrl *gomock.Controller) (*mocks.MockClient, ocmadapter.Adapter) {
 	mock := mocks.NewMockClient(ctrl)
 	return mock, ocmadapter.NewAdapterWithClient(mock)
+}
+
+// localBlob is the access of a Konfidence manifest resource, whose content is stored with the component version.
+func localBlob() ocmruntime.Typed {
+	return &ocmruntime.Raw{Data: []byte(`{"type":"localBlob/v1","localReference":"sha256:0000","mediaType":"application/json"}`)}
 }
 
 func expectPermanent(err error, reason string) {
@@ -268,6 +276,7 @@ var _ = Describe("OcmAdapter", func() {
 		// helper: build a descriptor with the given resources
 		buildDescriptor := func(resources []descruntime.Resource) descruntime.Descriptor {
 			return descruntime.Descriptor{
+				Meta: descruntime.Meta{Version: "v2"},
 				Component: descruntime.Component{
 					ComponentMeta: descruntime.ComponentMeta{
 						ObjectMeta: descruntime.ObjectMeta{
@@ -290,14 +299,17 @@ var _ = Describe("OcmAdapter", func() {
 				manifestResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
 					Type:        "cloud.konfidence.artifact.manifest",
+					Access:      localBlob(),
 				}
 				task1Resource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "task-migrate-db"}},
 					Type:        "cloud.konfidence.artifact.task.manifest",
+					Access:      localBlob(),
 				}
 				task2Resource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "task-seed-data"}},
 					Type:        "cloud.konfidence.artifact.task.manifest",
+					Access:      localBlob(),
 				}
 
 				descriptor := buildDescriptor([]descruntime.Resource{manifestResource, task1Resource, task2Resource})
@@ -357,6 +369,7 @@ var _ = Describe("OcmAdapter", func() {
 				manifestResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
 					Type:        "cloud.konfidence.artifact.manifest",
+					Access:      localBlob(),
 				}
 				descriptor := buildDescriptor([]descruntime.Resource{manifestResource})
 
@@ -376,6 +389,7 @@ var _ = Describe("OcmAdapter", func() {
 				manifestResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
 					Type:        "cloud.konfidence.artifact.manifest",
+					Access:      localBlob(),
 				}
 				descriptor := buildDescriptor([]descruntime.Resource{manifestResource})
 
@@ -396,10 +410,12 @@ var _ = Describe("OcmAdapter", func() {
 				manifestResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
 					Type:        "cloud.konfidence.artifact.manifest",
+					Access:      localBlob(),
 				}
 				taskResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "migrate-db"}},
 					Type:        "cloud.konfidence.artifact.task.manifest",
+					Access:      localBlob(),
 				}
 				descriptor := buildDescriptor([]descruntime.Resource{manifestResource, taskResource})
 
@@ -422,6 +438,7 @@ var _ = Describe("OcmAdapter", func() {
 				manifestResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
 					Type:        "cloud.konfidence.artifact.manifest",
+					Access:      localBlob(),
 				}
 				descriptor := buildDescriptor([]descruntime.Resource{manifestResource})
 
@@ -445,10 +462,12 @@ var _ = Describe("OcmAdapter", func() {
 				manifestResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
 					Type:        "cloud.konfidence.artifact.manifest",
+					Access:      localBlob(),
 				}
 				taskResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "task-migrate-db"}},
 					Type:        "cloud.konfidence.artifact.task.manifest",
+					Access:      localBlob(),
 				}
 				descriptor := buildDescriptor([]descruntime.Resource{manifestResource, taskResource})
 
@@ -475,10 +494,12 @@ var _ = Describe("OcmAdapter", func() {
 				manifestResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
 					Type:        "cloud.konfidence.artifact.manifest",
+					Access:      localBlob(),
 				}
 				taskResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "task-migrate-db"}},
 					Type:        "cloud.konfidence.artifact.task.manifest",
+					Access:      localBlob(),
 				}
 				descriptor := buildDescriptor([]descruntime.Resource{manifestResource, taskResource})
 
@@ -499,6 +520,7 @@ var _ = Describe("OcmAdapter", func() {
 				manifestResource := descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
 					Type:        "cloud.konfidence.artifact.manifest",
+					Access:      localBlob(),
 				}
 				descriptor := buildDescriptor([]descruntime.Resource{manifestResource})
 
@@ -514,128 +536,96 @@ var _ = Describe("OcmAdapter", func() {
 			})
 		})
 
-		Context("with non-manifest resources (helmChart, ociImage)", func() {
-			It("collects their access specs into the Resources slice of the ArtifactManifest", func() {
-				manifestJSON := []byte(`{"type":"cloud.konfidence.flux.helm","allowReuse":true}`)
-				helmChartJSON := []byte(`{"type":"helm","helmChart":"podinfo:6.9.1","helmRepository":"https://stefanprodan.github.io/podinfo"}`)
-				ociImageJSON := []byte(`{"type":"ociArtifact","imageReference":"stefanprodan/podinfo:6.9.1"}`)
+		Context("the component descriptor", func() {
+			var (
+				manifestResource descruntime.Resource
+				widget           descruntime.Resource
+				descriptor       descruntime.Descriptor
+			)
 
-				manifestResource := descruntime.Resource{
+			BeforeEach(func() {
+				blobDigest := func(value string) *descruntime.Digest {
+					return &descruntime.Digest{HashAlgorithm: "SHA-256", NormalisationAlgorithm: "genericBlobDigest/v1", Value: value}
+				}
+				manifestResource = descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
 					Type:        "cloud.konfidence.artifact.manifest",
+					Access:      localBlob(),
+					Digest:      blobDigest("0000"),
 				}
-				helmChartResource := descruntime.Resource{
-					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "service-helm-chart"}},
-					Type:        "helmChart",
-					Access:      &ocmruntime.Raw{Data: helmChartJSON},
-				}
-				ociImageResource := descruntime.Resource{
-					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "service-image"}},
-					Type:        "ociImage",
-					Access:      &ocmruntime.Raw{Data: ociImageJSON},
-				}
-
-				descriptor := buildDescriptor([]descruntime.Resource{manifestResource, helmChartResource, ociImageResource})
-
-				mockClient.EXPECT().Get(gomock.Any(), artifactRef).Return(descriptor, nil)
-				mockClient.EXPECT().GetLocalResource(gomock.Any(), artifactRef, manifestResource.ToIdentity()).
-					Return(inmemory.New(bytes.NewReader(manifestJSON)), &manifestResource, nil)
-
-				manifest, err := adapter.GetArtifactManifestByReference(ctx, artifactRef)
-
-				gomega.Expect(err).ToNot(gomega.HaveOccurred())
-
-				By("populating manifest fields correctly")
-				gomega.Expect(manifest.Type).To(gomega.Equal(konfidence.ArtifactType("cloud.konfidence.flux.helm")))
-				gomega.Expect(manifest.AllowReuse).To(gomega.BeTrue())
-
-				By("collecting non-manifest resources into Resources")
-				gomega.Expect(manifest.Resources).To(gomega.HaveLen(2))
-				gomega.Expect(manifest.Resources[0].Name).To(gomega.Equal("service-helm-chart"))
-				gomega.Expect(manifest.Resources[0].Type).To(gomega.Equal("helmChart"))
-				gomega.Expect(manifest.Resources[0].Content).To(gomega.Equal(helmChartJSON))
-				gomega.Expect(manifest.Resources[1].Name).To(gomega.Equal("service-image"))
-				gomega.Expect(manifest.Resources[1].Type).To(gomega.Equal("ociImage"))
-				gomega.Expect(manifest.Resources[1].Content).To(gomega.Equal(ociImageJSON))
-			})
-		})
-
-		Context("with resource labels, a digest and a hosting repository", func() {
-			It("carries them through to the ArtifactManifest", func() {
-				manifestJSON := []byte(`{"type":"s3.konfidence.cloud","allowReuse":false}`)
-				accessJSON := []byte(`{"type":"localBlob/v1","localReference":"sha256:7f3a9c"}`)
-
-				manifestResource := descruntime.Resource{
-					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
-					Type:        "cloud.konfidence.artifact.manifest",
-				}
-				widget := descruntime.Resource{
+				widget = descruntime.Resource{
 					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{
 						Name:   "widget",
 						Labels: []descruntime.Label{{Name: "route", Value: []byte(`"/widget"`), Signing: true, Version: "v1"}},
 					}},
 					Type:   "s3.konfidence.cloud/v1alpha1",
-					Access: &ocmruntime.Raw{Data: accessJSON},
-					Digest: &descruntime.Digest{HashAlgorithm: "SHA-256", NormalisationAlgorithm: "genericBlobDigest/v1", Value: "7f3a9c"},
+					Access: &ocmruntime.Raw{Data: []byte(`{"type":"localBlob/v1","localReference":"sha256:7f3a9c"}`)},
+					Digest: blobDigest("7f3a9c"),
 				}
-				bare := descruntime.Resource{
-					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "bare"}},
-					Type:        "s3.konfidence.cloud/v1alpha1",
-					Access:      &ocmruntime.Raw{Data: accessJSON},
+				chart := descruntime.Resource{
+					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "service-helm-chart"}},
+					Type:        "helmChart",
+					Access: &ocmruntime.Raw{Data: []byte(
+						`{"type":"helm","helmChart":"podinfo:6.9.1","helmRepository":"https://stefanprodan.github.io/podinfo"}`)},
+					Digest: blobDigest("c4a27"),
 				}
+				descriptor = buildDescriptor([]descruntime.Resource{manifestResource, widget, chart})
 
-				descriptor := buildDescriptor([]descruntime.Resource{manifestResource, widget, bare})
-
-				mockClient.EXPECT().Get(gomock.Any(), artifactRef).Return(descriptor, nil)
 				mockClient.EXPECT().GetLocalResource(gomock.Any(), artifactRef, manifestResource.ToIdentity()).
-					Return(inmemory.New(bytes.NewReader(manifestJSON)), &manifestResource, nil)
+					Return(inmemory.New(bytes.NewReader([]byte(`{"type":"s3.konfidence.cloud","allowReuse":false}`))), &manifestResource, nil).
+					AnyTimes()
+			})
+
+			It("is handed on complete, Konfidence manifest included", func() {
+				mockClient.EXPECT().Get(gomock.Any(), artifactRef).Return(descriptor, nil)
 
 				manifest, err := adapter.GetArtifactManifestByReference(ctx, artifactRef)
-
 				gomega.Expect(err).ToNot(gomega.HaveOccurred())
-				gomega.Expect(manifest.Resources).To(gomega.HaveLen(2))
 
-				By("copying labels and digest of a resource that has them")
-				gomega.Expect(manifest.Resources[0].Labels).To(gomega.Equal([]controller.OCMLabel{
-					{Name: "route", Value: []byte(`"/widget"`), Signing: true, Version: "v1"},
-				}))
-				gomega.Expect(manifest.Resources[0].Digest).To(gomega.Equal(&controller.OCMDigest{
-					HashAlgorithm: "SHA-256", NormalisationAlgorithm: "genericBlobDigest/v1", Value: "7f3a9c",
-				}))
+				handedOn, err := ocmdescriptor.Decode(manifest.DescriptorJSON)
+				gomega.Expect(err).ToNot(gomega.HaveOccurred())
+				gomega.Expect(handedOn.Component.Name).To(gomega.Equal(artifactRef.Component))
+				gomega.Expect(handedOn.Component.Version).To(gomega.Equal(artifactRef.Version))
 
-				By("leaving both empty for a resource without them")
-				gomega.Expect(manifest.Resources[1].Labels).To(gomega.BeEmpty())
-				gomega.Expect(manifest.Resources[1].Digest).To(gomega.BeNil())
+				By("keeping every resource in its original order")
+				names := make([]string, len(handedOn.Component.Resources))
+				for i, resource := range handedOn.Component.Resources {
+					names[i] = resource.Name
+				}
+				gomega.Expect(names).To(gomega.Equal([]string{"artifact-manifest", "widget", "service-helm-chart"}))
+
+				By("keeping the access, labels and digest of a resource")
+				gotWidget := handedOn.Component.Resources[1]
+				gomega.Expect(gotWidget.Labels).To(gomega.Equal(widget.Labels))
+				gomega.Expect(gotWidget.Digest).To(gomega.Equal(widget.Digest))
+				access, ok := gotWidget.Access.(*ocmruntime.Raw)
+				gomega.Expect(ok).To(gomega.BeTrue())
+				gomega.Expect(access.Data).To(gomega.MatchJSON(`{"type":"localBlob/v1","localReference":"sha256:7f3a9c"}`))
 
 				By("serializing the hosting repository spec")
 				gomega.Expect(manifest.Repository).To(gomega.MatchJSON(`{"type":"OCIRepository/v1","baseUrl":"https://registry.example.com"}`))
 			})
-		})
 
-		Context("when a non-manifest resource has no access spec", func() {
-			It("returns an error", func() {
-				manifestJSON := []byte(`{"type":"cloud.konfidence.flux.helm","allowReuse":false}`)
-
-				manifestResource := descruntime.Resource{
-					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "artifact-manifest"}},
-					Type:        "cloud.konfidence.artifact.manifest",
-				}
-				helmChartResource := descruntime.Resource{
-					ElementMeta: descruntime.ElementMeta{ObjectMeta: descruntime.ObjectMeta{Name: "service-helm-chart"}},
-					Type:        "helmChart",
-					// Access intentionally nil
-				}
-
-				descriptor := buildDescriptor([]descruntime.Resource{manifestResource, helmChartResource})
-
+			It("still carries valid signatures", func() {
+				signer := testocm.Bind("release", pki.GenerateRSAKeyPair("release-signer"))
+				testocm.SignDescriptor(ctx, &descriptor, signer)
 				mockClient.EXPECT().Get(gomock.Any(), artifactRef).Return(descriptor, nil)
-				mockClient.EXPECT().GetLocalResource(gomock.Any(), artifactRef, manifestResource.ToIdentity()).
-					Return(inmemory.New(bytes.NewReader(manifestJSON)), &manifestResource, nil)
+
+				manifest, err := adapter.GetArtifactManifestByReference(ctx, artifactRef)
+				gomega.Expect(err).ToNot(gomega.HaveOccurred())
+
+				handedOn, err := ocmdescriptor.Decode(manifest.DescriptorJSON)
+				gomega.Expect(err).ToNot(gomega.HaveOccurred())
+				gomega.Expect(testocm.VerifyDescriptor(ctx, handedOn, signer)).To(gomega.Succeed())
+			})
+
+			It("rejects a resource without an access spec", func() {
+				descriptor.Component.Resources[2].Access = nil
+				mockClient.EXPECT().Get(gomock.Any(), artifactRef).Return(descriptor, nil)
 
 				_, err := adapter.GetArtifactManifestByReference(ctx, artifactRef)
 
-				gomega.Expect(err).To(gomega.HaveOccurred())
-				gomega.Expect(err.Error()).To(gomega.ContainSubstring("missing access spec"))
+				gomega.Expect(err).To(gomega.MatchError(gomega.ContainSubstring("service-helm-chart")))
 				expectPermanent(err, konfidence.VectorDeploymentStalledReasonManifestInvalid)
 			})
 		})

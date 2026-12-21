@@ -214,18 +214,38 @@ metadata:
   name: e9cea9b3764b9adda065f85acd63a42f04b69de2d42e9b7e4f9556913bb37abb
   namespace: default
 spec:
-  component:
-    name: konfidence.cloud/podinfo-example
-    resources:
-      - content:
-          helmChart: podinfo:6.9.1
-          helmRepository: https://stefanprodan.github.io/podinfo
-          type: helm
-        name: sample-service-1-helm-chart
-        type: helmChart
-    version: 1.0.0
   artifactType: helm.konfidence.cloud
   taskManifests: [ ]
+  component:
+    name: konfidence.cloud/podinfo-example
+    version: 1.0.0
+    descriptor:
+      meta:
+        schemaVersion: v2
+      component:
+        name: konfidence.cloud/podinfo-example
+        version: 1.0.0
+        provider: konfidence.cloud
+        repositoryContexts: [ ]
+        resources:
+          - name: konfidence-manifest
+            version: 1.0.0
+            type: cloud.konfidence.artifact.manifest
+            relation: local
+            access:
+              type: localBlob/v1
+              localReference: sha256:1f0e1f6c7b6d1b7a3f2a3d5d1d3c5c8e0a4b7b2f6c9d0e1f2a3b4c5d6e7f8091
+              mediaType: application/yaml
+          - name: sample-service-1-helm-chart
+            version: 1.0.0
+            type: helmChart
+            relation: external
+            access:
+              type: helm
+              helmChart: podinfo:6.9.1
+              helmRepository: https://stefanprodan.github.io/podinfo
+        sources: [ ]
+        componentReferences: [ ]
 ```
 
 ### ArtifactDeploymentSpec
@@ -245,7 +265,7 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `artifactType` _[ArtifactType](#artifacttype)_ | ArtifactType identifies which type of artifact is represented in the ArtifactDeployment. It must match the<br />syntax defined in section 1.1 of the deployer specification. |  | Pattern: `^[a-z0-9](?:[a-z0-9-]\{0,61\}[a-z0-9])?\.(?:[a-z0-9](?:[a-z0-9-]\{0,61\}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]\{0,61\}[a-z0-9])?$` <br /> |
 | `taskManifests` _[TaskManifest](#taskmanifest) array_ | TaskManifests describes optional post-deployment tasks (commonly used for vector migrations such as database<br />schema updates). Tasks are executed after the artifact has been deployed and may form a dependency graph via<br />DependsOn. |  |  |
-| `component` _[OCMComponent](#ocmcomponent)_ | Component contains OCM metadata associated with the artifact. This is a simplified mapping of the OCM ComponentVersion. |  |  |
+| `component` _[OCMComponent](#ocmcomponent)_ | Component is the OCM component version that packages the artifact, including its full component descriptor. |  |  |
 
 
 ### ArtifactDeploymentStatus
@@ -634,8 +654,7 @@ _Appears in:_
 
 
 
-OCMComponent is a wrapper around the OCM ComponentVersion. It can be used to attach additional metadata to an
-ArtifactDeployment. The component may include one or more OCM resources.
+OCMComponent identifies the OCM component version of an artifact and carries its component descriptor.
 
 
 
@@ -647,7 +666,7 @@ _Appears in:_
 | `name` _string_ | Name is the OCM ComponentVersion name. |  |  |
 | `version` _string_ | Version is the OCM ComponentVersion version. |  | Optional: \{\} <br /> |
 | `repository` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Repository is the OCM repository specification for the component version, serialized the same<br />way the OCM runtime serializes repository specs (e.g. \{"type":"OCIRepository/v1","baseUrl":...\}).<br />Deployers use it to open the hosting repository for localBlob resources and other repo-anchored reads. |  | Optional: \{\} <br /> |
-| `resources` _[OCMResource](#ocmresource) array_ | Resources contains OCM resources belonging to this component. The structure is intentionally generic to support<br />the requirements of deployers targeting different runtimes. |  | Optional: \{\} <br /> |
+| `descriptor` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Descriptor is the complete OCM component descriptor of the component version in schema v2.<br />Deployers decode it with pkg/ocm/descriptor and ignore resources they do not know. |  | MinProperties: 1 <br />Type: object <br /> |
 
 
 ### OCMCryptoConfig
@@ -678,64 +697,6 @@ _Appears in:_
 | `signingSignatures` _[Signature](#signature) array_ | SigningSignatures lists the named signature configurations used when<br />signing vectors on assembly. Each entry pins algorithm, media type, hash,<br />normalisation, and issuer for one named signature. When omitted, signing<br />is disabled regardless of SigningKeySecret.<br />Only meaningful on VectorTemplate; ignored on Project. |  | MaxItems: 16 <br />Optional: \{\} <br /> |
 | `vectorVerificationSignatures` _[Signature](#signature) array_ | VectorVerificationSignatures lists the named signatures that must be present<br />and valid on every vector fetched during drift detection. When omitted,<br />vector verification is disabled regardless of VerificationKeySecret. |  | MaxItems: 16 <br />Optional: \{\} <br /> |
 | `artifactVerificationSignatures` _[Signature](#signature) array_ | ArtifactVerificationSignatures lists the named signatures that must be present<br />and valid on every artifact component fetched for assembly. When omitted,<br />artifact verification is disabled regardless of VerificationKeySecret. |  | MaxItems: 16 <br />Optional: \{\} <br /> |
-
-
-### OCMResource
-
-
-
-OCMResource represents a single resource of an OCM ComponentVersion. The content and type are deployer-specific and
-opaque to the API.
-
-
-
-_Appears in:_
-- [OCMComponent](#ocmcomponent)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `name` _string_ | Name is the resource name. |  |  |
-| `content` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Content holds raw resource data, typically an embedded manifest, file, or<br />binary payload. |  |  |
-| `type` _string_ | Type describes the resource type, following OCM conventions. |  |  |
-| `labels` _[OCMResourceLabel](#ocmresourcelabel) array_ | Labels is the resource's OCM Labels. Each entry mirrors an OCM descriptor<br />label (name, opaque JSON value, optional signing flag, optional version).<br />Deployers use these to read routing or other per-resource metadata without<br />re-opening the descriptor. |  | Optional: \{\} <br /> |
-| `digest` _[OCMResourceDigest](#ocmresourcedigest)_ | Digest is the descriptor-side digest of the resource, if present. Deployers<br />use it to verify downloaded content against the signed descriptor. |  | Optional: \{\} <br /> |
-
-
-### OCMResourceDigest
-
-
-
-OCMResourceDigest mirrors the OCM descriptor Digest at the deployer surface.
-
-
-
-_Appears in:_
-- [OCMResource](#ocmresource)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `hashAlgorithm` _string_ | HashAlgorithm is the algorithm applied to the normalized representation (OCM digest-algorithms). |  |  |
-| `normalisationAlgorithm` _string_ | NormalisationAlgorithm is how the descriptor or artifact content is normalized before hashing<br />(OCM normalization algorithms). |  | Optional: \{\} <br /> |
-| `value` _string_ | Value is the encoded digest. |  |  |
-
-
-### OCMResourceLabel
-
-
-
-OCMResourceLabel mirrors the OCM descriptor Label at the deployer surface.
-
-
-
-_Appears in:_
-- [OCMResource](#ocmresource)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `name` _string_ | Name is the label name. |  |  |
-| `value` _[RawExtension](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#rawextension-runtime-pkg)_ | Value is the raw JSON value of the label, opaque to the API. Schemaless<br />keeps every JSON shape valid: controller-gen renders RawExtension as an<br />object-only schema, which would reject scalar values like "/widget". |  | Schemaless: \{\} <br /> |
-| `signing` _boolean_ | Signing indicates whether the label participates in OCM signing. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is an optional specification version of the label value. |  | Optional: \{\} <br /> |
 
 
 ### Parameters
