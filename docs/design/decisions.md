@@ -11168,3 +11168,53 @@ D-1256 answers LOG-4 of the planning round on 2026-12-21.
 - Replaces: the `ON DELETE CASCADE` of `path_state.application_id` in repository spec 0.5.3
 
 D-1257 answers a failure of the ownership test in plan 12 on 2026-12-21.
+
+## D-1258 keeps the interval of a failing repository
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A repository with a failed last scan is due only by its `next_scan_at`. The rule of D-1035 for an unrecorded path applies only while the last scan succeeded. Otherwise the sweep scanned a failing repository every minute, because only a success records path states.
+- Rejected: Recording path states on a failure, which a failure does not know.
+- Replaces: the scope of D-1035
+
+D-1258 answers finding 1 of gate B of plan 12 on 2026-12-21.
+
+## D-1259 binds a scan lease to its repository
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `GetScan` and `RecordScan` accept only the lease of the job `ScanRepository` whose argument names the requested repository. A lease of the same project for another repository gets `permission_denied`.
+- Rejected: A check of the project alone, which let one scan job read the credential of another repository.
+- Replaces: none
+
+D-1259 answers finding 4 of gate B of plan 12 on 2026-12-21.
+
+## D-1260 lets the core record a failed hand-over of a credential
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: When `GetScan` cannot seal the credential, the core records the failure with its own time and finishes the job. `GITHUB_REFUSED` records `CREDENTIAL_REFUSED`. Every other cause records `INTERNAL`. The core answers `failed_precondition` with the reason `SCAN_FAILED`, and the scanner returns nil.
+- Rejected: A failure that the scanner records with its own clock, which drops a later success when the clocks differ.
+- Replaces: none
+
+D-1260 answers findings 2 and 3 of gate B of plan 12 on 2026-12-21.
+
+## D-1261 limits the listing of refs
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The scanner asks only for the tags below the literal prefix of a tag pattern. A listing above `limits.listSize`, 10 MB by default, fails the scan with `LIMIT_EXCEEDED` and that name.
+- Rejected: An unlimited listing, which a repository with a million tags turns into a memory exhaustion of the core process.
+- Replaces: none
+
+D-1261 answers finding 5 of gate B of plan 12 on 2026-12-21.
+
+## D-1262 starts the cause line with a capital letter
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The UI starts the cause line of a failing source with a capital letter, as the Figma frames show. Scanner spec §10 keeps its texts in lowercase, as parts of a sentence.
+- Rejected: Lowercase in the UI, which D-1037 implied and Figma does not show.
+- Replaces: the display style of D-1037
+
+D-1262 answers finding 10 of gate B of plan 12 on 2026-12-21.

@@ -1,6 +1,6 @@
 # Scanner specification
 
-**Version:** 0.3.4 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033, D-1035 to D-1037
+**Version:** 0.3.5 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033, D-1035 to D-1037, D-1258 to D-1262
 **Implementation plan:** `docs/plans/12-scanner.md`
 
 The scanner finds out which applications changed in Git and reports them to the core.
@@ -53,6 +53,7 @@ scan ──1── credential ◄── core ◄── keyring
 - A repository is due when its `next_scan_at` has passed (repository spec §6a). The interval is 3 min (D-018).
 - A repository is also due when a source names a path of it that has no recorded path state (D-1035).
   A new application on a scanned repository therefore gets its first scan within one sweep.
+- That second rule MUST NOT apply while the last scan of the repository failed (D-1258). A failing repository keeps its interval.
 - The core MUST start scans only for repositories that a source of an application names.
 - `StartDueScans` MUST move `next_scan_at` of each started repository forward by its interval, in the same transaction.
 - The core MUST NOT enqueue a scan for a repository of a project while another one waits. The waiting scan reads the latest state anyway.
@@ -65,6 +66,7 @@ scan ──1── credential ◄── core ◄── keyring
 - The scanner MUST list only the refs that the sources of the project follow, through protocol version 2.
 - For a branch, the tip MUST be the commit of that branch.
 - For a tag pattern, the tip MUST be the commit of the matching tag with the highest semantic version.
+- For a tag pattern, the scanner MUST ask only for the tags below the literal prefix of the pattern (D-1261).
 - The scanner MUST ignore a matching tag that is no semantic version.
 - If every tip equals the recorded one, the scanner MUST report that and stop without a fetch.
 - `GetScan` MUST name no recorded tip for a ref with a configured path that has no recorded state (D-1025).
@@ -198,6 +200,8 @@ A later slice builds this section (D-1020). Plan 12 builds no webhook.
 - The scanner MUST get the credential through the core from the keyring, for each job (D-522).
 - The scanner MUST create a throwaway job key pair per job, and send its public key with `GetScan` (D-735).
 - The core MUST hand over a token or an SSH key only through `SealForWorker` of the keyring (keyring spec §6.5).
+- `GetScan` and `RecordScan` MUST accept only the lease of the job `ScanRepository` of the named repository (D-1259).
+  Any other lease gets `permission_denied`, no credential, and no change.
 - For a GitHub App, the core MUST call `SealGitHubAppToken` with the name of the repository and `CONTENTS_READ`.
 - Over HTTPS, the scanner MUST send a token as the password of `x-access-token`, through a credential helper on a pipe.
 - `info` of the seal MUST hold `konfidence.scan.v1:` followed by the job ID as text (D-1033).
@@ -212,6 +216,10 @@ A later slice builds this section (D-1020). Plan 12 builds no webhook.
 ## 10. A failing repository gets fewer scans
 
 - A failed scan MUST report its failure through `RecordScan` and then return nil. The next sweep retries it.
+- When `GetScan` cannot hand over the credential, the core MUST record the failure itself and finish the job (D-1260).
+  It records `CREDENTIAL_REFUSED` for `GITHUB_REFUSED`, and `INTERNAL` for any other cause, with the time of the core.
+  It answers `failed_precondition` with the reason `SCAN_FAILED`, and the scanner returns nil.
+- A lost lease or an ended call MUST record nothing.
 - After 3 failures in a row, each further failure MUST double the scan interval, up to 1 h (D-521).
 - A success MUST reset the interval to 3 min.
 - A webhook and "Scan now" MUST start a scan at once, whatever the interval.
@@ -235,12 +243,14 @@ A later slice builds this section (D-1020). Plan 12 builds no webhook.
 | `concurrency` | 10 scans per process |
 | `limits.listTimeout` | 15 s |
 | `limits.fetchTimeout` | 60 s |
+| `limits.listSize` | 10 MB of listed refs, a count of bytes: 10 × 10^6 (D-1261) |
 | `limits.repositorySize` | 500 MB, a count of bytes: 500 × 10^6 |
 | `workDir` | a folder below the temporary directory of the system |
 
 - D-530 fixes these values. They are starting values and no result of a load test.
 - The scanner MUST stop a fetch that exceeds `limits.repositorySize` while it runs, not after it.
 - It MUST stop a `git` process and all its children when the timeout ends or the job loses its lease.
+- It MUST stop a listing whose output exceeds `limits.listSize`, and fail the scan with that name.
 
 ## 12. Conformance is tested through outcomes
 
@@ -265,6 +275,10 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | a scan with each kind of credential | no secret appears in the log, in an argument of `git`, or in the scan directory |
 | the credential works again, and someone presses "Scan now" | the scan runs at once, and the interval is back at 3 min |
 | a repository above the size limit | the scan fails with the name of the limit, and other repositories continue |
+| a new application on a failing repository | the scans keep the slowed interval |
+| the scan of one repository asks for another | it gets no credential, and nothing is recorded |
+| the keyring cannot seal the credential | the UI names the cause, and scans slow down |
+| a repository with more tags than `limits.listSize` | the scan fails with the name of the limit |
 
 ## 13. The scanner changes safely in these steps
 
@@ -274,7 +288,7 @@ Each test guards an outcome that a user notices (TC-39). The tests use a local G
 | change how a path state is computed | no | Version the state. Record the new version without a build, then compare. |
 | add another Git host | yes | Add its host keys, its credential form, and its webhook check. |
 
-## 14. Version 0.3.4 does not cover these cases
+## 14. Version 0.3.5 does not cover these cases
 
 - Webhooks (D-1020), and the notifier job at the third failure (D-1021).
 - The rate limits of GitHub for listing and fetching. Check them before the first load test.
