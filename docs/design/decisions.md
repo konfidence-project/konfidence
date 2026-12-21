@@ -10681,3 +10681,13 @@ D-1014 answers RL-33 and RL-34 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-1015 answers RL-24 to RL-29 of the planning round on 2026-12-21. It completes D-996.
+
+## D-1016 lets the owner of the core data serve each worker service
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `release` serves `BuilderService` and `SignerService`. `repository` serves `ScannerService`. For calls whose data another capability owns, the server calls that owner's export. `blob` answers `PrepareUpload` and `ConfirmUpload`, and `registry` answers `GetPullCredentials`.
+- Rejected: One thin package per worker service that checks the lease and delegates.
+- Replaces: none
+
+D-1016 answers RL-36 of the planning round on 2026-12-21.
