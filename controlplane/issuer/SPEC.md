@@ -1,6 +1,6 @@
 # Issuer specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688, D-744 to D-746. And D-753, D-757, D-759, D-780 to D-782, D-784, D-793, D-795, D-796. Also D-328, D-454, D-455, D-959
+**Version:** 0.6.1 · **Status:** draft · **Decisions:** D-027, D-052, D-079, D-120, D-129, D-142, D-386 to D-411. Also D-436 to D-440, D-450 to D-455, D-471 to D-489, D-598 to D-608, D-627, D-630 to D-634. Also D-644 to D-659, D-670 to D-688, D-744 to D-746. And D-753, D-757, D-759, D-780 to D-782, D-784, D-793, D-795, D-796. Also D-328, D-454, D-455, D-959
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The issuer logs people in, keeps their sessions, and issues every token that the core accepts.
@@ -520,7 +520,7 @@ issuer ── verify proof ──► keyring: Sign with the token key of the org
 - A bridge token MUST name the fingerprint of the enrolled key, and MUST live one hour.
 - A refused proof MUST end in `unauthenticated`, and no token exists.
 - The issuer MUST keep no state for a bridge. The core stores nonces and keys.
-- The internal API spec §7b adds the method of `IssuerService` that carries this call.
+- `IssueBridgeToken` of `BridgeTokenService` carries this call (internal API spec §7a.2).
 
 ## 11. Service accounts present an API token or exchange an issuer token
 
@@ -660,7 +660,7 @@ Each test guards an outcome that a person or an administrator notices (TC-39).
 | Add a provider type | yes | Add it behind the discovery answer. |
 | Change `core.sudo.length` | yes | The next entry into sudo mode uses the new length. A running sudo mode keeps its end. |
 
-## 18. Version 0.6.0 does not cover these cases
+## 18. Version 0.6.1 does not cover these cases
 
 - The discovery (D-685).
 - The new hash of a password after a change of parameters or of the pepper key. The first such change builds it.
