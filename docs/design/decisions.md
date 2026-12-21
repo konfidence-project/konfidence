@@ -10561,3 +10561,63 @@ D-1002 answers LS-32 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-1003 answers the risk of D-972 in the planning round on 2026-12-21.
+
+## D-1004 puts the keyset chain into every archive
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Every archive for an airgapped or offline bridge carries the keyset chain from keyset 1.
+- Rejected: The chain in the first archive only. The control plane can't know which archive a landscape imports first.
+- Replaces: none
+
+D-1004 answers LS-33 of the planning round on 2026-12-21.
+
+## D-1005 lets the kind of a GitHub credential pick one path to `ghcr.io`
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: For the `ghcr.io` fallback, the kind of the repository credential picks one path. A GitHub App pulls with its installation token. A classic token pulls as it is. A fine-grained token or an SSH key pulls anonymously. A denied pull never retries anonymously. A classic token without `read:packages` fails even public pulls. The build reports that as an error and names the scope. A GitHub token without the prefix `ghp_` or `github_pat_` fails at save. A check before M2d settles whether `ghcr.io` takes App installation tokens, and with which username.
+- Rejected: An anonymous retry after a denial (D-984). A token of unknown kind.
+- Replaces: none
+
+D-1005 answers RG-40 to RG-42 of the planning round on 2026-12-21.
+
+## D-1006 settles the patterns and login hosts of registry entries
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: An entry MAY name a login host, for registries such as GitLab that log in elsewhere. A pattern MAY name an IPv4 address. A `*.` label needs two labels after it. A pattern without a port matches only addresses without a port. A path prefix matches whole segments. More path segments win, then an exact host wins over `*.`.
+- Rejected: Login hosts outside the MVP.
+- Replaces: none
+
+D-1006 answers RG-43 and RG-45 of the planning round on 2026-12-21.
+
+## D-1007 seals worker credentials with hybrid post-quantum HPKE
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `SealForWorker` uses HPKE with ML-KEM-768 plus X25519, HKDF-SHA256, and AES-256-GCM. Go's `crypto/hpke` provides all of them.
+- Rejected: X25519 alone.
+- Replaces: none
+
+D-1007 answers RG-44 of the planning round on 2026-12-21.
+
+## D-1008 lets the image mode change the release hash
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The release hash covers the image mode of the project. A switch between `copy` and `source` then builds a new release for unchanged content.
+- Rejected: A switch that waits for new content.
+- Replaces: none
+
+D-1008 answers RG-46 of the planning round on 2026-12-21.
+
+## D-1009 specifies the App installation token in plan 12
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Plan 12 specifies the call that gets a GitHub App installation token. The scanner and the `ghcr.io` fallback both use it.
+- Rejected: Anonymous pulls until a later slice.
+- Replaces: none
+
+D-1009 answers RG-47 of the planning round on 2026-12-21.
