@@ -19,6 +19,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `access` serves `RoleService`. `project` owns the projects and the last project. `organisation` serves the settings of an organisation.
 - `request` stores every request ID. `listfilter` parses every `filter`. No package builds SQL from the text of a filter.
 - `core.sudo.length` sets sudo mode for the installation, from `5m` to `12h`, `1h` by default.
+- The core stops at start without `core.bridge.publicAddress`, the address that bridges reach.
+- `core.enrolment.codeLifetime` limits the first `Enrol` with a one-time code, `24h` by default.
 - `core.http.trustedProxies` lists the CIDRs whose `X-Forwarded-For` entry names the client. Empty trusts nobody.
 - Build and read public IDs only with `internal/publicid`.
 - `broker` owns the schema `broker`, serves `JobService` on the internal port and `BackgroundJobService` on the public port. The jobs spec holds its rules.
