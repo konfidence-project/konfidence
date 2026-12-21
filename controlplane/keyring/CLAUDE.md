@@ -13,7 +13,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - `Unlock` returns the keys of the key file of version 0.2.0 once. Only read that file.
 - `Sign` covers the DSSE encoding, and only the payload types of its purpose.
 - `Encrypt` binds a ciphertext to its context, such as an account ID.
-- A Git credential key exists once per organisation. `Encrypt` takes up to 8 KiB for it, and `Decrypt` never serves it.
+- A Git credential key and a registry credential key exist once per organisation. `Encrypt` takes up to 8 KiB for them, and `Decrypt` never serves them.
+- `SealForWorker` decrypts a Git or registry secret and seals it with HPKE to the job key of a worker. The core never holds the secret.
 - `HmacWithSecret` computes a MAC with a decrypted secret, and `VerifyWithSecret` compares one. Neither returns the secret.
 - `Sign` and `Unlock` refuse a key whose stored public key differs from its own.
 - Tests set `keyring.kek.file`, `keyring.file`, or `XDG_CONFIG_HOME` to a temporary folder, never the home folder.
