@@ -1,6 +1,6 @@
 # Release specification
 
-**Version:** 0.1.3 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001, D-1008
+**Version:** 0.2.0 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001, D-1008, D-1011 to D-1016
 **Implementation plan:** plan 12 builds sections 4 and 5 in part (D-990). M2a builds the rest.
 
 The capability `release` owns every build and every release of an application, one row per release number.
@@ -41,8 +41,8 @@ builder ── ResolveBuild(pins) ──► core computes the release hash
    hash of a row in building or signing ──► attempt fails, the jobs backoff retries it
 builder ── ConfirmUpload, FinishBuild ──► row signing, build record, references, job SignRelease
 signer ── FinishRelease ──► row released: manifest digest, envelope, keyset, release time
-broker kills BuildRelease ──► hook: row failed, public message copied
-RetryJob of that job ──► hook: row building again
+broker kills BuildRelease or SignRelease ──► hook: row failed, public message copied
+RetryJob of that job ──► hook: row building or signing again, or refused without its row
 ```
 
 | From | Event | To | Section |
@@ -54,6 +54,8 @@ RetryJob of that job ──► hook: row building again
 | `signing` | `FinishRelease` | `released` | 6 |
 | `building` | the broker kills `BuildRelease` | `failed` | 7 |
 | `failed` | `RetryJob` of `BuildRelease` | `building` | 7 |
+| `signing` | the broker kills `SignRelease` | `failed` | 7 |
+| `failed` | `RetryJob` of `SignRelease` | `signing` | 7 |
 
 - A row MUST NOT leave the state `released`. Released rows stay forever (D-980).
 - Only the lifecycle job removes the bundle of a release. The row and its commits stay (blob spec §9).
@@ -93,6 +95,8 @@ CREATE TYPE release.signature AS ENUM ('unchecked', 'unsigned', 'signed');
 | `envelope_blob_id` | `bigint` | references `blob.blob (id)` `ON DELETE RESTRICT`. The current envelope (D-976) | M2a |
 | `keyset_id` | `uuid` | references `keyset.keyset (id)`. The keyset of the current envelope | M2a |
 | `kept_by_hand` | `boolean` | `NOT NULL DEFAULT false` (D-975) | M2a |
+| `build_job_id` | `uuid` | `NOT NULL`, the job `BuildRelease`. No foreign key, because the broker deletes old jobs | plan 12 |
+| `sign_job_id` | `uuid` | the job `SignRelease`, set by `FinishBuild`. No foreign key | M2a |
 | `bundle_removed_at` | `timestamptz` | set once by the lifecycle job | M2a |
 | `released_at` | `timestamptz` | set by `FinishRelease`, for display only (D-994) | M2a |
 
@@ -157,7 +161,8 @@ type Build struct {
 - It MUST take the number with one statement on `release.counter`: insert 1, or add 1 on conflict, and return the value.
 - The counter MUST never go down. A deleted row leaves its number unused (D-990).
 - It MUST insert the row in `building`, then one commit row per distinct commit.
-- It MUST enqueue `BuildRelease` with the ID of the row, scoped down to the application (jobs spec §6).
+- It MUST enqueue `BuildRelease` with the ID of the row, scoped down to the application (jobs spec §6, D-1010).
+- It MUST store the ID of that job in `build_job_id`. The release page links the job page through it.
 - A build of the trigger `person` MUST carry the priority Interactive (builder spec §4). A scan keeps Normal.
 - It MUST refuse an empty commit list and a `StartedBy` that does not match the trigger.
 - Plan 12 enqueues `BuildRelease` before any builder runs. The job waits in `builds` and uses no attempt (D-990).
@@ -188,7 +193,7 @@ type Build struct {
 
 - move the row from `building` to `signing`, and store the build record,
 - write the signed-commit mark of each commit row, once M2c checks signatures,
-- link the blobs, enqueue `SignRelease`, and complete `BuildRelease` (D-555).
+- link the blobs, enqueue `SignRelease`, store its ID in `sign_job_id`, and complete `BuildRelease` (D-555).
 
 `FinishRelease` (signer spec §9) MUST answer `aborted` when the keyset of the signature is no longer current (D-1001).
 The signer then signs again with the current keyset. Otherwise `FinishRelease` MUST, in one transaction:
@@ -210,19 +215,53 @@ func (r *Releases) DeleteFailedBuilds(ctx context.Context, tx db.Tx, application
 - `SwitchEnvelope` serves `PublishKeyset` (signer spec §8). It MUST return the old envelope ID, so `blob` sets its collection time.
 - `DeleteFailedBuilds` MUST delete the failed rows of the application beyond the newest `keep` by number (section 9).
 
-## 7. A hook of the broker marks a failed build
+The package exports the locks of its rows. No other package locks a release row itself (db spec §8, D-1013):
 
-The core registers a hook for `BuildRelease` with the broker (jobs spec §10.1, D-992).
+```go
+// LockForRemoval takes FOR UPDATE on the row, for the lifecycle job of blob spec §9.
+func (r *Releases) LockForRemoval(ctx context.Context, tx db.Tx, release uuid.UUID) (Row, error)
+// LockForPromotion takes FOR SHARE on the row, for a promotion before it writes a slot.
+func (r *Releases) LockForPromotion(ctx context.Context, tx db.Tx, release uuid.UUID) (Row, error)
+```
 
-| Broker event | Hook action |
-| --- | --- |
-| the job dies: give up, last attempt failed, or last lease expired | set the row to `failed` and copy the public message of that attempt |
-| `RetryJob` revives the job | set the row back to `building` and clear `failure_message` |
+- Both MUST run in the transaction of their caller, and return the exported columns of the locked row.
+- Both MUST answer `not_found` for a missing row.
+
+## 7. Hooks of the broker mark a failed build or signature
+
+The core registers a hook for `BuildRelease` and one for `SignRelease` with the broker (jobs spec §10.1, D-992, D-1012).
+
+| Kind | Broker event | Hook action |
+| --- | --- | --- |
+| both | the job dies: give up, last attempt failed, or last lease expired | set the row to `failed` and copy the public message of that attempt |
+| `BuildRelease` | `RetryJob` revives the job | set the row from `failed` back to `building`, and clear `failure_message` |
+| `SignRelease` | `RetryJob` revives the job | set the row from `failed` back to `signing`, and clear `failure_message` |
 
 - The hook MUST run in the transaction of the broker. A failed hook rolls the event back.
-- The hook MUST change only a row in the expected state. For any other row, it does nothing.
+- The hook of a death MUST change only a row in `building` or `signing`. For any other row, it does nothing.
 - A missing row MUST NOT fail the death of a job. The row may have matched a release, or the cleanup removed it.
+- The hook of a retry MUST fail when the row is missing. `RetryJob` then answers `failed_precondition` (D-1012).
 - `failure_message` MUST hold only the public message (jobs spec §7.2). It stays after the job leaves the table.
+- Without the hook of `SignRelease`, a row would stay in `signing` forever. Every build of its content would then retry forever (D-991).
+
+## 7a. release serves BuilderService and SignerService
+
+`release` serves both internal services of the workers that make a release (D-1016).
+For a call whose data another capability owns, the handler calls a function of that owner.
+
+| Service | Method | Answered by |
+| --- | --- | --- |
+| `BuilderService` | `GetBuild`, `ResolveBuild`, `AppendLog`, `FinishBuild` | `release` |
+| `BuilderService` | `PrepareUpload`, `ConfirmUpload` | `blob` (blob spec §7, §8) |
+| `BuilderService` | `GetPullCredentials` | `registry` (registry entry spec §8) |
+| `SignerService` | `GetRelease`, `FinishRelease` | `release`, with links and checks of `blob` |
+| `SignerService` | `PrepareManifest` | `blob` |
+| `SignerService` | `CheckKeys`, `EnqueueDueKeysets`, `GetKeysetWork`, `StageKeyset`, `ListManifests`, `StoreManifests`, `PublishKeyset` | `keyset`, whose spec comes with M2b (D-1013) |
+
+- The handler MUST check the lease and its scope before it calls the owner (internal API spec §6).
+- The core MUST hand the functions of `blob`, `registry`, and `keyset` to `release` at construction, as interfaces.
+- `release` MUST NOT import `blob`, because `blob` imports `release` (D-911).
+- The finishing methods stay `FinishBuild` and `FinishRelease`. Each completes its job in its own transaction (D-555).
 
 ## 8. ReleaseService serves the members of a project
 
@@ -234,6 +273,7 @@ service ReleaseService {
   rpc ListReleases(ListReleasesRequest) returns (ListReleasesResponse);    // GET  …/projects/{project_id}/applications/{application_id}/releases
   rpc GetRelease(GetReleaseRequest) returns (GetReleaseResponse);          // GET  …/projects/{project_id}/applications/{application_id}/releases/{release_id}
   rpc CreateRelease(CreateReleaseRequest) returns (CreateReleaseResponse); // POST …/projects/{project_id}/applications/{application_id}/releases
+  rpc GetBuildLog(GetBuildLogRequest) returns (GetBuildLogResponse);       // GET  …/projects/{project_id}/applications/{application_id}/buildLogs/{job_id}/attempts/{attempt}
 }
 
 message Release {
@@ -254,6 +294,15 @@ message Release {
   bool kept_by_hand = 15;
   google.protobuf.Timestamp create_time = 16;   // the build start
   google.protobuf.Timestamp release_time = 17;  // RELEASED only
+  string build_job_id = 18;                     // job_…, the link to the job page
+  string sign_job_id = 19;                      // job_…, from SIGNING on
+}
+
+message BuildLog {
+  string job_id = 1;                            // job_…
+  uint32 attempt = 2;
+  string text = 3;                              // head, the line of dropped bytes, then tail
+  uint64 dropped_bytes = 4;                     // 0 when the log fits
 }
 
 message Commit {
@@ -273,6 +322,7 @@ message ImagePin { string reference = 1; string digest = 2; bool from_source = 3
 | `ListReleases` | `Permission{application.read, application_id}` | filter of public API spec §7a |
 | `GetRelease` | `Permission{application.read, application_id}` | |
 | `CreateRelease` | `Permission{release.create, application_id}` | `request_id` (D-541) |
+| `GetBuildLog` | `Permission{release.create, application_id}` | the job MUST belong to the application (D-1015) |
 
 - `ListReleases` MUST return only `released` rows when its filter holds no term on `state` (D-993).
 - The filter MUST accept `state` with `=`, and `number` with `=`. Both MAY appear together.
@@ -280,10 +330,12 @@ message ImagePin { string reference = 1; string digest = 2; bool from_source = 3
 - `ListReleases` MUST order by number, newest first.
 - `GetRelease` MUST take the ID. A release of another application than `application_id` MUST answer `not_found`.
 - `CreateRelease` MUST call `StartBuild` with the commits of the last recorded scan of each source (D-993).
+- `CreateRelease` MUST NOT take a commit (D-1011).
 - `CreateRelease` MUST answer `failed_precondition` with `NOT_SCANNED` while a source lacks a recorded scan.
 - `CreateRelease` MUST return the new row in `BUILDING`. The job page offers its retry (D-978).
 - The enum `ReleaseErrorReason` MUST hold `NOT_SCANNED`.
-- The core MUST NOT log a ref, a reference, or a failure message. It logs IDs and numbers only.
+- `GetBuildLog` MUST answer `not_found` for a job of another application, and for an attempt without a log.
+- The core MUST NOT log a ref, a reference, a failure message, or a line of a build log. It logs IDs and numbers only.
 
 ## 9. The bundle store cleans up failed builds
 
@@ -303,10 +355,47 @@ core:
 
 - `konfidence config validate` MUST check this key like every other one.
 
-## 10. Every build keeps its full log for 14 days
+## 10. Every build attempt keeps its log for 14 days
 
-- The core MUST keep the full log of every build for 14 days (D-996).
-- Version 0.1.0 leaves the place, the unit, the readers, the redaction, the size cap, and the transfer open.
+`release.build_log` holds one row per attempt of `BuildRelease` (D-996, D-1015). It carries the common columns of db spec §7.
+
+| Column | Type | Constraint |
+| --- | --- | --- |
+| `organisation_id` | `uuid` | `NOT NULL`, references `organisation.organisation (id)` |
+| `application_id` | `uuid` | `NOT NULL`, references `application.application (id)` `ON DELETE RESTRICT` |
+| `job_id` | `uuid` | `NOT NULL`, the job `BuildRelease`. No foreign key, because the broker deletes old jobs |
+| `attempt` | `integer` | `NOT NULL`, `CHECK (attempt >= 1)`, unique with `job_id` |
+| `head` | `bytea` | `NOT NULL DEFAULT ''`, at most 512 KiB: the first bytes of the attempt |
+| `tail` | `bytea` | `NOT NULL DEFAULT ''`, at most 512 KiB: the last bytes after `head` |
+| `received` | `bigint` | `NOT NULL DEFAULT 0`, every byte that the worker sent, the next offset |
+
+```proto
+// proto/konfidence/internal/builder/v1/builder_service.proto
+rpc AppendLog(AppendLogRequest) returns (AppendLogResponse);
+
+message AppendLogRequest {
+  string lease_token = 1;
+  int64 offset = 2;                  // of the first byte of `data` in the log of this attempt
+  bytes data = 3;                    // at most 64 KiB, already redacted by the worker
+}
+message AppendLogResponse { int64 received = 1; }
+```
+
+- The attempt MUST come from the lease of the job, never from the request.
+- `AppendLog` MUST store the bytes from `received` on. Bytes before `received` MUST count as stored, so a resend changes nothing.
+- A batch whose offset lies beyond `received` MUST fail with `failed_precondition`. The worker resends from `received`.
+- `head` MUST take bytes until it holds 512 KiB. Every later byte MUST go to `tail`, which keeps only its last 512 KiB.
+- The page MUST show `head`, then the line "<n> bytes dropped", then `tail`. The line appears only when `n` is above 0.
+- The page MUST replace a broken UTF-8 sequence at a cut. It MUST NOT treat the log as HTML.
+- A batch above 64 KiB MUST fail with `invalid_argument`. A call after the lease ended answers `aborted` (jobs spec).
+- The worker sends every 2 s or every 64 KiB, and redacts before it sends (builder spec §12a).
+- The core MUST NOT redact. Only the worker holds the plain credentials (D-1015).
+- `ApplyLifecycle` of `blob` MUST call `DropBuildLogs` with the time 14 days ago. A log therefore leaves within 15 days.
+- A log MUST stay after its release row leaves. It belongs to the job, and the job page shows it.
+
+```go
+func (r *Releases) DropBuildLogs(ctx context.Context, tx db.Tx, before time.Time) (int64, error)
+```
 
 ## 11. Conformance is tested through outcomes
 
@@ -330,6 +419,13 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | a client retries `CreateRelease` with one `request_id` | one build exists | M2a |
 | 21 failed builds of one application | the oldest one leaves at the next lifecycle run, and released rows stay | M2a |
 | a release ID of another application | `not_found` | M2a |
+| the signer gives up on a release | `GetRelease` shows `FAILED` with the message, and a retry shows `SIGNING` | M2a |
+| a person retries a dead build whose failed row the cleanup removed | `failed_precondition`, and the job stays dead | M2a |
+| a build fails on a missing image | the log of the attempt shows the step and the image | M2c |
+| a build uses a registry token and a Git credential | neither appears in the log, raw or encoded | M2c |
+| a build writes 3 MiB of log | the page shows the first and last 512 KiB and counts the bytes between | M2c |
+| the worker resends a batch after a lost answer | the log holds each line once | M2c |
+| a Viewer opens the log of a build | `permission_denied` | M2c |
 
 ## 12. A release changes safely in these steps
 
@@ -340,12 +436,12 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | add a field to the build record | yes | Old rows lack it. The signer reads only fields of the manifest. |
 | add a filter field to `ListReleases` | yes | Old clients send none. |
 
-## 13. Version 0.1.3 does not cover these cases
+## 13. Version 0.2.0 does not cover these cases
 
 - Deleting an application, and what happens to its releases.
-- `CreateRelease` with a chosen commit per repository.
-- The death and retry of `SignRelease`, and of a row that stays in `signing`.
-- The retry of a dead `BuildRelease` whose row the cleanup removed.
-- Where the staged envelopes of a rotation live until `PublishKeyset`.
-- The place and the readers of the build log (section 10).
+- `CreateRelease` with a chosen commit per repository (D-1011).
+  The scanner fetches depth 1, so Git cannot check that a commit lies on the tracked branch.
+  An old commit would also take a new, higher number. A later slice MAY check reachability through the GitHub compare call.
+- The table of staged envelopes. The keyset spec of M2b defines it (D-1013).
+- A log of `SignRelease` attempts. The signer reports its failures through the public message only.
 - The event "new release" and the notice "bundle done" (D-528, D-704).
