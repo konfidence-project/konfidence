@@ -10701,3 +10701,143 @@ D-1016 answers RL-36 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-1017 answers RL-37 to RL-42 of the planning round on 2026-12-21.
+
+## D-1018 lets the keyring get a GitHub App installation token and seal it for one job
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A keyring call `SealGitHubAppToken` runs in the keyring, in the process of the core. It decrypts the App key under `GIT_CREDENTIAL` and signs a JWT with RS256. The JWT lives 60 s, with `iat` 60 s in the past and `iss` set to the App ID. The keyring calls `POST /app/installations/{id}/access_tokens` on `api.github.com`. It narrows the token to the named repositories and to one permission: `contents: read` for the scanner, `packages: read` for `registry`. It seals the token to the job key with the suite of D-1007 and returns only the seal. GitHub fixes the lifetime of the token at 1 h. Every job gets a new token, and nobody caches one.
+- Rejected: A JWT sealed to the worker. Within its lifetime it gets a token for every installation of the App. A call from the core, which then holds the token in plain text (D-735).
+- Replaces: none
+
+D-1018 answers SG-1 of the spec gate of plan 12 on 2026-12-21. GitHub documents the call in "Create an installation access token for an app". The JWT follows "Generating a JSON Web Token (JWT) for a GitHub App".
+
+## D-1019 keeps the scan state of a repository on its row
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `repository.repository` gets the columns `scan_started_at`, `scanned_at`, `failures`, `next_scan_at`, `last_error`, `last_error_param`, and `failure_notified`. Only `repository` writes them. `Repository` and each source of `GetApplication` carry them as `ScanState`. The core sends a code and its parameter, never a text. The UI writes the text of scanner spec §10.
+- Rejected: A table of its own for scans. A free error text from the scanner.
+- Replaces: none
+
+D-1019 answers SG-2 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1020 moves webhooks to a slice of their own
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Plan 12 builds the sweep and "Scan now". A later slice builds webhooks: the secret of each project, its public URL, and its page. Plan 12 leaves out the two webhook tests of scanner spec §12.
+- Rejected: Webhooks in plan 12. No spec holds the secret, and no Figma frame shows it.
+- Replaces: none
+
+D-1020 answers SG-3 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1021 records the third failure and sends no message until P5c
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The third failed scan in a row sets `failure_notified`. Plan 12 enqueues no job for the notifier. P5c enqueues it at that point.
+- Rejected: A notifier job without a notifier, which waits in its queue forever.
+- Replaces: none
+
+D-1021 answers SG-4 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1022 tests the scanner against a Git server inside the test process
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `controlplane/scanner/internal/gittest` serves HTTPS through `git http-backend` behind `net/http/cgi`, with Basic auth and protocol version 2. It allows `--filter`. It also serves SSH through `golang.org/x/crypto/ssh`, which runs `git-upload-pack` with a host key per test. A Go option of the runtime test environment points the scanner at it. It sets the address of `github.com`, the CA, and the host keys. No YAML key changes them.
+- Rejected: Gitea or Soft Serve in a container. A YAML key, which lets an installation redirect `github.com`.
+- Replaces: none
+
+D-1022 answers SG-6 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1023 keeps F-1 of plan 10 out of plan 12
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The keyed MAC of the request hash gets a small slice of its own right after plan 12. It stays due before the first released version.
+- Rejected: F-1 inside plan 12. It changes the request spec and the keyring, and plan 12 is near its agent limit.
+- Replaces: none
+
+D-1023 answers SG-7 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1024 adds M2a to M2g to the build plan with plan 12
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The build plan lists M2a to M2g in the order of D-952, D-990 included. The spec commit of plan 12 adds them.
+- Rejected: Entries after plan 12.
+- Replaces: none
+
+D-1024 answers SG-8 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1025 lets repository own the recorded tips and path states
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `repository.ref_tip` holds the tip of each repository and ref. `repository.path_state` holds the object ID of each application, repository, ref, and path, or "missing". A new application therefore has no state, even on a path that another application reads. `RecordScan` reads the configured paths of each application through `application.Sources` and compares them. `GetScan` names no recorded tip for a ref with an unrecorded path, so the scanner fetches it.
+- Rejected: Path states in `application`, which `RecordScan` would then write across the boundary of D-1016.
+- Replaces: none
+
+D-1025 answers SG-9 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1026 fixes the messages of ScannerService
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `StartDueScans` takes the lease of the sweep. `GetScan` takes the lease of the scan and the public job key. It returns the sources, the recorded tips, the kind of the credential, and the seal. `RecordScan` takes the lease and either the tips with the path states, or a failure code with its parameter. The access table allows all three to `scanner` only.
+- Rejected: The credential in a call of its own, which needs a second lease check.
+- Replaces: none
+
+D-1026 answers SG-10 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1027 starts "Scan now" through RepositoryService and lets a Developer see scans
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `RepositoryService.ScanRepository` needs `Permission{application.edit, project_id}` and enqueues with the priority Interactive. The kind `ScanRepository` carries the right `application.edit`, so a Developer sees the scans they start.
+- Rejected: The right `project.edit` on the kind. A Developer does not hold it (access spec §5).
+- Replaces: none
+
+D-1027 answers SG-11 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1028 raises a waiting scan to Interactive
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: "Scan now" for a repository whose scan waits raises that job to the priority Interactive in place. The broker gets one function for it, and the jobs spec one rule.
+- Rejected: A second job, which breaks the rule of one waiting scan. A press that changes nothing.
+- Replaces: none
+
+D-1028 answers SG-12 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1029 checks release 1 of plan 12 through ListJobs and the database
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The exit check of plan 12 finds the job `BuildRelease` through the public `ListJobs`, scoped to the application. It reads the number and the commit rows with SQL in the test of the core, as a stated exception. M2a moves these checks to `GetRelease` and `ListReleases` and drops the exception.
+- Rejected: `GetRelease` in plan 12.
+- Replaces: none
+
+D-1029 answers SG-13 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1030 declares the first queues and kinds in the catalog
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Plan 12 adds the queues `scan-sweeps`, `scans`, and `builds`, and the kinds `SweepRepositories`, `ScanRepository`, and `BuildRelease`. No component subscribes to `builds` before M2c, so `BuildRelease` waits and uses no attempt. `SweepRepositories` keeps the right `installation.operate` as a mark of a job with an empty scope (D-856).
+- Rejected: A broker rule that parks jobs without a subscriber.
+- Replaces: none
+
+D-1030 answers SG-14 and SG-15 of the spec gate of plan 12 on 2026-12-21.
+
+## D-1031 plans the scanner as one slice
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Plan 12 stays one slice. The UI moves to a slice M1c-2 only if one pass of the plan needs more than 20 agents (D-565).
+- Rejected: A split before the plan.
+- Replaces: none
+
+D-1031 answers SG-16 of the spec gate of plan 12 on 2026-12-21.
