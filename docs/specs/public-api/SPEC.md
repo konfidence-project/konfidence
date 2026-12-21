@@ -1,6 +1,6 @@
 # Public API specification
 
-**Version:** 0.9.2 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682. Also D-757, D-793, D-797, D-798, D-834, D-930 to D-932, D-942, D-979, D-993, D-997, D-999
+**Version:** 0.10.0 · **Status:** draft · **Decisions:** D-128, D-162, D-165, D-170, D-171, D-173, D-261, D-302, D-320. Also D-430, D-437, D-446, D-469, D-534 to D-548, D-551, D-573, D-578, D-596, D-609, D-656, D-675, D-678, D-682. Also D-757, D-793, D-797, D-798, D-834, D-930 to D-932, D-942, D-979, D-993, D-997, D-999, D-1205
 **Implementation plan:** `docs/plans/06-projects-and-roles.md`
 
 The public API is the one contract that the UI, `kden`, the Terraform provider, and CI systems call.
@@ -70,6 +70,7 @@ service <Resource>Service { … }
 | `promotion` | promotions, gates, approvals | to come |
 | `landscape` | landscapes, landscape groups, enrolments | bridge spec |
 | `jobs` | background jobs | jobs spec |
+| `keyset` | keysets, keys, the rotation state, and the signing roots. `KeysetService` and `SigningRootService` | [keyset spec](../../../controlplane/core/internal/keyset/SPEC.md) |
 
 - Each area MUST have its own package (D-534).
 - Each service MUST carry the name of one resource and the suffix `Service`.
@@ -119,11 +120,13 @@ service <Resource>Service { … }
 | role | `rol_` |
 | binding | `bnd_` |
 | invite | `inv_` |
+| keyset key | `key_` |
 
 - An invite ID MUST carry the UUID of its link row in `account.link`.
 - An ID MUST be its prefix plus the UUIDv7 of the row, in 26 lowercase Crockford base32 characters (D-302, D-536).
 - The core MUST answer `invalid_argument` for an ID with a wrong prefix, before any lookup.
 - The API MUST take IDs only. `GetOrganisationBySlug` is the one call that takes a slug.
+- A keyset MUST go by its number within its organisation. It has no public ID (D-1205).
 - A page URL MAY name a release by its number (D-979). The page resolves it through the filter `number` of `ListReleases` (D-993).
 - A Kubernetes object that carries an ID in its name MUST replace `_` with `-`, because names allow no underscore.
 
@@ -291,7 +294,7 @@ Each area tests its own features in its own spec.
 | Turn a package stable | no | Copy it to `v1`, serve both, then deprecate `v1alpha1`. |
 | Tighten a validation rule | no | Accept old values on read, refuse them on write, and announce the change first. |
 
-## 16. Version 0.9.2 does not cover these cases
+## 16. Version 0.10.0 does not cover these cases
 
 - Orderings that a client chooses for lists.
 - Streaming methods for live changes (D-542).
