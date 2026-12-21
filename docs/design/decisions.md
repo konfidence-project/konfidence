@@ -10261,3 +10261,163 @@ D-972 answers LS-30 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-973 answers LS-31 of the planning round on 2026-12-21.
+
+## D-974 keeps a build and its release in one row of the capability release
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The capability `release` owns builds and releases. One row per release number carries a state: `building`, `signing`, `released`, or `failed`. History and promotion see only `released` rows.
+- Rejected: A build table of the builder. A release row that appears only after the signature.
+- Replaces: none
+
+D-974 answers RC-1 and RC-2 of the planning round on 2026-12-21.
+
+## D-975 marks a release kept by hand on its own row
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A column of the release row holds the mark "kept by hand". The capability `blob` writes it through a function of `release`. The page and the RPC stay in `BundleStoreService`.
+- Rejected: A table of the capability `blob`.
+- Replaces: none
+
+D-975 answers RC-3 of the planning round on 2026-12-21.
+
+## D-976 keeps the current envelope of a release only
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The release row holds the manifest digest and points to its current envelope blob and keyset. An envelope that a rotation replaced goes to collection.
+- Rejected: Every envelope a release ever had.
+- Replaces: none
+
+D-976 answers RC-4 of the planning round on 2026-12-21.
+
+## D-977 records every commit that gave a release
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A commit table of `release` holds the repository, the ref, the commit SHA, and the signed-commit mark (D-761). A later commit with the same hash adds its row to the existing release (D-502).
+- Rejected: The first commit only.
+- Replaces: none
+
+D-977 answers RC-5 of the planning round on 2026-12-21.
+
+## D-978 offers three public calls for releases
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Version 0.1.0 offers `ListReleases` and `GetRelease` under `application.read`, and a build on demand under `release.create` (D-508). `GetRelease` shows the build state and the public message of a failed attempt. A retry happens on the jobs page.
+- Rejected: A retry call of its own.
+- Replaces: none
+
+D-978 answers RC-6 of the planning round on 2026-12-21.
+
+## D-979 names a release in a URL by its number
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A release URL reads `/<org>/projects/<p>/applications/<a>/releases/<n>`.
+- Rejected: A public ID.
+- Replaces: none
+
+D-979 answers RC-7 of the planning round on 2026-12-21.
+
+## D-980 keeps the newest failed builds per application
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The config file sets how many failed builds an application keeps, 20 by default. Released rows stay forever. Lifecycle rules remove only their bundle.
+- Rejected: Failed builds forever.
+- Replaces: none
+
+D-980 answers RC-8 of the planning round on 2026-12-21.
+
+## D-981 gives slot 0.1.0 only the columns of its export
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A slot row holds the organisation, the application, the landscape, and the release. It stays unique per application and landscape. The values digest and the promotion sequence come with M3 and M4.
+- Rejected: Columns that nothing reads yet.
+- Replaces: none
+
+D-981 answers RC-9 of the planning round on 2026-12-21.
+
+## D-982 applies the registry rules to every OCI pull of the builder
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The rules cover images, `oci://` chart dependencies, and OCM images.
+- Rejected: Images only.
+- Replaces: none
+
+D-982 answers RG-1 of the planning round on 2026-12-21.
+
+## D-983 sets the network rules of registries in the config file
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The installation config file holds `builder.registries`. It lists private hosts the builder may reach, each with an optional CA file. It maps a host to a mirror, without a credential. The manifest keeps the original reference. No list limits the public hosts.
+- Rejected: An allow-list of public hosts. Private addresses without an entry.
+- Replaces: none
+
+D-983 answers RG-2, RG-3, RG-4, and RG-10 of the planning round on 2026-12-21.
+
+## D-984 lets a project configure registries with patterns and credentials
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A project lists registries. Each entry holds a host pattern and a credential. The page Project settings › Registries manages them. A pull uses the credential of the entry that matches its host. Without a match, a pull from `ghcr.io` uses the credential of the chart repository. Every other pull goes without a credential. A credential reaches only hosts its pattern matches, and never a redirect target.
+- Rejected: Public registries and the GitHub registry only. A fallback from a credential to an anonymous pull.
+- Replaces: D-951 in part
+
+D-984 answers RG-6 to RG-9 and RG-15 of the planning round on 2026-12-21.
+
+## D-985 reads an image reference by the standard grammar
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A bare `nginx` means `docker.io/library/nginx`. The aliases of Docker Hub count as one host. The builder refuses `localhost`.
+- Rejected: A grammar of its own.
+- Replaces: none
+
+D-985 answers RG-5 of the planning round on 2026-12-21.
+
+## D-986 resumes a pull with what the store holds
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A rate limit ends the attempt, and the jobs backoff retries it. The next attempt checks what the store already holds and downloads only the missing blobs. The last failure names the registry and its reset time.
+- Rejected: A wait inside the attempt. A retry that downloads everything again.
+- Replaces: none
+
+D-986 answers RG-11 of the planning round on 2026-12-21.
+
+## D-987 names both causes of a denied pull
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A denied pull ends at once. Its message reads "does not exist or needs a credential", plus the next step.
+- Rejected: "does not exist".
+- Replaces: none
+
+D-987 answers RG-12 of the planning round on 2026-12-21.
+
+## D-988 lets a project choose to copy images or use them from the source
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A project setting `images: copy | source` holds the choice of D-154, `copy` by default. M2 copies images into the store.
+- Rejected: A field per application. A pin without a copy until references get rewritten.
+- Replaces: none
+
+D-988 answers RG-13 and RG-14 of the planning round on 2026-12-21.
+
+## D-989 places the registries spec beside the builder
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The term is "source registry". The glossary entry "Registry" becomes "Component registry". The spec lives at `controlplane/builder/internal/registry/SPEC.md`. It covers the pulls of the builder. One line says that landscapes pull with their own pull secret (D-363, D-364). Vault for credentials comes later (D-005, D-054).
+- Rejected: A spec of the whole repository.
+- Replaces: none
+
+D-989 answers RG-16 to RG-18 of the planning round on 2026-12-21.
