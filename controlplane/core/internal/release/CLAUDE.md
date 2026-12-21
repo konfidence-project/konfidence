@@ -11,6 +11,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A match on a row in `building` or `signing` fails the attempt with `aborted`. A removed bundle never matches.
 - The broker hook of `BuildRelease` sets `failed` and copies the public message. `RetryJob` sets `building` again.
 - The manifest field `created_at` is the row's `created_at`, the build start. `released_at` serves the display only.
+- `FinishRelease` answers `aborted` when a newer keyset got published during the signature (D-1001).
 - The envelope pointer counts as a reference, so a removed bundle keeps its envelope.
 - `blob` calls `MarkBundleRemoved`, `SetKeptByHand`, `SwitchEnvelope`, and `DeleteFailedBuilds`. `release` never imports `blob`.
 - `core.builder.keepFailed` keeps 20 failed rows per application by default, from 1 to 100.

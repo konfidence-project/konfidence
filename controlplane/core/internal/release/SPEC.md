@@ -1,6 +1,6 @@
 # Release specification
 
-**Version:** 0.1.0 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996
+**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001
 **Implementation plan:** plan 12 builds sections 4 and 5 in part (D-990). M2a builds the rest.
 
 The capability `release` owns every build and every release of an application, one row per release number.
@@ -186,7 +186,8 @@ type Build struct {
 - write the signed-commit mark of each commit row, once M2c checks signatures,
 - link the blobs, enqueue `SignRelease`, and complete `BuildRelease` (D-555).
 
-`FinishRelease` (signer spec §9) MUST, in one transaction:
+`FinishRelease` (signer spec §9) MUST answer `aborted` when the keyset of the signature is no longer current (D-1001).
+The signer then signs again with the current keyset. Otherwise `FinishRelease` MUST, in one transaction:
 
 - move the row from `signing` to `released`,
 - store `manifest_digest`, `envelope_blob_id`, `keyset_id`, and `released_at = now()`,
@@ -334,13 +335,12 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | add a field to the build record | yes | Old rows lack it. The signer reads only fields of the manifest. |
 | add a filter field to `ListReleases` | yes | Old clients send none. |
 
-## 13. Version 0.1.0 does not cover these cases
+## 13. Version 0.1.1 does not cover these cases
 
 - Deleting an application, and what happens to its releases.
 - `CreateRelease` with a chosen commit per repository.
 - The death and retry of `SignRelease`, and of a row that stays in `signing`.
 - The retry of a dead `BuildRelease` whose row the cleanup removed.
-- A `FinishRelease` that signed with a keyset that is no longer current.
 - Where the staged envelopes of a rotation live until `PublishKeyset`.
 - The place and the readers of the build log (section 10).
 - The event "new release" and the notice "bundle done" (D-528, D-704).
