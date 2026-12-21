@@ -1,6 +1,6 @@
 # Release specification
 
-**Version:** 0.1.1 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001
+**Version:** 0.1.2 · **Status:** draft · **Decisions:** D-032, D-495, D-502, D-508, D-761, D-905, D-906, D-911. Also D-974 to D-980, D-990 to D-996, D-1001
 **Implementation plan:** plan 12 builds sections 4 and 5 in part (D-990). M2a builds the rest.
 
 The capability `release` owns every build and every release of an application, one row per release number.
@@ -122,7 +122,10 @@ CREATE TYPE release.signature AS ENUM ('unchecked', 'unsigned', 'signed');
 
 | Table | Columns | Reader |
 | --- | --- | --- |
-| `release.release` | `id`, `organisation_id`, `project_id`, `application_id`, `number`, `state`, `kept_by_hand`, `bundle_removed_at`, `envelope_blob_id`, `manifest_digest`, `created_at` | `blob`, `slot` |
+| `release.release` | `id`, `organisation_id`, `project_id`, `application_id`, `number`, `state`, `kept_by_hand`, `bundle_removed_at`, `envelope_blob_id`, `manifest_digest`, `created_at` | `blob`, `slot`, `registry` |
+
+- `registry` MUST find the application and the project of a build through this export (registry entry spec §8).
+  The job `BuildRelease` names the release row, and the row names both.
 
 ## 5. StartBuild creates a build in the transaction of its cause
 
@@ -335,7 +338,7 @@ Each test guards an outcome that a person or an operator notices (TC-39).
 | add a field to the build record | yes | Old rows lack it. The signer reads only fields of the manifest. |
 | add a filter field to `ListReleases` | yes | Old clients send none. |
 
-## 13. Version 0.1.1 does not cover these cases
+## 13. Version 0.1.2 does not cover these cases
 
 - Deleting an application, and what happens to its releases.
 - `CreateRelease` with a chosen commit per repository.

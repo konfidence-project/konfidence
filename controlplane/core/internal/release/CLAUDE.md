@@ -13,6 +13,7 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The manifest field `created_at` is the row's `created_at`, the build start. `released_at` serves the display only.
 - `FinishRelease` answers `aborted` when a newer keyset got published during the signature (D-1001).
 - The envelope pointer counts as a reference, so a removed bundle keeps its envelope.
+- `blob`, `slot`, and `registry` read rows only through `exports.sql`. `registry` finds the application of a build there.
 - `blob` calls `MarkBundleRemoved`, `SetKeptByHand`, `SwitchEnvelope`, and `DeleteFailedBuilds`. `release` never imports `blob`.
 - `core.builder.keepFailed` keeps 20 failed rows per application by default, from 1 to 100.
 - Log IDs and numbers only. Never log a ref, an image reference, or a failure message.
