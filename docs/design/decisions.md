@@ -10041,3 +10041,183 @@ D-950 answers R-1 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-951 answers B-2 of the planning round on 2026-12-21.
+
+## D-952 cuts M2 into seven slices
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: M2 builds in seven slices: M2a store, M2b keysets, M2c chart to release, and M2d images. Then M2e sandbox, M2f sign release, and M2g pages. M2a and M2b run in parallel after plan 12. M2c follows M2a. M2d, M2e, and M2f follow M2c. M2g comes last.
+- Rejected: Three slices for store, signer, and builder. The builder alone outgrows the largest merged slice.
+- Replaces: none
+
+D-952 answers SZ-1 of the planning round on 2026-12-21.
+
+## D-953 moves three parts out of M2
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: OCM components get a slice of their own after M2. `CheckValues` moves to the values rollout of M3 and M4. The values pages ride along with M2g.
+- Rejected: All three inside M2.
+- Replaces: none
+
+D-953 answers SZ-2 of the planning round on 2026-12-21.
+
+## D-954 tests the store against a real S3 server from the start
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Every test of the store runs against MinIO from M2a on, the refused uploads included. No test fakes S3. Tests of a running release and of a bridge fetch move to M4. M4 writes slots and runs a bridge.
+- Rejected: A manual check against S3 before M5.
+- Replaces: none
+
+D-954 answers SZ-3 of the planning round on 2026-12-21.
+
+## D-955 keeps the lifecycle override in a table and the preview in a token
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: A table of the capability `blob` holds the lifecycle override of a project. The cleanup preview travels as a signed token, and nothing stores it.
+- Rejected: Columns on the project row. A stored preview.
+- Replaces: none
+
+D-955 answers RC-10 of the planning round on 2026-12-21.
+
+## D-956 takes the render inputs from the config file
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The installation config file sets the Kubernetes version, the release name, and the namespace of a render. Each key has a default.
+- Rejected: Fields on the application for now.
+- Replaces: none
+
+D-956 answers RC-11 of the planning round on 2026-12-21.
+
+## D-957 builds grants in M3 without deploys
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: M3 builds the grant table, `Decide`, `ListGrants`, `SetDeployMode`, and the report of the bridge. Tests seed grant requests through `RequestIfMissing`. Tests that need a deploy move to M4.
+- Rejected: A minimal slot write in M3.
+- Replaces: none
+
+D-957 answers LS-1 of the planning round on 2026-12-21.
+
+## D-958 builds the pages of M3 with its API
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: M3 builds the pairing screen, the approval, the switch of the deploy mode, and the list of grants. Figma frames come first (D-816).
+- Rejected: An API without pages.
+- Replaces: none
+
+D-958 answers LS-2 of the planning round on 2026-12-21.
+
+## D-959 builds the bridge login in M3
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: M3 builds `Challenge`, `Authenticate`, and the bridge tokens of the issuer.
+- Rejected: An unauthenticated grant report.
+- Replaces: none
+
+D-959 answers LS-3 of the planning round on 2026-12-21.
+
+## D-960 adds a protocol fake of the bridge for control-plane tests
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The package `bridge/bridgefake` speaks the bridge protocol without a cluster. A thin binary wraps it, so tests drive it as a black box. One instance is one landscape. Tests orchestrate every step. In M3 it fakes `Enrol`, `Challenge`, `Authenticate`, and the grant report. Later slices extend it. Bridge and end-to-end tests keep the real bridge with the fake adapter.
+- Rejected: Only the real bridge with the fake adapter. A fake under `internal/`. The whole protocol at once.
+- Replaces: D-160 for tests of the control plane
+
+D-960 answers LS-4 to LS-8 of the planning round on 2026-12-21.
+
+## D-961 lets the operator approve or refuse a project, or approve every project
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Each entry of `spec.grants` carries `decision: approved` or `decision: refused`. One entry approves every project, now and later. The landscape policy holds that entry by default.
+- Rejected: A separate list of refusals. Refusals per slot only. A default that waits for each project.
+- Replaces: none
+
+D-961 answers LS-9 and LS-12 of the planning round on 2026-12-21.
+
+## D-962 sends the decisions of the operator as one signed set
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The bridge sends the full set of decisions on each change. A new call `ReportGrants` carries it in an envelope that the bridge key signs. `Decide` inserts a grant for a project without a request, so `requested_by_application_id` turns nullable. The core ignores a project of another organisation or an unknown project, logs its ID, and answers success. A project missing from a later set keeps its grant.
+- Rejected: Single events. An unsigned field of `SyncRequest`. A refusal of the whole report.
+- Replaces: none
+
+D-962 answers LS-10 to LS-14 of the planning round on 2026-12-21.
+
+## D-963 drops the permission grant.request
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The access spec, `roles.go`, and the web drop `grant.request`. The first deploy requests a grant (D-831), and nothing else does (D-773).
+- Rejected: A request by a person for a landscape that no application targets.
+- Replaces: D-443
+
+D-963 answers LS-15 and LS-16 of the planning round on 2026-12-21.
+
+## D-964 issues the one-time code through its own call
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `IssueEnrolmentCode` returns a code for a pending landscape and drops a key that arrived earlier. A code holds at least 128 bits, and the core stores its hash only. It lasts 24 h by default, set in the config file. `Enrol` may repeat with the same code and key. It answers `failed_precondition` while it waits, and the landscape ID once enrolled. Another key gets `permission_denied`. `EnrolState.PENDING` goes away.
+- Rejected: The code in the answer of `CreateLandscape`. A code that dies on its first use.
+- Replaces: none
+
+D-964 answers LS-17 to LS-20 of the planning round on 2026-12-21.
+
+## D-965 stops a bridge whose connection mode differs
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The core answers `invalid_argument` with the reason `CONNECTION_MODE_MISMATCH` and both modes. The code stays unused. The bridge exits with a non-zero code.
+- Rejected: `failed_precondition`, which the bridge retries forever.
+- Replaces: none
+
+D-965 answers LS-21 of the planning round on 2026-12-21.
+
+## D-966 leaves the approval of an enrolment to Administrators
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: Only an Administrator approves an enrolment. The confirmation of an Administrator approves it at once. A confirmation before `Enrol` gets `failed_precondition`. An approval under open enrolment gets `failed_precondition`. An approval may come before the confirmation, and the landscape enrols once both exist.
+- Rejected: Two steps on one permission. A second person who must differ from the first.
+- Replaces: none
+
+D-966 answers LS-22 and LS-23 of the planning round on 2026-12-21.
+
+## D-967 builds approved enrolment only, and shows each wait
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: M3 builds approved enrolment only. Open enrolment gets a slice of its own. A pending landscape shows three derived fields: key received, confirmed, and approved.
+- Rejected: An RPC for the enrolment rule now. More values of the state enum.
+- Replaces: none
+
+D-967 answers LS-24 and LS-25 of the planning round on 2026-12-21.
+
+## D-968 returns the keysets at enrolment from M3 on
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: `EnrolResponse` carries the keyset chain of the organisation from M3 on, so the bridge pins it at enrolment. M3 therefore follows M2b.
+- Rejected: No keysets until the slice "trust on both ends".
+- Replaces: none
+
+D-968 answers LS-26 of the planning round on 2026-12-21.
+
+## D-969 takes a fingerprint as 64 hex characters
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The pairing screen takes a fingerprint as 64 hex characters, in any case.
+- Rejected: A `sha256:` prefix.
+- Replaces: none
+
+D-969 answers LS-27 of the planning round on 2026-12-21.
