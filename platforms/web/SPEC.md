@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.10.1 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963
+**Version:** 0.10.2 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999
 **Implementation plan:** `docs/plans/11-application-wizard.md`
 
 The web UI is the browser client of the control plane.
@@ -254,7 +254,8 @@ Project settings                       (pinned to the bottom)
 | `/<slug>/projects/<p>/insights/metrics`, `…/insights/audit` | Inactive pages | D-790, D-800 |
 | `/<slug>/projects/<p>/settings/general` | Name and description of the project | D-777, D-783 |
 | `/<slug>/projects/<p>/settings/people` | The people of the project, and the invite dialog | D-777, D-792 |
-| `/<slug>/projects/<p>/settings/{repositories,values,registries,bundle-store,workload-identity}` | Inactive pages | D-786 |
+| `/<slug>/projects/<p>/settings/registries` | The registry entries and the image mode of the project. An inactive page until its Figma frame exists | D-816, D-984, D-999 |
+| `/<slug>/projects/<p>/settings/{repositories,values,bundle-store,workload-identity}` | Inactive pages | D-786 |
 | `/<slug>/settings/members` | Members, with the tabs Members and Invites | D-778, D-784 |
 | `/<slug>/settings/members/<m>` | One member | D-778, D-785 |
 | `/<slug>/settings/roles` | The permissions of each role, read-only | D-779 |
@@ -1000,7 +1001,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.10.1 does not cover these cases
+## 13. Version 0.10.2 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
 - A check of a new password against common passwords (D-683).
@@ -1009,6 +1010,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - The account settings beyond an empty Overview. P4c builds them (D-749).
 - The removal of a project (D-777).
 - The content of Fleet, Insights, and the project sections after People (D-786, D-790).
+- The content of Registries, which waits for its Figma frame (D-816, D-999). Until then, the API changes entries and the image mode.
 - The SCIM mark, and the SCIM and single sign-on rules of the member page (D-795). They wait for SCIM (D-395).
 - Custom roles, group bindings, and service accounts (D-779).
 - The audit log, also the entry for "Log out everywhere" (D-794).
