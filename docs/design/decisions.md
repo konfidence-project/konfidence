@@ -11148,3 +11148,13 @@ D-1254 answers TL-11 to TL-13 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-1255 answers TL-15 to TL-20 of the planning round on 2026-12-21.
+
+## D-1256 keeps the audit log out of the MVP
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The audit log comes after the MVP, together with the transparency log. In the MVP, the domain rows record who acted. A release records whether a person or a scan started it, and a promotion records its author. Q-398 stays open.
+- Rejected: An audit log in the MVP as the replacement for the transparency log.
+- Replaces: none
+
+D-1256 answers LOG-4 of the planning round on 2026-12-21.
