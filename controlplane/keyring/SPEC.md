@@ -1,6 +1,6 @@
 # Keyring specification
 
-**Version:** 0.6.0 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-669, D-673, D-675, D-684, D-711, D-730 to D-732, D-734, D-735, D-741, D-764 to D-771, D-773, D-913. Also D-998, D-999, D-1007, D-1018, D-1022
+**Version:** 0.6.1 · **Status:** draft · **Decisions:** D-079, D-152, D-191, D-353, D-453, D-488, D-489, D-554, D-556, D-557. Also D-661 to D-663, D-669, D-673, D-675, D-684, D-711, D-730 to D-732, D-734, D-735, D-741, D-764 to D-771, D-773, D-913. Also D-998, D-999, D-1007, D-1018, D-1022, D-1034
 **Implementation plan:** `docs/plans/07-keyring-envelope.md`
 
 The keyring uses every secret key of an installation for the core, and holds only the key that wraps them.
@@ -412,7 +412,7 @@ message SealGitHubAppTokenResponse {
 | an `Unlock` that fails by section 6.1, or by a key file that breaks section 5.4 | `failed_precondition` | none |
 | the KEK file cannot be created | `internal` | none |
 | GitHub refuses the JWT or the installation, or a repository is outside it (`401`, `403`, `404`, `422`) | `failed_precondition` | `GITHUB_REFUSED` |
-| GitHub does not answer within 10 s, or answers `5xx` or `429` | `unavailable` | none |
+| GitHub does not answer within 4 s, or answers `5xx` or `429` | `unavailable` | none |
 
 ### 6.5 SealForWorker hands a secret to one job, never to the core
 
@@ -447,7 +447,7 @@ core ◄── sealed token, expires_at
 - It MUST call `POST https://api.github.com/app/installations/{installation_id}/access_tokens` with `Authorization: Bearer <JWT>`.
 - The call MUST send `Accept: application/vnd.github+json` and a fixed `X-GitHub-Api-Version` of the GitHub REST API.
 - The body MUST name `repositories` and exactly one permission: `{"contents": "read"}` or `{"packages": "read"}`.
-- The call MUST time out after 10 s, refuse a redirect, and verify TLS against the roots of the system.
+- The call MUST time out after 4 s (D-1034), refuse a redirect, and verify TLS against the roots of the system.
 - The keyring MUST seal the token as `SealForWorker` does, and return the seal with `expires_at`.
 - It MUST NOT cache a token. Every call gets a new token, which GitHub limits to 1 h.
 - It MUST NOT return, log, or put into an error the App key, the JWT, or the token. A GitHub answer body MUST stay out of errors.

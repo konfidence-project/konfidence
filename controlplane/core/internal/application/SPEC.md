@@ -1,6 +1,6 @@
 # Application specification
 
-**Version:** 0.4.0 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916, D-921, D-923, D-924, D-929 to D-932, D-936, D-939. Also D-1019
+**Version:** 0.4.1 · **Status:** draft · **Decisions:** D-019, D-032, D-077, D-097, D-118, D-124, D-144, D-418, D-501, D-502, D-506. Also D-511, D-523, D-541, D-638, D-821 to D-826, D-829, D-830, D-835 to D-837, D-839 to D-841, D-843, D-915, D-916, D-921, D-923, D-924, D-929 to D-932, D-936, D-939. Also D-1019
 **Implementation plan:** `docs/plans/11-application-wizard.md`
 
 The capability `application` owns the applications of a project with their sources and their rollout graph.
@@ -134,7 +134,8 @@ type Application struct {
 // Find returns the application, or ErrNotFound. An application of another project is ErrNotFound (D-639).
 func Find(ctx context.Context, q db.Reader, projectID, id uuid.UUID) (Application, error)
 
-// Sources returns the sources of an application, ordered by rank. The scan handler calls it.
+// Sources returns the sources of an application, ordered by rank. GetApplication calls it.
+// repository reads the exported columns of application.source in its own SQL instead (D-1025).
 func Sources(ctx context.Context, q db.Reader, applicationID uuid.UUID) ([]Source, error)
 
 // Graph returns the rings, their members, and the edges. The promoter calls it and writes nothing.

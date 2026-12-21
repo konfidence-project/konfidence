@@ -10776,7 +10776,7 @@ D-1024 answers SG-8 of the spec gate of plan 12 on 2026-12-21.
 
 - Date: 2026-12-21
 - Stage: 8
-- Decision: `repository.ref_tip` holds the tip of each repository and ref. `repository.path_state` holds the object ID of each application, repository, ref, and path, or "missing". A new application therefore has no state, even on a path that another application reads. `RecordScan` reads the configured paths of each application through `application.Sources` and compares them. `GetScan` names no recorded tip for a ref with an unrecorded path, so the scanner fetches it.
+- Decision: `repository.ref_tip` holds the tip of each repository and ref. `repository.path_state` holds the object ID of each application, repository, ref, and path, or "missing". A new application therefore has no state, even on a path that another application reads. `RecordScan` reads the configured paths of each application from the exported columns of `application.source`, in its own SQL, and compares them. `application` already imports `repository`, so a call of `application.Sources` would close a cycle. `GetScan` names no recorded tip for a ref with an unrecorded path, so the scanner fetches it.
 - Rejected: Path states in `application`, which `RecordScan` would then write across the boundary of D-1016.
 - Replaces: none
 
@@ -10816,7 +10816,7 @@ D-1028 answers SG-12 of the spec gate of plan 12 on 2026-12-21.
 
 - Date: 2026-12-21
 - Stage: 8
-- Decision: The exit check of plan 12 finds the job `BuildRelease` through the public `ListJobs`, scoped to the application. It reads the number and the commit rows with SQL in the test of the core, as a stated exception. M2a moves these checks to `GetRelease` and `ListReleases` and drops the exception.
+- Decision: The exit check of plan 12 finds the job `BuildRelease` through the public `ListJobs`, scoped to the application. It reads the number and the commit rows with SQL, as a stated exception. The exception covers the test of the core and the end-to-end test of `cmd/konfidence`, which already may import a driver. M2a moves these checks to `GetRelease` and `ListReleases` and drops the exception.
 - Rejected: `GetRelease` in plan 12.
 - Replaces: none
 
@@ -10920,3 +10920,22 @@ D-1105 answers an annotation on frame R2 in the Figma round of M2 on 2026-12-21.
 - Replaces: none
 
 D-1106 answers FR-8 to FR-13 and the annotations on R1 to R3 in the Figma round of M2.
+## D-1033 binds a sealed scan credential to the ID of its job
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The `info` of a seal for a scan holds the bytes `konfidence.scan.v1:` followed by the job ID as text. The core takes the job ID from the lease of `GetScan`. The scanner takes it from the job it runs. Both sides build `info` without a field of the protocol.
+- Rejected: `info` as a field of `GetScanResponse`, which lets a core bind a seal to another job.
+- Replaces: none
+
+D-1033 answers finding 8 of the plan adversary of plan 12 on 2026-12-21.
+
+## D-1034 limits the GitHub call of the keyring to 4 s
+
+- Date: 2026-12-21
+- Stage: 8
+- Decision: The call of `SealGitHubAppToken` to GitHub times out after 4 s. A keyring call of the core carries a deadline of 5 s (D-557), so a slow GitHub ends as `unavailable` and not as a deadline of the core.
+- Rejected: A deadline of 15 s for this one call, which adds an exception to D-557.
+- Replaces: the 10 s timeout of D-1018
+
+D-1034 answers finding 13 of the plan adversary of plan 12 on 2026-12-21.

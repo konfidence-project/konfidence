@@ -1,6 +1,6 @@
 # Scanner specification
 
-**Version:** 0.3.0 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030
+**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-011, D-018, D-034, D-146, D-490, D-492, D-496, D-501 to D-505. Also D-519 to D-522, D-525, D-529 to D-531, D-553, D-555. Also D-974, D-977, D-990, D-991, D-735, D-1009, D-1016. Also D-1018 to D-1022, D-1025 to D-1028, D-1030, D-1033
 **Implementation plan:** `docs/plans/12-scanner.md`
 
 The scanner finds out which applications changed in Git and reports them to the core.
@@ -195,6 +195,8 @@ A later slice builds this section (D-1020). Plan 12 builds no webhook.
 - The core MUST hand over a token or an SSH key only through `SealForWorker` of the keyring (keyring spec §6.5).
 - For a GitHub App, the core MUST call `SealGitHubAppToken` with the name of the repository and `CONTENTS_READ`.
 - Over HTTPS, the scanner MUST send a token as the password of `x-access-token`, through a credential helper on a pipe.
+- `info` of the seal MUST hold `konfidence.scan.v1:` followed by the job ID as text (D-1033).
+  The core takes the job ID from the lease of `GetScan`, and the scanner from its job.
 - The scanner MUST open the seal with its private job key, and keep both in memory only.
 - It MUST NOT write a credential to disk, to a log, to a command line, or into a Git URL.
 - For SSH, it MUST accept only the host keys of GitHub that ship with Konfidence (D-034, D-504).
