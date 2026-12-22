@@ -86,6 +86,10 @@ The runner uses the current kubeconfig context. Override it with `--kubeconfig`.
 Use `--timeout` (default `30s`) and `--cleanup-timeout` (default `15s`) to adjust
 timeouts. See `run --help` for all options.
 
+`--timeout` must exceed the fixed 10-second observation window, regardless of the
+label filter. Shorter or equal values are rejected before setup; allow additional
+time for setup and reconciliation.
+
 Select tests with `--label-filter '0026'`, a set with
 `--label-filter '0026 || 0027'`, or the whole target group with
 `--label-filter 'DeploymentTarget'`. Omit the flag to run all tests.

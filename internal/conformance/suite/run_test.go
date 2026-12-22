@@ -28,5 +28,11 @@ func registerRunImplementationSpecs() {
 			ginkgo.Entry("zero", time.Duration(0)),
 			ginkgo.Entry("negative", -time.Second),
 		)
+		ginkgo.It("rejects impossible observation timing before constructing a Ginkgo tree", func() {
+			options := DefaultOptions()
+			options.Timeout = foreignTargetObservation
+			_, err := Run(context.Background(), nil, options)
+			gomega.Expect(err).To(gomega.MatchError(gomega.ContainSubstring("fixed 10s observation window")))
+		})
 	})
 }

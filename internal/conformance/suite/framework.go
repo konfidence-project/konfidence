@@ -48,7 +48,7 @@ func runFramework(environment *Environment, options Options, register func(*Envi
 	if err := environment.Context.Err(); err != nil {
 		return Result{}, err
 	}
-	if err := options.Validate(); err != nil {
+	if err := options.validateFrameworkOptions(); err != nil {
 		return Result{}, err
 	}
 	environment.options = options
