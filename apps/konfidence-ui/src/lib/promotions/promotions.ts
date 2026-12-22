@@ -38,11 +38,31 @@ const promotionReasonError = (value: string): string | undefined => {
   return undefined;
 };
 
-const statusLabel = (promotion: Promotion): string =>
-  promotion.status === "InProgress" ? "In progress" : (promotion.status ?? "Unknown");
+const displayStatus = (promotion: Promotion): Promotion["status"] =>
+  promotion.override?.type === "Reject" ? "Rejected" : promotion.status;
+
+const statusLabel = (promotion: Promotion): string => {
+  const status = displayStatus(promotion);
+  return status === "InProgress" ? "In progress" : (status ?? "Unknown");
+};
+
+const STATUS_ICONS: Record<NonNullable<Promotion["status"]>, string> = {
+  Blocked: "media-pause",
+  InProgress: "synchronize",
+  Ready: "arrow-right",
+  Rejected: "decline",
+  Succeeded: "accept",
+  Superseded: "redo",
+  Waiting: "history",
+};
+
+const statusIcon = (promotion: Promotion): string => {
+  const status = displayStatus(promotion);
+  return status ? STATUS_ICONS[status] : "question-mark";
+};
 
 const statusTone = (promotion: Promotion): string => {
-  switch (promotion.status) {
+  switch (displayStatus(promotion)) {
     case "Waiting": {
       return "queued";
     }
@@ -127,6 +147,7 @@ export {
   promotionReasonError,
   landscapeLabel,
   referenceLabel,
+  statusIcon,
   statusLabel,
   statusTone,
   toPromotionGroup,

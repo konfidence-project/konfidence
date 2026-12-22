@@ -38,13 +38,22 @@ test("uses the promotions-list presentation for the same promotion in the Landsc
   );
   await expect(panel.getByRole("button", { exact: true, name: "Approve" })).toBeEnabled();
   await expect(panel.getByRole("button", { exact: true, name: "Reject" })).toBeEnabled();
+  const openInPromotions = panel.getByRole("link", { name: "Open in Promotions" });
+  await expect(openInPromotions).toBeVisible();
+  await expect(openInPromotions).toHaveAttribute("href", listPath);
   await page.screenshot({
     animations: "disabled",
     path: testInfo.outputPath("landscape-aligned-details.png"),
   });
+  await openInPromotions.click();
+  await expect(page).toHaveURL(listPath);
+  await expect(page.getByRole("heading", { exact: true, name: "Promotions" })).toBeVisible();
+  await expect(
+    panel.getByRole("heading", { exact: true, name: "promo-dev-to-test-2" }),
+  ).toBeVisible();
 });
 
-test("shows the newest open promotion of the current connection and closes when no matching candidate remains", async ({
+test("shows the open promotion, keeps its completed result visible, and closes when no matching candidate remains", async ({
   page,
 }, testInfo) => {
   await page.clock.install();
@@ -110,15 +119,48 @@ test("shows the newest open promotion of the current connection and closes when 
   );
   await signIn(page, PATH, PATH);
   const panel = page.getByTestId("side-panel");
+  await expect(
+    page.getByRole("button", {
+      name: "View promotion details from dev to test: Waiting",
+    }),
+  ).toBeVisible();
   await expect(panel).toContainText("current");
+  await expect(panel.getByRole("link", { name: "Open in Promotions" })).toHaveAttribute(
+    "href",
+    "/projects/payments-platform/promotions?promotionId=current&embedded=1",
+  );
   await expect(panel).toContainText("landscape-artifact");
   await expect(panel).not.toContainText("wrong");
   await expect(
     panel.getByRole("heading").filter({ hasText: /^(?:Info|Artifact Changes|Feature Toggles)$/ }),
   ).toHaveText(["Info", "Artifact Changes", "Feature Toggles"]);
   await page.screenshot({ path: testInfo.outputPath("landscape-promotion-layout.png") });
+  config = {
+    ...config,
+    promotions: config.promotions.map((promotion) =>
+      promotion.id === "current" ? { ...promotion, status: "Succeeded" } : promotion,
+    ),
+  };
+  await page.clock.runFor(10_000);
+  await expect(
+    page.getByRole("button", {
+      name: "View promotion details from dev to test: Succeeded",
+    }),
+  ).toBeVisible();
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("current");
+  await expect(panel.getByRole("region", { name: "Promotion information" })).toContainText(
+    "Succeeded",
+  );
+  await expect(page).toHaveURL(PATH);
+  await page.screenshot({ path: testInfo.outputPath("landscape-promotion-succeeded.png") });
   config = { ...config, promotions: [] };
   await page.clock.runFor(10_000);
   await expect(panel).toBeHidden();
+  await expect(
+    page.getByRole("img", {
+      name: "Promotion from dev to test: No promotions yet",
+    }),
+  ).toBeVisible();
   await expect(page).toHaveURL("/projects/payments-platform/landscape?embedded=1&custom=retained");
 });

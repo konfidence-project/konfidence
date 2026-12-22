@@ -1,5 +1,7 @@
 /* oxlint-disable eslint/max-statements, typescript/prefer-for-of -- Layering is a linear fixed-point relaxation; the indexed pass counter and the accumulation steps read more clearly kept together than split apart. */
 import type { Landscape, Stage, VectorPromotionConfig } from "#lib/konfidence-api/types.ts";
+import { currentFlowPromotion } from "#lib/promotions/current-flow-promotion.ts";
+import type { Promotion } from "#lib/promotions/promotions.ts";
 
 // A stage placed on the promotion graph. `column` is the topological depth in
 // the promotion DAG (0 = origin/"dev" on the left, higher = closer to "prod" on
@@ -25,6 +27,7 @@ interface EmptyLandscapePlacement {
 interface StageEdge {
   // The promotion config id; also the value carried in the promotion URL param.
   id: string;
+  promotion: Promotion | undefined;
   sourceStageKey: string;
   targetStageKey: string;
   sourceName: string;
@@ -138,6 +141,7 @@ const buildEdges = (
         seen.add(id);
         edges.push({
           id,
+          promotion: currentFlowPromotion(config),
           sourceName: config.source.name,
           sourceStageKey,
           targetName: config.target.name,

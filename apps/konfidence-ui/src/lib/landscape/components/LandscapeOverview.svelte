@@ -21,8 +21,7 @@
     import { StageView, stageViewKey } from "#lib/landscape/stage-view.svelte.ts";
     import { panelDimensions } from "#lib/shell/panelDimensions.svelte.ts";
     import { createDesktopPanelViewport } from "#lib/shell/panelPresentation.svelte.ts";
-    import { projectLandscapeUrl } from "#lib/projects/url.ts";
-    import { currentFlowPromotion } from "#lib/promotions/current-flow-promotion.ts";
+    import { projectLandscapeUrl, projectPromotionUrl } from "#lib/projects/url.ts";
     import { canChangePromotion } from "#lib/promotions/promotions.ts";
     import PromotionActions from "#lib/promotions/PromotionActions.svelte";
     import PromotionActionFeedback from "#lib/promotions/PromotionActionFeedback.svelte";
@@ -92,7 +91,7 @@
             ? undefined
             : promotionConfigs.find((config) => config.id === selectedPromotion.id),
     );
-    const selectedCandidate = $derived(selectedPromotionConfig ? currentFlowPromotion(selectedPromotionConfig) : undefined);
+    const selectedCandidate = $derived(selectedPromotion?.promotion);
 
     type CloseFocus = "trigger" | "canvas";
     const panelOpen = $derived(selectedStage !== undefined || selectedCandidate !== undefined);
@@ -216,8 +215,7 @@
     // Stage and promotion selections share one panel and replace the current
     // overlay history entry, so switching details does not add a close/reopen step.
     const selectPromotion = (promotionId: string, trigger: Element): void => {
-        const config = promotionConfigs.find(({ id }) => id === promotionId);
-        if (!config || !currentFlowPromotion(config)) {
+        if (!graph.edges.find(({ id }) => id === promotionId)?.promotion) {
             return;
         }
         lastTrigger = trigger;
@@ -291,7 +289,16 @@
     {/if}
 </section>
 
-{#snippet promotionFooter()}{#if selectedCandidate}<PromotionActions promotion={selectedCandidate} fallbackFocus={decisionFocus} />{/if}{/snippet}
+{#snippet promotionFooter()}
+    {#if selectedCandidate}
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <Button variant="ghost" href={projectPromotionUrl(projectId, selectedCandidate.id, embedded)}>
+                Open in Promotions <span aria-hidden="true">→</span>
+            </Button>
+            {#if canChangePromotion(selectedCandidate)}<PromotionActions promotion={selectedCandidate} fallbackFocus={decisionFocus} />{/if}
+        </div>
+    {/if}
+{/snippet}
 {#snippet stageToolbar()}
     {#if selectedStage}
         <!-- The negative margin lets the tab underline cover the toolbar divider. -->
@@ -308,7 +315,7 @@
     modal={!desktopPanelViewport.current}
     focusKey={panelFocusKey}
     bind:closeFocusElement={panelCloseFocus}
-    footer={selectedCandidate && canChangePromotion(selectedCandidate) ? promotionFooter : undefined}
+    footer={selectedCandidate ? promotionFooter : undefined}
     toolbar={stageView.version ? stageToolbar : undefined}
 >
     <div bind:this={feedbackTarget} class="contents"></div>

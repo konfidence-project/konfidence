@@ -55,6 +55,7 @@ describe("buildLandscapeGraph", () => {
     expect(graph.edges).toEqual([
       {
         id: "dev-to-test",
+        promotion: undefined,
         sourceName: "dev-a",
         sourceStageKey: stageKey("development", "dev-a"),
         targetName: "test-a",
@@ -62,12 +63,34 @@ describe("buildLandscapeGraph", () => {
       },
       {
         id: "test-to-prod",
+        promotion: undefined,
         sourceName: "test-a",
         sourceStageKey: stageKey("test", "test-a"),
         targetName: "prod-a",
         targetStageKey: stageKey("production", "prod-a"),
       },
     ]);
+  });
+
+  it("carries the same promotion that is displayed and opened from the connection", () => {
+    const promotionConfig = config(
+      "dev-to-test",
+      { landscape: "development", name: "dev-a" },
+      { landscape: "test", name: "test-a" },
+    );
+    const promotion = {
+      id: "successful",
+      source: promotionConfig.source,
+      status: "Succeeded",
+      target: promotionConfig.target,
+      vector: "v1",
+    } as const;
+    const graph = buildLandscapeGraph(
+      [landscape("development", "Development"), landscape("test", "Test")],
+      [stage("development", "dev-a"), stage("test", "test-a")],
+      [{ ...promotionConfig, promotions: [promotion] }],
+    );
+    expect(graph.edges[0]?.promotion).toBe(promotion);
   });
 
   it("keeps unpromoted stages in the origin column and stacks them alphabetically", () => {

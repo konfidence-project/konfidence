@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { EXPLICIT_APPROVAL_GATE } from "./gates.ts";
 import type { Promotion } from "./promotions.ts";
 import {
+  canChangePromotion,
   canExecutePromotionAction,
   promotionReasonError,
+  statusIcon,
+  statusLabel,
   statusTone,
   toPromotionGroup,
 } from "./promotions.ts";
@@ -114,5 +118,36 @@ describe("promotion status tones", () => {
     [undefined, "unknown"],
   ] as const)("renders %s as %s", (status, tone) => {
     expect(statusTone(promotion({ status }))).toBe(tone);
+  });
+});
+
+describe("promotion status presentation", () => {
+  it("treats a rejection override as rejected, not actionable waiting", () => {
+    const candidate = promotion({ gates: [{ state: "Pending", type: EXPLICIT_APPROVAL_GATE }] });
+    const rejected = promotion({
+      ...candidate,
+      override: { reason: "no", setAt: "2026-01-01T00:00:00Z", setBy: "user", type: "Reject" },
+    });
+    expect(statusLabel(rejected)).toBe("Rejected");
+    expect(statusTone(rejected)).toBe("error");
+    expect(statusIcon(rejected)).toBe("decline");
+    expect(canChangePromotion(rejected)).toBe(false);
+    expect(canExecutePromotionAction(rejected, "approve")).toBe(false);
+    expect(canExecutePromotionAction(candidate, "approve")).toBe(true);
+  });
+
+  it.each([
+    { icon: "history", label: "Waiting", status: "Waiting", tone: "queued" },
+    { icon: "arrow-right", label: "Ready", status: "Ready", tone: "queued" },
+    { icon: "synchronize", label: "In progress", status: "InProgress", tone: "promoting" },
+    { icon: "media-pause", label: "Blocked", status: "Blocked", tone: "error" },
+    { icon: "accept", label: "Succeeded", status: "Succeeded", tone: "healthy" },
+    { icon: "decline", label: "Rejected", status: "Rejected", tone: "error" },
+    { icon: "redo", label: "Superseded", status: "Superseded", tone: "neutral" },
+    { icon: "question-mark", label: "Unknown", status: undefined, tone: "unknown" },
+  ] as const)("presents $label distinctly", ({ status, label, tone, icon }) => {
+    expect(statusLabel(promotion({ status }))).toBe(label);
+    expect(statusTone(promotion({ status }))).toBe(tone);
+    expect(statusIcon(promotion({ status }))).toBe(icon);
   });
 });

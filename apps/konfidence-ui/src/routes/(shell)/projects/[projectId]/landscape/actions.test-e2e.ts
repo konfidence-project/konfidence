@@ -76,7 +76,7 @@ test("keeps mobile feedback keyboard-dismissible without closing details", async
   await expect(panel).toBeHidden();
   await expect(feedback).toBeVisible();
   await page
-    .getByLabel("View promotion details from dev-us30 to test-eu20", { exact: true })
+    .getByRole("button", { name: /^View promotion details from dev-us30 to test-eu20: / })
     .press("Enter");
   await expect(panel).toBeVisible();
   await expect(feedback).toBeVisible();
@@ -94,7 +94,7 @@ test("keeps mobile feedback keyboard-dismissible without closing details", async
   await expect(page).toHaveURL(path);
 });
 
-test("bypasses all gates from Landscape and closes details when the candidate finishes", async ({
+test("bypasses all gates from Landscape and keeps the completed promotion inspectable", async ({
   page,
 }, testInfo) => {
   await page.clock.install();
@@ -151,11 +151,19 @@ test("bypasses all gates from Landscape and closes details when the candidate fi
   ).toBeVisible();
   candidate.status = "Succeeded";
   await page.clock.runFor(10_000);
-  await expect(panel).toBeHidden();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Promotion information" })).toContainText(
+    "Succeeded",
+  );
+  await expect(panel.getByRole("button", { name: "More promotion actions" })).toHaveCount(0);
+  await expect(panel.getByRole("link", { name: "Open in Promotions" })).toHaveAttribute(
+    "href",
+    "/projects/payments-platform/promotions?promotionId=candidate&embedded=1",
+  );
   await expect(
     page.getByRole("status").filter({ hasText: "Gate bypass recorded for promotion candidate." }),
   ).toHaveCount(0);
-  await expect(page).toHaveURL("/projects/payments-platform/landscape?embedded=1&custom=retained");
+  await expect(page).toHaveURL(path);
 });
 
 test("keeps a rejection dialog pinned when polling selects a newer Landscape candidate", async ({
