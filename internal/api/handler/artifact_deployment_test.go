@@ -119,7 +119,7 @@ var _ = Describe("ArtifactDeployment lifecycle status", func() {
 		Entry("when ready", openapi.ArtifactDeploymentStatusReady, ready),
 		Entry("prefers stalled over ready", openapi.ArtifactDeploymentStatusStalled, ready, stalled),
 		Entry("prefers stalled over reconciling", openapi.ArtifactDeploymentStatusStalled, reconciling, stalled),
-		Entry("prefers ready over reconciling", openapi.ArtifactDeploymentStatusReady, reconciling, ready),
+		Entry("prefers reconciling over ready", openapi.ArtifactDeploymentStatusReconciling, ready, reconciling),
 	)
 })
 

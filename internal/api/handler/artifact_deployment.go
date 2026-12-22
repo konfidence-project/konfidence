@@ -90,14 +90,14 @@ func toArtifactDeploymentResponse(resolved artifactdeploymentdomain.ResolvedArti
 }
 
 func calculateArtifactDeploymentStatus(conditions []metav1.Condition) openapi.ArtifactDeploymentStatus {
-	// Prefer Stalled if a deployer reports conflicting lifecycle conditions.
+	// Prefer Stalled, then Reconciling, if a deployer reports conflicting lifecycle conditions.
 	switch {
 	case meta.IsStatusConditionTrue(conditions, konfidence.StalledCondition):
 		return openapi.ArtifactDeploymentStatusStalled
-	case meta.IsStatusConditionTrue(conditions, konfidence.ArtifactDeploymentReadyCondition):
-		return openapi.ArtifactDeploymentStatusReady
 	case meta.IsStatusConditionTrue(conditions, konfidence.ArtifactDeploymentReconcilingCondition):
 		return openapi.ArtifactDeploymentStatusReconciling
+	case meta.IsStatusConditionTrue(conditions, konfidence.ArtifactDeploymentReadyCondition):
+		return openapi.ArtifactDeploymentStatusReady
 	default:
 		return openapi.ArtifactDeploymentStatusPending
 	}
