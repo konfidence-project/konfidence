@@ -15,6 +15,8 @@
         closeLabel?: string;
         children: Snippet;
         footer?: Snippet;
+        /** Fixed controls between the header and the scrolling content. */
+        toolbar?: Snippet;
         resizer?: Snippet;
         headerAction?: Snippet;
         onClose?: () => void;
@@ -35,6 +37,7 @@
         closeLabel = "Close details",
         children,
         footer,
+        toolbar,
         resizer,
         headerAction,
         onClose,
@@ -174,6 +177,11 @@
                                     </Dialog.CloseTrigger>
                                 </div>
                             </header>
+                            {#if toolbar}
+                                <div class="shrink-0 border-b border-outline-subtle px-5" data-testid="{testid}-toolbar">
+                                    {@render toolbar()}
+                                </div>
+                            {/if}
                             <div class="flex-1 overflow-auto px-5 py-4">
                                 {@render children()}
                             </div>

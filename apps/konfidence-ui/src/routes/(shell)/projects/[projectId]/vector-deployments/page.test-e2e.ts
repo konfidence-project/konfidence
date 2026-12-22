@@ -7,10 +7,11 @@ const VECTOR_DEPLOYMENTS_PATH = `/projects/${PROJECT_ID}/vector-deployments`;
 const ARTIFACT_DEPLOYMENTS_PATH = `/projects/${PROJECT_ID}/artifact-deployments`;
 const EMPTY_VECTOR_DEPLOYMENTS_PATH = "/projects/identity-service/vector-deployments";
 const EXPECTED_ROW_COUNT = 3;
-const VECTOR_COMPONENT = "github.com/konfidence-project/example-app/vector";
-const VECTOR_REPOSITORY = "https://bp.common.repositories.cloud.sap/konfidence/delivery-vector";
+const VECTOR_COMPONENT = "delivery-vector";
+const VECTOR_REPOSITORY = "https://bp.common.repositories.cloud.sap/konfidence";
 const VECTOR_VERSION = "2026.9.29-201426000Z";
 const VECTOR_ID = "dev-us30-20260929-201426000Z";
+const COMPONENT_PREFIX = "github.com/konfidence-project/example-app";
 
 const setScenario = async (page: Page, scenario: string): Promise<void> => {
   await page.context().addCookies([
@@ -135,6 +136,74 @@ test.describe("vector deployments", () => {
 
     await expect(page).toHaveURL(
       `${ARTIFACT_DEPLOYMENTS_PATH}?vectorDeploymentId=dev-us30-20260929-201426000Z`,
+    );
+    await expect(page.getByTestId("artifact-row")).toHaveCount(2);
+  });
+
+  test("lists the artifacts of the vector with their deployment status", async ({ page }) => {
+    const contentRefs: string[][] = [];
+    const vectorDeploymentArtifactRequests: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.endsWith(`/projects/${PROJECT_ID}/vectors/content`)) {
+        contentRefs.push(url.searchParams.getAll("refs"));
+      }
+      if (
+        url.pathname.endsWith("/artifactDeployments") &&
+        url.searchParams.has("vectorDeploymentId")
+      ) {
+        vectorDeploymentArtifactRequests.push(request.url());
+      }
+    });
+    await gotoVectorDeployments(page);
+
+    await page.locator(`[data-row-id="${VECTOR_ID}"]`).click();
+
+    const artifacts = page.getByTestId("side-panel").getByRole("region", { name: "Artifacts (3)" });
+    await expect(artifacts).toBeVisible();
+    await expect(artifacts).toContainText(VECTOR_ID);
+    const rows = artifacts.getByRole("listitem");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText(`${COMPONENT_PREFIX}/payments-api`);
+    await expect(rows.nth(0)).toContainText(VECTOR_VERSION);
+    await expect(rows.nth(0)).toContainText("In progress");
+    await expect(rows.nth(1)).toContainText(`${COMPONENT_PREFIX}/payments-ui`);
+    await expect(rows.nth(1)).toContainText("In progress");
+    await expect(rows.nth(2)).toContainText(`${COMPONENT_PREFIX}/payments-worker`);
+    await expect(rows.nth(2)).toContainText("2026.9.23-110000000Z");
+    await expect(rows.nth(2)).toContainText("Not deployed");
+
+    expect(contentRefs).toEqual([[`${VECTOR_REPOSITORY}//${VECTOR_COMPONENT}:${VECTOR_VERSION}`]]);
+    // Deployments come from the table data that is already loaded.
+    expect(vectorDeploymentArtifactRequests).toEqual([]);
+  });
+
+  test("aggregates several deployments of one artifact in the panel", async ({ page }) => {
+    await gotoVectorDeployments(
+      page,
+      `${VECTOR_DEPLOYMENTS_PATH}?deployment=test-eu20-20260924-151030000Z`,
+    );
+
+    const rows = page
+      .getByTestId("side-panel")
+      .getByRole("region", { name: "Artifacts (2)" })
+      .getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText("3 deployments");
+    await expect(rows.nth(0)).toContainText("In progress");
+    await expect(rows.nth(1)).toContainText("Successful");
+  });
+
+  test("opens the artifact deployments of the panel's vector deployment", async ({ page }) => {
+    await gotoVectorDeployments(page, `${VECTOR_DEPLOYMENTS_PATH}?deployment=${VECTOR_ID}`);
+
+    await page
+      .getByTestId("side-panel")
+      .getByRole("link", { name: "View in Artifact Deployments" })
+      .click();
+
+    await expect(page).toHaveURL(
+      `${ARTIFACT_DEPLOYMENTS_PATH}?vectorDeploymentId=${VECTOR_ID}&landscapeId=development`,
     );
     await expect(page.getByTestId("artifact-row")).toHaveCount(2);
   });

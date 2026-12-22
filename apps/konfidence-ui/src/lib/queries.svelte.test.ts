@@ -267,3 +267,58 @@ describe("useVectorDiff", () => {
     );
   });
 });
+
+describe("useVectorContent", () => {
+  it("requests a single ref and returns the content entry for that ref", async () => {
+    const ref = "registry//delivery-vector:1.2.3";
+    const content = { components: [{ componentName: "payments-api", version: "1.12.3" }], ref };
+    getMock.mockResolvedValue({
+      data: { data: [content] },
+      response: { ok: true, status: HTTP_OK },
+    });
+    const { useVectorContent } = await import("#lib/queries.svelte.ts");
+    const result = await runQuery(() =>
+      useVectorContent(() => ({ projectId: "content-project", ref })),
+    );
+    expect(result.data).toEqual(content);
+    expect(getMock).toHaveBeenCalledWith(
+      "/v1/projects/{projectId}/vectors/content",
+      expect.objectContaining({
+        params: { path: { projectId: "content-project" }, query: { refs: [ref] } },
+        signal: expect.any(AbortSignal),
+      }),
+    );
+  });
+
+  it.each([403, 404, 500])(
+    "retains response status %s for the list's error state",
+    async (status) => {
+      getMock.mockResolvedValue({
+        error: { message: "unavailable" },
+        response: { ok: false, status },
+      });
+      const { useVectorContent } = await import("#lib/queries.svelte.ts");
+      const result = await runQuery(() =>
+        useVectorContent(() => ({
+          projectId: `content-error-${status}`,
+          ref: "registry//vector:1",
+        })),
+      );
+      expect(result.data).toBeUndefined();
+      expect(result.error?.status).toBe(status);
+    },
+  );
+
+  it("fails when the response does not contain the requested ref", async () => {
+    getMock.mockResolvedValue({
+      data: { data: [{ components: [], ref: "registry//other:1" }] },
+      response: { ok: true, status: HTTP_OK },
+    });
+    const { useVectorContent } = await import("#lib/queries.svelte.ts");
+    const result = await runQuery(() =>
+      useVectorContent(() => ({ projectId: "content-mismatch", ref: "registry//vector:1" })),
+    );
+    expect(result.data).toBeUndefined();
+    expect(result.error?.status).toBe(HTTP_NOT_FOUND);
+  });
+});
