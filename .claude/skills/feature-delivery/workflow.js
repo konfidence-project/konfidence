@@ -57,9 +57,9 @@ while (remaining.length) {
 const RULES = `
 You work on the feature slice "${slice}" of Konfidence v2.
 - Work only inside the checkout ${checkout}, on its current branch. Use absolute paths.
-- Run every task through the runner: mise exec -C ${checkout} -- task <target>. Raw go test, go build, and golangci-lint are denied.
+- Run every task through the runner: mise exec -C ${checkout} -- task <target>. Build, test, and lint only through task. Never call raw go or golangci-lint (the Taskfile carries the build tags and flags).
 - The plan is ${plan}. Read it and the specs your item names before you write anything.
-- Never edit a SPEC.md, a AGENTS.md, or anything under docs/design/.
+- Never edit a SPEC.md, an AGENTS.md, or anything under docs/design/.
 - Never commit, unless your prompt tells you to.
 - A gap or a contradiction in a spec is a question for the operator. Report it and stop. Never guess a rule.`
 
@@ -131,7 +131,7 @@ const gatePrompt = `${RULES}
 Run the gate of the slice and report what you saw. Change no file.
 1. Run: mise exec -C ${checkout} -- task lint test
 2. Run: git -C ${checkout} diff --name-only HEAD, and git -C ${checkout} ls-files --others --exclude-standard
-3. List as forbidden edits every path from step 2 that is a test file (*_test.go, *.test.ts, *.test.tsx, testdata/), a SPEC.md, a AGENTS.md, or under docs/design/.
+3. List as forbidden edits every path from step 2 that is a test file (*_test.go, *.test.ts, *.test.tsx, testdata/), a SPEC.md, an AGENTS.md, or under docs/design/.
 Report at most 30 failures, each as file:line and the message.
 passed is true only when lint and tests passed and no forbidden edit exists.`
 

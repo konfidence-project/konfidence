@@ -1,6 +1,7 @@
 ---
 name: feature-delivery
 description: Deliver one feature slice of Konfidence v2 from its specs to a pull request into v2. Use it to plan, build, review, or ship a slice, such as P1 or a plan in docs/plans/. It covers the spec gate, the plan and its adversary, the build workflow, the final adversary, and the pull request.
+compatibility: Requires Claude Code (Agent and Workflow tools)
 ---
 
 # Deliver a feature slice
