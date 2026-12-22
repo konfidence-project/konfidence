@@ -21,3 +21,184 @@ linters:
               desc: only controlplane/core and the tests of cmd/konfidence import a Postgres driver
             - pkg: github.com/lib/pq
               desc: only controlplane/core and the tests of cmd/konfidence import a Postgres driver
+
+        # Layout spec §7, tools/lint §4 row "imports follow the module
+        # arrows": components never import each other, the core included.
+        # They talk only through the API of the core (D-117).
+        component-core:
+          list-mode: lax
+          files:
+            - "**/controlplane/core/**"
+          deny:
+            - pkg: konfidence.cloud/controlplane/builder
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/promoter
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/signer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/issuer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/notifier
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/scanner
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/keyring
+              desc: "layout §7: a component never imports another component"
+        component-builder:
+          list-mode: lax
+          files:
+            - "**/controlplane/builder/**"
+          deny:
+            - pkg: konfidence.cloud/controlplane/core
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/promoter
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/signer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/issuer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/notifier
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/scanner
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/keyring
+              desc: "layout §7: a component never imports another component"
+        component-promoter:
+          list-mode: lax
+          files:
+            - "**/controlplane/promoter/**"
+          deny:
+            - pkg: konfidence.cloud/controlplane/core
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/builder
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/signer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/issuer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/notifier
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/scanner
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/keyring
+              desc: "layout §7: a component never imports another component"
+        component-signer:
+          list-mode: lax
+          files:
+            - "**/controlplane/signer/**"
+          deny:
+            - pkg: konfidence.cloud/controlplane/core
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/builder
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/promoter
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/issuer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/notifier
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/scanner
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/keyring
+              desc: "layout §7: a component never imports another component"
+        component-issuer:
+          list-mode: lax
+          files:
+            - "**/controlplane/issuer/**"
+          deny:
+            - pkg: konfidence.cloud/controlplane/core
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/builder
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/promoter
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/signer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/notifier
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/scanner
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/keyring
+              desc: "layout §7: a component never imports another component"
+        component-notifier:
+          list-mode: lax
+          files:
+            - "**/controlplane/notifier/**"
+          deny:
+            - pkg: konfidence.cloud/controlplane/core
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/builder
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/promoter
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/signer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/issuer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/scanner
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/keyring
+              desc: "layout §7: a component never imports another component"
+        component-scanner:
+          list-mode: lax
+          files:
+            - "**/controlplane/scanner/**"
+          deny:
+            - pkg: konfidence.cloud/controlplane/core
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/builder
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/promoter
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/signer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/issuer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/notifier
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/keyring
+              desc: "layout §7: a component never imports another component"
+        component-keyring:
+          list-mode: lax
+          files:
+            - "**/controlplane/keyring/**"
+          deny:
+            - pkg: konfidence.cloud/controlplane/core
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/builder
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/promoter
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/signer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/issuer
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/notifier
+              desc: "layout §7: a component never imports another component"
+            - pkg: konfidence.cloud/controlplane/scanner
+              desc: "layout §7: a component never imports another component"
+        # Layout spec §7, D-960, tools/lint §4 row "imports follow the module
+        # arrows": only the bridge and its binary import `bridge`. The test
+        # files of a component or of cmd/konfidence MAY import only
+        # bridge/bridgefake.
+        bridge-imports:
+          list-mode: lax
+          files:
+            - $all
+            - "!**/bridge/**"
+            - "!**/cmd/konfidence-bridge/**"
+            - "!**/controlplane/**/*_test.go"
+            - "!**/cmd/konfidence/**/*_test.go"
+          deny:
+            - pkg: konfidence.cloud/bridge
+              desc: "layout §7: only the bridge and its binary import bridge; a test of a component or of cmd/konfidence MAY import bridge/bridgefake"
+        bridge-imports-in-tests:
+          list-mode: lax
+          files:
+            - "**/controlplane/**/*_test.go"
+            - "**/cmd/konfidence/**/*_test.go"
+          allow:
+            - konfidence.cloud/bridge/bridgefake
+          deny:
+            - pkg: konfidence.cloud/bridge
+              desc: "layout §7: a test of a component or of cmd/konfidence MAY import bridge/bridgefake and nothing else of bridge"
