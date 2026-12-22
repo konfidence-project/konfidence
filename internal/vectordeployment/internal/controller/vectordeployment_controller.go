@@ -463,11 +463,11 @@ func (r *VectorDeploymentReconciler) handleArtifactDeployments(
 		}
 		artifactTypes[artifactDeployment.Spec.ArtifactType] = struct{}{}
 
-		// state management for VectorDeployedCondition
-		if meta.IsStatusConditionTrue(artifactDeployment.Status.Conditions, konfidence.DeploymentResultCreatedCondition) {
-			if len(artifactDeployment.Status.DeploymentResults) > 0 {
-				deploymentResults[artifactRef.Component] = artifactDeployment.Status.DeploymentResults
-			}
+		// The deployer may publish provisional results before readiness (deployer spec section 4).
+		// Copy the reported results independently of lifecycle conditions. VectorData creation is
+		// gated separately on all ArtifactDeployments being ready.
+		if len(artifactDeployment.Status.DeploymentResults) > 0 {
+			deploymentResults[artifactRef.Component] = artifactDeployment.Status.DeploymentResults
 		}
 		if !meta.IsStatusConditionTrue(artifactDeployment.Status.Conditions, konfidence.ArtifactDeploymentReadyCondition) {
 			allReady = false
