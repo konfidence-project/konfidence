@@ -9,6 +9,7 @@ import (
 	"github.com/konfidence-project/konfidence/internal/api/openapi"
 	artifactdeploymentdomain "github.com/konfidence-project/konfidence/internal/artifactdeployment"
 	landscapedomain "github.com/konfidence-project/konfidence/internal/landscape"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -84,32 +85,20 @@ func toArtifactDeploymentResponse(resolved artifactdeploymentdomain.ResolvedArti
 			ComponentName:    ad.Spec.Component.Name,
 			ComponentVersion: ad.Spec.Component.Version,
 		},
-		Status: openapi.ArtifactDeploymentStatus(calculateArtifactDeploymentStatus(ad.Status.Conditions)),
+		Status: calculateArtifactDeploymentStatus(ad.Status.Conditions),
 	}
 }
 
-func calculateArtifactDeploymentStatus(conditions []metav1.Condition) string {
-	for _, cond := range conditions {
-		if cond.Type == konfidence.ArtifactDeploymentReadyCondition && cond.Status == metav1.ConditionTrue {
-			return "Ready"
-		}
+func calculateArtifactDeploymentStatus(conditions []metav1.Condition) openapi.ArtifactDeploymentStatus {
+	// Prefer Stalled, then Reconciling, if a deployer reports conflicting lifecycle conditions.
+	switch {
+	case meta.IsStatusConditionTrue(conditions, konfidence.StalledCondition):
+		return openapi.ArtifactDeploymentStatusStalled
+	case meta.IsStatusConditionTrue(conditions, konfidence.ArtifactDeploymentReconcilingCondition):
+		return openapi.ArtifactDeploymentStatusReconciling
+	case meta.IsStatusConditionTrue(conditions, konfidence.ArtifactDeploymentReadyCondition):
+		return openapi.ArtifactDeploymentStatusReady
+	default:
+		return openapi.ArtifactDeploymentStatusPending
 	}
-	for _, cond := range conditions {
-		if cond.Type == konfidence.AppHealthyCondition && cond.Status == metav1.ConditionTrue {
-			return "AppHealthy"
-		}
-	}
-	for _, cond := range conditions {
-		if cond.Type == konfidence.ArtifactDeployedCondition && cond.Status == metav1.ConditionTrue {
-			return "ArtifactDeployed"
-		}
-	}
-	for _, cond := range conditions {
-		if cond.Type == konfidence.ArtifactFetchedCondition && cond.Status == metav1.ConditionTrue {
-			return "ArtifactFetched"
-		}
-	}
-
-	// TODO: No error conditions set, should handle differently
-	return konfidence.ArtifactFetchedCondition
 }

@@ -298,7 +298,7 @@ const artifactDeployments: ArtifactDeployment[] = [
     id: "dev-us30-20260929-201426000Z-payments-api",
     landscapeId: "development",
     stageIds: ["dev-us30"],
-    status: "ArtifactDeployed",
+    status: "Reconciling",
     vectorDeploymentIds: [VECTOR_DEPLOYMENT_IDS.development],
   },
   {
@@ -306,7 +306,7 @@ const artifactDeployments: ArtifactDeployment[] = [
     id: "dev-us30-20260929-201426000Z-payments-ui",
     landscapeId: "development",
     stageIds: ["dev-us30"],
-    status: "ArtifactFetched",
+    status: "Stalled",
     vectorDeploymentIds: [VECTOR_DEPLOYMENT_IDS.development],
   },
   {
@@ -314,7 +314,7 @@ const artifactDeployments: ArtifactDeployment[] = [
     id: "test-eu20-20260924-151030000Z-payments-api-1",
     landscapeId: "test",
     stageIds: ["test-eu20"],
-    status: "ArtifactDeployed",
+    status: "Reconciling",
     vectorDeploymentIds: [VECTOR_DEPLOYMENT_IDS.test],
   },
   {
@@ -322,7 +322,7 @@ const artifactDeployments: ArtifactDeployment[] = [
     id: "test-eu20-20260924-151030000Z-payments-api-2",
     landscapeId: "test",
     stageIds: ["test-eu20"],
-    status: "AppHealthy",
+    status: "Pending",
     vectorDeploymentIds: [VECTOR_DEPLOYMENT_IDS.test],
   },
   {

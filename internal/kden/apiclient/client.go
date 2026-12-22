@@ -19,22 +19,22 @@ import (
 
 // Defines values for ArtifactDeploymentStatus.
 const (
-	ArtifactDeploymentStatusAppHealthy       ArtifactDeploymentStatus = "AppHealthy"
-	ArtifactDeploymentStatusArtifactDeployed ArtifactDeploymentStatus = "ArtifactDeployed"
-	ArtifactDeploymentStatusArtifactFetched  ArtifactDeploymentStatus = "ArtifactFetched"
-	ArtifactDeploymentStatusReady            ArtifactDeploymentStatus = "Ready"
+	ArtifactDeploymentStatusPending     ArtifactDeploymentStatus = "Pending"
+	ArtifactDeploymentStatusReady       ArtifactDeploymentStatus = "Ready"
+	ArtifactDeploymentStatusReconciling ArtifactDeploymentStatus = "Reconciling"
+	ArtifactDeploymentStatusStalled     ArtifactDeploymentStatus = "Stalled"
 )
 
 // Valid indicates whether the value is a known member of the ArtifactDeploymentStatus enum.
 func (e ArtifactDeploymentStatus) Valid() bool {
 	switch e {
-	case ArtifactDeploymentStatusAppHealthy:
-		return true
-	case ArtifactDeploymentStatusArtifactDeployed:
-		return true
-	case ArtifactDeploymentStatusArtifactFetched:
+	case ArtifactDeploymentStatusPending:
 		return true
 	case ArtifactDeploymentStatusReady:
+		return true
+	case ArtifactDeploymentStatusReconciling:
+		return true
+	case ArtifactDeploymentStatusStalled:
 		return true
 	default:
 		return false
@@ -67,19 +67,19 @@ func (e ChangeType) Valid() bool {
 
 // Defines values for PromotionGateStatusState.
 const (
-	Error     PromotionGateStatusState = "Error"
-	Pending   PromotionGateStatusState = "Pending"
-	Satisfied PromotionGateStatusState = "Satisfied"
+	PromotionGateStatusStateError     PromotionGateStatusState = "Error"
+	PromotionGateStatusStatePending   PromotionGateStatusState = "Pending"
+	PromotionGateStatusStateSatisfied PromotionGateStatusState = "Satisfied"
 )
 
 // Valid indicates whether the value is a known member of the PromotionGateStatusState enum.
 func (e PromotionGateStatusState) Valid() bool {
 	switch e {
-	case Error:
+	case PromotionGateStatusStateError:
 		return true
-	case Pending:
+	case PromotionGateStatusStatePending:
 		return true
-	case Satisfied:
+	case PromotionGateStatusStateSatisfied:
 		return true
 	default:
 		return false
@@ -261,12 +261,18 @@ type ArtifactDeployment struct {
 	LandscapeId LandscapeId `json:"landscapeId"`
 	StageIds    []StageId   `json:"stageIds"`
 
-	// Status The artifactDeployment status
+	// Status Pending means none of the three lifecycle conditions is true.
+	// Reconciling means the deployer expects to make progress automatically.
+	// Stalled means progress requires external intervention.
+	// Ready means the deployment has reached its desired state.
 	Status              ArtifactDeploymentStatus `json:"status"`
 	VectorDeploymentIds []VectorDeploymentId     `json:"vectorDeploymentIds"`
 }
 
-// ArtifactDeploymentStatus The artifactDeployment status
+// ArtifactDeploymentStatus Pending means none of the three lifecycle conditions is true.
+// Reconciling means the deployer expects to make progress automatically.
+// Stalled means progress requires external intervention.
+// Ready means the deployment has reached its desired state.
 type ArtifactDeploymentStatus string
 
 // ArtifactDeploymentId The artifactDeployment id

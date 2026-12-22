@@ -64,7 +64,7 @@ const deployment = ({
   vectorDeploymentIds,
   componentName,
   componentVersion,
-  status = "ArtifactDeployed",
+  status = "Reconciling",
 }: DeploymentInput): ApiArtifactDeployment => ({
   artifact: {
     componentName,
@@ -153,12 +153,12 @@ describe("toArtifactDeploymentRows", () => {
       id: "a-3",
       landscapeId: "development",
       stageIds: ["dev-us30"],
-      status: "ArtifactFetched",
+      status: "Stalled",
       vectorDeploymentIds: ["dev-us30-20260929-201426000Z"],
     });
     const [row] = build([source]);
     expect(row?.raw).toBe(source);
-    expect(row?.status).toBe("ArtifactFetched");
+    expect(row?.status).toBe("Stalled");
   });
 
   it("emits an empty list when the API returns nothing", () => {
@@ -205,50 +205,50 @@ describe("matchesQuery", () => {
 });
 
 describe("matchesStatus", () => {
-  const [deployed] = build([
+  const [reconciling] = build([
     deployment({
       componentName: "x",
       componentVersion: "1",
       id: "a",
       landscapeId: "development",
       stageIds: [],
-      status: "ArtifactDeployed",
+      status: "Reconciling",
       vectorDeploymentIds: [],
     }),
   ]);
-  const [fetched] = build([
+  const [stalled] = build([
     deployment({
       componentName: "x",
       componentVersion: "1",
       id: "b",
       landscapeId: "development",
       stageIds: [],
-      status: "ArtifactFetched",
+      status: "Stalled",
       vectorDeploymentIds: [],
     }),
   ]);
 
   it("accepts everything when the filter is empty", () => {
-    expect(matchesStatus(deployed!, "")).toBe(true);
-    expect(matchesStatus(fetched!, "")).toBe(true);
+    expect(matchesStatus(reconciling!, "")).toBe(true);
+    expect(matchesStatus(stalled!, "")).toBe(true);
   });
 
   it("filters by exact status match", () => {
-    expect(matchesStatus(deployed!, "ArtifactDeployed")).toBe(true);
-    expect(matchesStatus(deployed!, "ArtifactFetched")).toBe(false);
-    expect(matchesStatus(fetched!, "ArtifactFetched")).toBe(true);
+    expect(matchesStatus(reconciling!, "Reconciling")).toBe(true);
+    expect(matchesStatus(reconciling!, "Stalled")).toBe(false);
+    expect(matchesStatus(stalled!, "Stalled")).toBe(true);
   });
 });
 
 describe("status label helpers", () => {
   it("maps API statuses to human labels and design-system tones", () => {
-    expect(statusLabel("ArtifactFetched")).toBe("Fetched");
-    expect(statusLabel("ArtifactDeployed")).toBe("Deployed");
-    expect(statusLabel("AppHealthy")).toBe("Healthy");
+    expect(statusLabel("Stalled")).toBe("Stalled");
+    expect(statusLabel("Reconciling")).toBe("Reconciling");
+    expect(statusLabel("Pending")).toBe("Pending");
     expect(statusLabel("Ready")).toBe("Ready");
-    expect(statusTone("ArtifactFetched")).toBe("deploying");
-    expect(statusTone("ArtifactDeployed")).toBe("healthy");
-    expect(statusTone("AppHealthy")).toBe("healthy");
+    expect(statusTone("Stalled")).toBe("error");
+    expect(statusTone("Reconciling")).toBe("deploying");
+    expect(statusTone("Pending")).toBe("queued");
     expect(statusTone("Ready")).toBe("healthy");
   });
 });

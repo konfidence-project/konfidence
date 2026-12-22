@@ -74,21 +74,14 @@ const toArtifactDeploymentRows = ({
   });
 };
 
-const STATUS_LABEL: Record<ArtifactDeploymentStatus, string> = {
-  AppHealthy: "Healthy",
-  ArtifactDeployed: "Deployed",
-  ArtifactFetched: "Fetched",
-  Ready: "Ready",
-};
-
 const STATUS_TONE: Record<ArtifactDeploymentStatus, StatusTone> = {
-  AppHealthy: "healthy",
-  ArtifactDeployed: "healthy",
-  ArtifactFetched: "deploying",
+  Pending: "queued",
   Ready: "healthy",
+  Reconciling: "deploying",
+  Stalled: "error",
 };
 
-const statusLabel = (status: ArtifactDeploymentStatus): string => STATUS_LABEL[status];
+const statusLabel = (status: ArtifactDeploymentStatus): string => status;
 const statusTone = (status: ArtifactDeploymentStatus): StatusTone => STATUS_TONE[status];
 
 const matchesQuery = (row: ArtifactDeploymentRow, query: string): boolean => {

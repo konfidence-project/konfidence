@@ -9,18 +9,6 @@ const (
 	// ArtifactDeploymentKind is the kind for ArtifactDeployment resources.
 	ArtifactDeploymentKind = "ArtifactDeployment"
 
-	// ArtifactFetchedCondition indicates that the deployer was able to successfully download the artifact.
-	ArtifactFetchedCondition = "ArtifactFetched"
-
-	// ArtifactDeployedCondition indicates that the deployer was able to successfully deploy the artifact.
-	ArtifactDeployedCondition = "ArtifactDeployed"
-
-	// AppHealthyCondition indicates that the health check of the application was successful.
-	AppHealthyCondition = "AppHealthy"
-
-	// DeploymentResultCreatedCondition indicates that the fetching the DeploymentResult from the cluster was successful.
-	DeploymentResultCreatedCondition = "DeploymentResultCreated"
-
 	// ArtifactDeploymentReadyCondition indicates that the resource was successfully reconciled.
 	ArtifactDeploymentReadyCondition = "Ready"
 
@@ -96,14 +84,9 @@ type ArtifactDeploymentStatus struct {
 	// +optional
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
 
-	// Conditions describes the state of the deployment lifecycle. The following conditions are expected:
-	//
-	//   - ArtifactFetched: the artifact was successfully retrieved
-	//   - ArtifactDeployed: the artifact was successfully deployed
-	//   - AppHealthy: the deployer reports the workload as healthy
-	//
-	// Conditions progress in a linear order:
-	// ArtifactFetched -> ArtifactDeployed -> AppHealthy
+	// Conditions report the deployment lifecycle. The deployer reports Ready after its first status update.
+	// At most one of Ready, Reconciling and Stalled may be true. Absent Reconciling and Stalled conditions
+	// count as false. Deployers may report additional conditions for diagnostics.
 	//
 	// +optional
 	// +listType=map
@@ -144,9 +127,9 @@ type DeploymentResult struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:categories=konfidence;kden
-// +kubebuilder:printcolumn:name="Fetched",type="string",JSONPath=".status.conditions[?(@.type==\"ArtifactFetched\")].status",description=""
-// +kubebuilder:printcolumn:name="Deployed",type="string",JSONPath=".status.conditions[?(@.type==\"ArtifactDeployed\")].status",description=""
-// +kubebuilder:printcolumn:name="Healthy",type="string",JSONPath=".status.conditions[?(@.type==\"AppHealthy\")].message",description=""
+// +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=".status.conditions[?(@.type==\"Ready\")].status",description="Ready condition"
+// +kubebuilder:printcolumn:name="Reconciling",type=string,JSONPath=".status.conditions[?(@.type==\"Reconciling\")].status",description="Reconciling condition"
+// +kubebuilder:printcolumn:name="Stalled",type=string,JSONPath=".status.conditions[?(@.type==\"Stalled\")].status",description="Stalled condition"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.spec) || has(self.spec)", message="Spec is required once set"
 type ArtifactDeployment struct {
 	metav1.TypeMeta   `json:",inline"`

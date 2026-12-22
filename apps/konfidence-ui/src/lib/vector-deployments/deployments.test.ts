@@ -58,7 +58,7 @@ const artifact = (id: string, vectorDeploymentIds: string[]): ApiArtifactDeploym
   id,
   landscapeId: "development",
   stageIds: ["dev-us30"],
-  status: "ArtifactDeployed",
+  status: "Reconciling",
   vectorDeploymentIds,
 });
 
