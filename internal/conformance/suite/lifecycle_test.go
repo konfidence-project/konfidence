@@ -11,8 +11,8 @@ func registerLifecycleTimingImplementationSpecs() {
 	ginkgo.Describe("Lifecycle timeouts", func() {
 		ginkgo.It("uses bounded defaults when explicitly requested", func() {
 			options := DefaultOptions()
-			gomega.Expect(options.Timeout).To(gomega.Equal(30 * time.Second))
-			gomega.Expect(options.CleanupTimeout).To(gomega.Equal(15 * time.Second))
+			gomega.Expect(options.Timeout).To(gomega.Equal(2 * time.Minute))
+			gomega.Expect(options.CleanupTimeout).To(gomega.Equal(time.Minute))
 			gomega.Expect(options.ValidateTimeouts()).To(gomega.Succeed())
 		})
 		ginkgo.It("rejects zero-value programmatic options", func() {
@@ -41,13 +41,15 @@ func registerLifecycleTimingImplementationSpecs() {
 				options.Timeout = timeout
 				err := options.Validate()
 				if rejected {
-					gomega.Expect(err).To(gomega.MatchError(gomega.ContainSubstring("fixed 10s observation window")))
+					gomega.Expect(err).To(gomega.MatchError(gomega.ContainSubstring("fixed 20s observation budget")))
 				} else {
 					gomega.Expect(err).NotTo(gomega.HaveOccurred())
 				}
 			},
-			ginkgo.Entry("all specs below the window", "", 9*time.Second, true),
-			ginkgo.Entry("all specs at the window boundary", "", foreignTargetObservation, true),
+			ginkgo.Entry("all specs below a single window", "", 9*time.Second, true),
+			ginkgo.Entry("above one window but below the recovery budget", "", 11*time.Second, true),
+			ginkgo.Entry("below the recovery budget", "", 19*time.Second, true),
+			ginkgo.Entry("at the recovery budget boundary", "", requiredObservationTime, true),
 			ginkgo.Entry("a single keyword", "0018", time.Second, true),
 			ginkgo.Entry("an inherited group label", "DeploymentTarget", time.Second, true),
 			ginkgo.Entry("a mixed selection", "0027 || 0018", time.Second, true),
@@ -57,7 +59,9 @@ func registerLifecycleTimingImplementationSpecs() {
 			ginkgo.Entry("all observations excluded", "DeploymentTarget && !(0018 || 0019 || 0023)", time.Second, true),
 			ginkgo.Entry("an empty selection", "unknown", time.Second, true),
 			ginkgo.Entry("a contradictory selection", "0018 && !DeploymentTarget", time.Second, true),
-			ginkgo.Entry("above the window boundary", "0018", foreignTargetObservation+time.Nanosecond, false),
+			ginkgo.Entry("the artifact group cannot bypass the minimum", "ArtifactDeployment", 20*time.Second, true),
+			ginkgo.Entry("a recovery keyword cannot bypass the minimum", "0062", 15*time.Second, true),
+			ginkgo.Entry("above the budget boundary", "0018", requiredObservationTime+time.Nanosecond, false),
 			ginkgo.Entry("the defaults provide room", "", DefaultOptions().Timeout, false),
 		)
 	})

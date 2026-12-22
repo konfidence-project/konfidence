@@ -2,7 +2,6 @@ package suite
 
 import (
 	"context"
-	"fmt"
 	"reflect"
 	"strings"
 
@@ -144,10 +143,6 @@ func registerDeploymentTargetScenarios(environment *Environment) {
 				})
 
 				// Tests: status-level evidence, not proof about runtime API calls.
-				ginkgo.It("[0045] stalls when there is no ready target", ginkgo.Label("0045"), func(ctx ginkgo.SpecContext) {
-					expectArtifactBlocked(ctx, environment, artifact)
-				}, ginkgo.SpecTimeout(environment.options.Timeout))
-
 				ginkgo.It("[0023] keeps deployment blocked while the target is invalid (status-level check)", ginkgo.Label("0023"),
 					func(ctx ginkgo.SpecContext) {
 						ginkgo.AddReportEntry("coverage", "Control-plane status only; does not prove that no runtime deployment calls occurred.")
@@ -173,33 +168,6 @@ func expectTargetReadinessWithoutSpecChange(
 		g.Expect(ready).NotTo(gomega.BeNil(), "Ready condition must be present after dependency changes")
 		g.Expect(ready.Status).To(gomega.Equal(status))
 	}).WithContext(ctx).Should(gomega.Succeed())
-}
-
-func expectArtifactBlocked(ctx context.Context, environment *Environment, artifact *konfidence.ArtifactDeployment) {
-	ginkgo.GinkgoHelper()
-	gomega.Eventually(func(g gomega.Gomega) {
-		expectBlockedArtifactStatus(ctx, g, environment, artifact)
-	}).WithContext(ctx).Should(gomega.Succeed())
-}
-
-func expectBlockedArtifactStatus(
-	ctx context.Context, g gomega.Gomega, environment *Environment, artifact *konfidence.ArtifactDeployment,
-) {
-	ginkgo.GinkgoHelper()
-	current := &konfidence.ArtifactDeployment{}
-	err := environment.Client.Get(ctx, client.ObjectKeyFromObject(artifact), current)
-	if err != nil {
-		err = fmt.Errorf("cannot read ArtifactDeployment")
-	}
-	g.Expect(err).To(gomega.Succeed())
-	stalled := meta.FindStatusCondition(current.Status.Conditions, konfidence.StalledCondition)
-	g.Expect(stalled).NotTo(gomega.BeNil(), "artifact must report that deployment is blocked")
-	g.Expect(stalled.Status).To(gomega.Equal(metav1.ConditionTrue))
-	g.Expect(stalled.Reason).To(gomega.Equal(konfidence.ArtifactDeploymentStalledReasonNoReadyDeploymentTarget))
-	g.Expect(meta.IsStatusConditionFalse(current.Status.Conditions, konfidence.ArtifactDeploymentReadyCondition)).
-		To(gomega.BeTrue(), "blocked artifact must report Ready=False")
-	g.Expect(meta.IsStatusConditionTrue(current.Status.Conditions, konfidence.ArtifactDeploymentReconcilingCondition)).
-		To(gomega.BeFalse(), "blocked artifact must not report active deployment")
 }
 
 // Contract assertions used by the keyword specs above.

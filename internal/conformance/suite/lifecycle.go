@@ -19,14 +19,16 @@ import (
 const (
 	scenarioPollInterval     = 250 * time.Millisecond
 	foreignTargetObservation = 10 * time.Second
+	// Recovery observes both the blocked and recovered state for a full window.
+	requiredObservationTime = 2 * foreignTargetObservation
 )
 
 // DefaultOptions supplies defaults for both CLI and programmatic callers.
 func DefaultOptions() Options {
 	return Options{
 		ReportDir:      "conformance-results",
-		Timeout:        30 * time.Second,
-		CleanupTimeout: 15 * time.Second,
+		Timeout:        2 * time.Minute,
+		CleanupTimeout: time.Minute,
 	}
 }
 
@@ -79,6 +81,10 @@ func registerLifecycle(environment *Environment) {
 				environment.DeploymentTarget = nil
 				environment.RegistryCredentials = nil
 			}()
+			if err := cleanupArtifacts(cleanupCtx, environment); err != nil {
+				ginkgo.AddReportEntry("retained namespace", namespace.Name, ginkgo.ReportEntryVisibilityAlways)
+				ginkgo.Fail(fmt.Sprintf("artifact cleanup failed in namespace %q; target and credentials retained: %s", namespace.Name, err))
+			}
 			if err := environment.Client.Delete(cleanupCtx, namespace); err != nil && !apierrors.IsNotFound(err) {
 				ginkgo.Fail(fmt.Sprintf("cannot delete test-case namespace %q", namespace.Name))
 			}
