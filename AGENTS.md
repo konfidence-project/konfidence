@@ -2,6 +2,17 @@
 
 Read `docs/design/build-plan.md` first.
 `docs/design/decisions.md` is authoritative, and its entries carry IDs such as D-188.
+Nested `AGENTS.md` files hold the short form of the `SPEC.md` beside them. Read the one in the directory you change.
+
+## Build and test only through the Taskfile
+
+- Install the tools once: `mise install --locked`, then `mise exec -- task bootstrap`. It installs the pnpm packages and the Go modules.
+- Run `mise exec -- task lint` and `mise exec -- task test`. `task --list` shows the per-end tasks, such as `bridge:test` and `cli:lint`.
+- Never call raw `go build`, `go test`, `go generate`, or `golangci-lint`. `mise.toml` sets `GOTOOLCHAIN=local` and pins the Go version, and the Taskfile carries the flags, such as `-race` and the version ldflags.
+- `task test` and `task controlplane:test` start Postgres through Docker. Without Docker, set `CI=1` and `KONFIDENCE_TEST_DATABASE_URL` to a running Postgres, such as `postgres://konfidence@127.0.0.1:5432/konfidence?sslmode=disable`.
+- `task bridge:test`, `task cli:test`, and `task web:test` need no database.
+- `task lint` runs `buf breaking` against `v2`, or `origin/v2` when the clone has no local `v2`. Set `BUF_AGAINST_REF` to compare with another ref.
+- `task generate` rewrites the committed generated code. Run it after a change of `proto/`, and commit the result.
 
 ## Every core library and every generic concept has a SPEC.md
 
@@ -23,6 +34,21 @@ Read `docs/design/build-plan.md` first.
 - Run [`.claude/skills/feature-delivery/`](.claude/skills/feature-delivery/SKILL.md) for every feature slice (D-561).
 - A slice runs a spec gate, a reviewed plan, a build workflow, and a final review. It ends with a fast-forward of the local `v2` (D-941).
 - The operator signs off the plan and the final findings. A push waits for the operator.
+- In Claude Code, run the skill. Other agents follow the same gates by hand:
+  1. Spec gate: list the specs and the missing rules, ask the operator each open point, and write each missing spec in its own commit.
+  2. Plan: copy `plan-template.md` of the skill to `docs/plans/<NN>-<slice>.md`, and derive every test case from a spec.
+  3. A second reviewer tries to refute the plan. The operator signs it off.
+  4. Build: write the failing tests first and commit them, then write the code. Edit no spec and no test to get green.
+  5. Run `mise exec -- task lint test`. It must pass.
+  6. Review the diff for spec conformance, security and tenancy, and test value. The operator signs off the findings.
+  7. Push only when the operator says so.
+
+## Pull requests
+
+- Start the body with "This code includes work done by generative AI".
+- Add no attribution: no `Co-Authored-By`, no session link, and no generator footer, in commits or in the body. Switch off any default of your agent that adds one.
+- Commit with `type(scope): description`, one logical change per commit.
+- The operator merges. Do not push before the operator asks.
 
 ## The layout spec decides where code lives
 
@@ -46,6 +72,7 @@ The full rules are TC-33 to TC-39a in [`docs/specs/toolchain/SPEC.md`](docs/spec
 - Test outcomes for a user, an operator, or a calling system. Never test internals or call counts.
 - Write descriptions a human understands without the code, in the terms of the glossary.
 - Never test structure. golangci-lint checks it.
+- Write Ginkgo and Gomega only. Use the real Postgres for stored state, clean up with `DeferCleanup`, and wait with `Eventually`, never `time.Sleep` (TC-32e to TC-32i).
 - A spec lists only test cases whose failure someone would notice. Nobody implements the rest (TC-39).
 
 ## The commands spec decides every command
