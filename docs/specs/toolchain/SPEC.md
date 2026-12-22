@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.13.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624. And D-764, D-773, and D-805.
+**Version:** 0.13.1 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624. And D-764, D-773, and D-805.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -160,6 +160,7 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-61: `buf.gen.yaml` MUST generate Go messages, connect-go v2 code, and TypeScript types for the UI (D-165, D-170).
 - TC-61a: `buf.gen.yaml` MUST also generate the OpenAPI description that the core serves (D-544, D-590).
 - TC-62: Every code generator MUST run locally at a pinned version. No build runs a remote plugin.
+- TC-62a: `task generate` MUST run `buf`, its plugins, and `sqlc` from the paths that mise pins, ahead of every other directory on `PATH`. A copy in `~/go/bin` MUST NOT win.
 - TC-63: `task lint` MUST run `buf breaking` against the base ref (D-128).
 - TC-63a: `buf.yaml` MUST skip `proto/konfidence/internal` in `breaking` until the first released version (D-773).
 - TC-64: connect-go v2 MUST serve every API. The public, the bridge, and the internal API each listen on a port of their own (D-170, D-172).
@@ -205,6 +206,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | TC-50 to TC-53, TC-51b | `task web:build` produces static files, and `task dev` serves the UI with live API calls. |
 | TC-54 to TC-57 | A hook that breaks a React Compiler rule fails `task web:lint`. `task web:e2e` sets up an installation with a passkey. |
 | TC-58, TC-60 to TC-67, TC-65a | `task generate` followed by `git diff --exit-code` passes on a clean tree. |
+| TC-62a | With a `sqlc` of another version in `~/go/bin`, `task generate` followed by `git diff --exit-code` passes. |
 | TC-63, TC-68 | A changed field type in a stable package fails `task lint`. The same change in `v1alpha1` passes. |
 | TC-68a | In a clone without `v2` and `origin/v2`, `task lint` fails and names `BUF_AGAINST_REF`. |
 | TC-72 | Two worktrees run `task dev` at the same time, and each reaches only its own Postgres. |
@@ -222,7 +224,7 @@ A missing base ref fails the task, so a check never passes by accident.
 
 ## 16. Version 0.11.1 does not cover these cases
 
-- A tool outside mise that shadows a pinned tool on `PATH`, such as an `air` in `~/go/bin`.
+- A tool outside mise that shadows a pinned tool on `PATH` in any task but `generate`, such as an `air` in `~/go/bin`.
 - Release builds, image builds, and their signatures.
 
 ## 17. Go code follows four rules that no linter checks
