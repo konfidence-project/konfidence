@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
+	ocmdescriptor "github.com/konfidence-project/konfidence/pkg/ocm/descriptor"
 	pkgocm "github.com/konfidence-project/konfidence/pkg/ocm/repository"
 	"github.com/konfidence-project/konfidence/pkg/ocm/util"
 	"github.com/onsi/ginkgo/v2"
@@ -144,28 +145,17 @@ func buildArtifactDeploymentSpec(
 			if resource.Access == nil {
 				return konfidence.ArtifactDeploymentSpec{}, fmt.Errorf("preset artifact resource is missing an access specification")
 			}
-			content, err := json.Marshal(resource.Access)
-			if err != nil {
-				return konfidence.ArtifactDeploymentSpec{}, fmt.Errorf("cannot encode a preset artifact resource")
-			}
-			mapped := konfidence.OCMResource{Name: resource.Name, Type: resource.Type, Content: runtime.RawExtension{Raw: content}}
-			for _, label := range resource.Labels {
-				mapped.Labels = append(mapped.Labels, konfidence.OCMResourceLabel{
-					Name: label.Name, Value: runtime.RawExtension{Raw: append([]byte(nil), label.Value...)},
-					Signing: label.Signing, Version: label.Version,
-				})
-			}
-			if resource.Digest != nil {
-				mapped.Digest = &konfidence.OCMResourceDigest{
-					HashAlgorithm: resource.Digest.HashAlgorithm, NormalisationAlgorithm: resource.Digest.NormalisationAlgorithm,
-					Value: resource.Digest.Value,
-				}
-			}
-			spec.Component.Resources = append(spec.Component.Resources, mapped)
 		}
 	}
 	if manifests != 1 || spec.Component.Name == "" || spec.Component.Version == "" {
 		return konfidence.ArtifactDeploymentSpec{}, fmt.Errorf("preset artifact must contain one konfidence-manifest and a component identity")
 	}
+	// Match core's API contract: carry the complete descriptor unchanged,
+	// including artifact/task metadata, but do not schedule any tasks.
+	descriptorJSON, err := ocmdescriptor.Encode(descriptor)
+	if err != nil {
+		return konfidence.ArtifactDeploymentSpec{}, fmt.Errorf("cannot encode the preset component descriptor")
+	}
+	spec.Component.Descriptor = runtime.RawExtension{Raw: descriptorJSON}
 	return spec, nil
 }

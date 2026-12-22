@@ -9,6 +9,7 @@ import (
 
 	konfidence "github.com/konfidence-project/konfidence/api/v1alpha1"
 	"github.com/konfidence-project/konfidence/internal/conformance/setup"
+	descriptorcodec "github.com/konfidence-project/konfidence/pkg/ocm/descriptor"
 	pkgocm "github.com/konfidence-project/konfidence/pkg/ocm/repository"
 	"github.com/onsi/ginkgo/v2"
 	"github.com/onsi/gomega"
@@ -38,8 +39,11 @@ func registerArtifactRegistryImplementationSpecs() {
 		gomega.Expect(spec.Component.Name).To(gomega.Equal("example.com/conformance-app"))
 		gomega.Expect(spec.Component.Version).To(gomega.Equal("1.0.0"))
 		gomega.Expect(spec.ArtifactType).To(gomega.Equal(target.Spec.ArtifactType))
-		gomega.Expect(spec.Component.Resources).To(gomega.HaveLen(1))
-		gomega.Expect(spec.Component.Resources[0].Name).To(gomega.Equal("chart"))
+		descriptor, err := descriptorcodec.FromComponent(spec.Component)
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		gomega.Expect(descriptor.Component.Resources).To(gomega.HaveLen(2))
+		gomega.Expect(descriptor.Component.Resources[0].Name).To(gomega.Equal("konfidence-manifest"))
+		gomega.Expect(descriptor.Component.Resources[1].Name).To(gomega.Equal("chart"))
 	},
 		ginkgo.Entry("OCI tag and a local manifest blob", false),
 		ginkgo.Entry("OCI digest and a local manifest blob", true),
