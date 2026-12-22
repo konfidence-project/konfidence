@@ -138,7 +138,7 @@ Before the pull request, check each item:
 
 - [ ] Every touched spec has a new version, and its rules match the code.
 - [ ] The section "does not cover" of each touched spec is current.
-- [ ] The `CLAUDE.md` beside each touched spec matches its short form.
+- [ ] The `AGENTS.md` beside each touched spec matches its short form.
 - [ ] `docs/design/build-plan.md` ticks the finished items.
 - [ ] `mise exec -C <CHECKOUT> -- task lint test` and `uvx reuse==6.3.0 lint` passed.
 - [ ] The plan status reads `built`.

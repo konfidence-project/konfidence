@@ -11268,3 +11268,11 @@ D-1212 answers KS-24 and KS-26 of the planning round on 2026-12-21.
 - Replaces: none
 
 D-1213 answers SW-1 to SW-4 of the planning round on 2026-12-21.
+
+## D-1263 names every instruction file AGENTS.md
+
+- Date: 2026-12-22
+- Stage: 8
+- Decision: The instruction file of the repository and of each directory is `AGENTS.md`. Claude Code, Codex, Copilot, Cursor, Amp, OpenCode, and Zed read it. The repository keeps no `CLAUDE.md`. Entries above that name `CLAUDE.md` (D-188) stay as written. Read them as `AGENTS.md`.
+- Rejected: A `CLAUDE.md` symlink to `AGENTS.md`, because Windows checkouts break symlinks and the Edit tool of Claude Code refuses to write through one. Both files side by side, because they drift.
+- Replaces: D-188 in part: the file name of the short form of a spec

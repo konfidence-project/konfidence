@@ -9,7 +9,7 @@ Read `docs/design/build-plan.md` first.
 - Copy the skeleton from `docs/specs/TEMPLATE.md`, and keep its section order.
 - Read the `SPEC.md` of a package before you change the package or call it.
 - A change that breaks a rule of a `SPEC.md` changes the spec first, as a change of its own.
-- Put the short form of a spec into the `CLAUDE.md` of its directory, and link the spec.
+- Put the short form of a spec into the `AGENTS.md` of its directory, and link the spec.
 - Repository-wide specs live in `docs/specs/<topic>/SPEC.md`, such as the toolchain spec.
 
 ## Nothing stays compatible before the first released version
