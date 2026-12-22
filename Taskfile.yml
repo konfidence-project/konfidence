@@ -19,6 +19,9 @@ vars:
     cmd/konfidence-adapter-flux cmd/konfidence-adapter-argocd
     cmd/konfidence-adapter-fake
   CLI_MODULES: kden cmd/kden
+  ALL_MODULES: >-
+    {{.SHARED_MODULES}} {{.CONTROLPLANE_MODULES}} {{.BRIDGE_MODULES}}
+    {{.CLI_MODULES}}
 
   CONTROLPLANE_BINARIES: konfidence
   BRIDGE_BINARIES: >-
@@ -66,6 +69,15 @@ tasks:
   default:
     cmds:
       - task --list
+
+  bootstrap:
+    desc: Install the pinned tools, the pnpm packages, and the Go modules
+    cmds:
+      - mise install --locked
+      - task: web:install
+      # A sandbox that loses network access after setup still builds.
+      - for: {var: ALL_MODULES}
+        cmd: cd {{.ITEM}} && go mod download
 
   build:
     desc: Build every end
@@ -374,7 +386,20 @@ tasks:
       # TC-63, TC-68. CI sets BUF_AGAINST_REF to the target branch or, on a
       # push, to the commit before it (TC-69).
       - |
-        ref="${BUF_AGAINST_REF:-v2}"
+        # A clone made for one branch has no local v2, only origin/v2.
+        ref="${BUF_AGAINST_REF:-}"
+        if [ -z "$ref" ]; then
+          for candidate in v2 origin/v2; do
+            if git rev-parse --verify --quiet "$candidate^{commit}" >/dev/null; then
+              ref="$candidate"
+              break
+            fi
+          done
+        fi
+        if [ -z "$ref" ]; then
+          echo "buf breaking needs a base to compare with, and neither v2 nor origin/v2 exists; fetch one or set BUF_AGAINST_REF" >&2
+          exit 1
+        fi
         if ! git rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
           echo "buf breaking needs the git ref $ref; fetch it or set BUF_AGAINST_REF" >&2
           exit 1
