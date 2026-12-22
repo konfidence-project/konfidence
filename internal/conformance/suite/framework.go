@@ -27,9 +27,15 @@ type Environment struct {
 	Inputs  *setup.Inputs
 	Client  client.Client
 	// Namespace is assigned before each spec and cleared by its cleanup hook.
-	Namespace           *corev1.Namespace
+	Namespace *corev1.Namespace
+	// DeploymentTarget is a fresh, uncreated preset copy after the framework's
+	// BeforeEach. Scenarios may customize it in their own BeforeEach hooks.
+	// The framework creates the resulting target in JustBeforeEach and clears
+	// this field during cleanup. Never customize Inputs.DeploymentTarget instead.
 	DeploymentTarget    *konfidence.DeploymentTarget
 	RegistryCredentials credentials.Resolver
+	options             Options
+	artifactSpecLoader  func(context.Context, *Environment) (konfidence.ArtifactDeploymentSpec, error)
 }
 
 // frameworkTestingT adapts Ginkgo's failure notification to the CLI error path.
@@ -42,6 +48,10 @@ func runFramework(environment *Environment, options Options, register func(*Envi
 	if err := environment.Context.Err(); err != nil {
 		return Result{}, err
 	}
+	if err := options.validateFrameworkOptions(); err != nil {
+		return Result{}, err
+	}
+	environment.options = options
 	directory, err := filepath.Abs(options.ReportDir)
 	if err != nil {
 		return Result{}, err
@@ -56,6 +66,8 @@ func runFramework(environment *Environment, options Options, register func(*Envi
 		report = completed
 	})
 	suiteConfig, reporterConfig := ginkgo.GinkgoConfiguration()
+	suiteConfig.LabelFilter = options.LabelFilter
+	reporterConfig.Verbose = true
 	reporterConfig.JUnitReport = filepath.Join(directory, "junit.xml")
 	reporterConfig.JSONReport = filepath.Join(directory, "report.json")
 	passed := ginkgo.RunSpecs(frameworkTestingT{}, "Deployer conformance", suiteConfig, reporterConfig)
