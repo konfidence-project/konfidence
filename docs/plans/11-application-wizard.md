@@ -10,8 +10,8 @@ The slice ends with a fast-forward of the local `v2`. It opens no pull request.
 ## The slice ends when the exit check passes
 
 - Outcome: a Developer creates an application in the wizard, leaves and resumes the draft, and lands on the overview.
-- Exit check 1: test case X-1, run by `mise exec -C /Users/fkasper/src/github.com/konfidence-project/konfidence-v2 -- task web:e2e`.
-- Exit check 2: `mise exec -C /Users/fkasper/src/github.com/konfidence-project/konfidence-v2 -- task lint test`.
+- Exit check 1: test case X-1, run by `mise exec -C <CHECKOUT> -- task web:e2e`.
+- Exit check 2: `mise exec -C <CHECKOUT> -- task lint test`.
 - `task lint test` runs no Playwright. The orchestrator runs `task web:e2e` after the workflow. CI runs it only after a push.
 
 ## The slice implements these spec sections
@@ -119,7 +119,7 @@ K-1 writes these rules. A rule on a field keeps the field in the answer, so pref
 
 ## The UI contracts
 
-The frames lie as PNG files in `/Users/fkasper/src/github.com/konfidence-project/konfidence-v2/tmp/figma-11/`, such as `A1.png`. Git ignores that folder. Read the frame before you build the page.
+The frames lie as PNG files in `<CHECKOUT>/tmp/figma-11/`, such as `A1.png`. Git ignores that folder. Read the frame before you build the page.
 The specs win over a frame. Web §9k, §9m, and D-934 name what a frame shows and the UI leaves out.
 
 **Components in `ui/`.** They take values and functions, and never call the API.
@@ -194,7 +194,7 @@ M14.3 12.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM5.2 7.2l5.6-3M5.2 8.8l5.6 3
 **Generated files.** K-15 alone writes them.
 
 - `task web:test` writes `routeTree.gen.ts` through the Vite plugin. Run it before `task web:build`, because the build checks the types first.
-- `mise exec -C /Users/fkasper/src/github.com/konfidence-project/konfidence-v2 -- pnpm --dir platforms --filter web run lingui:extract` writes the catalogue.
+- `mise exec -C <CHECKOUT> -- pnpm --dir platforms --filter web run lingui:extract` writes the catalogue.
 
 ## Workflow input
 
@@ -203,8 +203,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "application-wizard",
-  "checkout": "/Users/fkasper/src/github.com/konfidence-project/konfidence-v2",
-  "plan": "/Users/fkasper/src/github.com/konfidence-project/konfidence-v2/docs/plans/11-application-wizard.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/11-application-wizard.md",
   "scope": "web",
   "maxPasses": 5,
   "testGroups": [

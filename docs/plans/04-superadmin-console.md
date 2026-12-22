@@ -198,10 +198,7 @@ No two tasks share a file or a folder, and no two groups do. A script checked bo
 
 ### The tools of this checkout
 
-Through `mise exec`, `task generate` picks global plugins in this shell and rewrites six files wrongly. A run on 2026-12-17 showed it.
-Every agent therefore runs `. /private/tmp/claude-501/s/980303865980/scratchpad/env.sh` first and calls `task` without `mise exec`.
-Step 4 runs a copy of `workflow.js` from the scratchpad. The copy differs only in these two commands.
-The file only puts the versions of `mise.toml` first on the `PATH`, and sets `KONFIDENCE_TEST_DATABASE_URL`.
+Since TC-62a, `task generate` runs the pinned plugins and `sqlc` even when the shell holds global ones. Run every task through `mise exec -C <CHECKOUT> -- task <name>`.
 
 ### Facts the plan relies on
 
@@ -418,8 +415,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "superadmin-console",
-  "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/p3",
-  "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/p3/docs/plans/04-superadmin-console.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/04-superadmin-console.md",
   "scope": "core",
   "maxPasses": 5,
   "testGroups": [
@@ -1016,7 +1013,6 @@ The operator answered on 2026-12-17.
 - Invites live 7 days. Superadmin and reset links live 24 hours.
 - This slice fixes both gaps of issue 590, with T-W15 and T-W16.
 - The internal port takes calls over the network. P5 MUST close the risk (D-664).
-- Step 4 runs the copy of `workflow.js` from the scratchpad.
 - The keyring belongs to this slice, with a key file for every kind of installation (D-661, D-662).
 - Each organisation has its own signing keys (D-663).
 

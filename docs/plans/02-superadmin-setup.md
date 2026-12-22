@@ -8,7 +8,7 @@ Status values: draft, approved, built, merged.
 ## The slice ends when the exit check passes
 
 - Outcome: an operator runs `konfidence superadmin invite`, opens the link in Chrome, and creates a passkey. The page then says `Konfidence is set up`.
-- Exit check: test case T-X1, run by `mise exec -C /Users/fkasper/orca/workspaces/konfidence-v2/superadmin-feature -- task web:e2e`.
+- Exit check: test case T-X1, run by `mise exec -C <CHECKOUT> -- task web:e2e`.
 - `task lint test` does not run T-X1, because it needs a built binary and Chromium. The CI job `e2e` runs `task web:e2e` on every pull request, and `ci-gate` needs it.
 - The orchestrator runs `task web:e2e` after the workflow passes its gate, and again before gate B (D-612).
 
@@ -320,8 +320,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "superadmin-setup",
-  "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/superadmin-feature",
-  "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/superadmin-feature/docs/plans/02-superadmin-setup.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/02-superadmin-setup.md",
   "scope": "core",
   "maxPasses": 5,
   "testGroups": [

@@ -204,17 +204,7 @@ No two tasks share a file or a folder, and no two groups do. A script checked bo
 
 ### The tools of this checkout
 
-Through `mise exec`, `task generate` picks global plugins in this shell and rewrites files wrongly (plan 04).
-Every agent therefore runs `. /private/tmp/claude-501/s/693890324717/scratchpad/env.sh` first and calls `task` without `mise exec`.
-With that file, `task generate` left the tree clean on 2026-12-17.
-The file holds two lines. Write it again when the folder is gone:
-
-```sh
-export PATH="${PATH%%:*}:$(mise bin-paths | paste -sd: -):${PATH#*:}"
-export KONFIDENCE_TEST_DATABASE_URL='postgres://konfidence@127.0.0.1:29562/konfidence?sslmode=disable'
-```
-
-Step 4 runs a copy of `workflow.js` from the scratchpad. The copy differs only in these two commands.
+Since TC-62a, `task generate` runs the pinned plugins and `sqlc` even when the shell holds global ones. Run every task through `mise exec -C <CHECKOUT> -- task <name>`.
 
 ### Facts the plan relies on
 
@@ -336,8 +326,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "member-login",
-  "checkout": "/Users/fkasper/src/github.com/konfidence-project/konfidence-v2",
-  "plan": "/Users/fkasper/src/github.com/konfidence-project/konfidence-v2/docs/plans/05-member-login.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/05-member-login.md",
   "scope": "core",
   "maxPasses": 5,
   "testGroups": [

@@ -186,8 +186,8 @@ Step 4 passes this JSON to the workflow verbatim, for part A.
 ```json
 {
   "slice": "jobs-broker",
-  "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/job-broker-setup",
-  "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/job-broker-setup/docs/plans/09-jobs-broker.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/09-jobs-broker.md",
   "scope": "jobs",
   "maxPasses": 5,
   "testGroups": [

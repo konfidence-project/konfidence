@@ -126,8 +126,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "keyring-envelope",
-  "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/keyring-envelope",
-  "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/keyring-envelope/docs/plans/07-keyring-envelope.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/07-keyring-envelope.md",
   "scope": "keyring",
   "maxPasses": 5,
   "testGroups": [

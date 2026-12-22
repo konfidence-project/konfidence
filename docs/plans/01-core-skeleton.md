@@ -8,7 +8,7 @@ Status values: draft, approved, built, merged.
 ## The slice ends when the exit check passes
 
 - Outcome: `task dev` opens the UI on the public port of the core, and an anonymous client reads the setup state.
-- Exit check: test case T-1, run by `mise exec -C /Users/fkasper/orca/workspaces/konfidence-v2/base-setup -- task lint test`.
+- Exit check: test case T-1, run by `mise exec -C <CHECKOUT> -- task lint test`.
 
 ## The slice implements these spec sections
 
@@ -146,8 +146,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "core-skeleton",
-  "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/base-setup",
-  "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/base-setup/docs/plans/01-core-skeleton.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/01-core-skeleton.md",
   "scope": "core",
   "maxPasses": 5,
   "testGroups": [

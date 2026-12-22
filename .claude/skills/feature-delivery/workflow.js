@@ -57,7 +57,7 @@ while (remaining.length) {
 const RULES = `
 You work on the feature slice "${slice}" of Konfidence v2.
 - Work only inside the checkout ${checkout}, on its current branch. Use absolute paths.
-- Run every task through the runner: mise exec -C ${checkout} -- task <target>. Build, test, and lint only through task. Never call raw go or golangci-lint (the Taskfile carries the build tags and flags).
+- Run every task through the runner: mise exec -C ${checkout} -- task <target>. Build, test, and lint only through task. Never call raw go or golangci-lint (the Taskfile carries the flags).
 - The plan is ${plan}. Read it and the specs your item names before you write anything.
 - Never edit a SPEC.md, an AGENTS.md, or anything under docs/design/.
 - Never commit, unless your prompt tells you to.

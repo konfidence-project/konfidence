@@ -175,8 +175,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "applications-api",
-  "checkout": "/Users/fkasper/src/github.com/konfidence-project/konfidence-v2",
-  "plan": "/Users/fkasper/src/github.com/konfidence-project/konfidence-v2/docs/plans/10-applications-api.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/10-applications-api.md",
   "scope": "core",
   "maxPasses": 5,
   "testGroups": [

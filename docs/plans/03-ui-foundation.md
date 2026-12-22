@@ -8,7 +8,7 @@ Status values: draft, approved, built, merged.
 ## The slice ends when the exit check passes
 
 - Outcome: a person who picks a dark theme gets a dark page again after a reload, from its first paint.
-- Exit check: test case T-1, run by `mise exec -C /Users/fkasper/orca/workspaces/konfidence-v2/ui-skeleton -- task lint test`.
+- Exit check: test case T-1, run by `mise exec -C <CHECKOUT> -- task lint test`.
 - The existing tests of the setup page and the start page stay unchanged and pass.
 
 T-1 runs in jsdom, which computes no colours. Check 1 therefore belongs to the exit check.
@@ -236,8 +236,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "ui-foundation",
-  "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/ui-skeleton",
-  "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/ui-skeleton/docs/plans/03-ui-foundation.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/03-ui-foundation.md",
   "scope": "web",
   "maxPasses": 5,
   "testGroups": [
@@ -274,7 +274,7 @@ Step 4 passes this JSON to the workflow verbatim.
         "platforms/web/SPEC.md",
         "docs/specs/toolchain/SPEC.md"
       ],
-      "rules": "Web §4, §5a (fonts, licences), §10; TC-54, TC-54a, TC-57, TC-58. Build the toolchain as the plan sections \"Versions\" and \"The toolchain\" state. Update the lockfile with: mise exec -C /Users/fkasper/orca/workspaces/konfidence-v2/ui-skeleton -- pnpm -C /Users/fkasper/orca/workspaces/konfidence-v2/ui-skeleton/platforms install --no-frozen-lockfile."
+      "rules": "Web §4, §5a (fonts, licences), §10; TC-54, TC-54a, TC-57, TC-58. Build the toolchain as the plan sections \"Versions\" and \"The toolchain\" state. Update the lockfile with: mise exec -C <CHECKOUT> -- pnpm -C <CHECKOUT>/platforms install --no-frozen-lockfile."
     },
     {
       "id": "K-2",
@@ -371,7 +371,7 @@ Step 4 passes this JSON to the workflow verbatim.
       "specs": [
         "platforms/web/SPEC.md"
       ],
-      "rules": "Web §5, the rule on the Lingui catalogue. Run: mise exec -C /Users/fkasper/orca/workspaces/konfidence-v2/ui-skeleton -- pnpm -C /Users/fkasper/orca/workspaces/konfidence-v2/ui-skeleton/platforms --filter web run lingui:extract. Change nothing by hand."
+      "rules": "Web §5, the rule on the Lingui catalogue. Run: mise exec -C <CHECKOUT> -- pnpm -C <CHECKOUT>/platforms --filter web run lingui:extract. Change nothing by hand."
     }
   ]
 }

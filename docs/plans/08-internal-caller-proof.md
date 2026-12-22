@@ -59,8 +59,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "internal-caller-proof",
-  "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/security-fix-open-ports",
-  "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/security-fix-open-ports/docs/plans/08-internal-caller-proof.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/08-internal-caller-proof.md",
   "scope": "runtime",
   "maxPasses": 5,
   "testGroups": [

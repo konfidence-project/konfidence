@@ -14,7 +14,7 @@ The slice fits one plan: 11 test groups and a largest wave of 8 tasks make 19 ag
 
 - Outcome: an Administrator creates a project and invites a Developer to it.
   The invitee opens the link, joins with a password, and lands on the Applications page of that project.
-- Exit check: test case X-1, run by `mise exec -C /Users/fkasper/orca/workspaces/konfidence-v2/halfbeak -- task web:e2e`.
+- Exit check: test case X-1, run by `mise exec -C <CHECKOUT> -- task web:e2e`.
 - `task lint test` does not run X-1. Its `test` runs only `go:test` and `web:test` (`Taskfile.yml`, task `test`).
 - `task web:e2e` builds the binary and runs Playwright against its own database (`Taskfile.yml:261`). The CI job `e2e` runs it too (D-612).
 - The gate of the workflow runs `task lint test`. The orchestrator runs `task web:e2e` once more before the fast-forward.
@@ -430,8 +430,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "projects-and-roles",
-  "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/halfbeak",
-  "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/halfbeak/docs/plans/06-projects-and-roles.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/06-projects-and-roles.md",
   "scope": "core",
   "maxPasses": 5,
   "testGroups": [

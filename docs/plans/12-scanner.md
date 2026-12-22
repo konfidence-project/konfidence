@@ -10,7 +10,7 @@ Status values: draft, approved, built, merged.
 ## The slice ends when the exit check passes
 
 - Outcome: a commit to the chart path starts the next release build. A broken credential shows its cause.
-- Exit check: test case T-E, run by `mise exec -C /Users/fkasper/orca/workspaces/konfidence-v2/job-broker-setup -- task lint test`.
+- Exit check: test case T-E, run by `mise exec -C <CHECKOUT> -- task lint test`.
 
 T-E runs the core, the keyring, and the scanner in one process against a local Git server:
 
@@ -194,8 +194,8 @@ Step 4 passes this JSON to the workflow verbatim.
 ```json
 {
   "slice": "scanner",
-  "checkout": "/Users/fkasper/orca/workspaces/konfidence-v2/job-broker-setup",
-  "plan": "/Users/fkasper/orca/workspaces/konfidence-v2/job-broker-setup/docs/plans/12-scanner.md",
+  "checkout": "<CHECKOUT>",
+  "plan": "<CHECKOUT>/docs/plans/12-scanner.md",
   "scope": "scanner",
   "maxPasses": 5,
   "testGroups": [
