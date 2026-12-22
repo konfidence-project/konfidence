@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.12.4 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624. And D-764, D-773, and D-805.
+**Version:** 0.13.0 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624. And D-764, D-773, and D-805.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -98,6 +98,13 @@ engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise 
 - TC-32b: Go tests MUST read the URL of their database from `KONFIDENCE_TEST_DATABASE_URL`.
 - TC-32c: CI MUST run Postgres as a service of the control plane jobs, from the image and digest of `compose.yaml`.
 - TC-32d: Jobs of the bridge and the CLI MUST run without Postgres.
+- TC-32e: A suite MUST use a real Postgres from `KONFIDENCE_TEST_DATABASE_URL` for stored state, never a mock of the database.
+- TC-32f: A test MUST clean up with `DeferCleanup`, registered next to the setup it undoes. It MUST NOT use `AfterEach` for this.
+- TC-32g: A test waits for an outcome with `Eventually` or `Consistently`. It MUST NOT call `time.Sleep` to wait.
+  Elapsed time MAY be the input of a test, such as an outage longer than a lease. A comment then says so.
+- TC-32h: A file MUST use `Describe` for the unit, `Context` for a condition, and `It` for one behaviour.
+  Three or more cases of one shape MUST use `DescribeTable` and `Entry`.
+- TC-32i: An assertion MUST use the most specific matcher. Examples: `Expect(err).ToNot(HaveOccurred())` and not `BeNil()`, `HaveLen` and not `Equal` on `len()`, `ContainElement` and `HaveKey` and not a loop, `MatchError` for an error.
 
 ## 9. Every test states a business outcome
 
@@ -190,8 +197,10 @@ A missing base ref fails the task, so a check never passes by accident.
 | TC-15 to TC-18 | A pull request with one failing job shows a failed `CI Gate / CI Gate`, and the merge queue holds it back. |
 | TC-23 | golangci-lint rejects database drivers, connect servers, and packages under a component's `internal/` in `cmd/` (D-166). |
 | TC-30 to TC-32 | `task test` reports every suite, and the repository holds no Go test without Ginkgo. |
+| TC-32e to TC-32i | A reviewer finds no database mock, no `AfterEach` cleanup, no `time.Sleep` that waits, and no loop where a matcher exists. |
 | TC-32a to TC-32d | With Postgres stopped, `task test` starts it and the suites of the core pass. CI passes the same suites. |
 | TC-33 to TC-39b | A reviewer reads only the descriptions of a suite and can state what the product does. |
+| TC-80 to TC-83 | A reviewer finds no `init()`, no discarded error, no logged-and-returned error, and no goroutine without an owner. |
 | TC-40 to TC-46 | A change to a Go file of the core restarts the control plane, and the bridge keeps running. |
 | TC-50 to TC-53, TC-51b | `task web:build` produces static files, and `task dev` serves the UI with live API calls. |
 | TC-54 to TC-57 | A hook that breaks a React Compiler rule fails `task web:lint`. `task web:e2e` sets up an installation with a passkey. |
@@ -215,6 +224,15 @@ A missing base ref fails the task, so a check never passes by accident.
 
 - A tool outside mise that shadows a pinned tool on `PATH`, such as an `air` in `~/go/bin`.
 - Release builds, image builds, and their signatures.
+
+## 17. Go code follows four rules that no linter checks
+
+Review checks these rules. Section 4 of the lint spec lists the rules that a linter checks.
+
+- TC-80: Code MUST initialise in `main` or in a constructor, never in `init()`. A library that needs `init()` to register itself, such as an analyzer plugin, MAY use it.
+- TC-81: Code MUST handle every error, and MUST wrap it with context: `fmt.Errorf("connect to db: %w", err)`.
+- TC-82: Code MUST log an error or return it, never both. Both print one failure twice.
+- TC-83: Every goroutine MUST have a managed lifecycle, through `errgroup` or the cancellation of a context.
 
 ## Appendix A. Example: the control plane under Air
 
