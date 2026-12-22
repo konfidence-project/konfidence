@@ -1,6 +1,6 @@
 # Toolchain specification
 
-**Version:** 0.12.3 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624. And D-764, D-773, and D-805.
+**Version:** 0.12.4 · **Status:** draft · **Decisions:** D-159–D-173 (not D-163, D-167, D-169), D-194, D-203–D-206, D-217. Also D-255–D-257, D-261, D-268, D-316, D-406, D-411, D-412, D-469, D-470, D-582, D-583, D-585, D-586, D-590, D-612, D-622, and D-624. And D-764, D-773, and D-805.
 **Implementation plan:** `docs/design/build-plan.md`, phase 3
 
 This spec fixes the tools that build, test, lint, generate, and run Konfidence v2, and the tasks that call them.
@@ -64,6 +64,7 @@ engineer or CI ── task <name> ──► Taskfile.yml ── tools that mise 
 
 - TC-10: `Taskfile.yml` at the repository root MUST be the only entry point for build, test, lint, generate, and dev.
 - TC-11: The tasks `build`, `test`, `lint`, `generate`, and `dev` MUST exist at the root and cover every end.
+- TC-11a: The task `bootstrap` MUST exist at the root. It installs the pinned tools in locked mode, the pnpm packages, and the Go modules of every end, and it MUST NOT change a tracked file.
 - TC-12: Each end MUST have its own namespace: `controlplane:`, `bridge:`, `cli:`, and `web:`. The bridge namespace covers the adapters.
 - TC-13: Each namespace MUST build and test its end from the full repository, without building another end (D-159, D-217).
 - TC-14: No end needs to build from a tree that lacks the other ends, because `go.work` lists every module (D-217).
@@ -159,7 +160,8 @@ These rules hold for Go tests and UI tests alike (D-204).
 - TC-65a: `task generate` MUST run sqlc for `controlplane/core/sqlc.yaml` (D-316).
 - TC-66: Every method of the public API MUST carry a `google.api.http` annotation, and Vanguard serves it as REST (D-171).
 - TC-67: `buf.lock` MUST pin `buf.build/googleapis/googleapis` by commit and digest (D-173).
-- TC-68: The base ref MUST default to the local branch `v2`. The environment variable `BUF_AGAINST_REF` overrides it.
+- TC-68: The base ref MUST default to the local branch `v2`, and to `origin/v2` when the clone has no local `v2`. The environment variable `BUF_AGAINST_REF` overrides both.
+- TC-68a: When neither `v2` nor `origin/v2` exists and `BUF_AGAINST_REF` is unset, the task MUST fail and name `BUF_AGAINST_REF`. It MUST NOT compare with `HEAD`.
 - TC-69: For a pull request or the merge queue, CI MUST compare with the target branch as `origin/<branch>`.
 - TC-69a: For a push, CI MUST compare with the commit before the push. A new branch has nothing to compare.
 - TC-69b: A package MUST start unstable, such as `v1alpha1`, and turn stable only when it ships (D-261).
@@ -183,6 +185,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | TC-01, TC-02 | On a clean machine, `mise install` followed by `task build` succeeds. |
 | TC-04 | `mise install --locked` succeeds, also for only the Go tools. |
 | TC-11, TC-12 | `task --list` shows every task of TC-11 and TC-12. |
+| TC-11a | In a fresh clone, `task bootstrap` succeeds twice in a row, and `git status --short` prints nothing. |
 | TC-13 | `task bridge:build` builds no module of the control plane. CI runs each namespace in a job of its own. |
 | TC-15 to TC-18 | A pull request with one failing job shows a failed `CI Gate / CI Gate`, and the merge queue holds it back. |
 | TC-23 | golangci-lint rejects database drivers, connect servers, and packages under a component's `internal/` in `cmd/` (D-166). |
@@ -194,6 +197,7 @@ A missing base ref fails the task, so a check never passes by accident.
 | TC-54 to TC-57 | A hook that breaks a React Compiler rule fails `task web:lint`. `task web:e2e` sets up an installation with a passkey. |
 | TC-58, TC-60 to TC-67, TC-65a | `task generate` followed by `git diff --exit-code` passes on a clean tree. |
 | TC-63, TC-68 | A changed field type in a stable package fails `task lint`. The same change in `v1alpha1` passes. |
+| TC-68a | In a clone without `v2` and `origin/v2`, `task lint` fails and names `BUF_AGAINST_REF`. |
 | TC-72 | Two worktrees run `task dev` at the same time, and each reaches only its own Postgres. |
 | TC-73 | One task creates a kind cluster, and one task deletes it again. |
 
