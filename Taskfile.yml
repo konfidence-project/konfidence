@@ -420,25 +420,30 @@ tasks:
     internal: true
     # protoc-gen-es comes from the pnpm workspace (TC-04).
     deps: [web:install]
+    vars:
+      # mise inserts its tool paths at the place of its shims directory, so a
+      # sqlc or protoc plugin earlier on PATH, such as one in ~/go/bin, shadows
+      # the pinned one and writes different code (TC-02, TC-62). Task ignores
+      # an env entry for PATH, so the script exports it.
+      PINNED_PATH:
+        sh: "mise bin-paths | paste -s -d : -"
     cmds:
-      # buf refuses a module without .proto files, so an empty schema
-      # generates nothing instead of failing.
       - |
+        export PATH="{{.PINNED_PATH}}:$PATH"
+        # buf refuses a module without .proto files, so an empty schema
+        # generates nothing instead of failing.
         if [ -n "$(find proto -name '*.proto' -print -quit 2>/dev/null)" ]; then
           buf generate
         else
           echo "proto/ holds no .proto files, nothing to generate"
         fi
-      - |
         if [ -f buf.gen.chaintest.yaml ]; then
           buf generate --template buf.gen.chaintest.yaml
         fi
-      - |
         if [ -f buf.gen.errordetails.yaml ]; then
           buf generate --template buf.gen.errordetails.yaml
         fi
-      # TC-65a (D-316)
-      - |
+        # TC-65a (D-316)
         if [ -f controlplane/core/sqlc.yaml ]; then
           sqlc generate -f controlplane/core/sqlc.yaml
         fi
