@@ -75,9 +75,13 @@ tasks:
     cmds:
       - mise install --locked
       - task: web:install
-      # A sandbox that loses network access after setup still builds.
+      # A sandbox that loses network access after setup still builds. Not
+      # `go mod download`: in a workspace it rewrites the tracked go.work.sum.
       - for: {var: ALL_MODULES}
-        cmd: cd {{.ITEM}} && go mod download
+        cmd: |
+          if [ -n "$(find {{.ITEM}} -name '*.go' -print -quit)" ]; then
+            cd {{.ITEM}} && go list -deps -test ./... >/dev/null
+          fi
 
   build:
     desc: Build every end
