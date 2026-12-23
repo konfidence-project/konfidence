@@ -59,15 +59,36 @@ test("modified component links open a new tab at their destination without navig
   try {
     // Activate the background tab before checking the client-rendered gallery.
     await newTab.bringToFront();
-    // The URL can match before startup finishes. Wait for the document, not
-    // the load event of every lazily inserted sandbox, then assert SPA readiness.
-    await newTab.waitForURL("**/#component-SearchInput", { waitUntil: "domcontentloaded" });
-    const heading = newTab
-      .locator("#component-SearchInput")
-      .getByRole("heading", { exact: true, name: "SearchInput" });
-    await expect(heading).toBeVisible();
-    await expect(heading).toBeInViewport();
-    await expect(newTab.locator("#component-Button")).toBeAttached();
+    // Chromium can leave navigation pending in Playwright after rendering a modified click.
+    // Check the destination and the rendered gallery together, as in the search-result test.
+    await expect
+      .poll(() =>
+        newTab.evaluate(() => {
+          const heading = document.querySelector("#component-SearchInput h2");
+          const bounds = heading?.getBoundingClientRect();
+          return {
+            destination: location.pathname + location.hash,
+            hasButton: document.getElementById("component-Button") !== null,
+            heading: heading?.textContent?.trim(),
+            inViewport:
+              bounds !== undefined &&
+              bounds.width > 0 &&
+              bounds.height > 0 &&
+              bounds.bottom > 0 &&
+              bounds.top < innerHeight &&
+              bounds.right > 0 &&
+              bounds.left < innerWidth,
+            visible: heading?.checkVisibility({ checkVisibilityCSS: true }),
+          };
+        }),
+      )
+      .toEqual({
+        destination: "/#component-SearchInput",
+        hasButton: true,
+        heading: "SearchInput",
+        inViewport: true,
+        visible: true,
+      });
     await expect(page).toHaveURL(/#component-Table$/);
   } finally {
     await newTab.close();

@@ -65,20 +65,33 @@ test("direct planned links reveal their target without losing native anchor navi
 test("filter choices reset on reload and never change to match a selected URL", async ({
   page,
 }) => {
+  // Finish the initial anchor scroll before the filters change the gallery height.
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#component-Dialog");
+  const dialog = page.locator("#component-Dialog");
+  await expect(dialog.getByRole("heading", { exact: true, name: "Dialog" })).toBeInViewport();
+  await page.clock.fastForward(250);
   const legend = page.getByRole("group", { exact: true, name: "Component status legend" });
   const implemented = legend.getByRole("button", { exact: true, name: "Implemented" });
   const planned = legend.getByRole("button", { exact: true, name: "Planned" });
   await expect(implemented).toHaveAttribute("aria-pressed", "true");
   await expect(planned).toHaveAttribute("aria-pressed", "false");
   await implemented.click();
-  await expect(page.locator("#component-Dialog")).toBeVisible();
+  await expect(dialog).toBeVisible();
   await expect(page.getByText("Select Implemented or Planned to show components.")).toHaveCount(0);
   await planned.click();
+  await expect(implemented).toHaveAttribute("aria-pressed", "false");
+  await expect(planned).toHaveAttribute("aria-pressed", "true");
+  // Process the layout scroll after the newly visible cards have rendered.
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("scroll")));
+  await page.clock.fastForward(250);
+  await expect(page).toHaveURL(/#component-Dialog$/);
   await page.reload();
+  await expect(page).toHaveURL(/#component-Dialog$/);
   await expect(implemented).toHaveAttribute("aria-pressed", "true");
   await expect(planned).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator("#component-Dialog")).toBeVisible();
+  await expect(dialog).toBeVisible();
   await expect(page.locator("#component-KpiTile")).not.toBeVisible();
 });
 
