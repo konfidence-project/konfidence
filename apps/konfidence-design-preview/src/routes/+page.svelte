@@ -22,6 +22,13 @@
     const matchesStatus = (entry: CatalogEntry): boolean => statuses[entry.status] || entry.name === selected?.name;
     const entries = $derived(searchCatalog(query).filter((entry) => searching || matchesStatus(entry)));
 
+    const toggleStatus = (status: CatalogEntry["status"]): void => {
+        // Filtering can move the viewport when cards disappear. Keep the selected hash
+        // through that layout change, just as we do during anchor navigation.
+        viewport?.settleNavigation();
+        statuses[status] = !statuses[status];
+    };
+
     // Normalize legacy bookmarks after hydration so SvelteKit, rather than an
     // effect racing its scroll restoration, owns the destination and history.
     beforeNavigate(({ shallow, type }) => { if (!shallow || type !== "goto") {viewport?.pause();} });
@@ -75,8 +82,8 @@
     <aside class="sticky top-[68px] max-h-[calc(100vh-88px)] overflow-y-auto py-2 pr-1 [@media(max-width:900px)]:static [@media(max-width:900px)]:max-h-[50vh]" aria-label="Design system catalog">
         <CatalogSearch bind:query onkeydown={navigateResults} />
         <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-2 text-meta text-content-tertiary" role="group" aria-label="Component status legend">
-            <button type="button" aria-pressed={statuses.implemented} onclick={() => statuses.implemented = !statuses.implemented} class={["inline-flex items-center gap-1.5 rounded-base border px-2 py-1 focus-visible:outline-2 focus-visible:outline-outline-focus", statuses.implemented ? "border-outline-default bg-surface-subtle font-semibold text-content-primary" : "border-transparent hover:bg-surface-subtle"]}><span class="inline-block size-2 rounded-full bg-status-healthy-solid" aria-hidden="true"></span>Implemented</button>
-            <button type="button" aria-pressed={statuses.planned} onclick={() => statuses.planned = !statuses.planned} class={["inline-flex items-center gap-1.5 rounded-base border px-2 py-1 focus-visible:outline-2 focus-visible:outline-outline-focus", statuses.planned ? "border-outline-default bg-surface-subtle font-semibold text-content-primary" : "border-transparent hover:bg-surface-subtle"]}><span class="inline-block size-2 rounded-full bg-outline-default" aria-hidden="true"></span>Planned</button>
+            <button type="button" aria-pressed={statuses.implemented} onclick={() => toggleStatus("implemented")} class={["inline-flex items-center gap-1.5 rounded-base border px-2 py-1 focus-visible:outline-2 focus-visible:outline-outline-focus", statuses.implemented ? "border-outline-default bg-surface-subtle font-semibold text-content-primary" : "border-transparent hover:bg-surface-subtle"]}><span class="inline-block size-2 rounded-full bg-status-healthy-solid" aria-hidden="true"></span>Implemented</button>
+            <button type="button" aria-pressed={statuses.planned} onclick={() => toggleStatus("planned")} class={["inline-flex items-center gap-1.5 rounded-base border px-2 py-1 focus-visible:outline-2 focus-visible:outline-outline-focus", statuses.planned ? "border-outline-default bg-surface-subtle font-semibold text-content-primary" : "border-transparent hover:bg-surface-subtle"]}><span class="inline-block size-2 rounded-full bg-outline-default" aria-hidden="true"></span>Planned</button>
         </div>
         <nav bind:this={navigation} aria-label="Components">
             <ul class="m-0 list-none p-0">
