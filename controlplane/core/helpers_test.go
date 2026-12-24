@@ -130,7 +130,8 @@ type settings struct {
 	withoutPublicURL bool
 	logLink          bool
 	// sudoLength is core.sudo.length, such as "30m". Empty keeps the default.
-	sudoLength string
+	sudoLength            string
+	enrolmentCodeLifetime string
 	// trustedProxies is core.http.trustedProxies. Nil leaves the key out.
 	trustedProxies []string
 }
@@ -157,6 +158,9 @@ func configFile(p ports, s settings) string {
 	if s.sudoLength != "" {
 		ui += fmt.Sprintf("  sudo:\n    length: %q\n", s.sudoLength)
 	}
+	if s.enrolmentCodeLifetime != "" {
+		ui += fmt.Sprintf("  enrolment:\n    codeLifetime: %q\n", s.enrolmentCodeLifetime)
+	}
 	if s.trustedProxies != nil {
 		quoted := make([]string, 0, len(s.trustedProxies))
 		for _, cidr := range s.trustedProxies {
@@ -182,9 +186,11 @@ core:
     public:   { address: "127.0.0.1:%d", tls: %s }
     bridge:   { address: "127.0.0.1:%d", tls: disabled }
     internal: { address: "127.0.0.1:%d" }
+  bridge:
+    publicAddress: "127.0.0.1:%d"
   database:
     url: %q
-%s`, identity.cert, identity.key, identity.ca, p.operations, p.public, publicTLS, p.bridge, p.internal, s.databaseURL, ui)
+%s`, identity.cert, identity.key, identity.ca, p.operations, p.public, publicTLS, p.bridge, p.internal, p.bridge, s.databaseURL, ui)
 }
 
 // identityFiles names the files under identity: the certificate of the core,

@@ -305,13 +305,15 @@ core:
     public:   { address: "127.0.0.1:%d", tls: disabled }
     bridge:   { address: "127.0.0.1:%d", tls: disabled }
     internal: { address: "127.0.0.1:%d" }
+  bridge:
+    publicAddress: "127.0.0.1:%d"
   database:
     url: %q
 
 keyring:
   kek:
     file: %q
-`, p.public, certFile, keyFile, caFile, p.operations, p.public, p.bridge, p.internal, databaseURL, filepath.Join(dir, "keyring.kek"))
+`, p.public, certFile, keyFile, caFile, p.operations, p.public, p.bridge, p.internal, p.bridge, databaseURL, filepath.Join(dir, "keyring.kek"))
 	path := filepath.Join(dir, "konfidence.yaml")
 	Expect(os.WriteFile(path, []byte(content), 0o600)).To(Succeed())
 	return path
