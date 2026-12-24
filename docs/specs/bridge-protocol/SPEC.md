@@ -1,6 +1,6 @@
 # Bridge protocol specification
 
-**Version:** 0.7.2 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968, D-970, D-971, D-973. Also D-1002, D-1003, D-1250 to D-1255, D-1264
+**Version:** 0.7.3 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968, D-970, D-971, D-973. Also D-1002, D-1003, D-1250 to D-1255, D-1264 to D-1266
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 This spec fixes how the core and a bridge talk, and the signed formats that every carrier moves.
@@ -84,6 +84,7 @@ service BridgeService {
 - The core MUST serve the calls through connect-go v2 on the bridge port (D-170, D-172).
 - The bridge MUST call through the gRPC protocol.
 - The access rules of the access spec MUST NOT apply here. The token decides, and it reaches one landscape.
+- The initial-binding slice MUST declare all seven service methods in protobuf. Only `Enrol` handles a request; the other six MUST answer `unimplemented` until their slices (D-1265). Their messages MAY contain fields whose wire contract this spec already fixes. Messages whose fields or numbers are not fixed yet MUST remain empty placeholders until that contract is decided. A placeholder MUST NOT cause the core to accept or act on a later call.
 
 ## 5. Every signed message travels in an envelope
 
@@ -174,6 +175,13 @@ message Enrolment {
   Mode mode = 3;                   // online, airgapped, offline (D-324)
 }
 
+enum Mode {
+  MODE_UNSPECIFIED = 0;
+  MODE_ONLINE = 1;
+  MODE_AIRGAPPED = 2;
+  MODE_OFFLINE = 3;
+}
+
 message EnrolResponse {
   string landscape_id = 1;
   reserved 2;                      // the state, dropped by D-964
@@ -195,6 +203,7 @@ message EnrolResponse {
 - The response MUST carry every published keyset of the organisation, from keyset 1 upward (D-968, signer spec §8).
 - While the organisation has no published keyset, the core MUST answer `failed_precondition`, as for a waiting enrolment.
 - An `EnrolRequest` without an enrolment or renewal, or an enrolment without a code or bridge key, MUST get `invalid_argument`. A bridge key whose algorithm is not `ML-DSA-65`, or whose encoding is not a valid 1952-byte FIPS 204 ML-DSA-65 public key, MUST also get `invalid_argument`. The core MUST reject these requests before binding a code. Errors and logs MUST NOT include the code or key.
+- An omitted mode or `MODE_UNSPECIFIED` MUST get `invalid_argument` before any binding (D-1266). The other mode numbers match the public landscape connection-mode numbers.
 - The initial-binding implementation MUST keep the `renewal` arm in the wire format but answer `unimplemented` to it without reading or changing landscape state. A later renewal slice implements the rules below; it MUST NOT treat a renewal as an initial enrolment.
 - A renewal MUST carry a rotation statement signed by the enrolled key and the new key.
 - An airgapped bridge MAY renew its keysets through a renewal without a key change (D-347).
@@ -518,7 +527,7 @@ These tests guard outcomes that an operator or a person in the control plane not
 | Change the hold time | yes | Raise the idle timeout of every proxy on the path first. |
 | Add a signature algorithm | no | Add it to `PublicKey.algorithm`, ship verifiers, then sign with it. |
 
-## 17. Version 0.7.2 does not cover these cases
+## 17. Version 0.7.3 does not cover these cases
 
 - The transparency log, its checkpoints, and its consistency and inclusion proofs. They come after the MVP (D-1250).
 - D-1251 to D-1255 hold the design of the log. D-116 and D-132 hold after the MVP.

@@ -11284,3 +11284,19 @@ D-1213 answers SW-1 to SW-4 of the planning round on 2026-12-21.
 - Decision: The initial `Enrol` key-binding slice tests the real bridge port through a direct gRPC caller while `bridge/bridgefake` is not yet implemented. Once the fake exists, tests of the complete enrolment flow drive it through the ordinary bridge port. The temporary driver is test-only and changes no production bridge behavior.
 - Rejected: Build the complete fake, including signed-chain verification and persistent identity, as a prerequisite to the first key-binding tests.
 - Replaces: D-960 in part, only for the initial key-binding tests before the fake exists
+
+## D-1265 fixes the initial bridge service shape without guessing later fields
+
+- Date: 2026-12-24
+- Stage: 8
+- Decision: The first bridge-port slice declares all seven methods of `BridgeService` in protobuf. It fully defines `Enrol` and the signed envelope, signature, and public-key messages. Later calls return `unimplemented` until their slices. Their messages may carry the fields already fixed by the bridge-protocol spec; messages whose fields or field numbers are not yet fixed stay empty until their slice settles them. No production handler may infer meaning from an empty placeholder.
+- Rejected: A service with only `Enrol`. Invent field numbers for the later calls before their contracts are settled.
+- Replaces: none
+
+## D-1266 matches bridge mode wire numbers to landscape modes
+
+- Date: 2026-12-24
+- Stage: 8
+- Decision: The bridge `Mode` enum uses `MODE_UNSPECIFIED = 0`, `MODE_ONLINE = 1`, `MODE_AIRGAPPED = 2`, and `MODE_OFFLINE = 3`, matching the public landscape connection mode. An omitted or unspecified mode gets `invalid_argument` without binding a code.
+- Rejected: Interpret the protobuf zero value as online, or assign independent numbers to the bridge mode.
+- Replaces: none
