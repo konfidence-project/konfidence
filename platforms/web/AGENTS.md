@@ -45,6 +45,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - Registries holds the image mode, a fixed note on the pull order, and the entries. The token field stays empty; an empty token keeps the stored one.
 - Bundle store shows space, rules, and releases with a bundle and their reasons. "Clean up now" always previews first and links the cleanup job.
 - Inactive pages and controls send no request beyond the shell.
+- Fleet › Landscapes is the active exception: read organisation landscapes; create pending online ones with `landscape.manage`; issue a code once and keep it only in memory. Reissue warns that it replaces the previous code and clears the received key and confirmation.
+- Pairing status comes from `GetLandscape`: show key received, confirmed, and approved separately. `landscape.manage` confirms the fingerprint; only an organisation Administrator approves. `ENROLLED` does not prove that the bridge has pinned its keyset chain. Read `SPEC.md` §9i.1 and the reviewed Figma frames before building this UI.
 - A new link shows once in the link card and lives in memory only. It never reaches the history or storage.
 - The UI never holds a token. The identity service sets the session cookie.
 - Test only outcomes a person notices. No snapshot, style, or per-component tests for their own sake.

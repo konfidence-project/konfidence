@@ -1,6 +1,6 @@
 # Web UI specification
 
-**Version:** 0.15.2 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032. Also D-979, D-991, D-1011, D-1105, D-1106. Also D-1107, D-1108, D-1201, D-1262
+**Version:** 0.15.3 · **Status:** draft · **Decisions:** D-083, D-084, D-101, D-102, D-142, D-161, D-162, D-165. Also D-386–D-413, D-574, D-604, D-606, D-607, D-612, D-618 to D-629. Also D-632 to D-641, D-645 to D-650, D-657. Also D-670, D-672, D-676, D-677, D-679 to D-687. Also D-749, D-757, D-759, D-776 to D-800, D-815 to D-820, D-822 to D-832, D-836 to D-845, D-925 to D-939, D-943. Also D-963, D-984, D-999. Also D-243, D-1015, D-1017, D-1100 to D-1104. Also D-1019, D-1027, D-1032. Also D-979, D-991, D-1011, D-1105, D-1106. Also D-1107, D-1108, D-1201, D-1262. Also D-816, D-842, D-958, D-964 to D-969
 **Implementation plan:** `docs/plans/11-application-wizard.md`. Plan 12 adds the scan state of section 9p.
 
 The web UI is the browser client of the control plane.
@@ -9,6 +9,7 @@ It also covers projects, members, roles, and sudo mode.
 It also covers the wizard, the list, the overview, and the first settings of an application.
 It also covers the background jobs of a project and the job page with its build log.
 It also covers the releases of an application, and the registries and the bundle store of a project.
+It specifies online landscape pairing from Fleet › Landscapes through confirmation and approval; the pairing UI is not yet implemented.
 Engineers and AI agents read this spec before they add a route, a feature, a component, or a test.
 The folder `platforms/web` implements it.
 
@@ -254,7 +255,8 @@ Project settings                       (pinned to the bottom)
 | `/<slug>/projects/<p>/applications/<a>/settings/general` | Name and description of the application | D-926 |
 | `/<slug>/projects/<p>/applications/<a>/settings/sources` | Sources of the application | D-926 |
 | `/<slug>/projects/<p>/applications/<a>/settings/{values,landscapes,rings,rollout-rules,people,danger-zone}` | Inactive pages | D-926 |
-| `/<slug>/projects/<p>/fleet/overview`, `…/fleet/landscapes`, `…/fleet/landscape-groups` | Inactive pages | D-790, D-800 |
+| `/<slug>/projects/<p>/fleet/landscapes` | Organisation landscapes and online pairing (§9i.1) | D-842, D-958 |
+| `/<slug>/projects/<p>/fleet/overview`, `…/fleet/landscape-groups` | Inactive pages | D-790, D-800 |
 | `/<slug>/projects/<p>/insights/metrics`, `…/insights/audit` | Inactive pages | D-790, D-800 |
 | `/<slug>/projects/<p>/insights/background-jobs` | The background jobs of the project and its applications | D-243, D-1100 |
 | `/<slug>/projects/<p>/jobs/<job>` | One job, its attempts, and the log of a build | D-1017, D-1101 |
@@ -648,13 +650,28 @@ action ── call ── SUDO_REQUIRED ──► "Confirm it's you" ── Begi
 ## 9i. Inactive elements send no request
 
 - Search and Approvals MUST show as disabled controls in the top bar (D-800).
-- Fleet, Metrics, Audit, the later project and application sections, Sign-in, Security, and `/account/overview` MUST open an empty canvas.
+- Fleet Overview and Landscape groups, Metrics, Audit, the later project and application sections, Sign-in, Security, and `/account/overview` MUST open an empty canvas. Fleet › Landscapes follows §9i.1.
 - Sign-in stays inactive until single sign-on arrives (D-685). Section 8 holds its rules for that slice.
 - An inactive page MUST NOT name a later slice (D-800).
 - An inactive page MUST NOT send a request beyond the shell (D-800).
 - The shell MUST send only `ListMyOrganisations`, `GetSession`, `GetMyAccess`, and `ListProjects` for the switcher.
 - The layout of an application MAY send `GetApplication` for the name and the redirect of §6.
 - The project layout belongs to the shell. It MAY send `GetProject` for the name and the redirect of §6, and `MarkProjectVisited` (§9d).
+
+### 9i.1 Fleet › Landscapes pairs an online landscape
+
+The page follows the organisation scope of the landscape API, even when opened from a project sidebar. The online pairing and approval pages MUST have reviewed Figma frames before implementation (D-816, D-958); their frame IDs remain an open spec-gate input.
+
+- Fleet › Landscapes MUST list the landscapes of the current organisation using `ListLandscapes`, across its pages. A person without `landscape.read` MUST see only the fields that the API makes visible; the UI MUST NOT infer pairing state from missing full-state fields (landscape spec §5).
+- A caller with `landscape.manage` MUST be able to create a named landscape in connection mode `ONLINE` using `CreateLandscape`. It starts `PENDING`, without a key or code. A caller without that permission MUST NOT see the create or pairing actions; the API still enforces access (D-842).
+- A caller with `landscape.manage` MUST be able to start pairing a `PENDING`, `ONLINE` landscape with `IssueEnrolmentCode`. The page MUST display the returned code and first-use expiry once, offer a copy action, and explain how to hand the code to the landscape operator. It MUST NOT put the code in a URL, browser storage, logs, analytics, a cached list/detail response, or a persisted draft. Closing or reloading the page loses it; the UI MUST NOT promise to retrieve it again.
+- Before issuing another code, the page MUST warn that the previous code stops working and a received bridge key and its confirmation are cleared, while approval remains. A new issuance MUST display only the new code and expiry. The UI MUST NOT describe the expiry as ending retries by an already bound bridge (landscape spec §3).
+- The pairing page MUST show the configured public bridge address for the operator, not the browser origin or a hard-coded local address. Its source through the ordinary public API is an open spec-gate decision; the UI MUST NOT derive it from `core.listen.bridge.address`.
+- The operator runs the bridge outside the browser. The UI MUST NOT send `Enrol` on the operator's behalf or introduce a production fake mode. After a bridge key arrives, the page MUST read the full landscape state using `GetLandscape` and distinguish key received, key confirmed, and approved while `PENDING`. It MUST show the fingerprint only to a caller with `landscape.read`; it MUST NOT log it (landscape spec §5).
+- A caller with `landscape.manage` MUST confirm the fingerprint using `ConfirmEnrolment`. The input accepts 64 hexadecimal digits in either case. A wrong fingerprint MUST leave the input in place, show `FINGERPRINT_MISMATCH`, and leave the landscape pending. A confirmation before a key arrives MUST show `NO_BRIDGE_KEY`. The UI MUST NOT claim that confirmation alone enrols a landscape for a non-Administrator (D-966, D-969).
+- Only an organisation Administrator MUST see the approval action; it calls `ApproveEnrolment` and can be used before or after a key arrives. An Administrator's confirmation also approves. The UI MUST show confirmation and approval as distinct facts until both are true, then show `ENROLLED` from the API, not from local optimistic state (D-966, D-967).
+- Once enrolled, the page MUST tell the operator to retry the bridge enrolment call to receive the landscape ID and keyset chain. It MUST NOT claim that the bridge has pinned the chain merely because the UI shows `ENROLLED` (D-968).
+- The page MUST render `ENROLMENT_CLOSED`, `NOT_FOUND`, and permission failures without exposing a code or another organisation's landscape. A code is shown only in the successful issuance response.
 - The back link of the organisation settings MUST read `Back to <organisation>` and open the landing project.
 
 ## 9j. Tables, empty states, and forms behave the same everywhere
@@ -1182,7 +1199,16 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | A person saves project settings after someone else changed them | "Changed by someone else" shows, and the input stays. |
 | An Administrator removes a member outside sudo mode | "Confirm it's you" opens. After the code, the member is gone without a second click. |
 | A person closes "Confirm it's you" | Nothing changed, and the input stays. |
-| A person opens Fleet, Insights, or a later project section | An empty canvas shows, and no request leaves beyond the shell. |
+| A person opens Fleet Overview, Landscape groups, Insights, or a later project section | An empty canvas shows, and no request leaves beyond the shell. |
+| An Administrator opens Fleet › Landscapes in an organisation with no landscapes | They can create an online landscape; it appears as pending and has no code until they issue one. |
+| An Administrator starts pairing an online pending landscape | The code and first-use expiry show once with a copy action; after reload no code reappears. |
+| An Administrator issues another code | A warning appears first; after confirmation only the new code is shown. |
+| A person without `landscape.manage` opens Fleet › Landscapes | They see the landscapes they may read, but cannot create one or issue a code. |
+| A bridge shows its key, and a caller with `landscape.read` opens the pairing page | The page shows key received, key confirmed, and approved separately, without a code. |
+| A person confirms a different fingerprint | The page explains the mismatch and keeps the entered fingerprint; the landscape stays pending. |
+| A person with `landscape.manage` but without Administrator confirms the right fingerprint | The page shows confirmed and still pending until an Administrator approves. |
+| An Administrator approves before the bridge key arrives | The page shows approved and still pending until the key is received and confirmed. |
+| An Administrator confirms the right fingerprint | The page shows confirmed and approved, then `ENROLLED` from the API; it asks the operator to retry the bridge call. |
 | A Project owner opens the role picker | Administrator shows disabled, with its reason. |
 | A Viewer opens People | No action that changes people shows. |
 | A Project owner invites while the organisation switch is off | No "Invite" shows. |
@@ -1251,7 +1277,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 | Add a string | Yes | Add it to the catalogue in the same change. |
 | Change an API field the UI reads | No | The core serves both fields until the UI reads the new one. |
 
-## 13. Version 0.15.2 does not cover these cases
+## 13. Version 0.15.3 does not cover these cases
 
 - The login with single sign-on, `/<slug>/login`, and `Discover` (D-685).
 - A check of a new password against common passwords (D-683).
@@ -1259,7 +1285,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - The content of search and approvals in the top bar (D-800).
 - The account settings beyond an empty Overview. P4c builds them (D-749).
 - The removal of a project (D-777).
-- The content of Fleet, Metrics, Audit, and the project sections after People (D-786, D-790).
+- The content of Fleet Overview and Landscape groups, Metrics, Audit, and the project sections after People (D-786, D-790). Fleet › Landscapes follows §9i.1.
 - The lists of background jobs of an organisation and of the installation (D-1100).
 - The SCIM mark, and the SCIM and single sign-on rules of the member page (D-795). They wait for SCIM (D-395).
 - Custom roles, group bindings, and service accounts (D-779).
@@ -1268,7 +1294,7 @@ Nobody writes a test for a component, a style, or a snapshot for its own sake (T
 - The screens for rollouts and promotions (D-134, D-776). Frame A8 `249:642` belongs to them.
 - The settings of an application beyond General and Sources. The graph editor and the values follow in a later slice (D-926).
 - Landscapes in grant mode, and frame AT1 `249:1259` (D-919).
-- Pages that create landscapes and landscape groups.
+- Pages that create landscape groups, airgapped or offline enrolment, and the deploy-mode switch. Online landscape creation and pairing follow §9i.1.
 - A warning when one person edits their draft in two tabs. The last save wins.
 - A check of a credential before its first scan. The scan state reports a refused credential (section 9p).
 - The operator UI and the switch to it (D-085, D-086).
