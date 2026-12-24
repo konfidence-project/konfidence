@@ -110,7 +110,8 @@ var _ = Describe("Scans of the Git repositories of an application", Ordered, fun
 		By("the first sweep scans both repositories and starts release 1")
 		Eventually(dev.sourceSummaries, firstScan, time.Second).WithArguments(app).
 			Should(HaveExactElements(scanSummary{status: scanned}, scanSummary{status: scanned}))
-		Expect(inst.releaseStates("checkout-api")).To(Equal([]string{"1 building"}))
+		Eventually(inst.releaseStates, oneScan, time.Second).WithArguments("checkout-api").
+			Should(Equal([]string{"1 building"}))
 		Expect(inst.releaseCommits("checkout-api", 1)).To(ConsistOf(
 			"github.com/northwind/checkout-chart main "+chartV1,
 			"github.com/northwind/checkout-values main "+valuesV1,
