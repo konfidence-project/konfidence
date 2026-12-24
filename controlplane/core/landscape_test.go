@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
+	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/encoding/protojson"
 
@@ -56,6 +58,55 @@ var _ = Describe("the landscapes of an organisation", func() {
 		Expect(listed.GetLandscapes()[0].GetId()).To(Equal(created.GetLandscape().GetId()))
 		Expect(listed.GetLandscapes()[0].GetName()).To(Equal("prod-eu-west"))
 		Expect(listed.GetLandscapes()[0].GetEnrolmentState()).To(Equal(landscapev1alpha1.EnrolmentState_ENROLMENT_STATE_PENDING))
+	})
+
+	It("hands out each pairing code only once and replaces it on the next issue", func() {
+		created := landscapeCreate(admin, "pair-online", nil).GetLandscape()
+		issue := func() *landscapev1alpha1.IssueEnrolmentCodeResponse {
+			answer, err := landscapeClient(admin).IssueEnrolmentCode(context.Background(), &landscapev1alpha1.IssueEnrolmentCodeRequest{
+				OrganisationId: admin.organisationID, LandscapeId: created.GetId(),
+			})
+			Expect(err).NotTo(HaveOccurred())
+			return answer
+		}
+		first := issue()
+		Expect(first.GetCode()).To(HaveLen(64), "the code has 256 bits of random input")
+		Expect(first.GetExpireTime().AsTime()).To(BeTemporally("~", time.Now().Add(24*time.Hour), time.Minute))
+		second := issue()
+		Expect(second.GetCode()).NotTo(Equal(first.GetCode()))
+		listed := landscapeList(admin).GetLandscapes()
+		Expect(listed).To(HaveLen(1))
+		body, err := json.Marshal(listed)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(body)).NotTo(ContainSubstring(first.GetCode()))
+		Expect(string(body)).NotTo(ContainSubstring(second.GetCode()))
+		Expect(p.logs.String()).NotTo(ContainSubstring(first.GetCode()))
+		Expect(p.logs.String()).NotTo(ContainSubstring(second.GetCode()))
+	})
+
+	It("refuses a pairing code for a landscape that is not online", func() {
+		created, err := landscapeClient(admin).CreateLandscape(context.Background(), &landscapev1alpha1.CreateLandscapeRequest{
+			OrganisationId: admin.organisationID,
+			RequestId:      uuid.NewString(),
+			Landscape: &landscapev1alpha1.Landscape{
+				Name: "offline-pair", ConnectionMode: landscapev1alpha1.ConnectionMode_CONNECTION_MODE_OFFLINE,
+			},
+		})
+		Expect(err).NotTo(HaveOccurred())
+		_, err = landscapeClient(admin).IssueEnrolmentCode(context.Background(), &landscapev1alpha1.IssueEnrolmentCodeRequest{
+			OrganisationId: admin.organisationID, LandscapeId: created.GetLandscape().GetId(),
+		})
+		Expect(connect.CodeOf(err)).To(Equal(connect.CodeFailedPrecondition))
+	})
+
+	It("lets the Administrator issue a code but not a member without landscape management", func() {
+		created := landscapeCreate(admin, "restricted-pair", nil).GetLandscape()
+		project := admin.b.createProject(admin.organisationID, "Pairing access")
+		guest := p.memberWith(admin, landscapeGuest, accessv1alpha1.Role_ROLE_DEVELOPER, project.GetId())
+		_, err := landscapeClient(guest).IssueEnrolmentCode(context.Background(), &landscapev1alpha1.IssueEnrolmentCodeRequest{
+			OrganisationId: admin.organisationID, LandscapeId: created.GetId(),
+		})
+		Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
 	})
 
 	It("shows a member without a role only the name, the labels, and the deploy mode of a landscape", func() {

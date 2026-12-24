@@ -211,7 +211,7 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 		project.NewService(pool, env.Logger),
 		organisation.NewSettingsService(pool, env.Logger),
 		jobBroker.BackgroundHandler(),
-		landscape.NewService(pool, env.Logger),
+		landscape.NewService(pool, cfg.Enrolment.CodeLifetime, env.Logger),
 		repositorySvc,
 		application.NewService(pool, jobBroker, env.Logger),
 	), opts.publicMethods...)

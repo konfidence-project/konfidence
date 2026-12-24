@@ -30,6 +30,9 @@ const (
 	// LandscapeServiceCreateLandscapeProcedure is the procedure name of the LandscapeService's
 	// CreateLandscape RPC.
 	LandscapeServiceCreateLandscapeProcedure = "/konfidence.landscape.v1alpha1.LandscapeService/CreateLandscape"
+	// LandscapeServiceIssueEnrolmentCodeProcedure is the procedure name of the LandscapeService's
+	// IssueEnrolmentCode RPC.
+	LandscapeServiceIssueEnrolmentCodeProcedure = "/konfidence.landscape.v1alpha1.LandscapeService/IssueEnrolmentCode"
 	// LandscapeServiceSetLabelsProcedure is the procedure name of the LandscapeService's SetLabels RPC.
 	LandscapeServiceSetLabelsProcedure = "/konfidence.landscape.v1alpha1.LandscapeService/SetLabels"
 	// LandscapeServiceListLandscapeGroupsProcedure is the procedure name of the LandscapeService's
@@ -56,6 +59,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1alpha1.File_konfidence_landscape_v1alpha1_landscape_service_proto.Services().ByName("LandscapeService").Methods().ByName("CreateLandscape"),
 			Procedure:  LandscapeServiceCreateLandscapeProcedure,
+		}
+	})
+	landscapeServiceIssueEnrolmentCodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1alpha1.File_konfidence_landscape_v1alpha1_landscape_service_proto.Services().ByName("LandscapeService").Methods().ByName("IssueEnrolmentCode"),
+			Procedure:  LandscapeServiceIssueEnrolmentCodeProcedure,
 		}
 	})
 	landscapeServiceSetLabelsSpec = sync.OnceValue(func() connect.Spec {
@@ -93,6 +103,7 @@ var (
 type LandscapeServiceClient interface {
 	ListLandscapes(context.Context, *v1alpha1.ListLandscapesRequest) (*v1alpha1.ListLandscapesResponse, error)
 	CreateLandscape(context.Context, *v1alpha1.CreateLandscapeRequest) (*v1alpha1.CreateLandscapeResponse, error)
+	IssueEnrolmentCode(context.Context, *v1alpha1.IssueEnrolmentCodeRequest) (*v1alpha1.IssueEnrolmentCodeResponse, error)
 	// Replaces every label. The scope is the landscape (D-915). The request also
 	// carries organisation_id for its path, and a landscape of another
 	// organisation ends in not_found (D-920).
@@ -114,6 +125,7 @@ func NewLandscapeServiceClient(client *connect.Client) LandscapeServiceClient {
 type LandscapeServiceHandler interface {
 	ListLandscapes(context.Context, *v1alpha1.ListLandscapesRequest) (*v1alpha1.ListLandscapesResponse, error)
 	CreateLandscape(context.Context, *v1alpha1.CreateLandscapeRequest) (*v1alpha1.CreateLandscapeResponse, error)
+	IssueEnrolmentCode(context.Context, *v1alpha1.IssueEnrolmentCodeRequest) (*v1alpha1.IssueEnrolmentCodeResponse, error)
 	// Replaces every label. The scope is the landscape (D-915). The request also
 	// carries organisation_id for its path, and a landscape of another
 	// organisation ends in not_found (D-920).
@@ -130,6 +142,7 @@ func RegisterLandscapeServiceHandler(server *connect.Server, svc LandscapeServic
 	server.Register(
 		connect.Method{Spec: landscapeServiceListLandscapesSpec(), Handler: adapter.listLandscapes},
 		connect.Method{Spec: landscapeServiceCreateLandscapeSpec(), Handler: adapter.createLandscape},
+		connect.Method{Spec: landscapeServiceIssueEnrolmentCodeSpec(), Handler: adapter.issueEnrolmentCode},
 		connect.Method{Spec: landscapeServiceSetLabelsSpec(), Handler: adapter.setLabels},
 		connect.Method{Spec: landscapeServiceListLandscapeGroupsSpec(), Handler: adapter.listLandscapeGroups},
 		connect.Method{Spec: landscapeServiceCreateLandscapeGroupSpec(), Handler: adapter.createLandscapeGroup},
@@ -146,6 +159,10 @@ func (UnimplementedLandscapeServiceHandler) ListLandscapes(context.Context, *v1a
 
 func (UnimplementedLandscapeServiceHandler) CreateLandscape(context.Context, *v1alpha1.CreateLandscapeRequest) (*v1alpha1.CreateLandscapeResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.landscape.v1alpha1.LandscapeService.CreateLandscape is not implemented")
+}
+
+func (UnimplementedLandscapeServiceHandler) IssueEnrolmentCode(context.Context, *v1alpha1.IssueEnrolmentCodeRequest) (*v1alpha1.IssueEnrolmentCodeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "konfidence.landscape.v1alpha1.LandscapeService.IssueEnrolmentCode is not implemented")
 }
 
 func (UnimplementedLandscapeServiceHandler) SetLabels(context.Context, *v1alpha1.SetLabelsRequest) (*v1alpha1.SetLabelsResponse, error) {
@@ -179,6 +196,14 @@ func (c *landscapeServiceClient) ListLandscapes(ctx context.Context, req *v1alph
 func (c *landscapeServiceClient) CreateLandscape(ctx context.Context, req *v1alpha1.CreateLandscapeRequest) (*v1alpha1.CreateLandscapeResponse, error) {
 	var res v1alpha1.CreateLandscapeResponse
 	if err := c.client.CallUnary(ctx, landscapeServiceCreateLandscapeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *landscapeServiceClient) IssueEnrolmentCode(ctx context.Context, req *v1alpha1.IssueEnrolmentCodeRequest) (*v1alpha1.IssueEnrolmentCodeResponse, error) {
+	var res v1alpha1.IssueEnrolmentCodeResponse
+	if err := c.client.CallUnary(ctx, landscapeServiceIssueEnrolmentCodeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -236,6 +261,18 @@ func (h landscapeServiceHandler) createLandscape(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.CreateLandscape(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h landscapeServiceHandler) issueEnrolmentCode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1alpha1.IssueEnrolmentCodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.IssueEnrolmentCode(ctx, &req)
 	if err != nil {
 		return err
 	}

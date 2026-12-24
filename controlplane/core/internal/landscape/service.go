@@ -2,19 +2,23 @@ package landscape
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
+	"time"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -37,15 +41,16 @@ var tokenEnc = base64.RawURLEncoding.Strict()
 
 // Service implements LandscapeService for the methods of the slice.
 type Service struct {
-	pool *db.Pool
-	log  *slog.Logger
+	pool         *db.Pool
+	codeLifetime time.Duration
+	log          *slog.Logger
 }
 
 var _ landscapev1alpha1connect.LandscapeServiceHandler = (*Service)(nil)
 
 // NewService returns the landscape service. sqlc owns the name New in this package.
-func NewService(pool *db.Pool, log *slog.Logger) *Service {
-	return &Service{pool: pool, log: log}
+func NewService(pool *db.Pool, codeLifetime time.Duration, log *slog.Logger) *Service {
+	return &Service{pool: pool, codeLifetime: codeLifetime, log: log}
 }
 
 func errNotFound() error {
@@ -63,6 +68,10 @@ func errStale() error {
 
 func errNameTaken() error {
 	return apierror.New(connect.CodeAlreadyExists, landscapev1alpha1.LandscapeErrorReason_LANDSCAPE_NAME_TAKEN, "the name is taken")
+}
+
+func errEnrolmentClosed() error {
+	return apierror.New(connect.CodeFailedPrecondition, landscapev1alpha1.LandscapeErrorReason_ENROLMENT_CLOSED, "enrolment is closed")
 }
 
 // isUniqueViolation reports a duplicate name: the only unique key besides the ID is (organisation, name).
@@ -331,6 +340,54 @@ func (s *Service) CreateLandscape(ctx context.Context, req *landscapev1alpha1.Cr
 			"by_account_id", publicid.Format(publicid.Account, caller.AccountID))
 	}
 	return resp, nil
+}
+
+// IssueEnrolmentCode issues a fresh secret for a pending online landscape. The
+// database contains only its hash, and this response is its only plaintext read.
+func (s *Service) IssueEnrolmentCode(ctx context.Context, req *landscapev1alpha1.IssueEnrolmentCodeRequest) (*landscapev1alpha1.IssueEnrolmentCodeResponse, error) {
+	org, err := publicid.Parse(publicid.Organisation, req.GetOrganisationId())
+	if err != nil {
+		return nil, errNotFound()
+	}
+	id, err := publicid.Parse(publicid.Landscape, req.GetLandscapeId())
+	if err != nil {
+		return nil, errNotFound()
+	}
+	var secret [32]byte
+	if _, err := rand.Read(secret[:]); err != nil {
+		return nil, fmt.Errorf("landscape: generate enrolment code: %w", err)
+	}
+	code := hex.EncodeToString(secret[:])
+	hash := sha256.Sum256([]byte(code))
+	expires := time.Now().Add(s.codeLifetime)
+	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.ReadCommitted}, func(ctx context.Context, tx db.Tx) error {
+		q := New(tx)
+		_, err := q.IssueEnrolmentCode(ctx, IssueEnrolmentCodeParams{
+			OrganisationID: org, ID: id, CodeHash: hash[:], ExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true},
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			if _, err := q.FindLandscape(ctx, FindLandscapeParams{OrganisationID: org, ID: id}); errors.Is(err, pgx.ErrNoRows) {
+				return errNotFound()
+			} else if err != nil {
+				return fmt.Errorf("landscape: find for code issuance: %w", err)
+			}
+			return errEnrolmentClosed()
+		}
+		if err != nil {
+			return fmt.Errorf("landscape: issue enrolment code: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.log.InfoContext(ctx, "landscape enrolment code issued",
+		"organisation_id", req.GetOrganisationId(),
+		"landscape_id", req.GetLandscapeId(),
+		"by_account_id", publicid.Format(publicid.Account, access.CallerFrom(ctx).AccountID))
+	return &landscapev1alpha1.IssueEnrolmentCodeResponse{
+		Code: code, ExpireTime: timestamppb.New(expires),
+	}, nil
 }
 
 // SetLabels replaces every label of the landscape at the version of its etag (Q-556).

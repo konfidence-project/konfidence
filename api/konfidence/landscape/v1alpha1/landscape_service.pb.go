@@ -187,6 +187,8 @@ const (
 	LandscapeErrorReason_LANDSCAPE_NAME_TAKEN LandscapeErrorReason = 1
 	// buf:lint:ignore ENUM_VALUE_PREFIX
 	LandscapeErrorReason_FINGERPRINT_MISMATCH LandscapeErrorReason = 2
+	// buf:lint:ignore ENUM_VALUE_PREFIX
+	LandscapeErrorReason_ENROLMENT_CLOSED LandscapeErrorReason = 3
 )
 
 // Enum value maps for LandscapeErrorReason.
@@ -195,11 +197,13 @@ var (
 		0: "LANDSCAPE_ERROR_REASON_UNSPECIFIED",
 		1: "LANDSCAPE_NAME_TAKEN",
 		2: "FINGERPRINT_MISMATCH",
+		3: "ENROLMENT_CLOSED",
 	}
 	LandscapeErrorReason_value = map[string]int32{
 		"LANDSCAPE_ERROR_REASON_UNSPECIFIED": 0,
 		"LANDSCAPE_NAME_TAKEN":               1,
 		"FINGERPRINT_MISMATCH":               2,
+		"ENROLMENT_CLOSED":                   3,
 	}
 )
 
@@ -669,6 +673,112 @@ func (x *CreateLandscapeResponse) GetLandscape() *Landscape {
 	return nil
 }
 
+type IssueEnrolmentCodeRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
+	LandscapeId    string                 `protobuf:"bytes,2,opt,name=landscape_id,json=landscapeId,proto3" json:"landscape_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *IssueEnrolmentCodeRequest) Reset() {
+	*x = IssueEnrolmentCodeRequest{}
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IssueEnrolmentCodeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IssueEnrolmentCodeRequest) ProtoMessage() {}
+
+func (x *IssueEnrolmentCodeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IssueEnrolmentCodeRequest.ProtoReflect.Descriptor instead.
+func (*IssueEnrolmentCodeRequest) Descriptor() ([]byte, []int) {
+	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *IssueEnrolmentCodeRequest) GetOrganisationId() string {
+	if x != nil {
+		return x.OrganisationId
+	}
+	return ""
+}
+
+func (x *IssueEnrolmentCodeRequest) GetLandscapeId() string {
+	if x != nil {
+		return x.LandscapeId
+	}
+	return ""
+}
+
+type IssueEnrolmentCodeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Returned once. Never included in a landscape read.
+	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	// Deadline for the first Enrol call, not for repeats by the bound key.
+	ExpireTime    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IssueEnrolmentCodeResponse) Reset() {
+	*x = IssueEnrolmentCodeResponse{}
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IssueEnrolmentCodeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IssueEnrolmentCodeResponse) ProtoMessage() {}
+
+func (x *IssueEnrolmentCodeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IssueEnrolmentCodeResponse.ProtoReflect.Descriptor instead.
+func (*IssueEnrolmentCodeResponse) Descriptor() ([]byte, []int) {
+	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *IssueEnrolmentCodeResponse) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *IssueEnrolmentCodeResponse) GetExpireTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpireTime
+	}
+	return nil
+}
+
 type SetLabelsRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	OrganisationId string                 `protobuf:"bytes,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
@@ -682,7 +792,7 @@ type SetLabelsRequest struct {
 
 func (x *SetLabelsRequest) Reset() {
 	*x = SetLabelsRequest{}
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[6]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -694,7 +804,7 @@ func (x *SetLabelsRequest) String() string {
 func (*SetLabelsRequest) ProtoMessage() {}
 
 func (x *SetLabelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[6]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -707,7 +817,7 @@ func (x *SetLabelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLabelsRequest.ProtoReflect.Descriptor instead.
 func (*SetLabelsRequest) Descriptor() ([]byte, []int) {
-	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{6}
+	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SetLabelsRequest) GetOrganisationId() string {
@@ -747,7 +857,7 @@ type SetLabelsResponse struct {
 
 func (x *SetLabelsResponse) Reset() {
 	*x = SetLabelsResponse{}
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[7]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -759,7 +869,7 @@ func (x *SetLabelsResponse) String() string {
 func (*SetLabelsResponse) ProtoMessage() {}
 
 func (x *SetLabelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[7]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -772,7 +882,7 @@ func (x *SetLabelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLabelsResponse.ProtoReflect.Descriptor instead.
 func (*SetLabelsResponse) Descriptor() ([]byte, []int) {
-	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{7}
+	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SetLabelsResponse) GetLandscape() *Landscape {
@@ -793,7 +903,7 @@ type ListLandscapeGroupsRequest struct {
 
 func (x *ListLandscapeGroupsRequest) Reset() {
 	*x = ListLandscapeGroupsRequest{}
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[8]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -805,7 +915,7 @@ func (x *ListLandscapeGroupsRequest) String() string {
 func (*ListLandscapeGroupsRequest) ProtoMessage() {}
 
 func (x *ListLandscapeGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[8]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -818,7 +928,7 @@ func (x *ListLandscapeGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLandscapeGroupsRequest.ProtoReflect.Descriptor instead.
 func (*ListLandscapeGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{8}
+	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListLandscapeGroupsRequest) GetOrganisationId() string {
@@ -853,7 +963,7 @@ type ListLandscapeGroupsResponse struct {
 
 func (x *ListLandscapeGroupsResponse) Reset() {
 	*x = ListLandscapeGroupsResponse{}
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[9]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -865,7 +975,7 @@ func (x *ListLandscapeGroupsResponse) String() string {
 func (*ListLandscapeGroupsResponse) ProtoMessage() {}
 
 func (x *ListLandscapeGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[9]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -878,7 +988,7 @@ func (x *ListLandscapeGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLandscapeGroupsResponse.ProtoReflect.Descriptor instead.
 func (*ListLandscapeGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{9}
+	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListLandscapeGroupsResponse) GetLandscapeGroups() []*LandscapeGroup {
@@ -914,7 +1024,7 @@ type CreateLandscapeGroupRequest struct {
 
 func (x *CreateLandscapeGroupRequest) Reset() {
 	*x = CreateLandscapeGroupRequest{}
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[10]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -926,7 +1036,7 @@ func (x *CreateLandscapeGroupRequest) String() string {
 func (*CreateLandscapeGroupRequest) ProtoMessage() {}
 
 func (x *CreateLandscapeGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[10]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -939,7 +1049,7 @@ func (x *CreateLandscapeGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLandscapeGroupRequest.ProtoReflect.Descriptor instead.
 func (*CreateLandscapeGroupRequest) Descriptor() ([]byte, []int) {
-	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{10}
+	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CreateLandscapeGroupRequest) GetOrganisationId() string {
@@ -972,7 +1082,7 @@ type CreateLandscapeGroupResponse struct {
 
 func (x *CreateLandscapeGroupResponse) Reset() {
 	*x = CreateLandscapeGroupResponse{}
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[11]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -984,7 +1094,7 @@ func (x *CreateLandscapeGroupResponse) String() string {
 func (*CreateLandscapeGroupResponse) ProtoMessage() {}
 
 func (x *CreateLandscapeGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[11]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -997,7 +1107,7 @@ func (x *CreateLandscapeGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLandscapeGroupResponse.ProtoReflect.Descriptor instead.
 func (*CreateLandscapeGroupResponse) Descriptor() ([]byte, []int) {
-	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{11}
+	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateLandscapeGroupResponse) GetLandscapeGroup() *LandscapeGroup {
@@ -1019,7 +1129,7 @@ type UpdateLandscapeGroupRequest struct {
 
 func (x *UpdateLandscapeGroupRequest) Reset() {
 	*x = UpdateLandscapeGroupRequest{}
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[12]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1031,7 +1141,7 @@ func (x *UpdateLandscapeGroupRequest) String() string {
 func (*UpdateLandscapeGroupRequest) ProtoMessage() {}
 
 func (x *UpdateLandscapeGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[12]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1044,7 +1154,7 @@ func (x *UpdateLandscapeGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateLandscapeGroupRequest.ProtoReflect.Descriptor instead.
 func (*UpdateLandscapeGroupRequest) Descriptor() ([]byte, []int) {
-	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{12}
+	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateLandscapeGroupRequest) GetOrganisationId() string {
@@ -1077,7 +1187,7 @@ type UpdateLandscapeGroupResponse struct {
 
 func (x *UpdateLandscapeGroupResponse) Reset() {
 	*x = UpdateLandscapeGroupResponse{}
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[13]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1089,7 +1199,7 @@ func (x *UpdateLandscapeGroupResponse) String() string {
 func (*UpdateLandscapeGroupResponse) ProtoMessage() {}
 
 func (x *UpdateLandscapeGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[13]
+	mi := &file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1102,7 +1212,7 @@ func (x *UpdateLandscapeGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateLandscapeGroupResponse.ProtoReflect.Descriptor instead.
 func (*UpdateLandscapeGroupResponse) Descriptor() ([]byte, []int) {
-	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{13}
+	return file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UpdateLandscapeGroupResponse) GetLandscapeGroup() *LandscapeGroup {
@@ -1164,7 +1274,14 @@ const file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\trequestId\"a\n" +
 	"\x17CreateLandscapeResponse\x12F\n" +
-	"\tlandscape\x18\x01 \x01(\v2(.konfidence.landscape.v1alpha1.LandscapeR\tlandscape\"\xec\x05\n" +
+	"\tlandscape\x18\x01 \x01(\v2(.konfidence.landscape.v1alpha1.LandscapeR\tlandscape\"\xb1\x01\n" +
+	"\x19IssueEnrolmentCodeRequest\x12L\n" +
+	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12F\n" +
+	"\flandscape_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^lsc_[0-9a-hjkmnp-tv-z]{26}$R\vlandscapeId\"m\n" +
+	"\x1aIssueEnrolmentCodeResponse\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12;\n" +
+	"\vexpire_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"expireTime\"\xec\x05\n" +
 	"\x10SetLabelsRequest\x12L\n" +
 	"\x0forganisation_id\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^org_[0-9a-hjkmnp-tv-z]{26}$R\x0eorganisationId\x12F\n" +
 	"\flandscape_id\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^lsc_[0-9a-hjkmnp-tv-z]{26}$R\vlandscapeId\x12\xe8\x03\n" +
@@ -1220,17 +1337,21 @@ const file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDesc = "" +
 	"\x1bENROLMENT_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ENROLMENT_STATE_PENDING\x10\x01\x12\x1c\n" +
 	"\x18ENROLMENT_STATE_ENROLLED\x10\x02\x12\x1b\n" +
-	"\x17ENROLMENT_STATE_REMOVED\x10\x03*r\n" +
+	"\x17ENROLMENT_STATE_REMOVED\x10\x03*\x88\x01\n" +
 	"\x14LandscapeErrorReason\x12&\n" +
 	"\"LANDSCAPE_ERROR_REASON_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14LANDSCAPE_NAME_TAKEN\x10\x01\x12\x18\n" +
-	"\x14FINGERPRINT_MISMATCH\x10\x022\xf3\v\n" +
+	"\x14FINGERPRINT_MISMATCH\x10\x02\x12\x14\n" +
+	"\x10ENROLMENT_CLOSED\x10\x032\x8d\x0e\n" +
 	"\x10LandscapeService\x12\xd6\x01\n" +
 	"\x0eListLandscapes\x124.konfidence.landscape.v1alpha1.ListLandscapesRequest\x1a5.konfidence.landscape.v1alpha1.ListLandscapesResponse\"W\xc2\xf3\x18\x13\x1a\x11\n" +
 	"\x0forganisation_id\x82\xd3\xe4\x93\x02:\x128/api/v1alpha1/organisations/{organisation_id}/landscapes\x12\xee\x01\n" +
 	"\x0fCreateLandscape\x125.konfidence.landscape.v1alpha1.CreateLandscapeRequest\x1a6.konfidence.landscape.v1alpha1.CreateLandscapeResponse\"l\xc2\xf3\x18%\n" +
 	"#\n" +
-	"\x10landscape.manage\x12\x0forganisation_id\x82\xd3\xe4\x93\x02=:\x01*\"8/api/v1alpha1/organisations/{organisation_id}/landscapes\x12\xf3\x01\n" +
+	"\x10landscape.manage\x12\x0forganisation_id\x82\xd3\xe4\x93\x02=:\x01*\"8/api/v1alpha1/organisations/{organisation_id}/landscapes\x12\x97\x02\n" +
+	"\x12IssueEnrolmentCode\x128.konfidence.landscape.v1alpha1.IssueEnrolmentCodeRequest\x1a9.konfidence.landscape.v1alpha1.IssueEnrolmentCodeResponse\"\x8b\x01\xc2\xf3\x18\"\n" +
+	" \n" +
+	"\x10landscape.manage\x12\flandscape_id\x82\xd3\xe4\x93\x02_:\x01*\"Z/api/v1alpha1/organisations/{organisation_id}/landscapes/{landscape_id}:issueEnrolmentCode\x12\xf3\x01\n" +
 	"\tSetLabels\x12/.konfidence.landscape.v1alpha1.SetLabelsRequest\x1a0.konfidence.landscape.v1alpha1.SetLabelsResponse\"\x82\x01\xc2\xf3\x18\"\n" +
 	" \n" +
 	"\x10landscape.manage\x12\flandscape_id\x82\xd3\xe4\x93\x02V:\x01*\"Q/api/v1alpha1/organisations/{organisation_id}/landscapes/{landscape_id}:setLabels\x12\xea\x01\n" +
@@ -1257,7 +1378,7 @@ func file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDescGZIP() []
 }
 
 var file_konfidence_landscape_v1alpha1_landscape_service_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_konfidence_landscape_v1alpha1_landscape_service_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_konfidence_landscape_v1alpha1_landscape_service_proto_goTypes = []any{
 	(ConnectionMode)(0),                  // 0: konfidence.landscape.v1alpha1.ConnectionMode
 	(DeployMode)(0),                      // 1: konfidence.landscape.v1alpha1.DeployMode
@@ -1269,55 +1390,60 @@ var file_konfidence_landscape_v1alpha1_landscape_service_proto_goTypes = []any{
 	(*ListLandscapesResponse)(nil),       // 7: konfidence.landscape.v1alpha1.ListLandscapesResponse
 	(*CreateLandscapeRequest)(nil),       // 8: konfidence.landscape.v1alpha1.CreateLandscapeRequest
 	(*CreateLandscapeResponse)(nil),      // 9: konfidence.landscape.v1alpha1.CreateLandscapeResponse
-	(*SetLabelsRequest)(nil),             // 10: konfidence.landscape.v1alpha1.SetLabelsRequest
-	(*SetLabelsResponse)(nil),            // 11: konfidence.landscape.v1alpha1.SetLabelsResponse
-	(*ListLandscapeGroupsRequest)(nil),   // 12: konfidence.landscape.v1alpha1.ListLandscapeGroupsRequest
-	(*ListLandscapeGroupsResponse)(nil),  // 13: konfidence.landscape.v1alpha1.ListLandscapeGroupsResponse
-	(*CreateLandscapeGroupRequest)(nil),  // 14: konfidence.landscape.v1alpha1.CreateLandscapeGroupRequest
-	(*CreateLandscapeGroupResponse)(nil), // 15: konfidence.landscape.v1alpha1.CreateLandscapeGroupResponse
-	(*UpdateLandscapeGroupRequest)(nil),  // 16: konfidence.landscape.v1alpha1.UpdateLandscapeGroupRequest
-	(*UpdateLandscapeGroupResponse)(nil), // 17: konfidence.landscape.v1alpha1.UpdateLandscapeGroupResponse
-	nil,                                  // 18: konfidence.landscape.v1alpha1.Landscape.LabelsEntry
-	nil,                                  // 19: konfidence.landscape.v1alpha1.LandscapeGroup.SelectorEntry
-	nil,                                  // 20: konfidence.landscape.v1alpha1.SetLabelsRequest.LabelsEntry
-	(*timestamppb.Timestamp)(nil),        // 21: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),        // 22: google.protobuf.FieldMask
+	(*IssueEnrolmentCodeRequest)(nil),    // 10: konfidence.landscape.v1alpha1.IssueEnrolmentCodeRequest
+	(*IssueEnrolmentCodeResponse)(nil),   // 11: konfidence.landscape.v1alpha1.IssueEnrolmentCodeResponse
+	(*SetLabelsRequest)(nil),             // 12: konfidence.landscape.v1alpha1.SetLabelsRequest
+	(*SetLabelsResponse)(nil),            // 13: konfidence.landscape.v1alpha1.SetLabelsResponse
+	(*ListLandscapeGroupsRequest)(nil),   // 14: konfidence.landscape.v1alpha1.ListLandscapeGroupsRequest
+	(*ListLandscapeGroupsResponse)(nil),  // 15: konfidence.landscape.v1alpha1.ListLandscapeGroupsResponse
+	(*CreateLandscapeGroupRequest)(nil),  // 16: konfidence.landscape.v1alpha1.CreateLandscapeGroupRequest
+	(*CreateLandscapeGroupResponse)(nil), // 17: konfidence.landscape.v1alpha1.CreateLandscapeGroupResponse
+	(*UpdateLandscapeGroupRequest)(nil),  // 18: konfidence.landscape.v1alpha1.UpdateLandscapeGroupRequest
+	(*UpdateLandscapeGroupResponse)(nil), // 19: konfidence.landscape.v1alpha1.UpdateLandscapeGroupResponse
+	nil,                                  // 20: konfidence.landscape.v1alpha1.Landscape.LabelsEntry
+	nil,                                  // 21: konfidence.landscape.v1alpha1.LandscapeGroup.SelectorEntry
+	nil,                                  // 22: konfidence.landscape.v1alpha1.SetLabelsRequest.LabelsEntry
+	(*timestamppb.Timestamp)(nil),        // 23: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),        // 24: google.protobuf.FieldMask
 }
 var file_konfidence_landscape_v1alpha1_landscape_service_proto_depIdxs = []int32{
-	18, // 0: konfidence.landscape.v1alpha1.Landscape.labels:type_name -> konfidence.landscape.v1alpha1.Landscape.LabelsEntry
+	20, // 0: konfidence.landscape.v1alpha1.Landscape.labels:type_name -> konfidence.landscape.v1alpha1.Landscape.LabelsEntry
 	1,  // 1: konfidence.landscape.v1alpha1.Landscape.deploy_mode:type_name -> konfidence.landscape.v1alpha1.DeployMode
 	0,  // 2: konfidence.landscape.v1alpha1.Landscape.connection_mode:type_name -> konfidence.landscape.v1alpha1.ConnectionMode
 	2,  // 3: konfidence.landscape.v1alpha1.Landscape.enrolment_state:type_name -> konfidence.landscape.v1alpha1.EnrolmentState
-	21, // 4: konfidence.landscape.v1alpha1.Landscape.create_time:type_name -> google.protobuf.Timestamp
-	19, // 5: konfidence.landscape.v1alpha1.LandscapeGroup.selector:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup.SelectorEntry
+	23, // 4: konfidence.landscape.v1alpha1.Landscape.create_time:type_name -> google.protobuf.Timestamp
+	21, // 5: konfidence.landscape.v1alpha1.LandscapeGroup.selector:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup.SelectorEntry
 	4,  // 6: konfidence.landscape.v1alpha1.ListLandscapesResponse.landscapes:type_name -> konfidence.landscape.v1alpha1.Landscape
 	4,  // 7: konfidence.landscape.v1alpha1.CreateLandscapeRequest.landscape:type_name -> konfidence.landscape.v1alpha1.Landscape
 	4,  // 8: konfidence.landscape.v1alpha1.CreateLandscapeResponse.landscape:type_name -> konfidence.landscape.v1alpha1.Landscape
-	20, // 9: konfidence.landscape.v1alpha1.SetLabelsRequest.labels:type_name -> konfidence.landscape.v1alpha1.SetLabelsRequest.LabelsEntry
-	4,  // 10: konfidence.landscape.v1alpha1.SetLabelsResponse.landscape:type_name -> konfidence.landscape.v1alpha1.Landscape
-	5,  // 11: konfidence.landscape.v1alpha1.ListLandscapeGroupsResponse.landscape_groups:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup
-	5,  // 12: konfidence.landscape.v1alpha1.CreateLandscapeGroupRequest.landscape_group:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup
-	5,  // 13: konfidence.landscape.v1alpha1.CreateLandscapeGroupResponse.landscape_group:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup
-	5,  // 14: konfidence.landscape.v1alpha1.UpdateLandscapeGroupRequest.landscape_group:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup
-	22, // 15: konfidence.landscape.v1alpha1.UpdateLandscapeGroupRequest.update_mask:type_name -> google.protobuf.FieldMask
-	5,  // 16: konfidence.landscape.v1alpha1.UpdateLandscapeGroupResponse.landscape_group:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup
-	6,  // 17: konfidence.landscape.v1alpha1.LandscapeService.ListLandscapes:input_type -> konfidence.landscape.v1alpha1.ListLandscapesRequest
-	8,  // 18: konfidence.landscape.v1alpha1.LandscapeService.CreateLandscape:input_type -> konfidence.landscape.v1alpha1.CreateLandscapeRequest
-	10, // 19: konfidence.landscape.v1alpha1.LandscapeService.SetLabels:input_type -> konfidence.landscape.v1alpha1.SetLabelsRequest
-	12, // 20: konfidence.landscape.v1alpha1.LandscapeService.ListLandscapeGroups:input_type -> konfidence.landscape.v1alpha1.ListLandscapeGroupsRequest
-	14, // 21: konfidence.landscape.v1alpha1.LandscapeService.CreateLandscapeGroup:input_type -> konfidence.landscape.v1alpha1.CreateLandscapeGroupRequest
-	16, // 22: konfidence.landscape.v1alpha1.LandscapeService.UpdateLandscapeGroup:input_type -> konfidence.landscape.v1alpha1.UpdateLandscapeGroupRequest
-	7,  // 23: konfidence.landscape.v1alpha1.LandscapeService.ListLandscapes:output_type -> konfidence.landscape.v1alpha1.ListLandscapesResponse
-	9,  // 24: konfidence.landscape.v1alpha1.LandscapeService.CreateLandscape:output_type -> konfidence.landscape.v1alpha1.CreateLandscapeResponse
-	11, // 25: konfidence.landscape.v1alpha1.LandscapeService.SetLabels:output_type -> konfidence.landscape.v1alpha1.SetLabelsResponse
-	13, // 26: konfidence.landscape.v1alpha1.LandscapeService.ListLandscapeGroups:output_type -> konfidence.landscape.v1alpha1.ListLandscapeGroupsResponse
-	15, // 27: konfidence.landscape.v1alpha1.LandscapeService.CreateLandscapeGroup:output_type -> konfidence.landscape.v1alpha1.CreateLandscapeGroupResponse
-	17, // 28: konfidence.landscape.v1alpha1.LandscapeService.UpdateLandscapeGroup:output_type -> konfidence.landscape.v1alpha1.UpdateLandscapeGroupResponse
-	23, // [23:29] is the sub-list for method output_type
-	17, // [17:23] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	23, // 9: konfidence.landscape.v1alpha1.IssueEnrolmentCodeResponse.expire_time:type_name -> google.protobuf.Timestamp
+	22, // 10: konfidence.landscape.v1alpha1.SetLabelsRequest.labels:type_name -> konfidence.landscape.v1alpha1.SetLabelsRequest.LabelsEntry
+	4,  // 11: konfidence.landscape.v1alpha1.SetLabelsResponse.landscape:type_name -> konfidence.landscape.v1alpha1.Landscape
+	5,  // 12: konfidence.landscape.v1alpha1.ListLandscapeGroupsResponse.landscape_groups:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup
+	5,  // 13: konfidence.landscape.v1alpha1.CreateLandscapeGroupRequest.landscape_group:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup
+	5,  // 14: konfidence.landscape.v1alpha1.CreateLandscapeGroupResponse.landscape_group:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup
+	5,  // 15: konfidence.landscape.v1alpha1.UpdateLandscapeGroupRequest.landscape_group:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup
+	24, // 16: konfidence.landscape.v1alpha1.UpdateLandscapeGroupRequest.update_mask:type_name -> google.protobuf.FieldMask
+	5,  // 17: konfidence.landscape.v1alpha1.UpdateLandscapeGroupResponse.landscape_group:type_name -> konfidence.landscape.v1alpha1.LandscapeGroup
+	6,  // 18: konfidence.landscape.v1alpha1.LandscapeService.ListLandscapes:input_type -> konfidence.landscape.v1alpha1.ListLandscapesRequest
+	8,  // 19: konfidence.landscape.v1alpha1.LandscapeService.CreateLandscape:input_type -> konfidence.landscape.v1alpha1.CreateLandscapeRequest
+	10, // 20: konfidence.landscape.v1alpha1.LandscapeService.IssueEnrolmentCode:input_type -> konfidence.landscape.v1alpha1.IssueEnrolmentCodeRequest
+	12, // 21: konfidence.landscape.v1alpha1.LandscapeService.SetLabels:input_type -> konfidence.landscape.v1alpha1.SetLabelsRequest
+	14, // 22: konfidence.landscape.v1alpha1.LandscapeService.ListLandscapeGroups:input_type -> konfidence.landscape.v1alpha1.ListLandscapeGroupsRequest
+	16, // 23: konfidence.landscape.v1alpha1.LandscapeService.CreateLandscapeGroup:input_type -> konfidence.landscape.v1alpha1.CreateLandscapeGroupRequest
+	18, // 24: konfidence.landscape.v1alpha1.LandscapeService.UpdateLandscapeGroup:input_type -> konfidence.landscape.v1alpha1.UpdateLandscapeGroupRequest
+	7,  // 25: konfidence.landscape.v1alpha1.LandscapeService.ListLandscapes:output_type -> konfidence.landscape.v1alpha1.ListLandscapesResponse
+	9,  // 26: konfidence.landscape.v1alpha1.LandscapeService.CreateLandscape:output_type -> konfidence.landscape.v1alpha1.CreateLandscapeResponse
+	11, // 27: konfidence.landscape.v1alpha1.LandscapeService.IssueEnrolmentCode:output_type -> konfidence.landscape.v1alpha1.IssueEnrolmentCodeResponse
+	13, // 28: konfidence.landscape.v1alpha1.LandscapeService.SetLabels:output_type -> konfidence.landscape.v1alpha1.SetLabelsResponse
+	15, // 29: konfidence.landscape.v1alpha1.LandscapeService.ListLandscapeGroups:output_type -> konfidence.landscape.v1alpha1.ListLandscapeGroupsResponse
+	17, // 30: konfidence.landscape.v1alpha1.LandscapeService.CreateLandscapeGroup:output_type -> konfidence.landscape.v1alpha1.CreateLandscapeGroupResponse
+	19, // 31: konfidence.landscape.v1alpha1.LandscapeService.UpdateLandscapeGroup:output_type -> konfidence.landscape.v1alpha1.UpdateLandscapeGroupResponse
+	25, // [25:32] is the sub-list for method output_type
+	18, // [18:25] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_konfidence_landscape_v1alpha1_landscape_service_proto_init() }
@@ -1331,7 +1457,7 @@ func file_konfidence_landscape_v1alpha1_landscape_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDesc), len(file_konfidence_landscape_v1alpha1_landscape_service_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

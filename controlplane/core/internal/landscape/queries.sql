@@ -28,6 +28,20 @@ SELECT count(*)
 FROM landscape.landscape
 WHERE organisation_id = @organisation_id;
 
+-- One atomic update serialises concurrent issuances. No code is ever read from the table.
+-- name: IssueEnrolmentCode :one
+UPDATE landscape.landscape
+SET enrolment_code_hash = @code_hash,
+    enrolment_code_expires_at = @expires_at,
+    bridge_key = NULL,
+    key_fingerprint = NULL,
+    key_confirmed_at = NULL,
+    updated_at = now(),
+    version = version + 1
+WHERE organisation_id = @organisation_id AND id = @id
+  AND enrolment_state = 'PENDING' AND connection_mode = 'ONLINE'
+RETURNING id;
+
 -- SetLabels replaces every label (Q-556). No row means the version is stale, or the landscape is gone.
 -- name: SetLandscapeLabels :one
 UPDATE landscape.landscape

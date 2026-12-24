@@ -1003,17 +1003,22 @@ type LandscapeEnrolmentRule struct {
 }
 
 type LandscapeLandscape struct {
-	ID             uuid.UUID
-	CreatedAt      pgtype.Timestamptz
-	UpdatedAt      pgtype.Timestamptz
-	Version        int64
-	OrganisationID uuid.UUID
-	Name           string
-	ConnectionMode LandscapeConnectionMode
-	DeployMode     LandscapeDeployMode
-	Labels         []byte
-	EnrolmentState LandscapeEnrolmentState
-	KeyFingerprint pgtype.Text
+	ID                     uuid.UUID
+	CreatedAt              pgtype.Timestamptz
+	UpdatedAt              pgtype.Timestamptz
+	Version                int64
+	OrganisationID         uuid.UUID
+	Name                   string
+	ConnectionMode         LandscapeConnectionMode
+	DeployMode             LandscapeDeployMode
+	Labels                 []byte
+	EnrolmentState         LandscapeEnrolmentState
+	KeyFingerprint         pgtype.Text
+	BridgeKey              []byte
+	KeyConfirmedAt         pgtype.Timestamptz
+	ApprovedAt             pgtype.Timestamptz
+	EnrolmentCodeHash      []byte
+	EnrolmentCodeExpiresAt pgtype.Timestamptz
 }
 
 type LandscapeLandscapeGroup struct {

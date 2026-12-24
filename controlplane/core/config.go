@@ -21,7 +21,7 @@ const (
 // defaultConfig holds the values of the keys that have a default (core spec §7,
 // jobs spec §11).
 func defaultConfig() config {
-	return config{Sudo: sudoConfig{Length: defaultSudoLength}, Jobs: broker.DefaultConfig()}
+	return config{Sudo: sudoConfig{Length: defaultSudoLength}, Enrolment: enrolmentConfig{CodeLifetime: 24 * time.Hour}, Jobs: broker.DefaultConfig()}
 }
 
 // config is the core section of the configuration file, without the keys that
@@ -31,12 +31,17 @@ type config struct {
 	UI       uiConfig       `yaml:"ui"`
 	Setup    setupConfig    `yaml:"setup"`
 	Sudo     sudoConfig     `yaml:"sudo"`
+	Enrolment enrolmentConfig `yaml:"enrolment"`
 	HTTP     httpConfig     `yaml:"http"`
 	Jobs     broker.Config  `yaml:"jobs"` // jobs spec §11, D-868
 }
 
 type sudoConfig struct {
 	Length time.Duration `yaml:"length"`
+}
+
+type enrolmentConfig struct {
+	CodeLifetime time.Duration `yaml:"codeLifetime"`
 }
 
 type httpConfig struct {
@@ -88,6 +93,9 @@ func (c config) Validate() error {
 	}
 	if c.Sudo.Length < minSudoLength || c.Sudo.Length > maxSudoLength {
 		errs = append(errs, fmt.Errorf("core.sudo.length: must be between %s and %s", minSudoLength, maxSudoLength))
+	}
+	if c.Enrolment.CodeLifetime <= 0 {
+		errs = append(errs, errors.New("core.enrolment.codeLifetime: must be greater than zero"))
 	}
 	if _, err := c.trustedProxies(); err != nil {
 		for i, s := range c.HTTP.TrustedProxies {

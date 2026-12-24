@@ -10,7 +10,7 @@ import "konfidence/access/v1alpha1/access.proto";
 
 // LandscapeService serves the organisation (landscape spec §5).
 // GetLandscape, ConfirmEnrolment, ApproveEnrolment, and SetDeployMode follow
-// with the bridge port (D-914).
+// with the bridge port (D-914). Code issuance is available independently.
 service LandscapeService {
   rpc ListLandscapes(ListLandscapesRequest) returns (ListLandscapesResponse) {
     option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
@@ -23,6 +23,16 @@ service LandscapeService {
     };
     option (google.api.http) = {
       post: "/api/v1alpha1/organisations/{organisation_id}/landscapes"
+      body: "*"
+    };
+  }
+  rpc IssueEnrolmentCode(IssueEnrolmentCodeRequest) returns (IssueEnrolmentCodeResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "landscape.manage"
+      scope_field: "landscape_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/landscapes/{landscape_id}:issueEnrolmentCode"
       body: "*"
     };
   }
@@ -186,6 +196,18 @@ message CreateLandscapeResponse {
   Landscape landscape = 1;
 }
 
+message IssueEnrolmentCodeRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string landscape_id = 2 [(buf.validate.field).string.pattern = "^lsc_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message IssueEnrolmentCodeResponse {
+  // Returned once. Never included in a landscape read.
+  string code = 1;
+  // Deadline for the first Enrol call, not for repeats by the bound key.
+  google.protobuf.Timestamp expire_time = 2;
+}
+
 message SetLabelsRequest {
   string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
   string landscape_id = 2 [(buf.validate.field).string.pattern = "^lsc_[0-9a-hjkmnp-tv-z]{26}$"];
@@ -292,4 +314,6 @@ enum LandscapeErrorReason {
   LANDSCAPE_NAME_TAKEN = 1;
   // buf:lint:ignore ENUM_VALUE_PREFIX
   FINGERPRINT_MISMATCH = 2;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  ENROLMENT_CLOSED = 3;
 }

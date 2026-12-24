@@ -237,6 +237,40 @@ func (q *Queries) FindLandscapeGroup(ctx context.Context, arg FindLandscapeGroup
 	return i, err
 }
 
+const issueEnrolmentCode = `-- name: IssueEnrolmentCode :one
+UPDATE landscape.landscape
+SET enrolment_code_hash = $1,
+    enrolment_code_expires_at = $2,
+    bridge_key = NULL,
+    key_fingerprint = NULL,
+    key_confirmed_at = NULL,
+    updated_at = now(),
+    version = version + 1
+WHERE organisation_id = $3 AND id = $4
+  AND enrolment_state = 'PENDING' AND connection_mode = 'ONLINE'
+RETURNING id
+`
+
+type IssueEnrolmentCodeParams struct {
+	CodeHash       []byte
+	ExpiresAt      pgtype.Timestamptz
+	OrganisationID uuid.UUID
+	ID             uuid.UUID
+}
+
+// One atomic update serialises concurrent issuances. No code is ever read from the table.
+func (q *Queries) IssueEnrolmentCode(ctx context.Context, arg IssueEnrolmentCodeParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, issueEnrolmentCode,
+		arg.CodeHash,
+		arg.ExpiresAt,
+		arg.OrganisationID,
+		arg.ID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listGroupMembers = `-- name: ListGroupMembers :many
 SELECT l.id
 FROM landscape.landscape_group AS g

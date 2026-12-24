@@ -1350,6 +1350,59 @@
         }
       }
     },
+    "/api/v1alpha1/organisations/{organisationId}/landscapes/{landscapeId}:issueEnrolmentCode": {
+      "post": {
+        "tags": [
+          "konfidence.landscape.v1alpha1.LandscapeService"
+        ],
+        "summary": "IssueEnrolmentCode",
+        "operationId": "konfidence.landscape.v1alpha1.LandscapeService.IssueEnrolmentCode",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "landscapeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "landscape_id",
+              "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.IssueEnrolmentCodeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/organisations/{organisationId}/landscapes/{landscapeId}:setLabels": {
       "post": {
         "tags": [
@@ -7119,6 +7172,40 @@
           "ENROLMENT_STATE_REMOVED"
         ]
       },
+      "konfidence.landscape.v1alpha1.IssueEnrolmentCodeRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "landscapeId": {
+            "type": "string",
+            "title": "landscape_id",
+            "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "IssueEnrolmentCodeRequest",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.IssueEnrolmentCodeResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "code",
+            "description": "Returned once. Never included in a landscape read."
+          },
+          "expireTime": {
+            "title": "expire_time",
+            "description": "Deadline for the first Enrol call, not for repeats by the bound key.",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "IssueEnrolmentCodeResponse",
+        "additionalProperties": false
+      },
       "konfidence.landscape.v1alpha1.Landscape": {
         "type": "object",
         "properties": {
@@ -7189,7 +7276,8 @@
         "enum": [
           "LANDSCAPE_ERROR_REASON_UNSPECIFIED",
           "LANDSCAPE_NAME_TAKEN",
-          "FINGERPRINT_MISMATCH"
+          "FINGERPRINT_MISMATCH",
+          "ENROLMENT_CLOSED"
         ]
       },
       "konfidence.landscape.v1alpha1.LandscapeGroup": {
