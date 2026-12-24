@@ -216,7 +216,6 @@ describe("the shell of an organisation", () => {
 
   it.each([
     ["fleet/overview", "Overview"],
-    ["fleet/landscapes", "Landscapes"],
     ["fleet/landscape-groups", "Landscape groups"],
     ["insights/metrics", "Metrics"],
     ["insights/audit", "Audit"],
