@@ -19,6 +19,7 @@ import (
 	apiv1alpha1 "konfidence.cloud/api/konfidence/api/v1alpha1"
 	"konfidence.cloud/api/konfidence/application/v1alpha1/applicationv1alpha1connect"
 	"konfidence.cloud/api/konfidence/auth/v1alpha1/authv1alpha1connect"
+	"konfidence.cloud/api/konfidence/bridge/v1alpha1/bridgev1alpha1connect"
 	"konfidence.cloud/api/konfidence/internalapi/issuer/v1/issuerv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/jobs/v1/jobsv1connect"
 	"konfidence.cloud/api/konfidence/internalapi/keyring/v1/keyringv1connect"
@@ -58,6 +59,7 @@ type options struct {
 	ui            fs.FS            // nil means webui.Files()
 	queryTracer   pgx.QueryTracer  // nil in production
 	now           func() time.Time // nil in production; tests fix the clock of the login attempts
+	bridgeVersion string
 
 	jobSchedules  []jobs.Schedule                // nil means the catalog; tests bring a short sweep
 	jobQueues     []jobs.Queue                   // nil means the catalog (D-862); tests bring queues because the catalog ships empty (D-855)
@@ -65,7 +67,15 @@ type options struct {
 }
 
 // Component returns the registry entry of the core.
-func Component() runtime.Component { return newComponent(options{}) }
+func Component() runtime.Component { return ComponentWithVersion("2.0.0") }
+
+// ComponentWithVersion supplies the binary version checked on the bridge port.
+func ComponentWithVersion(version string) runtime.Component {
+	if version == "dev" {
+		version = "2.0.0"
+	}
+	return newComponent(options{bridgeVersion: version})
+}
 
 func newComponent(opts options) runtime.Component {
 	return runtime.DefineCore(defaultConfig(), func(ctx context.Context, env runtime.CoreEnv, cfg config) (runtime.Service, error) {
@@ -224,6 +234,16 @@ func newCore(ctx context.Context, env runtime.CoreEnv, cfg config, opts options)
 	// connect-go applies server interceptors only in NewServer, and the runtime
 	// owns the server, so each handler carries its chain (core spec §5).
 	hideCauses := apierror.HideCauses(env.Logger)
+	version := opts.bridgeVersion
+	if version == "" {
+		version = "2.0.0"
+	}
+	for _, m := range access.Methods(func(s *connect.Server) {
+		bridgev1alpha1connect.RegisterBridgeServiceHandler(s, landscape.NewBridgeService(pool, version, env.Logger))
+	}) {
+		m.Handler = hideCauses(m.Handler)
+		env.Servers.Bridge.Register(m)
+	}
 	authenticate := access.Authenticate(login.CookieName(env.PublicURL), login.NewSessions(pool))
 	check := access.Check(newDirectory(pool))
 	for _, m := range methods {

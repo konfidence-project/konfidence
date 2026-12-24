@@ -42,6 +42,24 @@ WHERE organisation_id = @organisation_id AND id = @id
   AND enrolment_state = 'PENDING' AND connection_mode = 'ONLINE'
 RETURNING id;
 
+-- Lock the landscape so reissuance and concurrent first-use calls cannot
+-- replace or bind a code between the check and the write.
+-- name: FindEnrolmentByCode :one
+SELECT id, organisation_id, connection_mode, enrolment_state, bridge_key, enrolment_code_expires_at
+FROM landscape.landscape
+WHERE enrolment_code_hash = @code_hash
+FOR UPDATE;
+
+-- The caller holds the row lock from FindEnrolmentByCode.
+-- name: BindBridgeKey :exec
+UPDATE landscape.landscape
+SET bridge_key = @bridge_key,
+    key_fingerprint = @fingerprint,
+    updated_at = now(),
+    version = version + 1
+WHERE id = @id AND enrolment_code_hash = @code_hash AND bridge_key IS NULL
+  AND enrolment_state = 'PENDING';
+
 -- SetLabels replaces every label (Q-556). No row means the version is stale, or the landscape is gone.
 -- name: SetLandscapeLabels :one
 UPDATE landscape.landscape

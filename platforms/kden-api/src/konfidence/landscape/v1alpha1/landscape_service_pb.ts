@@ -622,7 +622,7 @@ export const LandscapeErrorReasonSchema: GenEnum<LandscapeErrorReason> = /*@__PU
 /**
  * LandscapeService serves the organisation (landscape spec §5).
  * GetLandscape, ConfirmEnrolment, ApproveEnrolment, and SetDeployMode follow
- * with the bridge port (D-914).
+ * with the bridge port (D-914). Code issuance is available independently.
  *
  * @generated from service konfidence.landscape.v1alpha1.LandscapeService
  */

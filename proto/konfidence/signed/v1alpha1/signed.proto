@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package konfidence.signed.v1alpha1;
+
+import "google/protobuf/timestamp.proto";
+
+// Envelope carries the exact signed payload bytes (bridge protocol §5).
+message Envelope {
+  bytes payload = 1;
+  string payload_type = 2;
+  repeated Signature signatures = 3;
+}
+
+message Signature {
+  bytes sig = 1;
+  string keyid = 2;
+}
+
+message PublicKey {
+  string algorithm = 1;
+  bytes encoding = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}

@@ -5111,10 +5111,520 @@
           }
         }
       }
+    },
+    "/konfidence.bridge.v1alpha1.BridgeService/Authenticate": {
+      "post": {
+        "tags": [
+          "konfidence.bridge.v1alpha1.BridgeService"
+        ],
+        "summary": "Authenticate",
+        "operationId": "konfidence.bridge.v1alpha1.BridgeService.Authenticate",
+        "parameters": [
+          {
+            "name": "Connect-Protocol-Version",
+            "in": "header",
+            "description": "Define the version of the Connect protocol",
+            "schema": {
+              "$ref": "#/components/schemas/connect-protocol-version"
+            },
+            "example": 1
+          },
+          {
+            "name": "Connect-Timeout-Ms",
+            "in": "header",
+            "description": "Define the timeout, in ms",
+            "schema": {
+              "$ref": "#/components/schemas/connect-timeout-header"
+            },
+            "example": 1000
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.AuthenticateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.AuthenticateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/konfidence.bridge.v1alpha1.BridgeService/Challenge": {
+      "post": {
+        "tags": [
+          "konfidence.bridge.v1alpha1.BridgeService"
+        ],
+        "summary": "Challenge",
+        "operationId": "konfidence.bridge.v1alpha1.BridgeService.Challenge",
+        "parameters": [
+          {
+            "name": "Connect-Protocol-Version",
+            "in": "header",
+            "description": "Define the version of the Connect protocol",
+            "schema": {
+              "$ref": "#/components/schemas/connect-protocol-version"
+            },
+            "example": 1
+          },
+          {
+            "name": "Connect-Timeout-Ms",
+            "in": "header",
+            "description": "Define the timeout, in ms",
+            "schema": {
+              "$ref": "#/components/schemas/connect-timeout-header"
+            },
+            "example": 1000
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.ChallengeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.ChallengeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/konfidence.bridge.v1alpha1.BridgeService/Enrol": {
+      "post": {
+        "tags": [
+          "konfidence.bridge.v1alpha1.BridgeService"
+        ],
+        "summary": "Enrol",
+        "operationId": "konfidence.bridge.v1alpha1.BridgeService.Enrol",
+        "parameters": [
+          {
+            "name": "Connect-Protocol-Version",
+            "in": "header",
+            "description": "Define the version of the Connect protocol",
+            "schema": {
+              "$ref": "#/components/schemas/connect-protocol-version"
+            },
+            "example": 1
+          },
+          {
+            "name": "Connect-Timeout-Ms",
+            "in": "header",
+            "description": "Define the timeout, in ms",
+            "schema": {
+              "$ref": "#/components/schemas/connect-timeout-header"
+            },
+            "example": 1000
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.EnrolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.EnrolResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/konfidence.bridge.v1alpha1.BridgeService/FetchFile": {
+      "post": {
+        "tags": [
+          "konfidence.bridge.v1alpha1.BridgeService"
+        ],
+        "summary": "FetchFile",
+        "operationId": "konfidence.bridge.v1alpha1.BridgeService.FetchFile",
+        "parameters": [
+          {
+            "name": "Connect-Protocol-Version",
+            "in": "header",
+            "description": "Define the version of the Connect protocol",
+            "schema": {
+              "$ref": "#/components/schemas/connect-protocol-version"
+            },
+            "example": 1
+          },
+          {
+            "name": "Connect-Timeout-Ms",
+            "in": "header",
+            "description": "Define the timeout, in ms",
+            "schema": {
+              "$ref": "#/components/schemas/connect-timeout-header"
+            },
+            "example": 1000
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.FetchFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.FetchFileResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/konfidence.bridge.v1alpha1.BridgeService/Heartbeat": {
+      "post": {
+        "tags": [
+          "konfidence.bridge.v1alpha1.BridgeService"
+        ],
+        "summary": "Heartbeat",
+        "operationId": "konfidence.bridge.v1alpha1.BridgeService.Heartbeat",
+        "parameters": [
+          {
+            "name": "Connect-Protocol-Version",
+            "in": "header",
+            "description": "Define the version of the Connect protocol",
+            "schema": {
+              "$ref": "#/components/schemas/connect-protocol-version"
+            },
+            "example": 1
+          },
+          {
+            "name": "Connect-Timeout-Ms",
+            "in": "header",
+            "description": "Define the timeout, in ms",
+            "schema": {
+              "$ref": "#/components/schemas/connect-timeout-header"
+            },
+            "example": 1000
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.HeartbeatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.HeartbeatResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/konfidence.bridge.v1alpha1.BridgeService/ReportGrants": {
+      "post": {
+        "tags": [
+          "konfidence.bridge.v1alpha1.BridgeService"
+        ],
+        "summary": "ReportGrants",
+        "operationId": "konfidence.bridge.v1alpha1.BridgeService.ReportGrants",
+        "parameters": [
+          {
+            "name": "Connect-Protocol-Version",
+            "in": "header",
+            "description": "Define the version of the Connect protocol",
+            "schema": {
+              "$ref": "#/components/schemas/connect-protocol-version"
+            },
+            "example": 1
+          },
+          {
+            "name": "Connect-Timeout-Ms",
+            "in": "header",
+            "description": "Define the timeout, in ms",
+            "schema": {
+              "$ref": "#/components/schemas/connect-timeout-header"
+            },
+            "example": 1000
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.ReportGrantsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.ReportGrantsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/konfidence.bridge.v1alpha1.BridgeService/Sync": {
+      "post": {
+        "tags": [
+          "konfidence.bridge.v1alpha1.BridgeService"
+        ],
+        "summary": "Sync",
+        "operationId": "konfidence.bridge.v1alpha1.BridgeService.Sync",
+        "parameters": [
+          {
+            "name": "Connect-Protocol-Version",
+            "in": "header",
+            "description": "Define the version of the Connect protocol",
+            "schema": {
+              "$ref": "#/components/schemas/connect-protocol-version"
+            },
+            "example": 1
+          },
+          {
+            "name": "Connect-Timeout-Ms",
+            "in": "header",
+            "description": "Define the timeout, in ms",
+            "schema": {
+              "$ref": "#/components/schemas/connect-timeout-header"
+            },
+            "example": 1000
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.SyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.SyncResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "connect-protocol-version": {
+        "type": "number",
+        "examples": [
+          1
+        ],
+        "title": "Connect-Protocol-Version",
+        "description": "Define the version of the Connect protocol",
+        "const": 1
+      },
+      "connect-timeout-header": {
+        "type": "number",
+        "examples": [
+          1000
+        ],
+        "title": "Connect-Timeout-Ms",
+        "description": "Define the timeout, in ms"
+      },
+      "connect.error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "examples": [
+              "not_found"
+            ],
+            "enum": [
+              "canceled",
+              "unknown",
+              "invalid_argument",
+              "deadline_exceeded",
+              "not_found",
+              "already_exists",
+              "permission_denied",
+              "resource_exhausted",
+              "failed_precondition",
+              "aborted",
+              "out_of_range",
+              "unimplemented",
+              "internal",
+              "unavailable",
+              "data_loss",
+              "unauthenticated"
+            ],
+            "description": "The status code, which should be an enum value of [google.rpc.Code][google.rpc.Code]."
+          },
+          "message": {
+            "type": "string",
+            "description": "A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the [google.rpc.Status.details][google.rpc.Status.details] field, or localized by the client."
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/connect.error_details.Any"
+            },
+            "description": "A list of messages that carry the error details. There is no limit on the number of messages."
+          }
+        },
+        "title": "Connect Error",
+        "additionalProperties": true,
+        "description": "Error type returned by Connect: https://connectrpc.com/docs/go/errors/#http-representation"
+      },
+      "connect.error_details.Any": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "A URL that acts as a globally unique identifier for the type of the serialized message. For example: `type.googleapis.com/google.rpc.ErrorInfo`."
+          },
+          "value": {
+            "type": "string",
+            "format": "byte",
+            "description": "The Protobuf message, serialized as bytes and base64-encoded. The specific message type is identified by the `type` field."
+          },
+          "debug": {
+            "type": "object",
+            "title": "Debug",
+            "additionalProperties": true,
+            "description": "Deserialized error detail payload. The 'type' field indicates the schema. This field is for easier debugging and should not be relied upon for application logic."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Contains an arbitrary serialized message along with a @type that describes the type of the serialized message, with an additional debug field for ConnectRPC error details."
+      },
       "google.protobuf.Any": {
         "type": "object",
         "properties": {
@@ -6800,6 +7310,136 @@
       "konfidence.auth.v1alpha1.VerifyCodeResponse": {
         "type": "object",
         "title": "VerifyCodeResponse",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.AuthenticateRequest": {
+        "type": "object",
+        "title": "AuthenticateRequest",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.AuthenticateResponse": {
+        "type": "object",
+        "title": "AuthenticateResponse",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.ChallengeRequest": {
+        "type": "object",
+        "title": "ChallengeRequest",
+        "additionalProperties": false,
+        "description": "The remaining calls have no implementation yet. Their messages acquire\n their fields with the behavior of their respective slices (D-1265)."
+      },
+      "konfidence.bridge.v1alpha1.ChallengeResponse": {
+        "type": "object",
+        "title": "ChallengeResponse",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.EnrolRequest": {
+        "type": "object",
+        "not": {
+          "required": [
+            "enrolment",
+            "renewal"
+          ]
+        },
+        "properties": {
+          "enrolment": {
+            "title": "enrolment",
+            "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.Enrolment"
+          },
+          "renewal": {
+            "title": "renewal",
+            "$ref": "#/components/schemas/konfidence.signed.v1alpha1.Envelope"
+          }
+        },
+        "title": "EnrolRequest",
+        "additionalProperties": false,
+        "description": "At most one of `enrolment`, `renewal` may be set."
+      },
+      "konfidence.bridge.v1alpha1.EnrolResponse": {
+        "type": "object",
+        "properties": {
+          "landscapeId": {
+            "type": "string",
+            "title": "landscape_id"
+          },
+          "keysets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.signed.v1alpha1.Envelope"
+            },
+            "title": "keysets"
+          }
+        },
+        "title": "EnrolResponse",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.Enrolment": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "code"
+          },
+          "bridgeKey": {
+            "title": "bridge_key",
+            "$ref": "#/components/schemas/konfidence.signed.v1alpha1.PublicKey"
+          },
+          "mode": {
+            "title": "mode",
+            "$ref": "#/components/schemas/konfidence.bridge.v1alpha1.Mode"
+          }
+        },
+        "title": "Enrolment",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.FetchFileRequest": {
+        "type": "object",
+        "title": "FetchFileRequest",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.FetchFileResponse": {
+        "type": "object",
+        "title": "FetchFileResponse",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.HeartbeatRequest": {
+        "type": "object",
+        "title": "HeartbeatRequest",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.HeartbeatResponse": {
+        "type": "object",
+        "title": "HeartbeatResponse",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.Mode": {
+        "type": "string",
+        "title": "Mode",
+        "enum": [
+          "MODE_UNSPECIFIED",
+          "MODE_ONLINE",
+          "MODE_AIRGAPPED",
+          "MODE_OFFLINE"
+        ]
+      },
+      "konfidence.bridge.v1alpha1.ReportGrantsRequest": {
+        "type": "object",
+        "title": "ReportGrantsRequest",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.ReportGrantsResponse": {
+        "type": "object",
+        "title": "ReportGrantsResponse",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.SyncRequest": {
+        "type": "object",
+        "title": "SyncRequest",
+        "additionalProperties": false
+      },
+      "konfidence.bridge.v1alpha1.SyncResponse": {
+        "type": "object",
+        "title": "SyncResponse",
         "additionalProperties": false
       },
       "konfidence.jobs.v1alpha1.BuildRelease": {
@@ -9376,6 +10016,66 @@
         "title": "SetupState",
         "additionalProperties": false
       },
+      "konfidence.signed.v1alpha1.Envelope": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string",
+            "title": "payload",
+            "format": "byte"
+          },
+          "payloadType": {
+            "type": "string",
+            "title": "payload_type"
+          },
+          "signatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/konfidence.signed.v1alpha1.Signature"
+            },
+            "title": "signatures"
+          }
+        },
+        "title": "Envelope",
+        "additionalProperties": false,
+        "description": "Envelope carries the exact signed payload bytes (bridge protocol §5)."
+      },
+      "konfidence.signed.v1alpha1.PublicKey": {
+        "type": "object",
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "title": "algorithm"
+          },
+          "encoding": {
+            "type": "string",
+            "title": "encoding",
+            "format": "byte"
+          },
+          "expiresAt": {
+            "title": "expires_at",
+            "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          }
+        },
+        "title": "PublicKey",
+        "additionalProperties": false
+      },
+      "konfidence.signed.v1alpha1.Signature": {
+        "type": "object",
+        "properties": {
+          "sig": {
+            "type": "string",
+            "title": "sig",
+            "format": "byte"
+          },
+          "keyid": {
+            "type": "string",
+            "title": "keyid"
+          }
+        },
+        "title": "Signature",
+        "additionalProperties": false
+      },
       "konfidence.superadmin.v1alpha1.BeginResetRequest": {
         "type": "object",
         "properties": {
@@ -9672,12 +10372,16 @@
       "description": "AuthService acts on the session of the caller. The core forwards each call to the issuer."
     },
     {
+      "name": "konfidence.bridge.v1alpha1.BridgeService",
+      "description": "BridgeService serves bridges on the dedicated bridge port (bridge protocol §4).\n Only initial Enrol is active in this slice. Later calls return unimplemented."
+    },
+    {
       "name": "konfidence.jobs.v1alpha1.BackgroundJobService",
       "description": "BackgroundJobService shows and retries background jobs (jobs spec §12).\n Each method carries OPEN_AUTHENTICATED. Its handler checks every job with access.Allowed,\n on the right and the scope that the job stores (D-856, D-872).\n A job that the caller may not see answers not_found."
     },
     {
       "name": "konfidence.landscape.v1alpha1.LandscapeService",
-      "description": "LandscapeService serves the organisation (landscape spec §5).\n GetLandscape, ConfirmEnrolment, ApproveEnrolment, and SetDeployMode follow\n with the bridge port (D-914)."
+      "description": "LandscapeService serves the organisation (landscape spec §5).\n GetLandscape, ConfirmEnrolment, ApproveEnrolment, and SetDeployMode follow\n with the bridge port (D-914). Code issuance is available independently."
     },
     {
       "name": "konfidence.member.v1alpha1.MemberService",

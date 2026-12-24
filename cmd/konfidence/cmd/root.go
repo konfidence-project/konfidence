@@ -16,7 +16,7 @@ type Deps = deps.Deps
 // NewCommand builds the root command of konfidence.
 func NewCommand(d Deps) *cobra.Command {
 	if d.Registry == nil {
-		d.Registry = registry()
+		d.Registry = registry(d.Version)
 	}
 	root := &cobra.Command{
 		Use:   "konfidence",

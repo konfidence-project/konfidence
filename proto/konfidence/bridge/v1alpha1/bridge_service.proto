@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package konfidence.bridge.v1alpha1;
+
+import "konfidence/signed/v1alpha1/signed.proto";
+
+// BridgeService serves bridges on the dedicated bridge port (bridge protocol §4).
+// Only initial Enrol is active in this slice. Later calls return unimplemented.
+service BridgeService {
+  rpc Enrol(EnrolRequest) returns (EnrolResponse);
+  rpc Challenge(ChallengeRequest) returns (ChallengeResponse);
+  rpc Authenticate(AuthenticateRequest) returns (AuthenticateResponse);
+  rpc Sync(SyncRequest) returns (SyncResponse);
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  rpc FetchFile(FetchFileRequest) returns (FetchFileResponse);
+  rpc ReportGrants(ReportGrantsRequest) returns (ReportGrantsResponse);
+}
+
+message EnrolRequest {
+  oneof kind {
+    Enrolment enrolment = 1;
+    konfidence.signed.v1alpha1.Envelope renewal = 2;
+  }
+}
+
+message Enrolment {
+  string code = 1;
+  konfidence.signed.v1alpha1.PublicKey bridge_key = 2;
+  Mode mode = 3;
+}
+
+enum Mode {
+  MODE_UNSPECIFIED = 0;
+  MODE_ONLINE = 1;
+  MODE_AIRGAPPED = 2;
+  MODE_OFFLINE = 3;
+}
+
+message EnrolResponse {
+  string landscape_id = 1;
+  reserved 2;
+  repeated konfidence.signed.v1alpha1.Envelope keysets = 3;
+}
+
+// The remaining calls have no implementation yet. Their messages acquire
+// their fields with the behavior of their respective slices (D-1265).
+message ChallengeRequest {}
+message ChallengeResponse {}
+message AuthenticateRequest {}
+message AuthenticateResponse {}
+message SyncRequest {}
+message SyncResponse {}
+message HeartbeatRequest {}
+message HeartbeatResponse {}
+message FetchFileRequest {}
+message FetchFileResponse {}
+message ReportGrantsRequest {}
+message ReportGrantsResponse {}

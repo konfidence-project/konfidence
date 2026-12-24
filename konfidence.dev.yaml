@@ -6,6 +6,8 @@ core:
   listen:
     public:   { address: "127.0.0.1:${KONFIDENCE_PUBLIC_PORT}", tls: disabled }
     bridge:   { address: "127.0.0.1:${KONFIDENCE_BRIDGE_PORT}", tls: disabled }
+  bridge:
+    publicAddress: "127.0.0.1:${KONFIDENCE_BRIDGE_PORT}"
   database:
     url: "${KONFIDENCE_DATABASE_URL}"
   ui:

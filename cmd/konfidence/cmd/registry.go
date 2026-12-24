@@ -9,6 +9,6 @@ import (
 )
 
 // registry lists the components of this binary (D-600).
-func registry() []runtime.Component {
-	return []runtime.Component{core.Component(), issuer.Component(), keyring.Component(), scanner.Component()}
+func registry(version string) []runtime.Component {
+	return []runtime.Component{core.ComponentWithVersion(version), issuer.Component(), keyring.Component(), scanner.Component()}
 }

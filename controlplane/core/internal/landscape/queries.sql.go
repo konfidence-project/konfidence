@@ -12,6 +12,34 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bindBridgeKey = `-- name: BindBridgeKey :exec
+UPDATE landscape.landscape
+SET bridge_key = $1,
+    key_fingerprint = $2,
+    updated_at = now(),
+    version = version + 1
+WHERE id = $3 AND enrolment_code_hash = $4 AND bridge_key IS NULL
+  AND enrolment_state = 'PENDING'
+`
+
+type BindBridgeKeyParams struct {
+	BridgeKey   []byte
+	Fingerprint pgtype.Text
+	ID          uuid.UUID
+	CodeHash    []byte
+}
+
+// The caller holds the row lock from FindEnrolmentByCode.
+func (q *Queries) BindBridgeKey(ctx context.Context, arg BindBridgeKeyParams) error {
+	_, err := q.db.Exec(ctx, bindBridgeKey,
+		arg.BridgeKey,
+		arg.Fingerprint,
+		arg.ID,
+		arg.CodeHash,
+	)
+	return err
+}
+
 const countGroupsInOrganisation = `-- name: CountGroupsInOrganisation :one
 SELECT count(*)
 FROM landscape.landscape_group
@@ -156,6 +184,38 @@ func (q *Queries) CreateLandscapeGroup(ctx context.Context, arg CreateLandscapeG
 		&i.Selector,
 		&i.CreatedAt,
 		&i.Version,
+	)
+	return i, err
+}
+
+const findEnrolmentByCode = `-- name: FindEnrolmentByCode :one
+SELECT id, organisation_id, connection_mode, enrolment_state, bridge_key, enrolment_code_expires_at
+FROM landscape.landscape
+WHERE enrolment_code_hash = $1
+FOR UPDATE
+`
+
+type FindEnrolmentByCodeRow struct {
+	ID                     uuid.UUID
+	OrganisationID         uuid.UUID
+	ConnectionMode         LandscapeConnectionMode
+	EnrolmentState         LandscapeEnrolmentState
+	BridgeKey              []byte
+	EnrolmentCodeExpiresAt pgtype.Timestamptz
+}
+
+// Lock the landscape so reissuance and concurrent first-use calls cannot
+// replace or bind a code between the check and the write.
+func (q *Queries) FindEnrolmentByCode(ctx context.Context, codeHash []byte) (FindEnrolmentByCodeRow, error) {
+	row := q.db.QueryRow(ctx, findEnrolmentByCode, codeHash)
+	var i FindEnrolmentByCodeRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrganisationID,
+		&i.ConnectionMode,
+		&i.EnrolmentState,
+		&i.BridgeKey,
+		&i.EnrolmentCodeExpiresAt,
 	)
 	return i, err
 }

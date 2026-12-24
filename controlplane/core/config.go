@@ -3,8 +3,10 @@ package core
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"time"
 
 	"konfidence.cloud/controlplane/core/internal/broker"
@@ -27,13 +29,14 @@ func defaultConfig() config {
 // config is the core section of the configuration file, without the keys that
 // the runtime owns (core spec §7).
 type config struct {
-	Database databaseConfig `yaml:"database"`
-	UI       uiConfig       `yaml:"ui"`
-	Setup    setupConfig    `yaml:"setup"`
-	Sudo     sudoConfig     `yaml:"sudo"`
+	Database  databaseConfig  `yaml:"database"`
+	UI        uiConfig        `yaml:"ui"`
+	Setup     setupConfig     `yaml:"setup"`
+	Sudo      sudoConfig      `yaml:"sudo"`
 	Enrolment enrolmentConfig `yaml:"enrolment"`
-	HTTP     httpConfig     `yaml:"http"`
-	Jobs     broker.Config  `yaml:"jobs"` // jobs spec §11, D-868
+	Bridge    bridgeConfig    `yaml:"bridge"`
+	HTTP      httpConfig      `yaml:"http"`
+	Jobs      broker.Config   `yaml:"jobs"` // jobs spec §11, D-868
 }
 
 type sudoConfig struct {
@@ -42,6 +45,10 @@ type sudoConfig struct {
 
 type enrolmentConfig struct {
 	CodeLifetime time.Duration `yaml:"codeLifetime"`
+}
+
+type bridgeConfig struct {
+	PublicAddress string `yaml:"publicAddress"`
 }
 
 type httpConfig struct {
@@ -96,6 +103,12 @@ func (c config) Validate() error {
 	}
 	if c.Enrolment.CodeLifetime <= 0 {
 		errs = append(errs, errors.New("core.enrolment.codeLifetime: must be greater than zero"))
+	}
+	host, portText, bridgeErr := net.SplitHostPort(c.Bridge.PublicAddress)
+	if bridgeErr != nil || host == "" {
+		errs = append(errs, errors.New("core.bridge.publicAddress: must be a host and port"))
+	} else if port, err := strconv.Atoi(portText); err != nil || port < 1 || port > 65535 {
+		errs = append(errs, errors.New("core.bridge.publicAddress: must be a host and port"))
 	}
 	if _, err := c.trustedProxies(); err != nil {
 		for i, s := range c.HTTP.TrustedProxies {
