@@ -1,6 +1,6 @@
 # Bridge protocol specification
 
-**Version:** 0.7.1 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968, D-970, D-971, D-973. Also D-1002, D-1003, D-1250 to D-1255
+**Version:** 0.7.2 · **Status:** draft · **Decisions:** D-035 to D-038, D-112, D-116, D-128, D-132, D-148, D-170, D-172, D-282, D-328, D-337. Also D-347 to D-383, D-452 to D-467, D-494, D-899, D-905, D-906, D-909. Also D-959 to D-962, D-964, D-965, D-968, D-970, D-971, D-973. Also D-1002, D-1003, D-1250 to D-1255, D-1264
 **Implementation plan:** `docs/design/build-plan.md`: phase 5
 
 This spec fixes how the core and a bridge talk, and the signed formats that every carrier moves.
@@ -504,7 +504,7 @@ These tests guard outcomes that an operator or a person in the control plane not
 | A report names a project of another organisation | that organisation gets no grant, and the other decisions count |
 | A report drops the every-project entry | projects that only the entry approved need an approval again |
 
-- Tests of the core MUST drive the calls through the bridge fake of `bridge/bridgefake` (D-960).
+- Until `bridge/bridgefake` exists, initial `Enrol` key-binding tests MAY use a test-only direct gRPC caller against the real bridge port (D-1264). Tests of the complete enrolment flow MUST drive the calls through the bridge fake of `bridge/bridgefake` (D-960).
 - Tests of the bridge keep the real bridge with the fake adapter (bridge spec §17).
 
 ## 16. The protocol changes safely in these steps
@@ -518,7 +518,7 @@ These tests guard outcomes that an operator or a person in the control plane not
 | Change the hold time | yes | Raise the idle timeout of every proxy on the path first. |
 | Add a signature algorithm | no | Add it to `PublicKey.algorithm`, ship verifiers, then sign with it. |
 
-## 17. Version 0.7.1 does not cover these cases
+## 17. Version 0.7.2 does not cover these cases
 
 - The transparency log, its checkpoints, and its consistency and inclusion proofs. They come after the MVP (D-1250).
 - D-1251 to D-1255 hold the design of the log. D-116 and D-132 hold after the MVP.

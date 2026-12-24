@@ -21,4 +21,4 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - The MVP has no transparency log. A sync carries no checkpoint and no proof, and their field numbers stay reserved (D-1250).
 - Every keyset still carries its log key, so its format stays stable.
 - Each error code has one reaction of the bridge, as section 14 lists.
-- Tests of the core drive the calls through `bridge/bridgefake`. Tests of the bridge use the real bridge with the fake adapter.
+- Until the fake exists, tests of initial `Enrol` key binding may use a test-only direct gRPC caller against the real bridge port (D-1264). Complete enrolment tests use `bridge/bridgefake`. Tests of the bridge use the real bridge with the fake adapter.

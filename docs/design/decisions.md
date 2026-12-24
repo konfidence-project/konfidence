@@ -11276,3 +11276,11 @@ D-1213 answers SW-1 to SW-4 of the planning round on 2026-12-21.
 - Decision: The instruction file of the repository and of each directory is `AGENTS.md`. Claude Code, Codex, Copilot, Cursor, Amp, OpenCode, and Zed read it. The repository keeps no `CLAUDE.md`. Entries above that name `CLAUDE.md` (D-188) stay as written. Read them as `AGENTS.md`.
 - Rejected: A `CLAUDE.md` symlink to `AGENTS.md`, because Windows checkouts break symlinks and the Edit tool of Claude Code refuses to write through one. Both files side by side, because they drift.
 - Replaces: D-188 in part: the file name of the short form of a spec
+
+## D-1264 permits a direct bridge-port test driver before the fake exists
+
+- Date: 2026-12-24
+- Stage: 8
+- Decision: The initial `Enrol` key-binding slice tests the real bridge port through a direct gRPC caller while `bridge/bridgefake` is not yet implemented. Once the fake exists, tests of the complete enrolment flow drive it through the ordinary bridge port. The temporary driver is test-only and changes no production bridge behavior.
+- Rejected: Build the complete fake, including signed-chain verification and persistent identity, as a prerequisite to the first key-binding tests.
+- Replaces: D-960 in part, only for the initial key-binding tests before the fake exists
