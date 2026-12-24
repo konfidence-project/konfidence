@@ -47,6 +47,7 @@ application ──── ring holds the landscape ──────────
 - `IssueEnrolmentCode` MUST answer only for a pending landscape in the connection mode `ONLINE` (D-343).
 - A code MUST hold at least 128 bits from `crypto/rand`. The core MUST store only its SHA-256 hash (D-964).
 - The core MUST return the code once, in the answer of `IssueEnrolmentCode`. No read returns it again.
+- `IssueEnrolmentCode` MUST return the new code and its first-use expiry time. The expiry time is not a promise that a code already bound to a bridge stops working then.
 - `IssueEnrolmentCode` MUST take no `request_id`. Each call issues a new code (D-914).
 - A new code MUST replace the earlier code. It MUST drop a key that arrived earlier, with its confirmation (D-964).
 - An approval MUST survive a new code. It approves the landscape, not a key.
