@@ -2,13 +2,20 @@
 -- name: CreateLandscape :one
 INSERT INTO landscape.landscape (organisation_id, name, connection_mode, labels, enrolment_state)
 VALUES (@organisation_id, @name, @connection_mode, @labels, 'PENDING')
-RETURNING id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version;
+RETURNING id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, key_confirmed_at, approved_at, created_at, version;
 
 -- A landscape of another organisation matches no row.
 -- name: FindLandscape :one
-SELECT id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version
+SELECT id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, key_confirmed_at, approved_at, created_at, version
 FROM landscape.landscape
 WHERE organisation_id = @organisation_id AND id = @id;
+
+-- Serialise confirmation and approval with code reissuance and initial binding.
+-- name: LockLandscapeEnrolment :one
+SELECT enrolment_state, key_fingerprint, key_confirmed_at, approved_at
+FROM landscape.landscape
+WHERE organisation_id = @organisation_id AND id = @id
+FOR UPDATE;
 
 -- name: OrganisationOfLandscape :one
 SELECT organisation_id
@@ -16,7 +23,7 @@ FROM landscape.landscape
 WHERE id = @id;
 
 -- name: ListLandscapes :many
-SELECT id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version
+SELECT id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, key_confirmed_at, approved_at, created_at, version
 FROM landscape.landscape
 WHERE organisation_id = @organisation_id
   AND (name, id) > (@after_name::text, @after_id::uuid)
@@ -60,6 +67,31 @@ SET bridge_key = @bridge_key,
 WHERE id = @id AND enrolment_code_hash = @code_hash AND bridge_key IS NULL
   AND enrolment_state = 'PENDING';
 
+-- A fingerprint can confirm only the key currently bound to this landscape.
+-- An Administrator's confirmation also approves it. A prior approval remains.
+-- name: ConfirmLandscapeKey :one
+UPDATE landscape.landscape
+SET key_confirmed_at = now(),
+    approved_at = CASE WHEN @administrator::boolean THEN coalesce(approved_at, now()) ELSE approved_at END,
+    enrolment_state = CASE WHEN @administrator::boolean OR approved_at IS NOT NULL THEN 'ENROLLED'::landscape.enrolment_state
+                           ELSE enrolment_state END,
+    updated_at = now(),
+    version = version + 1
+WHERE organisation_id = @organisation_id AND id = @id
+  AND enrolment_state = 'PENDING' AND key_fingerprint = @fingerprint
+RETURNING id;
+
+-- Approval can precede both the key and its confirmation.
+-- name: ApproveLandscape :one
+UPDATE landscape.landscape
+SET approved_at = coalesce(approved_at, now()),
+    enrolment_state = CASE WHEN key_confirmed_at IS NOT NULL THEN 'ENROLLED'::landscape.enrolment_state
+                           ELSE enrolment_state END,
+    updated_at = now(),
+    version = version + 1
+WHERE organisation_id = @organisation_id AND id = @id AND enrolment_state = 'PENDING'
+RETURNING id;
+
 -- SetLabels replaces every label (Q-556). No row means the version is stale, or the landscape is gone.
 -- name: SetLandscapeLabels :one
 UPDATE landscape.landscape
@@ -67,7 +99,7 @@ SET labels = @labels,
     updated_at = now(),
     version = version + 1
 WHERE organisation_id = @organisation_id AND id = @id AND version = @version
-RETURNING id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version;
+RETURNING id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, key_confirmed_at, approved_at, created_at, version;
 
 -- name: CreateLandscapeGroup :one
 INSERT INTO landscape.landscape_group (organisation_id, name, selector)

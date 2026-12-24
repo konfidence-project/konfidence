@@ -9,12 +9,15 @@ import "google/protobuf/timestamp.proto";
 import "konfidence/access/v1alpha1/access.proto";
 
 // LandscapeService serves the organisation (landscape spec §5).
-// GetLandscape, ConfirmEnrolment, ApproveEnrolment, and SetDeployMode follow
-// with the bridge port (D-914). Code issuance is available independently.
+// SetDeployMode follows in a later slice (D-914).
 service LandscapeService {
   rpc ListLandscapes(ListLandscapesRequest) returns (ListLandscapesResponse) {
     option (konfidence.access.v1alpha1.access).member.scope_field = "organisation_id";
     option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/landscapes"};
+  }
+  rpc GetLandscape(GetLandscapeRequest) returns (GetLandscapeResponse) {
+    option (konfidence.access.v1alpha1.access).member.scope_field = "landscape_id";
+    option (google.api.http) = {get: "/api/v1alpha1/organisations/{organisation_id}/landscapes/{landscape_id}"};
   }
   rpc CreateLandscape(CreateLandscapeRequest) returns (CreateLandscapeResponse) {
     option (konfidence.access.v1alpha1.access).permission = {
@@ -33,6 +36,26 @@ service LandscapeService {
     };
     option (google.api.http) = {
       post: "/api/v1alpha1/organisations/{organisation_id}/landscapes/{landscape_id}:issueEnrolmentCode"
+      body: "*"
+    };
+  }
+  rpc ConfirmEnrolment(ConfirmEnrolmentRequest) returns (ConfirmEnrolmentResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "landscape.manage"
+      scope_field: "landscape_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/landscapes/{landscape_id}:confirmEnrolment"
+      body: "*"
+    };
+  }
+  rpc ApproveEnrolment(ApproveEnrolmentRequest) returns (ApproveEnrolmentResponse) {
+    option (konfidence.access.v1alpha1.access).permission = {
+      name: "landscape.manage"
+      scope_field: "landscape_id"
+    };
+    option (google.api.http) = {
+      post: "/api/v1alpha1/organisations/{organisation_id}/landscapes/{landscape_id}:approveEnrolment"
       body: "*"
     };
   }
@@ -134,6 +157,10 @@ message Landscape {
   string key_fingerprint = 9;
   // Output only.
   google.protobuf.Timestamp create_time = 10;
+  // Output only; full-state fields, empty without landscape.read.
+  bool key_received = 11;
+  bool key_confirmed = 12;
+  bool approved = 13;
 }
 
 message LandscapeGroup {
@@ -185,6 +212,15 @@ message ListLandscapesResponse {
   int32 total_size = 3;
 }
 
+message GetLandscapeRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string landscape_id = 2 [(buf.validate.field).string.pattern = "^lsc_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message GetLandscapeResponse {
+  Landscape landscape = 1;
+}
+
 message CreateLandscapeRequest {
   string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
   // The name, the connection mode, and the labels.
@@ -206,6 +242,25 @@ message IssueEnrolmentCodeResponse {
   string code = 1;
   // Deadline for the first Enrol call, not for repeats by the bound key.
   google.protobuf.Timestamp expire_time = 2;
+}
+
+message ConfirmEnrolmentRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string landscape_id = 2 [(buf.validate.field).string.pattern = "^lsc_[0-9a-hjkmnp-tv-z]{26}$"];
+  string fingerprint = 3 [(buf.validate.field).string.pattern = "^[0-9a-fA-F]{64}$"];
+}
+
+message ConfirmEnrolmentResponse {
+  Landscape landscape = 1;
+}
+
+message ApproveEnrolmentRequest {
+  string organisation_id = 1 [(buf.validate.field).string.pattern = "^org_[0-9a-hjkmnp-tv-z]{26}$"];
+  string landscape_id = 2 [(buf.validate.field).string.pattern = "^lsc_[0-9a-hjkmnp-tv-z]{26}$"];
+}
+
+message ApproveEnrolmentResponse {
+  Landscape landscape = 1;
 }
 
 message SetLabelsRequest {
@@ -316,4 +371,8 @@ enum LandscapeErrorReason {
   FINGERPRINT_MISMATCH = 2;
   // buf:lint:ignore ENUM_VALUE_PREFIX
   ENROLMENT_CLOSED = 3;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  NO_BRIDGE_KEY = 4;
+  // buf:lint:ignore ENUM_VALUE_PREFIX
+  ENROLMENT_OPEN = 5;
 }

@@ -12,6 +12,30 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const approveLandscape = `-- name: ApproveLandscape :one
+UPDATE landscape.landscape
+SET approved_at = coalesce(approved_at, now()),
+    enrolment_state = CASE WHEN key_confirmed_at IS NOT NULL THEN 'ENROLLED'::landscape.enrolment_state
+                           ELSE enrolment_state END,
+    updated_at = now(),
+    version = version + 1
+WHERE organisation_id = $1 AND id = $2 AND enrolment_state = 'PENDING'
+RETURNING id
+`
+
+type ApproveLandscapeParams struct {
+	OrganisationID uuid.UUID
+	ID             uuid.UUID
+}
+
+// Approval can precede both the key and its confirmation.
+func (q *Queries) ApproveLandscape(ctx context.Context, arg ApproveLandscapeParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, approveLandscape, arg.OrganisationID, arg.ID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const bindBridgeKey = `-- name: BindBridgeKey :exec
 UPDATE landscape.landscape
 SET bridge_key = $1,
@@ -38,6 +62,40 @@ func (q *Queries) BindBridgeKey(ctx context.Context, arg BindBridgeKeyParams) er
 		arg.CodeHash,
 	)
 	return err
+}
+
+const confirmLandscapeKey = `-- name: ConfirmLandscapeKey :one
+UPDATE landscape.landscape
+SET key_confirmed_at = now(),
+    approved_at = CASE WHEN $1::boolean THEN coalesce(approved_at, now()) ELSE approved_at END,
+    enrolment_state = CASE WHEN $1::boolean OR approved_at IS NOT NULL THEN 'ENROLLED'::landscape.enrolment_state
+                           ELSE enrolment_state END,
+    updated_at = now(),
+    version = version + 1
+WHERE organisation_id = $2 AND id = $3
+  AND enrolment_state = 'PENDING' AND key_fingerprint = $4
+RETURNING id
+`
+
+type ConfirmLandscapeKeyParams struct {
+	Administrator  bool
+	OrganisationID uuid.UUID
+	ID             uuid.UUID
+	Fingerprint    pgtype.Text
+}
+
+// A fingerprint can confirm only the key currently bound to this landscape.
+// An Administrator's confirmation also approves it. A prior approval remains.
+func (q *Queries) ConfirmLandscapeKey(ctx context.Context, arg ConfirmLandscapeKeyParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, confirmLandscapeKey,
+		arg.Administrator,
+		arg.OrganisationID,
+		arg.ID,
+		arg.Fingerprint,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const countGroupsInOrganisation = `-- name: CountGroupsInOrganisation :one
@@ -106,7 +164,7 @@ func (q *Queries) CountLandscapesInOrganisation(ctx context.Context, arg CountLa
 const createLandscape = `-- name: CreateLandscape :one
 INSERT INTO landscape.landscape (organisation_id, name, connection_mode, labels, enrolment_state)
 VALUES ($1, $2, $3, $4, 'PENDING')
-RETURNING id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version
+RETURNING id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, key_confirmed_at, approved_at, created_at, version
 `
 
 type CreateLandscapeParams struct {
@@ -125,6 +183,8 @@ type CreateLandscapeRow struct {
 	Labels         []byte
 	EnrolmentState LandscapeEnrolmentState
 	KeyFingerprint pgtype.Text
+	KeyConfirmedAt pgtype.Timestamptz
+	ApprovedAt     pgtype.Timestamptz
 	CreatedAt      pgtype.Timestamptz
 	Version        int64
 }
@@ -147,6 +207,8 @@ func (q *Queries) CreateLandscape(ctx context.Context, arg CreateLandscapeParams
 		&i.Labels,
 		&i.EnrolmentState,
 		&i.KeyFingerprint,
+		&i.KeyConfirmedAt,
+		&i.ApprovedAt,
 		&i.CreatedAt,
 		&i.Version,
 	)
@@ -221,7 +283,7 @@ func (q *Queries) FindEnrolmentByCode(ctx context.Context, codeHash []byte) (Fin
 }
 
 const findLandscape = `-- name: FindLandscape :one
-SELECT id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version
+SELECT id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, key_confirmed_at, approved_at, created_at, version
 FROM landscape.landscape
 WHERE organisation_id = $1 AND id = $2
 `
@@ -240,6 +302,8 @@ type FindLandscapeRow struct {
 	Labels         []byte
 	EnrolmentState LandscapeEnrolmentState
 	KeyFingerprint pgtype.Text
+	KeyConfirmedAt pgtype.Timestamptz
+	ApprovedAt     pgtype.Timestamptz
 	CreatedAt      pgtype.Timestamptz
 	Version        int64
 }
@@ -257,6 +321,8 @@ func (q *Queries) FindLandscape(ctx context.Context, arg FindLandscapeParams) (F
 		&i.Labels,
 		&i.EnrolmentState,
 		&i.KeyFingerprint,
+		&i.KeyConfirmedAt,
+		&i.ApprovedAt,
 		&i.CreatedAt,
 		&i.Version,
 	)
@@ -428,7 +494,7 @@ func (q *Queries) ListLandscapeGroups(ctx context.Context, arg ListLandscapeGrou
 }
 
 const listLandscapes = `-- name: ListLandscapes :many
-SELECT id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version
+SELECT id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, key_confirmed_at, approved_at, created_at, version
 FROM landscape.landscape
 WHERE organisation_id = $1
   AND (name, id) > ($2::text, $3::uuid)
@@ -452,6 +518,8 @@ type ListLandscapesRow struct {
 	Labels         []byte
 	EnrolmentState LandscapeEnrolmentState
 	KeyFingerprint pgtype.Text
+	KeyConfirmedAt pgtype.Timestamptz
+	ApprovedAt     pgtype.Timestamptz
 	CreatedAt      pgtype.Timestamptz
 	Version        int64
 }
@@ -479,6 +547,8 @@ func (q *Queries) ListLandscapes(ctx context.Context, arg ListLandscapesParams) 
 			&i.Labels,
 			&i.EnrolmentState,
 			&i.KeyFingerprint,
+			&i.KeyConfirmedAt,
+			&i.ApprovedAt,
 			&i.CreatedAt,
 			&i.Version,
 		); err != nil {
@@ -490,6 +560,38 @@ func (q *Queries) ListLandscapes(ctx context.Context, arg ListLandscapesParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockLandscapeEnrolment = `-- name: LockLandscapeEnrolment :one
+SELECT enrolment_state, key_fingerprint, key_confirmed_at, approved_at
+FROM landscape.landscape
+WHERE organisation_id = $1 AND id = $2
+FOR UPDATE
+`
+
+type LockLandscapeEnrolmentParams struct {
+	OrganisationID uuid.UUID
+	ID             uuid.UUID
+}
+
+type LockLandscapeEnrolmentRow struct {
+	EnrolmentState LandscapeEnrolmentState
+	KeyFingerprint pgtype.Text
+	KeyConfirmedAt pgtype.Timestamptz
+	ApprovedAt     pgtype.Timestamptz
+}
+
+// Serialise confirmation and approval with code reissuance and initial binding.
+func (q *Queries) LockLandscapeEnrolment(ctx context.Context, arg LockLandscapeEnrolmentParams) (LockLandscapeEnrolmentRow, error) {
+	row := q.db.QueryRow(ctx, lockLandscapeEnrolment, arg.OrganisationID, arg.ID)
+	var i LockLandscapeEnrolmentRow
+	err := row.Scan(
+		&i.EnrolmentState,
+		&i.KeyFingerprint,
+		&i.KeyConfirmedAt,
+		&i.ApprovedAt,
+	)
+	return i, err
 }
 
 const organisationOfLandscape = `-- name: OrganisationOfLandscape :one
@@ -511,7 +613,7 @@ SET labels = $1,
     updated_at = now(),
     version = version + 1
 WHERE organisation_id = $2 AND id = $3 AND version = $4
-RETURNING id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, created_at, version
+RETURNING id, organisation_id, name, connection_mode, deploy_mode, labels, enrolment_state, key_fingerprint, key_confirmed_at, approved_at, created_at, version
 `
 
 type SetLandscapeLabelsParams struct {
@@ -530,6 +632,8 @@ type SetLandscapeLabelsRow struct {
 	Labels         []byte
 	EnrolmentState LandscapeEnrolmentState
 	KeyFingerprint pgtype.Text
+	KeyConfirmedAt pgtype.Timestamptz
+	ApprovedAt     pgtype.Timestamptz
 	CreatedAt      pgtype.Timestamptz
 	Version        int64
 }
@@ -552,6 +656,8 @@ func (q *Queries) SetLandscapeLabels(ctx context.Context, arg SetLandscapeLabels
 		&i.Labels,
 		&i.EnrolmentState,
 		&i.KeyFingerprint,
+		&i.KeyConfirmedAt,
+		&i.ApprovedAt,
 		&i.CreatedAt,
 		&i.Version,
 	)

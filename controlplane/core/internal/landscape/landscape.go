@@ -28,6 +28,8 @@ type Landscape struct {
 	Labels         map[string]string
 	EnrolmentState LandscapeEnrolmentState
 	KeyFingerprint string
+	KeyConfirmed   bool
+	Approved       bool
 	CreatedAt      time.Time
 	Version        int64
 }
@@ -99,17 +101,18 @@ func find(ctx context.Context, q db.Reader, organisationID, id uuid.UUID) (Lands
 		return Landscape{}, fmt.Errorf("landscape: find: %w", err)
 	}
 	return landscapeFrom(row.ID, row.OrganisationID, row.Name, row.ConnectionMode, row.DeployMode, row.Labels,
-		row.EnrolmentState, row.KeyFingerprint.String, row.CreatedAt.Time, row.Version)
+		row.EnrolmentState, row.KeyFingerprint.String, row.KeyConfirmedAt.Valid, row.ApprovedAt.Valid, row.CreatedAt.Time, row.Version)
 }
 
 func landscapeFrom(id, org uuid.UUID, name string, cm LandscapeConnectionMode, dm LandscapeDeployMode, labels []byte,
-	state LandscapeEnrolmentState, fingerprint string, created time.Time, version int64) (Landscape, error) {
+	state LandscapeEnrolmentState, fingerprint string, confirmed, approved bool, created time.Time, version int64) (Landscape, error) {
 	m, err := decodePairs(labels)
 	if err != nil {
 		return Landscape{}, fmt.Errorf("landscape: decode labels: %w", err)
 	}
 	return Landscape{ID: id, OrganisationID: org, Name: name, ConnectionMode: cm, DeployMode: dm, Labels: m,
-		EnrolmentState: state, KeyFingerprint: fingerprint, CreatedAt: created, Version: version}, nil
+		EnrolmentState: state, KeyFingerprint: fingerprint, KeyConfirmed: confirmed, Approved: approved,
+		CreatedAt: created, Version: version}, nil
 }
 
 func decodePairs(raw []byte) (map[string]string, error) {

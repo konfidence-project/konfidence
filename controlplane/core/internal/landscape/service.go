@@ -214,6 +214,9 @@ func toProto(l Landscape, full bool) *landscapev1alpha1.Landscape {
 		out.ConnectionMode = connectionModeToProto(l.ConnectionMode)
 		out.EnrolmentState = enrolmentStateToProto(l.EnrolmentState)
 		out.KeyFingerprint = l.KeyFingerprint
+		out.KeyReceived = l.KeyFingerprint != ""
+		out.KeyConfirmed = l.KeyConfirmed
+		out.Approved = l.Approved
 		out.CreateTime = timestamppb.New(l.CreatedAt)
 	}
 	return out
@@ -267,7 +270,7 @@ func (s *Service) ListLandscapes(ctx context.Context, req *landscapev1alpha1.Lis
 		}
 		for _, row := range rows {
 			l, err := landscapeFrom(row.ID, row.OrganisationID, row.Name, row.ConnectionMode, row.DeployMode, row.Labels,
-				row.EnrolmentState, row.KeyFingerprint.String, row.CreatedAt.Time, row.Version)
+				row.EnrolmentState, row.KeyFingerprint.String, row.KeyConfirmedAt.Valid, row.ApprovedAt.Valid, row.CreatedAt.Time, row.Version)
 			if err != nil {
 				return err
 			}
@@ -321,7 +324,7 @@ func (s *Service) CreateLandscape(ctx context.Context, req *landscapev1alpha1.Cr
 				return fmt.Errorf("landscape: create: %w", err)
 			}
 			l, err := landscapeFrom(row.ID, row.OrganisationID, row.Name, row.ConnectionMode, row.DeployMode, row.Labels,
-				row.EnrolmentState, row.KeyFingerprint.String, row.CreatedAt.Time, row.Version)
+				row.EnrolmentState, row.KeyFingerprint.String, row.KeyConfirmedAt.Valid, row.ApprovedAt.Valid, row.CreatedAt.Time, row.Version)
 			if err != nil {
 				return err
 			}
@@ -422,7 +425,7 @@ func (s *Service) SetLabels(ctx context.Context, req *landscapev1alpha1.SetLabel
 			return fmt.Errorf("landscape: set labels: %w", err)
 		}
 		updated, err = landscapeFrom(row.ID, row.OrganisationID, row.Name, row.ConnectionMode, row.DeployMode, row.Labels,
-			row.EnrolmentState, row.KeyFingerprint.String, row.CreatedAt.Time, row.Version)
+			row.EnrolmentState, row.KeyFingerprint.String, row.KeyConfirmedAt.Valid, row.ApprovedAt.Valid, row.CreatedAt.Time, row.Version)
 		return err
 	})
 	switch {

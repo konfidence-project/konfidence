@@ -184,6 +184,32 @@ func HoldsOnAnyProject(ctx context.Context, permission string, organisationID uu
 	return false, nil
 }
 
+// IsOrganisationAdministrator checks the caller's current organisation binding,
+// not the union of permissions of other roles (access §4, D-966).
+func IsOrganisationAdministrator(ctx context.Context, organisationID uuid.UUID) (bool, error) {
+	caller, d, err := memberFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	member, err := d.IsMember(ctx, caller.AccountID, organisationID)
+	if err != nil {
+		return false, fmt.Errorf("check membership: %w", err)
+	}
+	if !member {
+		return false, errNotFound()
+	}
+	grants, err := d.Grants(ctx, caller.AccountID, organisationID)
+	if err != nil {
+		return false, fmt.Errorf("read bindings: %w", err)
+	}
+	for _, g := range grants {
+		if g.ProjectID == uuid.Nil && g.Role == Administrator {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func notGrantable() error {
 	return apierror.New(connect.CodePermissionDenied, accessv1alpha1.AccessErrorReason_ROLE_NOT_GRANTABLE, "you may not grant a role with more permissions than you hold")
 }

@@ -1350,6 +1350,184 @@
         }
       }
     },
+    "/api/v1alpha1/organisations/{organisationId}/landscapes/{landscapeId}": {
+      "get": {
+        "tags": [
+          "konfidence.landscape.v1alpha1.LandscapeService"
+        ],
+        "summary": "GetLandscape",
+        "operationId": "konfidence.landscape.v1alpha1.LandscapeService.GetLandscape",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "landscapeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "landscape_id",
+              "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.GetLandscapeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/landscapes/{landscapeId}:approveEnrolment": {
+      "post": {
+        "tags": [
+          "konfidence.landscape.v1alpha1.LandscapeService"
+        ],
+        "summary": "ApproveEnrolment",
+        "operationId": "konfidence.landscape.v1alpha1.LandscapeService.ApproveEnrolment",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "landscapeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "landscape_id",
+              "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.ApproveEnrolmentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1alpha1/organisations/{organisationId}/landscapes/{landscapeId}:confirmEnrolment": {
+      "post": {
+        "tags": [
+          "konfidence.landscape.v1alpha1.LandscapeService"
+        ],
+        "summary": "ConfirmEnrolment",
+        "operationId": "konfidence.landscape.v1alpha1.LandscapeService.ConfirmEnrolment",
+        "parameters": [
+          {
+            "name": "organisationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "organisation_id",
+              "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
+          {
+            "name": "landscapeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "landscape_id",
+              "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fingerprint": {
+                    "type": "string",
+                    "title": "fingerprint",
+                    "pattern": "^[0-9a-fA-F]{64}$"
+                  }
+                },
+                "title": "ConfirmEnrolmentRequest",
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/google.rpc.Status"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.ConfirmEnrolmentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1alpha1/organisations/{organisationId}/landscapes/{landscapeId}:issueEnrolmentCode": {
       "post": {
         "tags": [
@@ -7711,6 +7889,67 @@
         "additionalProperties": false,
         "description": "SweepRepositories starts the due scans (scanner spec §4)."
       },
+      "konfidence.landscape.v1alpha1.ApproveEnrolmentRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "landscapeId": {
+            "type": "string",
+            "title": "landscape_id",
+            "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "ApproveEnrolmentRequest",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.ApproveEnrolmentResponse": {
+        "type": "object",
+        "properties": {
+          "landscape": {
+            "title": "landscape",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.Landscape"
+          }
+        },
+        "title": "ApproveEnrolmentResponse",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.ConfirmEnrolmentRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "landscapeId": {
+            "type": "string",
+            "title": "landscape_id",
+            "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "fingerprint",
+            "pattern": "^[0-9a-fA-F]{64}$"
+          }
+        },
+        "title": "ConfirmEnrolmentRequest",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.ConfirmEnrolmentResponse": {
+        "type": "object",
+        "properties": {
+          "landscape": {
+            "title": "landscape",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.Landscape"
+          }
+        },
+        "title": "ConfirmEnrolmentResponse",
+        "additionalProperties": false
+      },
       "konfidence.landscape.v1alpha1.ConnectionMode": {
         "type": "string",
         "title": "ConnectionMode",
@@ -7812,6 +8051,34 @@
           "ENROLMENT_STATE_REMOVED"
         ]
       },
+      "konfidence.landscape.v1alpha1.GetLandscapeRequest": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "title": "organisation_id",
+            "pattern": "^org_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "landscapeId": {
+            "type": "string",
+            "title": "landscape_id",
+            "pattern": "^lsc_[0-9a-hjkmnp-tv-z]{26}$"
+          }
+        },
+        "title": "GetLandscapeRequest",
+        "additionalProperties": false
+      },
+      "konfidence.landscape.v1alpha1.GetLandscapeResponse": {
+        "type": "object",
+        "properties": {
+          "landscape": {
+            "title": "landscape",
+            "$ref": "#/components/schemas/konfidence.landscape.v1alpha1.Landscape"
+          }
+        },
+        "title": "GetLandscapeResponse",
+        "additionalProperties": false
+      },
       "konfidence.landscape.v1alpha1.IssueEnrolmentCodeRequest": {
         "type": "object",
         "properties": {
@@ -7905,6 +8172,19 @@
             "title": "create_time",
             "description": "Output only.",
             "$ref": "#/components/schemas/google.protobuf.Timestamp"
+          },
+          "keyReceived": {
+            "type": "boolean",
+            "title": "key_received",
+            "description": "Output only; full-state fields, empty without landscape.read."
+          },
+          "keyConfirmed": {
+            "type": "boolean",
+            "title": "key_confirmed"
+          },
+          "approved": {
+            "type": "boolean",
+            "title": "approved"
           }
         },
         "title": "Landscape",
@@ -7917,7 +8197,9 @@
           "LANDSCAPE_ERROR_REASON_UNSPECIFIED",
           "LANDSCAPE_NAME_TAKEN",
           "FINGERPRINT_MISMATCH",
-          "ENROLMENT_CLOSED"
+          "ENROLMENT_CLOSED",
+          "NO_BRIDGE_KEY",
+          "ENROLMENT_OPEN"
         ]
       },
       "konfidence.landscape.v1alpha1.LandscapeGroup": {
@@ -10381,7 +10663,7 @@
     },
     {
       "name": "konfidence.landscape.v1alpha1.LandscapeService",
-      "description": "LandscapeService serves the organisation (landscape spec §5).\n GetLandscape, ConfirmEnrolment, ApproveEnrolment, and SetDeployMode follow\n with the bridge port (D-914). Code issuance is available independently."
+      "description": "LandscapeService serves the organisation (landscape spec §5).\n SetDeployMode follows in a later slice (D-914)."
     },
     {
       "name": "konfidence.member.v1alpha1.MemberService",
