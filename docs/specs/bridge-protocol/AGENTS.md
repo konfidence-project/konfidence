@@ -8,6 +8,8 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A one-time code holds at least 128 bits, and the core stores its hash only. Its lifetime limits only the first use.
 - `Enrol` repeats with the same code and key. It answers `failed_precondition` while it waits, then the landscape ID and the keyset chain.
 - Another key, or an unknown, expired, or replaced code, gets `permission_denied`. The bridge exits.
+- A missing enrolment variant, code, or key, or an invalid ML-DSA-65 key gets `invalid_argument` without binding a code. Neither errors nor logs include a code or key.
+- Until the renewal slice, the `renewal` variant gets `unimplemented` without reading or changing a landscape. Do not treat it as initial enrolment.
 - A mode mismatch gets `invalid_argument` with `CONNECTION_MODE_MISMATCH` and both modes. The code stays unbound, and the bridge exits.
 - `EnrolResponse` carries every published keyset of the organisation from keyset 1. Keyset 1 signs itself and anchors the chain.
 - Every archive carries the chain from keyset 1. An airgapped or offline bridge pins the chain of its first archive (D-1002).
