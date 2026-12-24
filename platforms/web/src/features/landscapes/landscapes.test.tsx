@@ -4,7 +4,8 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { RoleService } from "kden-api/konfidence/access/v1alpha1/role_service_pb";
 import { AccountKind, AuthService } from "kden-api/konfidence/auth/v1alpha1/auth_service_pb";
 import {
-  DeployMode,
+  ConnectionMode,
+  EnrolmentState,
   LandscapeService,
 } from "kden-api/konfidence/landscape/v1alpha1/landscape_service_pb";
 import { MemberService } from "kden-api/konfidence/member/v1alpha1/member_service_pb";
@@ -21,7 +22,7 @@ const projectId = "prj_01kcp5w0g0e8r9v2m4t6x8z0p1";
 const path = "/acme/projects/payments-01kcp5w0g0e8r9v2m4t6x8z0p1/fleet/landscapes";
 let root: Root | undefined;
 
-function open(options: { count?: number; fail?: boolean } = {}) {
+function open(options: { count?: number; fail?: boolean; redacted?: boolean } = {}) {
   const requests: { organisationId: string; pageToken: string }[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(AuthService, {
@@ -61,7 +62,12 @@ function open(options: { count?: number; fail?: boolean } = {}) {
             id: `lsc_${String(start + index).padStart(26, "0")}`,
             name: `landscape-${start + index + 1}`,
             labels: { region: "eu" },
-            deployMode: DeployMode.OPEN_DEPLOY,
+            connectionMode: options.redacted ? ConnectionMode.UNSPECIFIED : ConnectionMode.ONLINE,
+            enrolmentState: options.redacted
+              ? EnrolmentState.UNSPECIFIED
+              : index === 0 && start === 0
+                ? EnrolmentState.PENDING
+                : EnrolmentState.ENROLLED,
           })),
           totalSize: count,
           nextPageToken: start + 25 < count ? "second" : "",
@@ -107,9 +113,14 @@ describe("Fleet landscapes", () => {
     await eventually(() => expect(document.body.textContent).toContain("landscape-1"));
     expect(document.querySelectorAll('table[aria-label="Landscapes"] tbody tr')).toHaveLength(25);
     expect(document.body.textContent).toContain("region=eu");
-    expect(document.body.textContent).toContain("Open deploy");
+    expect(document.body.textContent).toContain("Online");
+    expect(document.body.textContent).toContain("Pending");
+    expect(document.body.textContent).toContain("Enrolled");
+    expect(document.body.textContent).not.toContain("Open deploy");
     expect(document.body.textContent).toContain("1–25 of 26");
-    expect(document.body.textContent).not.toContain("Enrol");
+    expect(
+      Array.from(document.querySelectorAll("button")).map((button) => button.textContent),
+    ).not.toContain("Enrol");
     const next = Array.from(document.querySelectorAll("button")).find(
       (button) => button.textContent === "Next",
     );
@@ -126,6 +137,16 @@ describe("Fleet landscapes", () => {
   it("shows an empty state and a retryable error", async () => {
     open({ count: 0 });
     await eventually(() => expect(document.body.textContent).toContain("No landscapes yet"));
+  });
+
+  it("does not infer connection or enrolment state from redacted list entries", async () => {
+    open({ count: 1, redacted: true });
+    await eventually(() => expect(document.body.textContent).toContain("landscape-1"));
+    const cells = document.querySelectorAll('table[aria-label="Landscapes"] tbody td');
+    expect(cells[2]?.textContent).toContain("—");
+    expect(cells[3]?.textContent).toContain("—");
+    expect(document.body.textContent).not.toContain("Pending");
+    expect(document.body.textContent).not.toContain("Enrolled");
   });
 
   it("shows a retry on failure", async () => {

@@ -2,7 +2,8 @@ import { useQuery } from "@connectrpc/connect-query";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData } from "@tanstack/react-query";
 import {
-  DeployMode,
+  ConnectionMode,
+  EnrolmentState,
   LandscapeService,
   type Landscape,
 } from "kden-api/konfidence/landscape/v1alpha1/landscape_service_pb";
@@ -52,14 +53,14 @@ export function LandscapesPage() {
           {
             id: "name",
             header: t`Name`,
-            share: 30,
+            share: 25,
             tone: "name",
             cell: (row: Landscape) => row.name,
           },
           {
             id: "labels",
             header: t`Labels`,
-            share: 45,
+            share: 35,
             tone: "secondary",
             labelWhenStacked: true,
             cell: (row) =>
@@ -68,16 +69,36 @@ export function LandscapesPage() {
                 .join(", ") || "—",
           },
           {
-            id: "deployMode",
-            header: t`Deploy mode`,
-            share: 25,
+            id: "connectionMode",
+            header: t`Connection mode`,
+            share: 20,
             labelWhenStacked: true,
             cell: (row) => {
-              switch (row.deployMode) {
-                case DeployMode.OPEN_DEPLOY:
-                  return t`Open deploy`;
-                case DeployMode.GRANT:
-                  return t`Grant`;
+              switch (row.connectionMode) {
+                case ConnectionMode.ONLINE:
+                  return t`Online`;
+                case ConnectionMode.AIRGAPPED:
+                  return t`Airgapped`;
+                case ConnectionMode.OFFLINE:
+                  return t`Offline`;
+                default:
+                  return "—";
+              }
+            },
+          },
+          {
+            id: "enrolmentState",
+            header: t`Enrolment status`,
+            share: 20,
+            labelWhenStacked: true,
+            cell: (row) => {
+              switch (row.enrolmentState) {
+                case EnrolmentState.PENDING:
+                  return t`Pending`;
+                case EnrolmentState.ENROLLED:
+                  return t`Enrolled`;
+                case EnrolmentState.REMOVED:
+                  return t`Removed`;
                 default:
                   return "—";
               }
