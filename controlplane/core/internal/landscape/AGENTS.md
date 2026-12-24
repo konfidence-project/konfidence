@@ -19,4 +19,4 @@ The full rules are in [`SPEC.md`](SPEC.md). These are the short form.
 - A group selects landscapes by labels at read time, through `Members`.
 - The wizard counts landscapes by label itself, also pending ones (D-937). The API returns the enrolled count.
 - Log IDs only. Never log a name, a label, a code, a fingerprint, or a key.
-- Test outcomes through the public API and the bridge fake, as section 7 lists. Deploy tests run in M4 (D-957).
+- Until the fake exists, initial key-binding tests may use a test-only direct gRPC caller against the real bridge port (D-1264). Complete enrolment tests use the bridge fake. Deploy tests run in M4 (D-957).

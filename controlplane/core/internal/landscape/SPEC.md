@@ -1,6 +1,6 @@
 # Landscape specification
 
-**Version:** 0.3.1 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920, D-922, D-932, D-937. Also D-957 to D-959, D-964 to D-969
+**Version:** 0.3.2 · **Status:** draft · **Decisions:** D-016, D-048, D-078, D-118, D-324, D-325, D-327, D-343, D-344, D-458. Also D-821, D-827, D-838, D-842, D-844 to D-846, D-914, D-915, D-918, D-920, D-922, D-932, D-937. Also D-957 to D-959, D-964 to D-969, D-1264
 **Implementation plan:** `docs/plans/10-applications-api.md`
 
 The capability `landscape` owns the landscapes of an organisation, their landscape groups, and the approval of their enrolment.
@@ -179,7 +179,7 @@ service LandscapeService {
 
 ## 7. Conformance is tested through the public API and the bridge port
 
-Tests drive the bridge through the fake of `bridge/bridgefake` (D-960). Tests that need a deploy run in M4 (D-957).
+Until `bridge/bridgefake` exists, initial `Enrol` key-binding tests MAY use a test-only direct gRPC caller against the real bridge port (D-1264). Complete enrolment tests drive the bridge through the fake (D-960). Tests that need a deploy run in M4 (D-957).
 
 | Outcome | Test |
 | --- | --- |
@@ -209,7 +209,7 @@ Tests drive the bridge through the fake of `bridge/bridgefake` (D-960). Tests th
 | Change the selector of a group | yes | The same as above, for every landscape of the organisation. |
 | Change the default deploy mode | no | Record a decision first. D-827 fixes open deploy. |
 
-## 9. Version 0.3.1 does not cover these cases
+## 9. Version 0.3.2 does not cover these cases
 
 - Maintenance windows, freeze periods, cadence, owners, reviewers, and approvals of a group (D-050).
 - Removing a landscape, and its slots on the side of the core (D-458).
