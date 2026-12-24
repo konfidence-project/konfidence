@@ -75,6 +75,10 @@ func (s *Service) ConfirmEnrolment(ctx context.Context, req *landscapev1.Confirm
 	if err != nil {
 		return nil, err
 	}
+	full, err := access.HoldsOnAnyProject(ctx, "landscape.read", org)
+	if err != nil {
+		return nil, err
+	}
 	var result Landscape
 	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.ReadCommitted}, func(ctx context.Context, tx db.Tx) error {
 		q := New(tx)
@@ -108,7 +112,7 @@ func (s *Service) ConfirmEnrolment(ctx context.Context, req *landscapev1.Confirm
 	s.log.InfoContext(ctx, "landscape enrolment confirmed",
 		"organisation_id", req.GetOrganisationId(), "landscape_id", req.GetLandscapeId(),
 		"by_account_id", publicid.Format(publicid.Account, access.CallerFrom(ctx).AccountID))
-	return &landscapev1.ConfirmEnrolmentResponse{Landscape: toProto(result, true)}, nil
+	return &landscapev1.ConfirmEnrolmentResponse{Landscape: toProto(result, full)}, nil
 }
 
 func (s *Service) ApproveEnrolment(ctx context.Context, req *landscapev1.ApproveEnrolmentRequest) (*landscapev1.ApproveEnrolmentResponse, error) {
@@ -122,6 +126,10 @@ func (s *Service) ApproveEnrolment(ctx context.Context, req *landscapev1.Approve
 	}
 	if !administrator {
 		return nil, errAdministratorRequired()
+	}
+	full, err := access.HoldsOnAnyProject(ctx, "landscape.read", org)
+	if err != nil {
+		return nil, err
 	}
 	var result Landscape
 	err = s.pool.InTx(ctx, db.TxOptions{Isolation: db.ReadCommitted}, func(ctx context.Context, tx db.Tx) error {
@@ -148,5 +156,5 @@ func (s *Service) ApproveEnrolment(ctx context.Context, req *landscapev1.Approve
 	s.log.InfoContext(ctx, "landscape enrolment approved",
 		"organisation_id", req.GetOrganisationId(), "landscape_id", req.GetLandscapeId(),
 		"by_account_id", publicid.Format(publicid.Account, access.CallerFrom(ctx).AccountID))
-	return &landscapev1.ApproveEnrolmentResponse{Landscape: toProto(result, true)}, nil
+	return &landscapev1.ApproveEnrolmentResponse{Landscape: toProto(result, full)}, nil
 }
